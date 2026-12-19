@@ -1,0 +1,11 @@
+{
+  "id": "challenge_plus",
+  "name": "挑战模式",
+  "version": "1.0.0",
+  "author": "月光工坊",
+  "description": "把警戒钉在指定难度（20/40/70），可加速巡逻，并记录挑战时长。",
+  "game": "0.3.18",
+  "api": 1,
+  "entry": "main.gd",
+  "tags": ["挑战", "警戒", "难度"]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "my_mod",
+  "name": "我的插件",
+  "version": "0.1.0",
+  "author": "你的名字",
+  "description": "复制 _模板 文件夹后，改 id / name / version / author / description，再改 main.gd。",
+  "game": "0.3.13",
+  "api": 1,
+  "entry": "main.gd",
+  "tags": ["模板", "示例"]
+}

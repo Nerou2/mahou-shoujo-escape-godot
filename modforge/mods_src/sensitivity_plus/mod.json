@@ -1,0 +1,11 @@
+{
+  "id": "sensitivity_plus",
+  "name": "全身敏感 · 开局选点",
+  "version": "1.0.0",
+  "author": "月光工坊",
+  "description": "把 5 处敏感做成开局可选特质：可全满、可逐项点选，并补额外天赋点。",
+  "game": "0.3.18",
+  "api": 1,
+  "entry": "main.gd",
+  "tags": ["敏感", "开局", "特质"]
+}
