@@ -10,6 +10,9 @@ run/main_scene="res://factory/title_screen.tscn"
 run/play_scene="res://pixel_top/factory_top.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[autoload]
+OnlineRoom="*res://multiplayer/online.gd"
+
 [audio]
 
 driver/mix_rate=48000
