@@ -1,0 +1,246 @@
+彩牌接龙 · 4 Colour Cards
+作者 VerzatileDev
+来源 https://verzatiledev.itch.io/4colour
+许可 CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+作者原包 4ColourCardsByVerzatileDev.zip，使用原 PNG 等比缩放供游戏显示。编号 52 至 55 的换色牌默认共用黑底四色图，可分别自定义。
+
+c0 红0  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1069.png
+c1 红1  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1078.png
+c2 红2  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1077.png
+c3 红3  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1076.png
+c4 红4  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1075.png
+c5 红5  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1074.png
+c6 红6  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1073.png
+c7 红7  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1072.png
+c8 红8  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1071.png
+c9 红9  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1070.png
+c10 红跳过  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g12.png
+c11 红反向  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g13.png
+c12 红+2  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g14.png
+c13 蓝0  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1088.png
+c14 蓝1  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1079.png
+c15 蓝2  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1080.png
+c16 蓝3  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1081.png
+c17 蓝4  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1082.png
+c18 蓝5  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1083.png
+c19 蓝6  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1084.png
+c20 蓝7  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1085.png
+c21 蓝8  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1086.png
+c22 蓝9  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1087.png
+c23 蓝跳过  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g17.png
+c24 蓝反向  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g16.png
+c25 蓝+2  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g15.png
+c26 绿0  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1089.png
+c27 绿1  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1098.png
+c28 绿2  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1097.png
+c29 绿3  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1096.png
+c30 绿4  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1095.png
+c31 绿5  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1094.png
+c32 绿6  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1093.png
+c33 绿7  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1092.png
+c34 绿8  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1091.png
+c35 绿9  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1090.png
+c36 绿跳过  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g26.png
+c37 绿反向  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g27.png
+c38 绿+2  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g28.png
+c39 黄0  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1068.png
+c40 黄1  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1059.png
+c41 黄2  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1060.png
+c42 黄3  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1061.png
+c43 黄4  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1062.png
+c44 黄5  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1063.png
+c45 黄6  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1064.png
+c46 黄7  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1065.png
+c47 黄8  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1066.png
+c48 黄9  4ColourCardsByVerzatileDev/Individual/Numbered/4ColourCardNumByVerzatileDev_g1067.png
+c49 黄跳过  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g3.png
+c50 黄反向  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g2.png
+c51 黄+2  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g1.png
+c52 换色  4ColourCardsByVerzatileDev/Individual/Special/4ColourCardSpecialByVerzatileDev_g33.png
+
+斗地主和 21 点 · 标准牌面与蓝色牌背
+作者 Austin Gabriel
+来源 https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards
+许可 CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+
+标准扑克牌使用原作者公开的 PNG 文件，等比缩放为 320 × 448 供游戏显示。斗地主使用 54 张，21 点仅使用 52 张。手牌区放大原牌角，方便辨认花色。
+
+Austin Gabriel · Public Domain and CC0 Playing Cards
+https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards/tree/3765067c32fcef42a30e87022332db729658e7cd
+0 png cards/card fronts/spades/3 of spades.png
+1 png cards/card fronts/hearts/3 of hearts.png
+2 png cards/card fronts/clubs/3 of clubs.png
+3 png cards/card fronts/diamonds/3 of diamonds.png
+4 png cards/card fronts/spades/4 of spades.png
+5 png cards/card fronts/hearts/4 of hearts.png
+6 png cards/card fronts/clubs/4 of clubs.png
+7 png cards/card fronts/diamonds/4 of diamonds.png
+8 png cards/card fronts/spades/5 of spades.png
+9 png cards/card fronts/hearts/5 of hearts.png
+10 png cards/card fronts/clubs/5 of clubs.png
+11 png cards/card fronts/diamonds/5 of diamonds.png
+12 png cards/card fronts/spades/6 of spades.png
+13 png cards/card fronts/hearts/6 of hearts.png
+14 png cards/card fronts/clubs/6 of clubs.png
+15 png cards/card fronts/diamonds/6 of diamonds.png
+16 png cards/card fronts/spades/7 of spades.png
+17 png cards/card fronts/hearts/7 of hearts.png
+18 png cards/card fronts/clubs/7 of clubs.png
+19 png cards/card fronts/diamonds/7 of diamonds.png
+20 png cards/card fronts/spades/8 of spades.png
+21 png cards/card fronts/hearts/8 of hearts.png
+22 png cards/card fronts/clubs/8 of clubs.png
+23 png cards/card fronts/diamonds/8 of diamonds.png
+24 png cards/card fronts/spades/9 of spades.png
+25 png cards/card fronts/hearts/9 of hearts.png
+26 png cards/card fronts/clubs/9 of clubs.png
+27 png cards/card fronts/diamonds/9 of diamonds.png
+28 png cards/card fronts/spades/10 of spades.png
+29 png cards/card fronts/hearts/10 of hearts.png
+30 png cards/card fronts/clubs/10 of clubs.png
+31 png cards/card fronts/diamonds/10 of diamonds.png
+32 png cards/card fronts/spades/jack of spades.png
+33 png cards/card fronts/hearts/jack of hearts.png
+34 png cards/card fronts/clubs/jack of clubs.png
+35 png cards/card fronts/diamonds/jack of diamonds.png
+36 png cards/card fronts/spades/queen of spades.png
+37 png cards/card fronts/hearts/queen of hearts.png
+38 png cards/card fronts/clubs/queen of clubs.png
+39 png cards/card fronts/diamonds/queen of diamonds.png
+40 png cards/card fronts/spades/king of spades.png
+41 png cards/card fronts/hearts/king of hearts.png
+42 png cards/card fronts/clubs/king of clubs.png
+43 png cards/card fronts/diamonds/king of diamonds.png
+44 png cards/card fronts/spades/ace of spades.png
+45 png cards/card fronts/hearts/ace of hearts.png
+46 png cards/card fronts/clubs/ace of clubs.png
+47 png cards/card fronts/diamonds/ace of diamonds.png
+48 png cards/card fronts/spades/2 of spades.png
+49 png cards/card fronts/hearts/2 of hearts.png
+50 png cards/card fronts/clubs/2 of clubs.png
+51 png cards/card fronts/diamonds/2 of diamonds.png
+52 png cards/card fronts/jokers/black joker.png
+53 png cards/card fronts/jokers/red joker.png
+54 png cards/card backs/card back blue.png
+
+Creative Commons Legal Code
+
+CC0 1.0 Universal
+
+    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
+    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
+    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
+    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
+    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
+    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
+    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
+    HEREUNDER.
+
+Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer
+exclusive Copyright and Related Rights (defined below) upon the creator
+and subsequent owner(s) (each and all, an "owner") of an original work of
+authorship and/or a database (each, a "Work").
+
+Certain owners wish to permanently relinquish those rights to a Work for
+the purpose of contributing to a commons of creative, cultural and
+scientific works ("Commons") that the public can reliably and without fear
+of later claims of infringement build upon, modify, incorporate in other
+works, reuse and redistribute as freely as possible in any form whatsoever
+and for any purposes, including without limitation commercial purposes.
+These owners may contribute to the Commons to promote the ideal of a free
+culture and the further production of creative, cultural and scientific
+works, or to gain reputation or greater distribution for their Work in
+part through the use and efforts of others.
+
+For these and/or other purposes and motivations, and without any
+expectation of additional consideration or compensation, the person
+associating CC0 with a Work (the "Affirmer"), to the extent that he or she
+is an owner of Copyright and Related Rights in the Work, voluntarily
+elects to apply CC0 to the Work and publicly distribute the Work under its
+terms, with knowledge of his or her Copyright and Related Rights in the
+Work and the meaning and intended legal effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be
+protected by copyright and related or neighboring rights ("Copyright and
+Related Rights"). Copyright and Related Rights include, but are not
+limited to, the following:
+
+  i. the right to reproduce, adapt, distribute, perform, display,
+     communicate, and translate a Work;
+ ii. moral rights retained by the original author(s) and/or performer(s);
+iii. publicity and privacy rights pertaining to a person's image or
+     likeness depicted in a Work;
+ iv. rights protecting against unfair competition in regards to a Work,
+     subject to the limitations in paragraph 4(a), below;
+  v. rights protecting the extraction, dissemination, use and reuse of data
+     in a Work;
+ vi. database rights (such as those arising under Directive 96/9/EC of the
+     European Parliament and of the Council of 11 March 1996 on the legal
+     protection of databases, and under any national implementation
+     thereof, including any amended or successor version of such
+     directive); and
+vii. other similar, equivalent or corresponding rights throughout the
+     world based on applicable law or treaty, and any national
+     implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention
+of, applicable law, Affirmer hereby overtly, fully, permanently,
+irrevocably and unconditionally waives, abandons, and surrenders all of
+Affirmer's Copyright and Related Rights and associated claims and causes
+of action, whether now known or unknown (including existing as well as
+future claims and causes of action), in the Work (i) in all territories
+worldwide, (ii) for the maximum duration provided by applicable law or
+treaty (including future time extensions), (iii) in any current or future
+medium and for any number of copies, and (iv) for any purpose whatsoever,
+including without limitation commercial, advertising or promotional
+purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
+member of the public at large and to the detriment of Affirmer's heirs and
+successors, fully intending that such Waiver shall not be subject to
+revocation, rescission, cancellation, termination, or any other legal or
+equitable action to disrupt the quiet enjoyment of the Work by the public
+as contemplated by Affirmer's express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason
+be judged legally invalid or ineffective under applicable law, then the
+Waiver shall be preserved to the maximum extent permitted taking into
+account Affirmer's express Statement of Purpose. In addition, to the
+extent the Waiver is so judged Affirmer hereby grants to each affected
+person a royalty-free, non transferable, non sublicensable, non exclusive,
+irrevocable and unconditional license to exercise Affirmer's Copyright and
+Related Rights in the Work (i) in all territories worldwide, (ii) for the
+maximum duration provided by applicable law or treaty (including future
+time extensions), (iii) in any current or future medium and for any number
+of copies, and (iv) for any purpose whatsoever, including without
+limitation commercial, advertising or promotional purposes (the
+"License"). The License shall be deemed effective as of the date CC0 was
+applied by Affirmer to the Work. Should any part of the License for any
+reason be judged legally invalid or ineffective under applicable law, such
+partial invalidity or ineffectiveness shall not invalidate the remainder
+of the License, and in such case Affirmer hereby affirms that he or she
+will not (i) exercise any of his or her remaining Copyright and Related
+Rights in the Work or (ii) assert any associated claims and causes of
+action with respect to the Work, in either case contrary to Affirmer's
+express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+
+ a. No trademark or patent rights held by Affirmer are waived, abandoned,
+    surrendered, licensed or otherwise affected by this document.
+ b. Affirmer offers the Work as-is and makes no representations or
+    warranties of any kind concerning the Work, express, implied,
+    statutory or otherwise, including without limitation warranties of
+    title, merchantability, fitness for a particular purpose, non
+    infringement, or the absence of latent or other defects, accuracy, or
+    the present or absence of errors, whether or not discoverable, all to
+    the greatest extent permissible under applicable law.
+ c. Affirmer disclaims responsibility for clearing rights of other persons
+    that may apply to the Work or any use thereof, including without
+    limitation any person's Copyright and Related Rights in the Work.
+    Further, Affirmer disclaims responsibility for obtaining any necessary
+    consents, permissions or other rights required for any use of the
+    Work.
+ d. Affirmer understands and acknowledges that Creative Commons is not a
+    party to this document and has no duty or obligation with respect to
+    this CC0 or use of the Work.
