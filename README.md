@@ -4,7 +4,9 @@ Godot 版游戏工程。使用 Godot 4.7.2 打开 `project.godot`，按 F5 运�
 
 [下载 Windows 正式版和 Android 安装包](https://github.com/Nerou2/mahou-shoujo-escape-godot/releases)
 
-从 0.02fix2 起，局内存档、成长记录和天赋配置使用独立的 `g2_` 文件。首次进入从 1 级、0 经验和 12 点可用天赋开始。旧版存档保留在原目录，音量和显示设置沿用原配置。
+[联机房间、组队副本与多人对战](multiplayer/README.md)支持 Windows 和 Android。联机时请使用同一版本，开房、中转和本机测试方法见联机说明。
+
+从 0.02fix2 起，局内存档、成长记录和天赋配置使用独立的 `g2_` 文件。未迁移旧角色配置时，首次进入从 1 级、0 经验和 12 点可用天赋开始。旧版存档保留在原目录，音量和显示设置沿用原配置。
 
 ## 许可
 
