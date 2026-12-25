@@ -1659,6 +1659,6 @@ func _finish_escape()->void:
 	carried.custody_count = custody_count
 	if $Overlay/Location.hero_voice.moment(&"escaped"):
 		report.exit_line = preload("res://factory/action_barks.gd").MOMENTS[&"escaped"]
-		if player.body.is_worn(&"mouth"): report.exit_line = "唔……（出来了。）"
+		if player.body.effective_gag() != null: report.exit_line = "唔……（出来了。）"
 	carried.bonus = Progress.Bonus.new(player,$PatrolEncounter.alert.value,hardcore,$Overlay/Location/BodyInspector.names_by_point)
 	report.present(player.build.progress,carried,$PatrolEncounter.alert.value,total,debug_factory,run_seconds,initial_alert,hardcore)

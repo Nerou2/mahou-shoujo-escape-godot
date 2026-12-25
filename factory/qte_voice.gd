@@ -83,7 +83,7 @@ func _glow(amount: float) -> void:
 
 func say(beat: Beat, state: Binding.State, actor: Feed.Actor, still_bound: bool) -> void:
 	var tone := actor.voice_tier()
-	var muffled := actor.body.is_worn(&"mouth")
+	var muffled := actor.body.effective_gag() != null
 	var high := tone == Pleasure.ExpressionStage.BREATHLESS
 	var group := &"tight"
 	match beat:

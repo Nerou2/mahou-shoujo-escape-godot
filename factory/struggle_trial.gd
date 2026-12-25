@@ -82,6 +82,7 @@ var footer := HBoxContainer.new()
 var action_row := HBoxContainer.new()
 var _entry_tween: Tween
 var _switching_round := false
+var _release_voiced := false
 var portrait := preload("res://factory/qte_portrait.gd").new()
 @onready var device = $"../../../InputDevice"
 @onready var inspector: Inspector = $"../BodyInspector"
@@ -93,6 +94,7 @@ func _ready() -> void:
 	inspector.actor.escape.qte_stamina_spent.connect(_on_effort_spent)
 	inspector.actor.escape.forced_release.connect(func(side: int) -> void: released_until_up[side] = not sources[side].is_empty())
 	inspector.actor.escape.qte_interrupted.connect(_on_pleasure_interrupt)
+	get_parent().hero_voice.event_spoken.connect(_note_release_voice)
 	# The modal still catches input across the HUD. Only shade the disabled equipment buttons.
 	shade.draw.connect(func():
 		var console = get_parent().console
@@ -423,6 +425,7 @@ func _live_round() -> void:
 
 func present_round(slot: StringName, item: Binding, game: Round, slip: Slip) -> void:
 	live = true
+	_release_voiced = false
 	binding = item
 	_show_modal(slot)
 	if slip:
@@ -653,10 +656,15 @@ func _say(beat: Voice.Beat) -> void:
 	var still_bound: bool = inspector.body.has_bindings() if live else beat != Voice.Beat.FREED
 	voice.say(beat, binding.state(METHODS[int(slip_board.visible)]), inspector.actor, still_bound)
 
+# Removal emits its mouth line synchronously, before the scoring callback chooses a line.
+func _note_release_voice(family: StringName, _take: int, _seconds: float) -> void:
+	if live and family == &"gag_off" and inspector.body.binding_at(target_slot) != binding:
+		_release_voiced = true
+
 func _scored_line() -> void:
 	var freed := inspector.body.binding_at(target_slot) != binding if live else binding.remaining_for(METHODS[int(slip_board.visible)]) <= 0.0
-	# The mouth slot already emitted its own release voice and matching caption.
-	if live and freed and target_slot == &"mouth":
+	# The mouth release already has its own voice and matching caption.
+	if live and _release_voiced:
 		return
 	_say(Voice.Beat.FREED if freed else Voice.Beat.PROGRESS)
 

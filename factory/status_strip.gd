@@ -350,7 +350,9 @@ func _update_caption() -> void:
 	elif named >= first_spell:
 		count = _spell_count(SpellBuffs[named - first_spell])
 	elif named == Id.INTERFERENCE:
-		count = roundi(100 * actor.body.binding_at(&"mouth").gag_cast_chance())
+		var gag = actor.body.effective_gag()
+		if not gag: return
+		count = roundi(100 * gag.gag_cast_chance())
 	elif named == Id.NECK_PRESSURE:
 		count = roundi(100 * (actor.body.stamina_cost_factor - 1.0))
 	elif named == Id.AROUSAL:
@@ -425,7 +427,7 @@ func _update_caption() -> void:
 	elif named >= first_trait:
 		detail = Build.trait_detail(named - first_trait)
 	elif named == Id.INTERFERENCE:
-		var gag = actor.body.binding_at(&"mouth")
+		var gag = actor.body.effective_gag()
 		var parts := "口部和手部" if gag.kind == actor.body.Binding.Kind.CLOTH_GAG else "口部"
 		detail = "%s · %s施法基础成功率 %d%%" % [gag.display_name, parts, count] if count else "%s阻止口部施法" % gag.display_name
 	elif named == Id.AROUSAL:
