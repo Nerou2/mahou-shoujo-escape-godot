@@ -52,7 +52,8 @@ var next_hop_ms := 0
 var pickup_lines := {}
 var actor: Actor
 var was_muffled := false
-var paused_mouth: Actor.Body.Binding
+var paused_gag: Actor.Body.Binding
+var paused_transformed := false
 var bolt_delay := Timer.new()
 var chant_end := Timer.new()
 var delayed_spell: StringName
@@ -128,19 +129,21 @@ func bind(player: Actor, menu: Control) -> void:
 		chant_end.paused = muted_by_menu
 		if muted_by_menu:
 			clear_pending()
-			paused_mouth = actor.body.binding_at(&"mouth")
+			paused_gag = actor.body.effective_gag()
+			paused_transformed = actor.body.miracle_rank > 0
 		else:
 			_resume_equipment.call_deferred())
 
 func _resume_equipment() -> void:
 	if muted_by_menu or not is_inside_tree():
 		return
-	if paused_mouth != actor.body.binding_at(&"mouth"):
+	# Transformation has its own lines when it starts and ends.
+	if paused_transformed == (actor.body.miracle_rank > 0) and paused_gag != actor.body.effective_gag():
 		_mouth_changed()
-	paused_mouth = null
+	paused_gag = null
 
 func _binding_equipped(item: Actor.Body.Binding) -> void:
-	if item == actor.body.binding_at(&"mouth"):
+	if item == actor.body.effective_gag():
 		_mouth_changed()
 	else:
 		impact(Priority.EQUIP)

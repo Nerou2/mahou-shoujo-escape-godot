@@ -156,7 +156,7 @@ func _ready() -> void:
 	player.techniques.strike.connect(func(move, _direction, _reach, _heights, _damage):
 		if move == Actor.Techniques.Move.PUNCH:
 			if player.techniques.gun_rank: return
-			if player.techniques.swing_ranged and not player.body.is_worn(&"mouth"):
+			if player.techniques.swing_ranged and player.body.effective_gag() == null:
 				hero_voice.moment(&"hadouken_power" if player.techniques.swing_strong else &"hadouken")
 				return
 			action_feed.report(("强化波动拳" if player.techniques.swing_strong else "波动拳") if player.techniques.wave_rank else "你挥出一拳", &"punch")
