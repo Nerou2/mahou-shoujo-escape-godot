@@ -43,3 +43,7 @@ pwsh -File ./build-android.ps1
 Windows 脚本会分别验证调试版和正式版，生成 `build/基地白盒.exe` 和 `build/发布版/逃出地下工厂.exe`。两个版本的存档相互独立。
 
 Android 构建需要 Android SDK 和 JDK。脚本使用本机的签名密钥，生成 `build/手机版/逃出地下工厂.apk`。更新已有安装时需要沿用原签名。
+
+## 可选扩展：月光工坊 ModForge
+
+[`modforge/`](modforge/) 是 0.3.18 的可选 Mod 框架、11 个独立扩展和本地市场源码。它不参与主游戏构建，不包含游戏素材；每个扩展可在运行时单独启用/禁用。详见 [`modforge/README.md`](modforge/README.md)。

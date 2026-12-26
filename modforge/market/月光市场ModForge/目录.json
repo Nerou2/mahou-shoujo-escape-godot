@@ -1,0 +1,34 @@
+{
+  "market": "local",
+  "server": "http://127.0.0.1:8899",
+  "notice": "本地/局域网市场；插件文件在 插件 子目录，启动脚本会同步到服务器。",
+  "plugins": [
+    {
+      "id": "my_mod",
+      "name": "插件模板",
+      "version": "0.1.0",
+      "author": "月光工坊",
+      "file": "插件/mod_template.mfmod",
+      "description": "可复制的 Mod 模板：标签页、状态读取、加速开关、设置保存。",
+      "tags": ["模板", "示例"]
+    },
+    {
+      "id": "speed_demo",
+      "name": "疾风演示插件",
+      "version": "1.0.0",
+      "author": "月光工坊",
+      "file": "插件/speed_demo.mfmod",
+      "description": "一键移动加速，验证市场下载/安装/热加载。",
+      "tags": ["示例", "加速"]
+    },
+    {
+      "id": "stat_peek",
+      "name": "状态体检插件",
+      "version": "1.0.0",
+      "author": "月光工坊",
+      "file": "插件/stat_peek.mfmod",
+      "description": "读取体力、魔力、速度、拘束数量和场景节点，用于排障。",
+      "tags": ["示例", "排障"]
+    }
+  ]
+}
