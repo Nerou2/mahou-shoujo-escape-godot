@@ -25,7 +25,7 @@ func _attach(actor: Node) -> void:
 	speed = _button(row, "WaitRate", 52)
 	toggle.pressed.connect(_toggle)
 	speed.pressed.connect(_cycle)
-	speed.tooltip_text = "切换等待速度  2× → 4× → 8× → 16× → 32×"
+	speed.tooltip_text = "切换等待速度（-）  2× → 4× → 8× → 16× → 32×"
 	stage.tree_exiting.connect(_stop, CONNECT_ONE_SHOT)
 	_refresh()
 	panel.call_deferred("_queue_layout")
@@ -50,10 +50,24 @@ func _button(row: Control, id: String, width: int) -> Button:
 
 func _refresh() -> void:
 	toggle.text = "停止" if multiplier > 1 else "等待"
-	toggle.tooltip_text = "结束等待，恢复常速" if multiplier > 1 else "按右侧倍率加速游戏"
+	toggle.tooltip_text = "停止等待（=）" if multiplier > 1 else "开始等待（=）"
 	speed.text = "%d×" % RATES[index]
 	for b in [toggle, speed]:
 		b.add_theme_color_override("font_color", Color("ffe098") if multiplier > 1 else Color("efe8ff"))
+
+func _shortcut_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo or event.get_modifiers_mask() != 0:
+		return
+	if get_tree().paused or not is_instance_valid(toggle) or not toggle.is_visible_in_tree():
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	match event.keycode:
+		KEY_EQUAL: _toggle()
+		KEY_MINUS: _cycle()
+		_: return
+	get_viewport().set_input_as_handled()
 
 func _toggle() -> void:
 	_apply(1 if multiplier > 1 else RATES[index])
