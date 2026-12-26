@@ -83,6 +83,7 @@ var miracle: Miracle
 @onready var mission:=preload("res://factory/mission_strip.gd").new()
 @onready var report:=preload("res://factory/escape_report.gd").new()
 var landmarks := MapPanel.Landmarks.new()
+@onready var annotations := MapPanel.Landmarks.Notes.new()
 @onready var overview:=MapPanel.new()
 @onready var minimap:=MapPanel.new()
 @onready var counter:=preload("res://factory/shift_strip.gd").new()
@@ -331,6 +332,7 @@ func _ready()->void:
 		get_tree().remove_meta(Progress.Pool.PENDING)
 		if not debug_factory and resume_data.is_empty() and not _load_supplies(keys):
 			hud.event_log.record("背包未装入，物品仍在仓库。",&"blocked")
+	annotations.install(self)
 	minimap.expand_requested.connect(open_map)
 	minimap.follow(player.position,player.marker.global_rotation)
 
@@ -1603,6 +1605,9 @@ func _use_remote()->void:
 	player.action_resolved.emit(used)
 
 func _unhandled_input(event:InputEvent)->void:
+	if (event is InputEventMouseButton or event is InputEventKey) and annotations.wheel.begin(event,false):
+		get_viewport().set_input_as_handled()
+		return
 	if not aimed_spell and not throw_button.button_pressed and event is InputEventMouseButton and event.is_action_pressed("move_to_pointer"):
 		if $PatrolEncounter.select_decoy(get_canvas_transform().affine_inverse()*event.position):
 			get_viewport().set_input_as_handled()
@@ -1628,6 +1633,7 @@ func _physics_process(delta:float)->void:
 	_scan_drops(delta)
 	for gate in readers:
 		if gate!=exit_gate:gate.advance(delta,player)
+	annotations.scan_doors()
 	_nearby_target=nearest_container_or_duct() if not player.locked and not player.restraint_controls else null
 	var hud:Control=$Overlay/Location
 	var box:=_nearby_target as Fixture

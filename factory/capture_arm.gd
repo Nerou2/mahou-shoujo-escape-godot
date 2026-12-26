@@ -1,5 +1,7 @@
 extends Node2D
 
+signal destroyed
+
 const Actor := preload("res://player/player.gd")
 const Patrol := preload("res://factory/patrol.gd")
 const Art := preload("res://factory/capture_arm_art.gd")
@@ -223,6 +225,7 @@ func take_hit(amount: float) -> void:
 		release()
 		phase = Phase.BROKEN
 		left = .8
+		destroyed.emit()
 		actor.action_reported.emit("机械臂已损毁",&"enemy")
 	queue_redraw()
 

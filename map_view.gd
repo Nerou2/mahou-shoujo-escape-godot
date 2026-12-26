@@ -13,6 +13,7 @@ const Ink := Color("#121826")
 const Paper := Color("#e2ecf6")
 const MiniSize := Vector2(216, 148)
 const Landmarks := preload("res://factory/map_landmarks.gd")
+const Notes := Landmarks.Notes
 var landmarks: Landmarks
 const Security := preload("res://factory/security.gd")
 var security: Security
@@ -228,7 +229,7 @@ func _index_sites() -> void:
 	_matches.clear()
 	for site in landmarks.sites:
 		var kind := Landmarks.kind(site)
-		if kind == Landmarks.Kind.NONE: continue
+		if kind in [Landmarks.Kind.NONE,Landmarks.Kind.PIN]: continue
 		_counts[kind] += 1
 		if kind == _kind: _matches.append(site)
 	for i in _filters.size():
@@ -536,6 +537,7 @@ func follow(world: Vector2, angle: float, pose := 0, body: ActorMarker.Actor.Bod
 		_edge_site = null
 		_ping(true)
 		_player_edge = Vector2.INF
+		if landmarks.notes: landmarks.notes.flash_on_open()
 		if _zoom_tween: _zoom_tween.kill()
 		_zoom_flash = 0
 		_zoom = 0
@@ -591,6 +593,10 @@ func _apply_pan(offset: Vector2) -> void:
 	_marks.queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
+	if not compact and event is InputEventMouseButton and event.pressed and landmarks.notes:
+		if landmarks.notes.wheel.begin(event,true):
+			accept_event()
+			return
 	if event is InputEventMouseMotion and not compact:
 		if not _pressed:
 			var site := _site_at(event.position,13) if not device.using_touch else null
@@ -665,6 +671,9 @@ func _pinch(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	if compact or not visible: return
+	if event is InputEventKey and landmarks.notes and landmarks.notes.wheel.begin(event,true):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		_pinch(event)
 		return
@@ -728,9 +737,9 @@ func _draw_legend() -> void:
 			_marks.draw_dashed_line(Vector2(333,y+34),Vector2(367,y+34),DistrictLine,2.5,7)
 			var label: String = "支援区界" if reveal_all and _zoom == 0 else DistrictNames[_district]
 			_marks.draw_string(FontFace, Vector2(377,y+41), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.Print)
-	if _kind<0 and not landmarks.tracked and not _spots.is_empty():
-		if size.x >= 1060:
-			_marks.draw_string(FontFace, Vector2(460,y+41), "点图标标记地点", HORIZONTAL_ALIGNMENT_CENTER, size.x-820, 18, Style.Quiet)
+	if _kind<0 and not landmarks.tracked and size.x>=1060:
+		var help := "长按标记 · 点图标追踪" if device.using_touch else "中键标记 · 长按选类型"
+		_marks.draw_string(FontFace,Vector2(460,y+41),tr(help),HORIZONTAL_ALIGNMENT_CENTER,size.x-820,17,Style.Quiet)
 	for i in MaxZoom+1:
 		_marks.draw_rect(Rect2(size.x-224+i*50,y+4,46,3),Mint if i <= _zoom else Style.Rim)
 	var hint := "拖动查看" if _zoom else ("双指缩放" if device.using_touch else "滚轮缩放")
@@ -978,9 +987,10 @@ func _paint_landmarks(t: Transform2D, player: Vector2) -> void:
 		if not area.has_point(origin): continue
 		var kind := Landmarks.kind(site)
 		if kind == Landmarks.Kind.NONE or (_kind>=0 and kind!=_kind and site!=tracked): continue
-		var at := _place_symbol(origin, bounds, radius)
+		var fixed_door := compact and site is Notes.Pin and site.door != null
+		var at := origin.clamp(bounds.position, bounds.end) if fixed_door else _place_symbol(origin, bounds, radius)
 		if at == Vector2.INF:
-			if site != tracked and site != _preview: continue
+			if site != tracked and site != _preview and not site is Notes.Pin: continue
 			at = origin.clamp(bounds.position, bounds.end)
 		_spots[site] = at
 		_occupied.append(Rect2(at, Vector2.ZERO).grow(radius))
@@ -1043,14 +1053,58 @@ func _route_line(line: PackedVector2Array, tint: Color, active: bool) -> void:
 	for point in [line[0],line[-1]]:
 		_marks.draw_circle(point,2.5,tint)
 
+func _paint_segments(t: Transform2D) -> void:
+	if not landmarks.notes: return
+	for pin in landmarks.notes.pins:
+		if pin.span.size()!=2 or (_kind>=0 and pin!=landmarks.tracked): continue
+		var a: Vector2 = t*Notes.plan(pin.span[0])
+		var b: Vector2 = t*Notes.plan(pin.span[1])
+		if a.is_equal_approx(b): continue
+		var tint: Color = Notes.COLORS[pin.category]
+		_marks.draw_line(a,b,Ink,4,true)
+		if pin.category==Notes.Type.WIRE:
+			_marks.draw_dashed_line(a,b,tint,2,4)
+		else:
+			_marks.draw_line(a,b,tint,2,true)
+
+func _entrance_labels(labeled: Dictionary, player: Vector2) -> void:
+	if not landmarks.notes: return
+	for pin: Notes.Pin in landmarks.notes.entrances.values():
+		if not _spots.has(pin) or pin==_edge_site: continue
+		var at := _spots[pin]
+		if pin==landmarks.notes.highlighted:
+			var remaining := landmarks.notes.flash_until-Time.get_ticks_msec()
+			if remaining>0: _marks.draw_arc(at,14+4*sin(remaining*.01),0,TAU,32,Gold,2,true)
+		if not compact and not labeled.has(pin.room):
+			if _entry_label(pin,at,player): labeled[pin.room] = true
+
+func _entry_label(pin: Notes.Pin, at: Vector2, player: Vector2) -> bool:
+	var text := tr(pin.label())
+	var points := 17
+	var half := Vector2(FontFace.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x*.5+6,13)
+	var margin: int = BarHeight+2
+	var bounds := Rect2(2,margin,size.x-4,size.y-margin*2)
+	for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP*2,Vector2.DOWN*2]:
+		var center: Vector2 = at+dir*(half+Vector2.ONE*13)
+		center = center.clamp(bounds.position+half,bounds.end-half)
+		var box := Rect2(center-half,half*2)
+		if box.grow(26).has_point(player): continue
+		if _occupied.any(func(other: Rect2): return box.intersects(other)): continue
+		_occupied.append(box)
+		_marks.draw_rect(box,Color(Ink,.88))
+		_marks.draw_string(FontFace,box.position+Vector2(0,19),text,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,points,Mint)
+		return true
+	return false
+
 func _paint_marks() -> void:
 	if player_point == Vector2.INF: return
 	var t := _geometry.transform
 	var p := t * player_point
 	_occupied.clear()
 	_draw_routes(t)
+	_paint_segments(t)
+	var labeled := {}
 	if not compact:
-		var labeled := {}
 		for f in layout.floors:
 			var room: String = f[4]
 			if room == "环廊" or labeled.has(room): continue
@@ -1071,6 +1125,7 @@ func _paint_marks() -> void:
 		_marks.draw_rect(Rect2(size.x - span - 13, size.y - 24, span + 8, 19), Ink)
 		_marks.draw_string(FontFace, size - Vector2(span + 9, 9), shortcut, HORIZONTAL_ALIGNMENT_RIGHT, span, Keys.fit_key(FontFace,shortcut,span,16), Paper)
 	_paint_landmarks(t,p)
+	_entrance_labels(labeled,p)
 	if _tracking_units: _paint_units(t)
 	var arrow := PackedVector2Array([Vector2(0,-9), Vector2(6,6), Vector2(0,3), Vector2(-6,6)])
 	if compact:

@@ -1,5 +1,7 @@
 extends Node2D
 
+signal removed(strip: Rect2)
+
 const Terms := preload("res://factory/terms.gd")
 
 const Layout := preload("res://factory/line_layout.gd")
@@ -205,6 +207,7 @@ func bolt_hit(start:Vector2, end:Vector2, closest:float) -> Array:
 func destroy(d: Device, at: Vector2) -> void:
 	if d.spent:return
 	d.spent=true
+	removed.emit(d.strip)
 	d.flash_at=at
 	d.pulse=.45
 	if focus==d:stage.perception.close_detail()

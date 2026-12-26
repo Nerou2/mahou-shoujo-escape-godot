@@ -74,7 +74,7 @@ func _ready() -> void:
 		restore.draw.connect(_draw_restore.bind(restore))
 		restores[action] = restore
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 53
+		button.custom_minimum_size.y = 46 if Keys.Groups["交互"].has(action) else 53
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size",18)
 		var cap := Style.label("",17,Night.Gold)
@@ -108,6 +108,7 @@ func _ready() -> void:
 func select_page(group: String) -> void:
 	if page != group: Style.reveal(grid)
 	page = group
+	grid.add_theme_constant_override("v_separation", 6 if group == "交互" else 8)
 	for key in tabs:
 		tabs[key].set_pressed_no_signal(key == group)
 	for action in buttons:
@@ -271,7 +272,14 @@ func handle(event: InputEvent) -> bool:
 		stop()
 		origin.grab_focus()
 		return true
-	if not pending.is_empty() or not event is InputEventKey: return false
+	if not pending.is_empty(): return false
+	if event is InputEventMouseButton and -event.button_index in Keys.MarkerButtons:
+		if not lookup.button_pressed and listening != &"map_marker": return false
+		if event.pressed:
+			if lookup.button_pressed: _find_binding(-event.button_index)
+			else: _propose(-event.button_index)
+		return true
+	if not event is InputEventKey: return false
 	if not event.pressed or event.echo: return true
 	var code := Keys.code_of(event)
 	if lookup.button_pressed:
@@ -289,12 +297,16 @@ func _propose(code: int) -> void:
 		stop()
 		return
 	var other := Keys.conflict(Keys.bindings, listening, code)
+	if other != &"" and Keys.bindings[listening] in Keys.MarkerButtons:
+		_flash(listening,Color("#ff817d"))
+		status.text = "该键已用于「%s」" % Keys.labels[other]
+		return
 	var proposal := Keys.bindings.duplicate()
 	proposal[listening] = code
 	if other != &"": proposal[other] = Keys.bindings[listening]
 	if not Keys.valid(proposal):
 		_flash(listening,Color("#ff817d"))
-		status.text = "该键用于地图操作" if proposal[&"map"] in Keys.MapCommands else "换键后仍有冲突"
+		status.text = "该键用于地图操作" if proposal[&"map"] in Keys.MapCommands or proposal[&"map_marker"] in Keys.MapCommands else "换键后仍有冲突"
 		return
 	pending = proposal
 	if other == &"":

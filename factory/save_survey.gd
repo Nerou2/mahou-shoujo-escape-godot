@@ -24,6 +24,7 @@ static func capture(stage, book) -> Dictionary:
 	var mem = q.sight.room.memory
 	var data := {"rows":mem._rows,"bounds":mem.explored_bounds,"restored":q.sight.restored,
 		"known":[],"sensed":[],"order":[],"routes":stage.landmarks.routes.keys()}
+	data.annotations = stage.annotations.capture(book)
 	var subjects := _subjects(stage)
 	var nodes := {}
 	for i in subjects.size():
@@ -66,6 +67,7 @@ static func restore(stage, book, data: Dictionary) -> void:
 		var key = _resolve(row[0],nodes,book)
 		var box = stage.containers[row[4]] if row[4] >= 0 else null
 		q._record_visible(key,row[1],row[2],row[3],loose.get(key),box,false)
+	stage.annotations.restore(book,data.get("annotations",{}))
 	sight.sync_exploration()
 	q._world_dirty = true
 	if data.get("selected") != null:

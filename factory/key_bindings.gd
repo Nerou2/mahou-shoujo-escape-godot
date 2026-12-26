@@ -13,7 +13,7 @@ const Groups := {
 	"交互": {
 		&"interact":"交互", &"interrupt":"打断行动", &"mouth_nudge":"用口拨动", &"cycle_pickup":"切换拾取目标",
 		&"cycle_item_slot":"切换道具栏", &"transfer_item":"道具换位", &"discard_item":"丢弃道具",
-		&"use_remote":"使用遥控器", &"inspect_body":"部位详情", &"map":"地图", &"history":"事件记录",
+		&"use_remote":"使用遥控器", &"inspect_body":"部位详情", &"map":"地图", &"map_marker":"地图标记", &"history":"事件记录",
 		&"restart":"结算后再来一局",
 	},
 	"战斗": {
@@ -30,7 +30,9 @@ const Groups := {
 	},
 }
 const SpellKeys := [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_MINUS]
-const Extra := {&"interrupt":KEY_X, &"map":KEY_M, &"history":KEY_H, &"restart":KEY_R, &"trial_pause":KEY_P, &"pick_hit":KEY_SPACE, &"arm_struggle":KEY_SPACE, &"retry":KEY_R, &"reveal":KEY_V}
+# Negative codes distinguish mouse buttons from physical keyboard keys.
+const MarkerButtons := {-MOUSE_BUTTON_MIDDLE:"鼠标中键", -MOUSE_BUTTON_XBUTTON1:"鼠标侧键 1", -MOUSE_BUTTON_XBUTTON2:"鼠标侧键 2"}
+const Extra := {&"map_marker":-MOUSE_BUTTON_MIDDLE, &"interrupt":KEY_X, &"map":KEY_M, &"history":KEY_H, &"restart":KEY_R, &"trial_pause":KEY_P, &"pick_hit":KEY_SPACE, &"arm_struggle":KEY_SPACE, &"retry":KEY_R, &"reveal":KEY_V}
 const Movement := [&"move_west",&"move_east",&"move_north",&"move_south"]
 # Shared with the expanded map. These shortcuts only compete with its toggle.
 const MapCommands := {
@@ -79,7 +81,7 @@ func reload_keys() -> void:
 	if saved is Dictionary:
 		for action in layout:
 			var code = saved.get(String(action))
-			if code is int and allowed(code):
+			if code is int and allowed(code, action):
 				layout[action] = code
 	# Preserve all unrelated bindings from layouts saved before map key validation.
 	if layout[&"map"] in MapCommands:
@@ -96,7 +98,10 @@ func reload_keys() -> void:
 				break
 	_apply(layout if valid(layout) else defaults)
 
-static func allowed(code: int) -> bool:
+static func allowed(code: int, action: StringName = &"") -> bool:
+	if action == &"map_marker":
+		if code in MarkerButtons: return true
+		if code in MapCommands: return false
 	# Arrows are the fixed secondary movement bindings. Menu navigation stays available.
 	return code > 0 and code < KEY_UNKNOWN and not OS.get_keycode_string(code).is_empty() and code not in [
 		KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN,
@@ -112,7 +117,7 @@ static func conflict(layout: Dictionary, action: StringName, code: int) -> Strin
 static func valid(layout: Dictionary) -> bool:
 	if layout.size() != defaults.size() or layout.get(&"map") in MapCommands: return false
 	for action in defaults:
-		if not layout.get(action) is int or not allowed(layout[action]) or conflict(layout, action, layout[action]) != &"":
+		if not layout.get(action) is int or not allowed(layout[action], action) or conflict(layout, action, layout[action]) != &"":
 			return false
 	return true
 
@@ -149,6 +154,7 @@ static func matches(event: InputEventKey, action: StringName) -> bool:
 	return code_of(event) == bindings.get(action)
 
 static func key_name(code: int) -> String:
+	if code in MarkerButtons: return MarkerButtons[code]
 	if code >= KEY_EXCLAM and code <= KEY_ASCIITILDE: return String.chr(code)
 	match code:
 		KEY_KP_ADD: return "Num+"

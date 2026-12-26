@@ -29,6 +29,7 @@ var photo := TextureRect.new()
 var photo_icon := TextureRect.new()
 var photo_frame := CenterContainer.new()
 var close_button := Button.new()
+var locate_button := Button.new()
 var item: Item
 var navigation := VBoxContainer.new()
 var pin_button := Button.new()
@@ -95,6 +96,15 @@ func _ready() -> void:
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close_button.accessibility_name = "关闭"
 	close_button.tooltip_text = "关闭" if OS.has_feature("mobile") else "关闭　Esc"
+	locate_button.text = "地图定位"
+	locate_button.custom_minimum_size = Vector2(92,44)
+	locate_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	locate_button.hide()
+	heading.add_child(locate_button)
+	locate_button.pressed.connect(func():
+		var card := item
+		close()
+		hud.factory.annotations.locate(card))
 	heading.add_child(close_button)
 	close_button.pressed.connect(close)
 	var location := HBoxContainer.new()
@@ -407,6 +417,7 @@ func _browse(index: int) -> void:
 		_turn.tween_method(_turn_page,1.0,0.0,.18)
 	var previous := item
 	item = _items[_index]
+	locate_button.visible = item.key_group()==&"card" and "annotations" in hud.factory and hud.factory.annotations.card_entry(item)!=null
 	exhibit.dragging = false
 	var summary := item.stack_summary()
 	section.text = _locations[item]
@@ -531,6 +542,7 @@ func close() -> void:
 	item = null
 	_pinned = -1
 	navigation.hide()
+	locate_button.hide()
 	difference.hide()
 	reference.icon = null
 	_items.clear()

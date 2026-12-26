@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Notes := preload("res://factory/map_annotations.gd")
+var notes: Notes
+
 const Fixture := preload("res://search_fixture.gd")
 const Spring := preload("res://factory/mana_spring.gd")
 const Hook := preload("res://pixel_top/thin_hook.gd")
@@ -13,7 +16,7 @@ const Metal := Color("#bacee9")
 const Amber := Color("#ffcc74")
 const Mint := Color("#75efd0")
 
-enum Kind { CLOSED, OPEN, LOCKED, EMPTY, MANA, HOOK, VENT, CRACK, NONE }
+enum Kind { CLOSED, OPEN, LOCKED, EMPTY, MANA, HOOK, VENT, CRACK, NONE, PIN }
 const Titles := ["关闭", "打开", "上锁", "搜空", "魔力漩涡", "挂钩", "通风口", "墙缝"]
 
 signal changed
@@ -74,6 +77,7 @@ func _forget(subject: Node2D) -> void:
 	changed.emit()
 
 static func kind(subject: Node2D) -> Kind:
+	if subject is Notes.Pin: return Kind.PIN
 	if subject is Fixture:
 		if subject.searched: return Kind.EMPTY
 		if subject.door.has_lock: return Kind.LOCKED
@@ -85,6 +89,7 @@ static func kind(subject: Node2D) -> Kind:
 	return Kind.NONE
 
 static func description(subject: Node2D) -> String:
+	if subject is Notes.Pin: return subject.label()
 	var icon := kind(subject)
 	if icon == Kind.NONE: return ""
 	if subject is Fixture:
@@ -97,6 +102,9 @@ static func description(subject: Node2D) -> String:
 
 # Screen-space glyphs stay legible independently of map zoom.
 static func site_symbol(canvas: CanvasItem, at: Vector2, site: Node2D, scale: float) -> void:
+	if site is Notes.Pin:
+		Notes.icon(canvas,at,site,scale)
+		return
 	var icon := kind(site)
 	if icon == Kind.NONE: return
 	symbol(canvas,at,icon,scale)
