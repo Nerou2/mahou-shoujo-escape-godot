@@ -158,6 +158,19 @@ func _make_video_page() -> void:
 			notice.text = "" if saved else "本次生效，尚未保存"
 			lighting_changed.emit()
 		)
+	var effects := HBoxContainer.new()
+	video_page.add_child(effects)
+	effects.add_child(Style.label("高潮特效", 22, Style.Print, true))
+	var effect_group := ButtonGroup.new()
+	for index in 3:
+		var choice := _button(effects, ["关闭", "简化", "完整"][index], 100)
+		choice.toggle_mode = true
+		choice.button_group = effect_group
+		choice.button_pressed = index == DisplayOptions.imbalance_fx
+		choice.pressed.connect(func() -> void:
+			var saved := DisplayOptions.store_option("map", "imbalance_fx", index)
+			notice.text = "" if saved else "本次生效，尚未保存"
+		)
 
 func _draw_lighting(button: Button, level: int) -> void:
 	var tone := Night.Gold if button.button_pressed else Night.Violet
