@@ -11,6 +11,19 @@ $entry = (Resolve-Path .\contrib\modforge\example.gd).Path
 
 接入 Moonlight ModForge 时，将 $entry 换成框架入口 modforge18.gd 的本地绝对路径。入口脚本须直接继承 Node，支持无参实例化。加载器读取脚本文本，资源依赖请使用本体已有的 res:// 路径或显式文件路径。框架自行处理 .mfmod 文件。
 
+## 等待加速示例
+
+在项目根目录运行 [wait_speed.gd](wait_speed.gd) 示例。
+
+```powershell
+$entry = (Resolve-Path .\contrib\modforge\wait_speed.gd).Path
+& '.\build\基地白盒.exe' -- "--modforge=$entry"
+```
+
+进入房间后，点击暂停键右侧的倍率按钮，在 2×、4×、8×、16×、32× 之间循环切换。点击「等待」开始加速，期间可以换档。点击「停止」、暂停游戏、切换场景或窗口失焦都会结束等待。
+
+加速会影响整局模拟，包括敌人和物理运动。高倍率下单步时间较长，可能影响碰撞或操作时机。等待期间临时关闭镜头平滑跟随，防止高倍率下镜头偏离目标，停止时恢复原设置。
+
 ## 会话
 
 入口节点的父节点就是接口。其他插件用 get_node_or_null("/root/EscapeModBridge") 查找。示例见 [example.gd](example.gd)。
