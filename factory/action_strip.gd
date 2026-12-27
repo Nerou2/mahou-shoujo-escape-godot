@@ -68,8 +68,8 @@ func present(hud, key: String) -> void:
 	elif actor.escape.target:
 		var puncturing: bool = actor.body.needs_puncture(actor.escape.suit_hand_site)
 		_set_action("刺破" if puncturing else MethodNames[actor.escape.method],actor.escape.progress)
-	elif actor.bed.transferring:
-		_set_action("下床" if actor.bed.on_surface else "上床",actor.bed.elapsed / actor.bed.duration(actor))
+	elif field.bed.transferring:
+		_set_action("下床" if field.bed.on_surface else "上床",field.bed.elapsed / field.bed.duration(actor))
 	elif actor.posture_target >= 0:
 		_set_action(PoseNames[actor.posture_target],actor.posture_progress,Face.symbol_texture(PoseIcons[actor.posture_target]))
 	elif actor.transfer_destination >= 0:

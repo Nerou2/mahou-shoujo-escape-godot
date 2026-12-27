@@ -43,7 +43,6 @@ func unlock(entered := "") -> bool:
 func keypad_slot(actor:Actor)->int:
 	var point:=interaction_point()
 	if (actor.global_position-point).dot(face_normal())<=0.0 or not get_parent().clear_to(actor,point):return -1
-	if SceneAccess.enabled():return Actor.Inventory.Slot.LEFT_HAND
 	var body:=actor.body
 	if not body.is_worn(&"fingers") and not body.covered_for_tools(&"fingers"):
 		return Actor.Inventory.Slot.LEFT_HAND
@@ -53,9 +52,6 @@ func keypad_slot(actor:Actor)->int:
 
 func needs_crouch(actor:Actor)->bool:
 	return passcode.is_empty() and height==Actor.Item.Height.LOW and actor.posture==Actor.Posture.STANDING
-
-func _mod_reaches_handle(actor: Actor, handle: Vector2) -> bool:
-	return SceneAccess.hand_reaches(actor,handle,height,needs_crouch(actor))
 
 func grip_slot(actor:Actor)->int:
 	if not passcode.is_empty():return -1

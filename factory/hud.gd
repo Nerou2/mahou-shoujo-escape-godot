@@ -196,12 +196,7 @@ func _ready() -> void:
 	add_child(preload("res://factory/pleasure_vignette.gd").new(player.pleasure))
 	var cutin := preload("res://factory/climax_cutin.gd").new(player, input_device)
 	add_child(cutin)
-	action_feed.climax_line_selected.connect(func(words: String):
-		if player.pleasure.show_cutin(): cutin.present(words)
-	)
-	player.pleasure.changed.connect(func():
-		if cutin.visible and not player.pleasure.show_cutin(): cutin.hide()
-	)
+	action_feed.climax_line_selected.connect(cutin.present)
 	var pause_menu := preload("res://factory/pause_menu.gd").new()
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)
@@ -595,7 +590,7 @@ func _can_interrupt() -> bool:
 	if player.escape.bead_chain > 0 or player.escape.picking or $BodyInspector.backdrop.visible:
 		return false
 	return player.casting != null or player.bolt_pending or player.escape.target != null \
-		or player.transfer_destination >= 0 or player.posture_target >= 0 or player.bed.transferring \
+		or player.transfer_destination >= 0 or player.posture_target >= 0 or factory.bed.transferring \
 		or factory.aimed_spell != null or factory.hold_target != null or factory.channel != null \
 		or factory.throw_button.button_pressed
 
@@ -657,9 +652,9 @@ func _process(_delta: float) -> void:
 		if contents and contents.visible:
 			keep_clear = keep_clear.merge(contents.get_rect()) if keep_clear.has_area() else contents.get_rect()
 		value_feedback.field_obstacle = keep_clear
-	if player.position != _room_position or _on_bed != player.bed.on_surface:
+	if player.position != _room_position or _on_bed != factory.bed.on_surface:
 		_room_position = player.position
-		_on_bed = player.bed.on_surface
+		_on_bed = factory.bed.on_surface
 		room = floor_plan.location_at(_room_position)
 		if _on_bed:
 			room += " · 床面"
@@ -738,7 +733,7 @@ func _update_prompt(target: Node2D, in_detail: bool) -> void:
 				var stack := player.inventory.stack_slot(target.item) if inspectable and slot >= 0 else -1
 				if stack >= 0 and not target.relocates(player, slot):
 					pocket = stack >= Actor.Inventory.Slot.size()
-					detail = Prompt.Style.merge_hint(player.inventory.drag_item(stack), target.item, Actor.pocket_cost() if pocket else 0)
+					detail = Prompt.Style.merge_hint(player.inventory.drag_item(stack), target.item, Actor.POCKET_COST if pocket else 0)
 				var tint := Prompt.Style.Highlight if pocket else Prompt.Style.Mint
 				door_prompt.present(input_device,action,not _prompt_stops and factory.needs_hold(target, slot),true,icon,detail,tint,0.0,inspectable,pocket)
 		_alternate_prompt(target,slot,locked_fixture)
@@ -775,7 +770,7 @@ func _update_prompt(target: Node2D, in_detail: bool) -> void:
 	else:
 		nudge_prompt.hide()
 		var unlocking := player.casting_scene_unlock()
-		door_prompt.visible = unlocking or player.bed.transferring
+		door_prompt.visible = unlocking or factory.bed.transferring
 		door_prompt.modulate.a = 1.0
 		if door_prompt.visible:
 			door_prompt.tooltip_text = ""
@@ -783,7 +778,7 @@ func _update_prompt(target: Node2D, in_detail: bool) -> void:
 				door_prompt.present(input_device,player.casting.resource_name,false,false,CommandFace.spell_texture(player.casting),"",Prompt.Style.Highlight)
 				door_prompt.progress = player.cast_progress
 			else:
-				door_prompt.present(input_device,"下床" if player.bed.on_surface else "上床",false,false)
-				door_prompt.progress = player.bed.elapsed / player.bed.duration(player)
+				door_prompt.present(input_device,"下床" if factory.bed.on_surface else "上床",false,false)
+				door_prompt.progress = factory.bed.elapsed / factory.bed.duration(player)
 			var at := player.get_global_transform_with_canvas().origin
 			_place_prompts(at, true, at)

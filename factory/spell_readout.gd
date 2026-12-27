@@ -279,9 +279,8 @@ func refresh_parts(spell: Spell, actor: Actor) -> void:
 	method = actor.cast_method(spell)
 	require_both = spell.require_both
 	using_toes = body.palm_finger_count > 0 and body.can_cast_with_toes
-	var show_parts := not actor.sage_ready and not actor.spell_unrestricted(spell)
-	mouth.display(show_parts and bool(spell.conditions & Spell.Method.MOUTH), spell.part_chance(Spell.Method.MOUTH, body) > 0.0)
-	hands.display(show_parts and bool(spell.conditions & Spell.Method.HANDS), spell.part_chance(Spell.Method.HANDS, body) > 0.0)
+	mouth.display(not actor.sage_ready and bool(spell.conditions & Spell.Method.MOUTH), spell.part_chance(Spell.Method.MOUTH, body) > 0.0)
+	hands.display(not actor.sage_ready and bool(spell.conditions & Spell.Method.HANDS), spell.part_chance(Spell.Method.HANDS, body) > 0.0)
 	_layout()
 
 func parts_text(spell: Spell) -> String:

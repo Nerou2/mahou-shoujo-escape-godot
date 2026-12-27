@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Item := preload("res://items/item.gd")
-const BuildMode := preload("res://factory/build_mode.gd")
 enum Slot { MOUTH, LEFT_HAND, RIGHT_HAND, FEET }
 enum FootMode { FREE, SOLE_BOUND, TOES_BOUND, DISABLED }
 enum Part { MOUTH, HANDS, FEET }
@@ -23,12 +22,7 @@ var mouth_enabled := true
 var hand_capacity := 2
 var handle_slot := -1
 var _contents: Array[Item] = []
-const MAX_EXTRA_POCKETS := 10
-const STANDARD_POCKETS := 3
-const MAX_POCKETS := STANDARD_POCKETS + MAX_EXTRA_POCKETS
-static var extra_pockets := 0:
-	set(value):
-		extra_pockets = clampi(value, 0, MAX_EXTRA_POCKETS) if BuildMode.allows_panel() else 0
+const MAX_POCKETS := 3
 # Thigh indices stay fixed even when the active pocket row is shorter.
 const THIGH_START := Slot.FEET + 1 + MAX_POCKETS
 var pockets: Array[Item] = [null]
@@ -39,24 +33,6 @@ var can_access_pocket: Callable
 
 static func pocket_capacity(magic: int) -> int:
 	return 1 + int(magic >= 5) + int(magic >= 10)
-
-# 仓库和原版存档仍使用 pocket_capacity，只有局内背包包含额外格。
-static func active_capacity(magic: int) -> int:
-	return pocket_capacity(magic) + extra_pockets
-
-func pocket_resize_block(count: int) -> String:
-	var occupied := PackedStringArray()
-	for i in range(count, pockets.size()):
-		if pockets[i]: occupied.append(str(i + 1))
-	if occupied.is_empty(): return ""
-	return "请先取出背包第 %s 格的物品，再减少格数。" % "、".join(occupied)
-
-func resize_pockets(count: int) -> void:
-	if count == pockets.size() or count < 1 or count > MAX_POCKETS: return
-	if count > STANDARD_POCKETS and not BuildMode.allows_panel(): return
-	if not pocket_resize_block(count).is_empty(): return
-	pockets.resize(count)
-	changed.emit()
 
 static func is_thigh(slot: int) -> bool:
 	return slot == THIGH_START or slot == THIGH_START + 1
@@ -72,7 +48,6 @@ func thigh_count() -> int:
 	return thighs.size() - thighs.count(null)
 
 func move_thigh_item(hand: int, slot: int, storing: bool, height_at: int) -> void:
-	var old_feet := feet_occupied()
 	var index := slot - THIGH_START
 	var source := _contents if storing else thighs
 	var target := thighs if storing else _contents
@@ -86,7 +61,6 @@ func move_thigh_item(hand: int, slot: int, storing: bool, height_at: int) -> voi
 		target[dst] = item
 		item.height = height_at
 	thigh_load_changed.emit(thigh_count())
-	if old_feet != feet_occupied(): feet_occupancy_changed.emit()
 	changed.emit()
 
 func empty_thighs() -> Array[Item]:
@@ -100,7 +74,6 @@ func empty_thighs() -> Array[Item]:
 	return dropped
 
 func drag_item(slot: int) -> Item:
-	if slot < 0: return null
 	if is_thigh(slot): return thighs[slot - THIGH_START]
 	if slot < Slot.size(): return item_at(slot)
 	var index := slot - Slot.size()
@@ -113,12 +86,9 @@ func can_move_pocket_item(source: int, destination: int) -> bool:
 	return not target or can_stack(target, item)
 
 func move_pocket_item(source: int, destination: int, height_at: int) -> void:
-	if mini(source, destination) < 0 or maxi(source, destination) >= Slot.size() + pockets.size(): return
-	if (source >= Slot.size()) == (destination >= Slot.size()): return
 	if not can_move_pocket_item(source, destination): return
 	var old_feet := feet_occupied()
 	var item := drag_item(source)
-	if not item: return
 	var target := drag_item(destination)
 	if source >= Slot.size():
 		pockets[source - Slot.size()] = null
@@ -256,41 +226,13 @@ func release_handle() -> void:
 	handle_slot = -1
 	changed.emit()
 
-func can_move_storage(source: int, destination: int) -> bool:
-	if source == destination or mini(source, destination) < Slot.size(): return false
-	if not is_thigh(destination) and destination >= Slot.size() + pockets.size(): return false
-	var item := drag_item(source)
-	var target := drag_item(destination)
-	return item != null and (not target or can_stack(target, item))
-
-func remove_storage(slot: int, notify := true) -> Item:
-	if slot < Slot.size(): return null
-	var item := drag_item(slot)
-	if not item: return null
-	if is_thigh(slot): thighs[slot - THIGH_START] = null
-	else: pockets[slot - Slot.size()] = null
-	if notify:
-		if is_thigh(slot): thigh_load_changed.emit(thigh_count())
-		changed.emit()
-	return item
-
-func move_storage(source: int, destination: int) -> bool:
-	if not can_move_storage(source, destination): return false
-	var item := remove_storage(source, false)
-	var target := drag_item(destination)
-	if target: _merge_stack(target, item)
-	elif is_thigh(destination): thighs[destination - THIGH_START] = item
-	else: pockets[destination - Slot.size()] = item
-	if is_thigh(source) or is_thigh(destination): thigh_load_changed.emit(thigh_count())
-	changed.emit()
-	return true
-
 func use_held(slot: int, toes_suffice := false) -> void:
 	if slot < Slot.size() and not can_use_slot(slot, toes_suffice): return
 	var item := drag_item(slot)
 	item.use_once()
 	if item.remaining_uses <= 0 and slot >= Slot.size():
-		remove_storage(slot)
+		pockets[slot - Slot.size()] = null
+		changed.emit()
 	elif item.remaining_uses <= 0:
 		remove_at(slot)
 	elif not item.reusable:
@@ -430,33 +372,6 @@ func _accepts(slot: Slot, stack: int) -> bool:
 
 func can_receive(slot: Slot, item: Item, reserved_mana := 0) -> bool:
 	return _fits_slot(slot, item) and _accepts(slot, stack_slot(item, reserved_mana))
-
-# 控物拖放只检查指定格，不把满格时的道具自动转入另一个背包格。
-func can_receive_controlled(slot: int, item: Item) -> bool:
-	if not item or slot < 0 or slot == handle_slot or slot == bell_hand: return false
-	if slot < Slot.size() and not slot_enabled(slot): return false
-	if slot >= Slot.size()+pockets.size() and not is_thigh(slot): return false
-	if _contents.has(item) or pockets.has(item) or thighs.has(item) or item == garter: return false
-	var existing := drag_item(slot)
-	return existing == null or can_stack(existing,item)
-
-func receive_controlled(slot: int, item: Item, held_height: int) -> bool:
-	if not can_receive_controlled(slot,item): return false
-	var existing := drag_item(slot)
-	if existing:
-		_merge_stack(existing,item)
-	elif is_thigh(slot):
-		thighs[slot - THIGH_START] = item
-	elif slot >= Slot.size():
-		pockets[slot - Slot.size()] = item
-	else:
-		_contents[slot] = item
-		item.height = held_height
-		if slot == Slot.FEET: feet_occupancy_changed.emit()
-	if is_thigh(slot): thigh_load_changed.emit(thigh_count())
-	changed.emit()
-	received.emit(item,slot)
-	return true
 
 # A container or spell can supply a different contact height without changing the item.
 func receive(item: Item, slot: Slot, held_height: int, source_height := -1, reserved_mana := 0) -> bool:

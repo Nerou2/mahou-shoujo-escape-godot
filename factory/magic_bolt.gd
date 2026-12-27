@@ -1,7 +1,6 @@
 extends Node2D
 
 const Moves := preload("res://player/techniques.gd")
-const CombatHit := preload("res://modpanel/combat_hit.gd")
 const Patrol := preload("res://factory/patrol.gd")
 const Sight := preload("res://factory/sight.gd")
 const SPEED := 180.0
@@ -139,8 +138,8 @@ func _travel_to(end: Vector2) -> void:
 	else:
 		_hit_patrol = hit.collider is Patrol or ((wave or gun_rank) and hit.collider.is_in_group(&"melee_targets"))
 		if _hit_patrol:
-			var inflicted := CombatHit.direct(hit.collider, damage, wave or gun_rank > 0)
-			if inflicted > 0 and hit.collider is Patrol and hit.collider.iron:
+			hit.collider.take_hit(damage, false)
+			if damage > 0 and hit.collider is Patrol and hit.collider.iron:
 				hit.collider.on_ranged_hit(direction)
 			if wave and charge > 0.0 and hit.collider is Patrol:
 				hit.collider.push_back(direction * Moves.PUSH_DISTANCE)

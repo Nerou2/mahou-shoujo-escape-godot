@@ -39,7 +39,6 @@ func _show_current(_delta: float) -> void:
 	display(actor.mana, actor.mana_limit)
 
 func _show_storage() -> void:
-	limit.max_value = actor.mana_limit
 	limit.set_value_no_signal(actor.mana_refill_limit)
 	reserve_ratio = actor.mana_stored / actor.mana_storage_capacity if actor.mana_storage_capacity > 0 else 0.0
 	limit.accessibility_description = "储存 %d / %d，回补上限 %d" % [floori(actor.mana_stored + 0.000001), actor.mana_storage_capacity, roundi(actor.mana_refill_limit)]

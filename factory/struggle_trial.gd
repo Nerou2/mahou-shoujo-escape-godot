@@ -9,16 +9,6 @@ const Board := preload("res://factory/struggle_board.gd")
 const Instrument := Board.Instrument
 const SlipBoard := preload("res://factory/slip_board.gd")
 const Slip := SlipBoard.Slip
-const Assist := Round.Assist
-const EscapeDisplay := preload("res://modpanel/escape_display.gd")
-const EscapeReport := preload("res://modpanel/escape_report.gd")
-var escape_display: EscapeDisplay
-var escape_report := EscapeReport.new()
-var _preview_left := 0.0
-const Playfield := preload("res://factory/playfield.gd")
-var _auto_folded := false
-var _report_layout := false
-var _event_space := Rect2()
 const Inspector := preload("res://factory/body_inspector.gd")
 signal practice_closed
 signal practice_tension(item: Binding)
@@ -129,7 +119,6 @@ func _ready() -> void:
 	inspector.actor.stamina_changed.connect(readout.queue_redraw)
 	inspector.actor.pleasure.value_changed.connect(readout.queue_redraw.unbind(1))
 	inspector.actor.stamina_changed.connect(_refresh_tabs)
-	inspector.actor.costs_changed.connect(_refresh_target)
 	inspector.body.durability_changed.connect(_refresh_target)
 	inspector.body.equipment_changed.connect(_refresh_target)
 	page.add_theme_constant_override("separation", 12)
@@ -240,12 +229,6 @@ func _ready() -> void:
 	page.add_child(slip_settings)
 	panel.add_child(voice)
 	voice.mount(panel)
-	if Assist.Mode.allows_panel():
-		escape_display = EscapeDisplay.new()
-		escape_display.hide()
-		panel.add_child(escape_display)
-		inspector.body.escape_settled.connect(_escape_settled)
-		add_to_group(Assist.DISPLAY_GROUP)
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", 8)
 	panel.add_child(footer)
@@ -291,36 +274,10 @@ func _ready() -> void:
 func _field_visibility() -> void:
 	if not shade.is_visible_in_tree():
 		monitor.stop()
-		_restore_equipment()
 		return
 	monitor.visible = live
 	if live: monitor.watch(get_parent())
 	_fit_field()
-
-func _restore_equipment() -> void:
-	if not _auto_folded: return
-	_auto_folded = false
-	get_parent().console.fold.button_pressed = false
-
-# 只在原有装备栏展开后无法容纳判定板时暂时收起，保留玩家自己收起的状态。
-func _fit_equipment() -> void:
-	var fold: Button = get_parent().console.fold
-	var open_width := size.x - roundf(Playfield.portrait_size(size, 0.0).x) - Playfield.INSPECTOR
-	if not shade.is_visible_in_tree() or not Assist.display_enabled() or open_width >= 830.0:
-		_restore_equipment()
-	elif not fold.button_pressed:
-		_auto_folded = true
-		fold.button_pressed = true
-
-# 装备栏收起时，原版将两行事件记录移入小游戏。为它们留出固定空间，避免
-# 每次增加记录时移动判定条。事件记录随尺寸变化和新记录到来会自行重排。
-func _fit_live_rows() -> void:
-	if not _event_space.has_area(): return
-	var rows: Control = get_parent().event_log.list
-	if rows.get_parent() != shade or not rows.visible or not rows.size.x or not rows.size.y: return
-	var factor := minf(_event_space.size.x / rows.size.x, _event_space.size.y / rows.size.y)
-	rows.scale = Vector2.ONE * minf(1.0, factor)
-	rows.position = _event_space.get_center() - rows.size * rows.scale * 0.5
 
 func _fit_field() -> void:
 	if not shade.is_visible_in_tree(): return
@@ -328,80 +285,36 @@ func _fit_field() -> void:
 	var dock: Control = hud.console.dock
 	var top: float = hud.console.map_header.size.y
 	if dock.size.x <= 0 or size.y <= top: return
-	var show_report := escape_display != null and Assist.display_enabled()
-	if show_report or _auto_folded:
-		# 等装备栏完成当前布局后再切换，避免在 dock 尺寸变化信号里递归调整。
-		_fit_equipment.call_deferred()
-	_event_space = Rect2()
-	_report_layout = show_report
 	var extent := Vector2(dock.size.x, size.y - top)
 	instrument_panel.position = Vector2(0, top)
-	# 宽屏并排，窄屏上下排列。特别矮的横屏并排时能保留更大的判定条和文字。
-	var horizontal := show_report and extent.x < 1040.0 and extent.x < extent.y * 1.4
-	var zoom := 1.0
-	if show_report:
-		var minimum := Vector2(916, 924) if horizontal else Vector2(1110, 672)
-		zoom = minf(1.0, minf(extent.x / minimum.x, extent.y / minimum.y))
-		extent = (extent / zoom).floor()
-	instrument_panel.scale = Vector2.ONE * zoom
 	instrument_panel.size = extent
 	var stage := instrument_panel
-	var chart_height := clampf(extent.y - 686, 236, 298) if horizontal else 0.0
-	var main_height := extent.y - chart_height - 20 if horizontal else extent.y
-	var foot := clampf(main_height - 600, 72, Foot) if show_report else Foot
-	var bottom := main_height - foot
+	var bottom := extent.y - Foot
 	var left := clampf(roundf(extent.x * .407),344,518)
 	var column := minf(extent.x - left - 28,740)
 	var x := roundf(left + (extent.x - left - column - 28)*.5)
-	var log_inside: bool = live and size.x - dock.size.x < hud.event_log.Width + 24
-	if show_report:
-		var area: Rect2
-		var log_area := Rect2()
-		if horizontal:
-			area = Rect2(12, main_height + 10, extent.x - 24, chart_height)
-			if log_inside: log_area = Rect2(12, Head + 164, left - 24, 86)
-		else:
-			var width := clampf(roundf(extent.x * .28), 310, 420)
-			var report_top := Head + 14
-			if log_inside:
-				log_area = Rect2(extent.x - width - 12, report_top, width, 86)
-				report_top += 94
-			area = Rect2(extent.x - width - 12, report_top, width, extent.y - report_top - 10)
-			left = clampf(roundf(extent.x * .30), 328, 518)
-			var room := area.position.x - left - 16
-			column = minf(room, 740)
-			x = roundf(left + (room - column) * .5)
-		escape_display.fit(area, horizontal)
-		if log_area.has_area():
-			_event_space = Rect2(stage.position + log_area.position * zoom, log_area.size * zoom)
-			_fit_live_rows()
 	header.position = Vector2(16,0)
 	header.size = Vector2(extent.x - 36,Head)
 	var figure_top := Head + 90
 	stage.gauges = Rect2()
 	if live:
-		var band := clampf(roundf(main_height*.17),126,158)
-		if show_report and horizontal and log_inside: band = 126
+		var band := clampf(roundf(extent.y*.17),126,158)
 		monitor.fit(hud,Vector2(left*.56,band))
 		monitor.position = Vector2(24,Head + 28 + roundf((band-monitor.size.y)*.5))
 		readout.position = Vector2(monitor.get_rect().end.x+32,Head+28)
 		readout.size = Vector2(left-readout.position.x-22,band)
 		stage.gauges = readout.get_rect()
 		figure_top = Head + 48 + band
-		if show_report and horizontal and log_inside: figure_top = Head + 258
 	else:
 		readout.position = Vector2(32,Head+27)
 		readout.size = Vector2(left-60,42)
 	portrait.position = Vector2(0,figure_top)
-	portrait.size = Vector2(left,main_height-figure_top)
+	portrait.size = Vector2(left,extent.y-figure_top)
 	stage.hero = portrait.get_rect()
 	# When the side rail is folded, the event feed sits below the mode tabs.
 	var slim := size.x - extent.x < 360
 	var base := bottom - 113
 	var dial_top := maxf(base-500,Head + (103 if slim and live else 55))
-	if show_report:
-		base = bottom - clampf(bottom - 540, 58, 113)
-		dial_top = maxf(base - 500, Head + clampf(base - 524, 14, 55))
 	stage.dial = Rect2(x+4,dial_top,column-8,base-dial_top)
 	var inside := stage.dial.grow_individual(-21,-21,-21,-18)
 	page.position = inside.position
@@ -409,7 +322,7 @@ func _fit_field() -> void:
 	voice.position = Vector2(x,base+9)
 	voice.size = Vector2(column,bottom-base-16)
 	footer.position = Vector2(x,bottom)
-	footer.size = Vector2(column,foot)
+	footer.size = Vector2(column,Foot)
 	stage.tray = footer.get_rect()
 	shade.queue_redraw()
 	stage.queue_redraw()
@@ -636,7 +549,7 @@ func _refresh_target(layout_changed := false) -> void:
 
 func _show_drain(rate: float) -> void:
 	if live: rate *= inspector.actor.escape.effort_factor()
-	drain.text = "−%s/s" % String.num(rate * inspector.actor.stamina_factor(), 2).trim_suffix(".0")
+	drain.text = "−%s/s" % String.num(rate * inspector.body.stamina_cost_factor, 2).trim_suffix(".0")
 	drain.tooltip_text = "持续滑脱消耗体力" if slip_board.visible else "持续挣扎消耗体力"
 	drain.accessibility_name = drain.tooltip_text + " " + drain.text
 	drain.show()
@@ -666,7 +579,7 @@ func _refresh_target_picker() -> void:
 	if body.binding_at(target_slot) == binding:
 		var factor := body.arm_choice_factor(target_slot, choices)
 		if factor < 1.0:
-			damage_factor.text = ("部位 × %d%%" if Assist.display_enabled() else "伤害 × %d%%") % roundi(100.0 * factor)
+			damage_factor.text = "伤害 × %d%%" % roundi(100.0 * factor)
 			damage_factor.show()
 
 func _switch_target(index: int) -> void:
@@ -743,7 +656,6 @@ func _end_label(action := "") -> void:
 func _set_round(value: Round) -> void:
 	_end_label("结束本轮")
 	board.round_state = value
-	_refresh_escape_display()
 	value.zone_scored.connect(_scored_line)
 	value.hold_lost.connect(_missed_line)
 	if not live: _say(Voice.Beat.BEGIN)
@@ -778,13 +690,8 @@ func _missed_line() -> void:
 		_say(Voice.Beat.MISS)
 
 func _practice_zone() -> void:
-	var info := escape_report.practice(binding, round_state, null, Slip.Grade.CLEAN, false) if Assist.display_enabled() else {}
-	var previous := binding.max_durability
 	var damage := minf(round_state.zone_damage(), binding.max_durability)
 	binding.receive_escape_damage(damage, Binding.Method.STRUGGLE, true)
-	if not info.is_empty():
-		info.dealt = previous - binding.max_durability
-		_record_escape(info)
 	if damage > 0.0:
 		practice_tension.emit(binding)
 	round_state.result_damage += damage
@@ -794,19 +701,13 @@ func _practice_zone() -> void:
 
 func _practice_slip_stroke(grade: Slip.Grade) -> void:
 	var slip := slip_board.trial
-	var info := escape_report.practice(binding, null, slip, grade, false) if Assist.display_enabled() else {}
-	var previous := binding.slip_durability
 	var damage := Slip.damage_for(grade, binding, slip.dexterity)
 	if damage != 0.0:
 		binding.receive_escape_damage(damage, Binding.Method.SLIP, true)
 		_refresh_target()
-	if not info.is_empty():
-		info.dealt = previous - binding.slip_durability
-		_record_escape(info)
 
 func _set_slip(slip: Slip) -> void:
 	slip_board.trial = slip
-	_refresh_escape_display()
 	if not live: _say(Voice.Beat.BEGIN)
 	_refresh_readout()
 	slip.stroke_resolved.connect(_slip_sound)
@@ -864,7 +765,7 @@ func _finish_round(abandoned := false) -> void:
 	var earned := round_state.result_damage
 	if earned <= 0.0:
 		_say(Voice.Beat.MISS)
-	elif abandoned or (inspector.actor.stamina_empty() if live else practice_stamina <= 0.0):
+	elif abandoned or (inspector.actor.stamina <= 0.0 if live else practice_stamina <= 0.0):
 		_say(Voice.Beat.REST)
 	if earned == 0:
 		get_parent().ui_sounds.result(false)
@@ -930,8 +831,6 @@ func _refresh_readout() -> void:
 	readout.queue_redraw()
 
 func _reset_boards() -> void:
-	escape_report.clear()
-	if escape_display: escape_display.hide()
 	voice.reset()
 	portrait.reset()
 	_clear_inputs()
@@ -1026,7 +925,6 @@ func _touch_changed(_axis: Vector2) -> void:
 			_set_input(side, &"touch", down)
 
 func _touch_control(point: Vector2) -> bool:
-	if escape_display and escape_display.contains_point(point): return true
 	for control: Control in [help_button,mode_tabs,target_picker,settings,slip_settings,again,pause_button,close_button]:
 		if control.is_visible_in_tree() and control.get_global_rect().has_point(point):
 			return true
@@ -1120,34 +1018,6 @@ func _notification(what: int) -> void:
 		_sync_triggers()
 		suspended = false
 
-func _escape_settled(slot: StringName, method: Binding.Method, info: Dictionary) -> void:
-	if live and shade.visible and slot == target_slot and method == METHODS[int(slip_board.visible)]:
-		_record_escape(info)
-
-func _record_escape(info: Dictionary) -> void:
-	escape_report.record(info)
-	# 结算回调先于下一次目标选择。等本次输入结束再预测，避免读到旧判定区。
-	_preview_left = 0.0
-	_refresh_escape_display.call_deferred()
-
-func _refresh_escape_display() -> void:
-	if not escape_display: return
-	if _report_layout != Assist.display_enabled(): _fit_field()
-	if not Assist.display_enabled():
-		escape_display.hide()
-		escape_report.clear()
-		return
-	escape_display.visible = shade.visible and binding != null and (round_state != null or slip_board.trial != null)
-	if escape_display.visible:
-		escape_display.present(escape_report.render(self))
-		_preview_left = 0.1
-
-func _process(delta: float) -> void:
-	if not escape_display or not shade.visible or not Assist.display_enabled(): return
-	_fit_live_rows()
-	_preview_left -= delta
-	if _preview_left <= 0.0: _refresh_escape_display()
-
 func _physics_process(delta: float) -> void:
 	if not shade.visible or suspended or help_sheet.visible:
 		return
@@ -1160,7 +1030,7 @@ func _physics_process(delta: float) -> void:
 func _pay_practice(cost: float) -> void:
 	if cost <= 0.0:
 		return
-	cost = minf(practice_stamina, cost * inspector.actor.stamina_factor())
+	cost = minf(practice_stamina, cost * inspector.body.stamina_cost_factor)
 	practice_stamina -= cost
 	readout.practice_fraction = practice_stamina / practice_limit
 	readout.queue_redraw()
@@ -1201,7 +1071,7 @@ func _advance_round(delta: float) -> void:
 	if not round_state or round_state.phase == Round.Phase.FINISHED:
 		return
 	var scored := round_state.scored_steps()
-	var before := round_state.slider_positions()
+	var before := round_state.ends
 	var strength := round_state.strength
 	var scoring_side := -1 if round_state.is_final_pair() else round_state.active_side
 	if live:
@@ -1225,3 +1095,4 @@ func _advance_round(delta: float) -> void:
 		_finish_round()
 	if round_state.phase != Round.Phase.READY:
 		board.queue_redraw()
+

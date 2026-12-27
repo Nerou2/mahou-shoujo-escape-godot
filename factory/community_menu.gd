@@ -46,10 +46,6 @@ func _ready() -> void:
 	_section(column,"k9","K9 收押","@xinghuozhong",Paw,
 		"新增前后爪套、尾巴和爬行动作。警戒越高，配发的装备越强。\n启用后，在「特别收押条例」的「收押规格」里选择 K9 档位。",
 		["关闭","启用"],int(Options.k9_enabled))
-	if preload("res://factory/build_mode.gd").allows_tools():
-		_section(column,"f8_panel","F8 控制面板","白盒工具",Color("#83e6bf"),
-			"按 F8 或点击屏幕边缘的 MOD 按钮打开。关闭后保留设置。\n使用过自建设施或扩展格的存档，关闭面板后请另存到新栏位。",
-			["关闭","启用"],int(Options.panel_enabled))
 	choices.imbalance_fx.get_pressed_button().grab_focus()
 	Style.reveal(panel)
 
@@ -60,14 +56,7 @@ func _section(column: Control, key: String, title: String, author: String, tint:
 	column.add_child(card)
 	card.draw.connect(func():
 		Night.wash(card,Rect2(2,2,300,172),Color(tint,.09),Color(tint,0))
-		if key == "f8_panel":
-			Night.orbit(card,Vector2(70,84),43,tint)
-			for i in 3:
-				var y := 67.0 + 17.0 * i
-				card.draw_line(Vector2(47,y), Vector2(93,y), tint, 3.0, true)
-				card.draw_circle(Vector2([61,80,68][i],y), 5.0, tint, true, -1, true)
-		else:
-			_emblem(card,Vector2(70,84),tint,key=="k9")
+		_emblem(card,Vector2(70,84),tint,key=="k9")
 	)
 	var heading := Style.label(title,27,tint,true)
 	heading.position = Vector2(140,21)

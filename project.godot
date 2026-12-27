@@ -16,7 +16,6 @@ GameLanguage="*res://factory/game_language.gd"
 KeyboardBindings="*res://factory/key_bindings.gd"
 DeviceLink="*res://factory/device/device_link.gd"
 EscapeModBridge="*res://factory/mod_api.gd"
-ModPanel="*res://modpanel/panel.gd"
 
 [internationalization]
 

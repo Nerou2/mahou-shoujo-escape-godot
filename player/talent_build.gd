@@ -99,18 +99,6 @@ const DETAILS := [
 	"施法成功率 +30 个百分点，咏唱时间 −20%%。空间背包 +1 格，每 5 秒额外回 %.1f 点魔力。"
 ]
 var points := Vector3i.ZERO
-var _original_points := Vector3i(-1, -1, -1)
-
-# 只在本局第一次编辑时记下原值，后续保存始终使用这份配置。
-func saved_points() -> Vector3i:
-	return points if _original_points.x < 0 else _original_points
-
-func set_run_points(value: Vector3i) -> void:
-	if not preload("res://factory/build_mode.gd").allows_panel(): return
-	_original_points = saved_points()
-	points = value
-	if points == _original_points: _original_points = Vector3i(-1, -1, -1)
-
 var sensitivity: Dictionary[StringName, int] = {}
 var loadout: Array[Resource] = []
 
@@ -316,7 +304,6 @@ func adjust_sensitivity(site: StringName, delta: int) -> void:
 		sensitivity[site] = value
 
 func can_save() -> bool:
-	if points != saved_points(): return false
 	return extra_spell_slots >= 0 and extra_spell_slots <= Progress.EXTRA_SPELL_CAP and used_slots() <= spell_capacity() \
 		and sensitivity_remaining() == 0 and remaining() >= 0 and Skills.valid(skills,extra_slots)
 

@@ -14,21 +14,10 @@ const Paper := Color("#e2ecf6")
 const MiniSize := Vector2(216, 148)
 const Landmarks := preload("res://factory/map_landmarks.gd")
 const Notes := Landmarks.Notes
-const VentMarks := preload("res://modpanel/vent_marks.gd")
-const FixtureMarks := preload("res://modpanel/fixture_marks.gd")
-var _fixtures := preload("res://modpanel/fixture_overlay.gd").new()
-var _fixture_refresh := 0
-var _vent_spots: Dictionary[Node2D, Vector2] = {}
-var _vent_info := {}
 var landmarks: Landmarks
 const Security := preload("res://factory/security.gd")
 var security: Security
 var _tracking_units := false
-var _mod_enemies := false
-var _mini_wheel := false
-var _mini_zoom := 1.0
-signal mini_zoom_changed(value: float)
-const OfflineEnemy := Color("#b5b5b5")
 var _spots: Dictionary[Node2D, Vector2] = {}
 const Night := preload("res://factory/night_ui.gd")
 const Style := preload("res://factory/interface_finish.gd")
@@ -36,19 +25,6 @@ const EdgeRadius := 25.0
 const MaxZoom := 3
 const ZoomStep := 1.5
 const LabelSize := 19
-const MapItem := preload("res://items/item.gd")
-var _world_tools := false
-var _warp_button: Button
-var _warp_more: Button
-var _warp_bar: PanelContainer
-var _warp_x: LineEdit
-var _warp_y: LineEdit
-var _warp_label: Label
-var _warp_ok: Button
-var _warp_back: Button
-var _warp_point := Vector2.INF
-var _warp_previous := Vector2.INF
-var _warp_run := ""
 const BarHeight := 68.0
 const DistrictLine := Color("#ff8979")
 const DistrictNames := ["西北区","西南区","东北区","东南区"]
@@ -76,7 +52,6 @@ var _dragging := false
 var _origin := Vector2.ZERO
 var _last_drag := Vector2.ZERO
 var _edge_site: Node2D
-var _height_hits: Dictionary[Node2D, Rect2] = {}
 var _player_edge := Vector2.INF
 var _contacts: Dictionary[int, Vector2] = {}
 var _pinch_span := 0.0
@@ -156,7 +131,7 @@ func configure(floor_map: MapFloor, explored: Memory, debug: bool, mini: bool, i
 		mouse_exited.connect(_hover.bind(null))
 		_close = _map_button(self,"收起地图")
 		_close.text = "×"
-		_close.pressed.connect(_dismiss_map)
+		_close.pressed.connect(dismissed.emit)
 		_make_zoom_controls()
 		_make_filters()
 		visibility_changed.connect(_stop_browse)
@@ -174,167 +149,6 @@ func configure(floor_map: MapFloor, explored: Memory, debug: bool, mini: bool, i
 		_clear.text = "×"
 		_clear.pressed.connect(func(): landmarks.toggle_tracking(landmarks.tracked))
 		_refresh_tracking()
-		if FixtureMarks.Mode.allows_panel(): _make_warp_bar()
-
-func set_world_tools(value: bool) -> void:
-	if compact or not _warp_button: return
-	_world_tools = value and FixtureMarks.Mode.allows_panel()
-	_sync_warp()
-
-func _warp_action(parent: Control, caption: String, action: Callable) -> Button:
-	var button := _map_button(parent,caption)
-	button.text = caption
-	button.add_theme_font_size_override("font_size",17)
-	button.custom_minimum_size = Vector2(22 + caption.length() * 17,38)
-	button.pressed.connect(action)
-	return button
-
-func _warp_field(row: HBoxContainer, axis: String) -> LineEdit:
-	var caption := Label.new()
-	caption.text = axis
-	row.add_child(caption)
-	var field := LineEdit.new()
-	field.custom_minimum_size.x = 105
-	field.accessibility_name = "传送坐标 " + axis
-	field.text_changed.connect(_warp_edited.unbind(1))
-	row.add_child(field)
-	return field
-
-func _make_warp_bar() -> void:
-	_warp_button = _warp_action(self,"传送",_warp_to_marker)
-	_warp_button.position = Vector2(7,11)
-	_warp_button.size = Vector2(56,46)
-	_warp_button.hide()
-	_warp_more = _warp_action(self,"坐标与返回",_begin_warp)
-	_warp_more.position = Vector2(69,11)
-	_warp_more.size = Vector2(112,46)
-	_warp_more.hide()
-	_warp_bar = PanelContainer.new()
-	add_child(_warp_bar)
-	_warp_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_warp_bar.offset_left = 5
-	_warp_bar.offset_right = -73
-	_warp_bar.offset_top = 4
-	_warp_bar.offset_bottom = 64
-	_warp_bar.add_theme_stylebox_override("panel",Style.box(Ink,Mint,4,2))
-	_warp_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",8)
-	_warp_bar.add_child(row)
-	_warp_x = _warp_field(row,"X")
-	_warp_y = _warp_field(row,"Y")
-	_warp_label = Label.new()
-	_warp_label.clip_text = true
-	_warp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_warp_label.add_theme_font_override("font",FontFace)
-	_warp_label.add_theme_font_size_override("font_size",16)
-	row.add_child(_warp_label)
-	_warp_ok = _warp_action(row,"确认传送",_relocate.bind(false))
-	_warp_back = _warp_action(row,"返回上次位置",_relocate.bind(true))
-	_warp_action(row,"取消",_cancel_warp)
-	_warp_bar.hide()
-	visibility_changed.connect(_sync_warp)
-
-func _warp_stage():
-	if not _world_tools or not FixtureMarks.Mode.allows_panel() or not is_inside_tree(): return null
-	var stage = get_tree().current_scene
-	if not is_instance_valid(stage) or stage.is_queued_for_deletion() or not stage.is_ancestor_of(self): return null
-	if not stage.has_method("_relocate_player") or stage.escaped or not is_instance_valid(stage.player): return null
-	return stage
-
-func _sync_warp() -> void:
-	if not _warp_bar: return
-	_cancel_warp()
-	_warp_button.visible = is_visible_in_tree() and _warp_stage() != null
-	_sync_marker_warp()
-
-func _marker_position() -> Vector2:
-	var site := landmarks.tracked
-	if not (site is Landmarks.Waypoint or site is Notes.Pin) or not landmarks.sites.has(site): return Vector2.INF
-	return landmarks.sites[site] * MapFloor.PLAN_SCALE + MapFloor.OFFSET
-
-func _sync_marker_warp() -> void:
-	if not _warp_more: return
-	_warp_more.visible = _warp_button.visible and _marker_position().is_finite()
-	_warp_button.tooltip_text = "传送至当前追踪的标记，并保留标记" if _warp_more.visible else "点选位置、输入坐标或返回上次位置"
-	_layout_filters()
-	_marks.queue_redraw()
-
-func _warp_to_marker() -> void:
-	var point := _marker_position()
-	_begin_warp()
-	if point.is_finite() and _warp_bar.visible:
-		_warp_preview(point)
-		_relocate(false)
-
-func _cancel_warp() -> void:
-	if not _warp_bar: return
-	_clear_gesture()
-	_warp_bar.hide()
-	_warp_point = Vector2.INF
-	_marks.queue_redraw()
-
-func _dismiss_map() -> void:
-	if _warp_bar and _warp_bar.visible:
-		_cancel_warp()
-	else:
-		dismissed.emit()
-
-func _begin_warp() -> void:
-	var stage = _warp_stage()
-	if not stage: return
-	_stop_browse()
-	_clear_gesture()
-	_hover(null)
-	var run: String = stage.player.build.progress.run_id
-	if _warp_run != run:
-		_warp_run = run
-		_warp_previous = Vector2.INF
-	_warp_back.disabled = not _warp_previous.is_finite()
-	_warp_back.tooltip_text = "仅可返回本局上一次传送前的位置"
-	if not _warp_back.disabled:
-		_warp_back.tooltip_text = "返回 X %s   Y %s" % [_warp_previous.x,_warp_previous.y]
-	_warp_bar.show()
-	_warp_x.clear()
-	_warp_y.clear()
-	_warp_preview(Vector2.INF)
-
-func _warp_edited() -> void:
-	var point := Vector2.INF
-	if _warp_x.text.is_valid_float() and _warp_y.text.is_valid_float():
-		point = Vector2(_warp_x.text.to_float(), _warp_y.text.to_float())
-	_warp_preview(point)
-
-func _warp_preview(point: Vector2) -> void:
-	_warp_point = point
-	_warp_ok.disabled = not point.is_finite()
-	var text := "单击地图或输入坐标。墙内和图外可能卡住，出口可能直接结算。"
-	if point.is_finite():
-		var room := _floor_map.location_at(point) if Rect2(_floor_map.view_bounds()).has_point(point) else ""
-		text = "%s   X %s   Y %s\n不限落点，谨防卡住或直接结算。" % [room if room else "地图外",point.x,point.y]
-	elif _warp_x.text or _warp_y.text:
-		text = "请输入有效的有限 X、Y 坐标。"
-	_warp_label.text = text
-	_warp_label.tooltip_text = text
-	_marks.queue_redraw()
-
-func _relocate(previous: bool) -> void:
-	var stage = _warp_stage()
-	if not stage or not _warp_bar.visible or not is_visible_in_tree(): return
-	var p = stage.player
-	if p.build.progress.run_id != _warp_run: return
-	var point := _warp_previous if previous else _warp_point
-	if not point.is_finite(): return
-	if p.being_escorted or p.bed.transferring or p.grip_owner() or p.steering_decoy or get_tree().get_first_node_in_group(&"active_lockpick"):
-		_warp_label.text = "请等押送、移动或交互结束后再传送。"
-		return
-	var origin: Vector2 = p.global_position
-	# 只记录本局传送前的位置。回程不依赖当前地图的可见范围。
-	if origin != point: _warp_previous = origin
-	stage._relocate_player(point)
-	if stage.lines: stage.lines.previous = point
-	_cancel_warp()
-	dismissed.emit()
 
 func _map_button(parent: Control, label: String) -> Button:
 	var button := Button.new()
@@ -381,7 +195,6 @@ func _make_filters() -> void:
 
 func _layout_filters() -> void:
 	var left := 240 if size.x>=1180 else 70
-	if _warp_more and _warp_more.visible: left = maxi(left, 188)
 	var step := minf(130,floorf((size.x-left-80)/_filters.size()))
 	for i in _filters.size():
 		var button := _filters[i]
@@ -444,7 +257,6 @@ func _filter_map(index: int) -> void:
 	_preview = null
 	_hover(null)
 	_spots.clear()
-	_height_hits.clear()
 	_edge_site = null
 	_index_sites()
 	_marks.queue_redraw()
@@ -567,7 +379,6 @@ func _place_target() -> void:
 func _refresh_tracking() -> void:
 	_marks.queue_redraw()
 	if compact: return
-	_sync_marker_warp()
 	if visible and player_point.is_finite(): _index_sites()
 	var site := landmarks.tracked
 	_feedback.queue_redraw()
@@ -703,46 +514,11 @@ func _clear_gesture() -> void:
 	_contacts.clear()
 	_pinch_span = 0
 
-func set_mod_enemies(value: bool) -> void:
-	var enabled: bool = value and preload("res://factory/build_mode.gd").allows_panel()
-	if _mod_enemies == enabled: return
-	_mod_enemies = enabled
-	if not compact and is_visible_in_tree(): _frame()
-	_marks.queue_redraw()
-
-func set_mini_zoom(enabled: bool, value := 1.0) -> void:
-	if not compact: return
-	_mini_wheel = enabled and preload("res://factory/build_mode.gd").allows_panel()
-	mouse_force_pass_scroll_events = not _mini_wheel
-	var next := clampf(value, 0.5, 3.0) if _mini_wheel and is_finite(value) else 1.0
-	if is_equal_approx(_mini_zoom, next): return
-	_mini_zoom = next
-	_frame()
-
-func _mini_scroll(event: InputEventMouseButton) -> void:
-	# 缩放到上下限时也拦截滚轮，以免切换地面物品。
-	accept_event()
-	if not event.pressed or event.canceled or _pressed or get_tree().paused: return
-	if not is_visible_in_tree() or not Rect2(Vector2.ZERO, size).has_point(event.position): return
-	if get_viewport().gui_get_hovered_control() != self: return
-	var panel := get_node_or_null("/root/ModPanel")
-	if panel and panel.is_open(): return
-	var stage := get_tree().current_scene
-	if not is_instance_valid(stage) or not stage.is_processing_unhandled_input(): return
-	var direction := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
-	var amount := event.factor if event.factor > 0.0 else 1.0
-	var previous := _mini_zoom
-	set_mini_zoom(true, previous + direction * 0.25 * amount)
-	if _mini_zoom != previous: mini_zoom_changed.emit(_mini_zoom)
-
 func follow(world: Vector2, angle: float, pose := 0, body: ActorMarker.Actor.Body = null) -> void:
 	_body = body
 	posture = pose
-	if compact and FixtureMarks.Mode.allows_panel() and Time.get_ticks_msec() >= _fixture_refresh:
-		_fixture_refresh = Time.get_ticks_msec() + FixtureMarks.REFRESH_MS
-		_marks.queue_redraw()
 	var show_units := security != null and security.active(Security.Command.TRACKING)
-	if show_units or _tracking_units or _mod_enemies: _marks.queue_redraw()
+	if show_units or _tracking_units: _marks.queue_redraw()
 	_tracking_units = show_units
 	var point := (world - MapFloor.OFFSET) / MapFloor.PLAN_SCALE
 	if compact and player_point == point:
@@ -754,12 +530,10 @@ func follow(world: Vector2, angle: float, pose := 0, body: ActorMarker.Actor.Bod
 	heading = angle
 	if not compact:
 		_district = _floor_map.support_zone(world)
-		_fixtures.pinned = ""
 		if _district_edges.is_empty(): _index_districts()
 		_clear_gesture()
 		_hover(null)
 		_spots.clear()
-		_height_hits.clear()
 		_edge_site = null
 		_ping(true)
 		_player_edge = Vector2.INF
@@ -776,10 +550,10 @@ func follow(world: Vector2, angle: float, pose := 0, body: ActorMarker.Actor.Bod
 
 func _frame() -> void:
 	if player_point == Vector2.INF: return
-	var scale_factor := 0.62 * _mini_zoom
+	var scale_factor := 0.62
 	var center := player_point
 	if not compact:
-		var area := _extent if reveal_all or _tracking_units or _mod_enemies else _to_plan(memory.explored_bounds).intersection(_extent)
+		var area := _extent if reveal_all or _tracking_units else _to_plan(memory.explored_bounds).intersection(_extent)
 		if not area.has_area(): area = Rect2(player_point, Vector2.ONE)
 		for route in landmarks.routes.values():
 			for point in route: area = area.expand(point)
@@ -799,7 +573,7 @@ func _frame() -> void:
 		_locate.position = Vector2(20, y)
 		_locate.size = Vector2(48 if _kind>=0 and size.x<1150 else 132, 48)
 		_place_target()
-	if not is_equal_approx(_geometry.scale.x, scale_factor):
+	if not compact and not is_equal_approx(_geometry.scale.x, scale_factor):
 		_geometry.queue_redraw()
 	_geometry.scale = Vector2.ONE * scale_factor
 	_centered = size * 0.5 - center * scale_factor
@@ -825,9 +599,6 @@ func _gui_input(event: InputEvent) -> void:
 			return
 	if event is InputEventMouseMotion and not compact:
 		if not _pressed:
-			if _warp_bar and _warp_bar.visible:
-				mouse_default_cursor_shape = Control.CURSOR_CROSS
-				return
 			var site := _site_at(event.position,13) if not device.using_touch else null
 			_hover(site)
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if site or not _zoom or _near_player_edge(event.position) else Control.CURSOR_MOVE
@@ -841,9 +612,6 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		return
 	if not event is InputEventMouseButton: return
-	if compact and _mini_wheel and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		_mini_scroll(event)
-		return
 	if not compact and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.pressed and not _pressed:
 			_zoom_at(_zoom + (1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1), event.position)
@@ -866,13 +634,6 @@ func _gui_input(event: InputEvent) -> void:
 	if compact:
 		expand_requested.emit()
 		return
-	if _warp_bar and _warp_bar.visible:
-		if event.position.y < BarHeight or event.position.y >= size.y - BarHeight: return
-		var target: Vector2 = (_geometry.transform.affine_inverse() * event.position) * MapFloor.PLAN_SCALE + MapFloor.OFFSET
-		_warp_x.text = "%.2f" % target.x
-		_warp_y.text = "%.2f" % target.y
-		_warp_edited()
-		return
 	var site := _site_at(event.position, 21.0 if device.using_touch else 13.0)
 	if site and site == _edge_site and site == landmarks.tracked:
 		_focus_point(landmarks.sites[site])
@@ -881,11 +642,6 @@ func _gui_input(event: InputEvent) -> void:
 		if landmarks.tracked: _ping(false)
 	elif _near_player_edge(event.position):
 		_focus_point(player_point,true)
-	elif FixtureMarks.Mode.allows_panel() and event.position.y >= BarHeight and event.position.y < size.y - BarHeight:
-		# 记录地图坐标，缩放、平移和小地图跟随后仍指向同一地点。
-		var point: Vector2 = _geometry.transform.affine_inverse() * event.position
-		landmarks.mark_position(point, self)
-		_ping(false)
 	else:
 		dismissed.emit()
 
@@ -922,15 +678,9 @@ func _input(event: InputEvent) -> void:
 		_pinch(event)
 		return
 	var back: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed
-	if _warp_bar and _warp_bar.visible:
-		if back or event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
-			get_viewport().set_input_as_handled()
-			_cancel_warp()
-			return
-		if event is InputEventKey and (_warp_x.has_focus() or _warp_y.has_focus()): return
 	if back or event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and Keys.matches(event, &"map")):
 		get_viewport().set_input_as_handled()
-		_dismiss_map()
+		dismissed.emit()
 	elif event is InputEventJoypadButton and event.pressed and _kind>=0 and not _pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
 		_browse(1 if event.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1)
 		get_viewport().set_input_as_handled()
@@ -977,7 +727,7 @@ func _draw_legend() -> void:
 		_marks.draw_line(Vector2(0,at),Vector2(size.x,at),Style.Rim)
 	Night.orbit(_marks,Vector2(36,34),21,Night.Violet)
 	Style.spark(_marks, Vector2(36,34), 13, Night.Gold)
-	if size.x>=1180 and not (_warp_more and _warp_more.visible): _marks.draw_string(FontFace, Vector2(73,44), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Paper)
+	if size.x>=1180: _marks.draw_string(FontFace, Vector2(73,44), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Paper)
 	if _kind<0:
 		_marks.draw_colored_polygon(PackedVector2Array([Vector2(182,y+22),Vector2(193,y+42),Vector2(182,y+38),Vector2(171,y+42)]),Gold)
 		_marks.draw_string(FontFace, Vector2(203,y+41), "朝向", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.Print)
@@ -987,7 +737,7 @@ func _draw_legend() -> void:
 			_marks.draw_dashed_line(Vector2(333,y+34),Vector2(367,y+34),DistrictLine,2.5,7)
 			var label: String = "支援区界" if reveal_all and _zoom == 0 else DistrictNames[_district]
 			_marks.draw_string(FontFace, Vector2(377,y+41), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.Print)
-	if _kind<0 and not landmarks.tracked and not (_warp_bar and _warp_bar.visible) and size.x>=1060:
+	if _kind<0 and not landmarks.tracked and size.x>=1060:
 		var help := "长按标记 · 点图标追踪" if device.using_touch else "中键标记 · 长按选类型"
 		_marks.draw_string(FontFace,Vector2(460,y+41),tr(help),HORIZONTAL_ALIGNMENT_CENTER,size.x-820,17,Style.Quiet)
 	for i in MaxZoom+1:
@@ -1064,16 +814,13 @@ func _district_names(t: Transform2D) -> void:
 # Zoom changes stroke widths. Panning only moves the cached plan.
 func _paint_plan() -> void:
 	var scale_factor := _geometry.scale.x
-	var wall_width := 3.0 / _mini_zoom if compact else clampf(1.9 * scale_factor, 1.6, 4.0) / scale_factor
-	var door_width := 5.0 / _mini_zoom if compact else clampf(4.0 * scale_factor, 4.0, 8.0) / scale_factor
+	var wall_width := 3.0 if compact else clampf(1.9 * scale_factor, 1.6, 4.0) / scale_factor
+	var door_width := 5.0 if compact else clampf(4.0 * scale_factor, 4.0, 8.0) / scale_factor
 	for f in layout.floors:
 		var fill := Color("#354655") if f[4] == "环廊" else Color("#435b67")
 		_geometry.draw_rect(Rect2(f[0], f[1], f[2], f[3]), fill)
 	for wall in layout.walls:
 		_geometry.draw_line(Vector2(wall[0], wall[1]), Vector2(wall[2], wall[3]), Color("#a2b9c5"), wall_width)
-	for segment in _floor_map.get_meta(&"scene_walls", []):
-		_geometry.draw_line((segment[0] - MapFloor.OFFSET) / MapFloor.PLAN_SCALE,
-			(segment[1] - MapFloor.OFFSET) / MapFloor.PLAN_SCALE, Color("#a2b9c5"), wall_width)
 	if not compact: _paint_districts(scale_factor)
 	for door in layout.doors:
 		var p := Vector2(door[0], door[1])
@@ -1122,8 +869,6 @@ func _room_label(label: String, point: Vector2, room_size: Vector2, player: Vect
 
 func _site_at(at: Vector2, radius: float) -> Node2D:
 	if not compact and (at.y < BarHeight or at.y >= size.y - BarHeight): return null
-	for site in _height_hits:
-		if is_instance_valid(site) and _height_hits[site].has_point(at): return site
 	var best: Node2D
 	var distance := radius * radius
 	for site in _spots:
@@ -1137,12 +882,8 @@ func _site_at(at: Vector2, radius: float) -> Node2D:
 	return best
 
 func _get_tooltip(at: Vector2) -> String:
-	if _warp_bar and _warp_bar.visible: return ""
 	var site := _site_at(at, 10)
 	if site: return Landmarks.description(site)
-	if compact:
-		var fixture := _fixtures.hit(at)
-		if fixture: return _fixtures.tips[fixture]
 	return "定位角色" if _near_player_edge(at) else ""
 
 func _near_player_edge(at: Vector2) -> bool:
@@ -1199,7 +940,6 @@ func _draw_tracking(at: Vector2, bearing: Vector2) -> void:
 
 func _paint_landmarks(t: Transform2D, player: Vector2) -> void:
 	_spots.clear()
-	_height_hits.clear()
 	_edge_site = null
 	var area := Rect2(Vector2.ZERO, size)
 	if compact:
@@ -1222,9 +962,6 @@ func _paint_landmarks(t: Transform2D, player: Vector2) -> void:
 	var bearing := Vector2.ZERO
 	if tracked:
 		var origin := t * landmarks.sites[tracked]
-		if tracked is Landmarks.Waypoint and area.has_point(origin):
-			_spots[tracked] = origin
-			_occupied.append(Rect2(origin, Vector2.ZERO).grow(radius + 2))
 		if not area.has_point(origin):
 			bearing = area.get_center().direction_to(origin)
 			var edge := _bearing_point(area, bearing)
@@ -1261,83 +998,27 @@ func _paint_landmarks(t: Transform2D, player: Vector2) -> void:
 			_marks.draw_line(origin,at,Style.Quiet,1.2,true)
 			_marks.draw_circle(origin,1.7,Paper)
 	for site in _spots:
-		if site is Landmarks.Waypoint: continue
 		if landmarks.route_by_vent.has(site):
 			var highlight := landmarks.route_by_vent[site] == _focused_route()
 			_marks.draw_arc(_spots[site],9 if compact else 12,0,TAU,32,Mint if highlight else Landmarks.Lilac,3 if highlight else 2,true)
 		Landmarks.site_symbol(_marks, _spots[site], site, .88 if compact else 1.1)
-	if tracked and _spots.has(tracked) and (not tracked is Landmarks.Waypoint or tracked == _edge_site):
+	if tracked and _spots.has(tracked):
 		_draw_tracking(_spots[tracked], bearing)
-	if not compact and _world_tools:
-		_paint_heights(area)
-
-func _paint_heights(area: Rect2) -> void:
-	var bounds := area.grow(-12)
-	for site in _spots:
-		if site == _edge_site or not is_instance_valid(site): continue
-		var height: int
-		if site is Landmarks.Hook:
-			height = site.mount_height
-		elif site is Landmarks.Crevice:
-			height = site.height
-		else:
-			continue
-		var text: String = MapItem.HEIGHT_NAMES.get(height,"")
-		if text.is_empty(): continue
-		var origin: Vector2 = _spots[site]
-		var pos := _place_symbol(origin + Vector2(24,0),bounds,11.0)
-		if not pos.is_finite():
-			pos = (origin + Vector2(0, -23 if origin.y > area.position.y+34 else 23)).clamp(bounds.position,bounds.end)
-		if origin.distance_to(pos) > 28.0:
-			_marks.draw_line(origin.lerp(pos,12.0 / origin.distance_to(pos)),pos,Mint,1.0,true)
-		var rect := Rect2(pos-Vector2(10,10),Vector2(20,20))
-		_height_hits[site] = rect
-		_occupied.append(rect)
-		_marks.draw_rect(rect,Ink)
-		_marks.draw_string(FontFace,rect.position+Vector2(0,16),text,HORIZONTAL_ALIGNMENT_CENTER,20,16,Mint)
-
-func _paint_waypoint() -> void:
-	var site := landmarks.tracked
-	if not site is Landmarks.Waypoint or not _spots.has(site): return
-	# 放在人物和敌人上层，允许标记当前站立的位置。
-	Landmarks.site_symbol(_marks, _spots[site], site, 0.88 if compact else 1.1)
-	if site != _edge_site: _draw_tracking(_spots[site], Vector2.ZERO)
-
-func _unit_point(unit, t: Transform2D, radius: float) -> Vector2:
-	if not is_instance_valid(unit) or unit.is_queued_for_deletion() or not unit.is_inside_tree(): return Vector2.INF
-	if unit.defeated_hidden() or (unit.health <= 0 and not _mod_enemies): return Vector2.INF
-	var at: Vector2 = t * ((unit.global_position - MapFloor.OFFSET) / MapFloor.PLAN_SCALE)
-	if not Rect2(Vector2.ZERO,size).grow(-radius).has_point(at): return Vector2.INF
-	if not compact and (at.y < BarHeight or at.y > size.y - BarHeight): return Vector2.INF
-	return at
-
-func _unit_color(unit: Security.Patrol) -> Color:
-	if _mod_enemies and unit.health <= 0: return OfflineEnemy
-	if _mod_enemies and unit.iron: return Color("#ff739f")
-	if unit.kind == Security.Patrol.Kind.DRONE: return Color("#ff887c")
-	if unit.kind == Security.Patrol.Kind.TURRET: return Color("#ffc65a")
-	return Color("#df9eff")
 
 func _paint_units(t: Transform2D) -> void:
-	if not security or not is_instance_valid(security.encounter): return
 	var radius := 3.5 if compact else 6.0
 	for unit in security.encounter.enemies:
-		var at := _unit_point(unit,t,radius)
-		if not at.is_finite(): continue
-		var tint := _unit_color(unit)
+		if unit.health <= 0 or unit.is_queued_for_deletion(): continue
+		var at: Vector2 = t * ((unit.global_position - MapFloor.OFFSET) / MapFloor.PLAN_SCALE)
+		if not Rect2(Vector2.ZERO,size).grow(-radius).has_point(at): continue
+		if not compact and (at.y < BarHeight or at.y > size.y - BarHeight): continue
 		_marks.draw_circle(at,radius+2,Ink)
-		if _mod_enemies and unit.iron:
-			var r := radius + 1.0
-			_marks.draw_colored_polygon(PackedVector2Array([at+Vector2.UP*r,at+Vector2.RIGHT*r,at+Vector2.DOWN*r,at+Vector2.LEFT*r]),tint)
-		elif unit.kind == Security.Patrol.Kind.DRONE:
-			_marks.draw_circle(at,radius,tint)
+		if unit.kind == Security.Patrol.Kind.DRONE:
+			_marks.draw_circle(at,radius,Color("#ff887c"))
 		elif unit.kind == Security.Patrol.Kind.TURRET:
-			_marks.draw_colored_polygon(PackedVector2Array([at+Vector2.UP*radius,at+Vector2.ONE*radius,at+Vector2(-radius,radius)]),tint)
+			_marks.draw_colored_polygon(PackedVector2Array([at+Vector2.UP*radius,at+Vector2.ONE*radius,at+Vector2(-radius,radius)]),Color("#ffc65a"))
 		else:
-			_marks.draw_rect(Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2),tint)
-		if _mod_enemies and unit.elite: _marks.draw_arc(at,radius+2,0,TAU,24,tint,1.0,true)
-	# 只有真实的安保终端查询才显示剩余时间。
-	if not _tracking_units: return
+			_marks.draw_rect(Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2),Color("#df9eff"))
 	if compact:
 		_marks.draw_rect(Rect2(4,4,52,20),Ink)
 		_marks.draw_string(FontFace,Vector2(9,20),tr("%d 秒") % ceili(security.remaining),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Mint)
@@ -1415,65 +1096,10 @@ func _entry_label(pin: Notes.Pin, at: Vector2, player: Vector2) -> bool:
 		return true
 	return false
 
-func _vent_position(origin: Vector2, bounds: Rect2, radius: float) -> Vector2:
-	var center := origin.clamp(bounds.position, bounds.end)
-	if _available(center, radius): return center
-	# 紧邻房名、门或其他标记时，先在原点附近找空位，再向外扩展。
-	var step := radius * 0.75
-	var rings := ceili(bounds.size.length() / step)
-	for ring in range(1, rings + 1):
-		var count := maxi(8, ring * 6)
-		for i in count:
-			var candidate := (center + Vector2.UP.rotated(TAU * i / count) * ring * step).round()
-			if bounds.has_point(candidate) and _available(candidate, radius): return candidate
-	return center
-
-func _reserve_markers(t: Transform2D) -> void:
-	for site in _spots:
-		_occupied.append(Rect2(_spots[site], Vector2.ZERO).grow(11 if compact else 16))
-	if _tracking_units:
-		_occupied.append(Rect2(4,4,52,20) if compact else Rect2(12,BarHeight+6,380,34))
-	if (_tracking_units or _mod_enemies) and security and is_instance_valid(security.encounter):
-		var unit_radius := 3.5 if compact else 6.0
-		for unit in security.encounter.enemies:
-			var at := _unit_point(unit,t,unit_radius)
-			if at.is_finite(): _occupied.append(Rect2(at, Vector2.ZERO).grow(unit_radius + 3))
-
-func _paint_vents(t: Transform2D) -> void:
-	var entries := VentMarks.entries(get_tree().current_scene)
-	if entries.is_empty(): return
-	var area := Rect2(Vector2.ZERO, size)
-	if not compact: area = area.grow_individual(0, -BarHeight, 0, -BarHeight)
-	var radius := 8.0 if compact else 12.0
-	var bounds := area.grow(-radius - 3.0)
-	if not bounds.has_area(): return
-	for entry in entries:
-		var origin: Vector2 = t * ((entry.position - MapFloor.OFFSET) / MapFloor.PLAN_SCALE)
-		if not area.has_point(origin): continue
-		var at := _vent_position(origin, bounds, radius + 2.0)
-		_vent_spots[entry.vent] = at
-		_vent_info[entry.vent] = entry
-		_occupied.append(Rect2(at, Vector2.ZERO).grow(radius + 2.0))
-		if at.distance_to(origin) > radius:
-			_marks.draw_line(origin, at, Color(VentMarks.TINT, 0.72), 1.2, true)
-			_marks.draw_circle(origin, 1.7, VentMarks.TINT)
-	var points := 11 if compact else 15
-	var offset := (FontFace.get_ascent(points) - FontFace.get_descent(points)) * 0.5
-	for vent in _vent_spots:
-		var at := _vent_spots[vent]
-		_marks.draw_circle(at, radius, VentMarks.TINT, true, -1, true)
-		_marks.draw_circle(at, radius - 1.5, VentMarks.INK, true, -1, true)
-		var baseline := (at + Vector2(-radius, offset)).round()
-		_marks.draw_string(FontFace, baseline, str(_vent_info[vent].id), HORIZONTAL_ALIGNMENT_CENTER, radius * 2, points, VentMarks.TINT)
-
 func _paint_marks() -> void:
-	_vent_spots.clear()
-	_vent_info.clear()
-	_fixtures.clear()
 	if player_point == Vector2.INF: return
 	var t := _geometry.transform
 	var p := t * player_point
-	var shortcut_rect := Rect2()
 	_occupied.clear()
 	_draw_routes(t)
 	_paint_segments(t)
@@ -1496,26 +1122,15 @@ func _paint_marks() -> void:
 			_marks.draw_polyline(PackedVector2Array([origin + Vector2(10 * corner.x,0), origin, origin + Vector2(0,10 * corner.y)]), Mint, 2)
 		var shortcut := "＋" if device.using_touch else Keys.label(&"map")
 		var span := clampf(FontFace.get_string_size(shortcut,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x + 2, 13, maxf(13,size.x - 26))
-		shortcut_rect = Rect2(size.x - span - 13, size.y - 24, span + 8, 19)
-		_marks.draw_rect(shortcut_rect, Ink)
+		_marks.draw_rect(Rect2(size.x - span - 13, size.y - 24, span + 8, 19), Ink)
 		_marks.draw_string(FontFace, size - Vector2(span + 9, 9), shortcut, HORIZONTAL_ALIGNMENT_RIGHT, span, Keys.fit_key(FontFace,shortcut,span,16), Paper)
 	_paint_landmarks(t,p)
 	_entrance_labels(labeled,p)
-	if compact:
-		var stage := get_tree().current_scene
-		var vents := VentMarks.enabled(stage)
-		var fixtures: Array = FixtureMarks.entries(stage)
-		if vents or not fixtures.is_empty():
-			_occupied.append(shortcut_rect)
-			_reserve_markers(t)
-		if vents: _paint_vents(t)
-		_fixtures.paint(self, fixtures)
-	if _tracking_units or _mod_enemies: _paint_units(t)
+	if _tracking_units: _paint_units(t)
 	var arrow := PackedVector2Array([Vector2(0,-9), Vector2(6,6), Vector2(0,3), Vector2(-6,6)])
 	if compact:
 		_marks.draw_circle(p, 10, Color("#121826de"))
 		_marks.draw_colored_polygon(Transform2D(heading, p) * arrow, Gold)
-		_paint_waypoint()
 		return
 	if _player_edge == Vector2.INF:
 		_marks.draw_circle(p, 24, Ink, true, -1, true)
@@ -1525,12 +1140,4 @@ func _paint_marks() -> void:
 		_marks.draw_colored_polygon(Transform2D(heading, tip) * arrow, Gold)
 		ActorMarker.draw_actor(_marks, posture, heading, p.round(), 1.0, 0, _body)
 		_marks.draw_set_transform_matrix(Transform2D.IDENTITY)
-	_paint_waypoint()
 	_draw_legend()
-	if _warp_bar and _warp_bar.visible and _warp_point.is_finite():
-		var selected: Vector2 = t * ((_warp_point - MapFloor.OFFSET) / MapFloor.PLAN_SCALE)
-		if Rect2(0,BarHeight,size.x,size.y - 2 * BarHeight).has_point(selected):
-			_marks.draw_circle(selected,10,Ink,false,5.0,true)
-			_marks.draw_circle(selected,10,Gold,false,2.0,true)
-			for axis in [Vector2.RIGHT, Vector2.DOWN]:
-				_marks.draw_line(selected-axis*15,selected+axis*15,Gold,2.0,true)

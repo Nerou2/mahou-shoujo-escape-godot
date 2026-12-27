@@ -140,8 +140,6 @@ func _clear(to: Vector2) -> bool:
 	return sight.room.clear_between(global_position,to)
 
 func _can_target(target: Vector2, distance_squared: float) -> bool:
-	if has_meta(&"scene_id") and (target-global_position).dot(socket) > 0.0:
-		return false
 	if distance_squared > reach*reach or actor.capture_arm or actor.being_escorted or actor.zipper_hook or actor.seat or actor.bed.transferring or actor.invisible_left>0 or actor.exhausted:
 		return false
 	for point in protected_points:

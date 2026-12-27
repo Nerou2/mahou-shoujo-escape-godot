@@ -4,8 +4,6 @@
 
 编辑器与 Windows 白盒版可接入 [ModForge 开发接口](contrib/modforge/README.md)。正式版关闭外部脚本加载。
 
-编辑器和 Windows 白盒版的「社区模组」提供可选的 [F8 控制面板](contrib/f8-panel/README.md)，默认关闭。启用后按 F8，或点击屏幕边缘的 MOD 按钮。正式版不提供此入口。
-
 Godot 版游戏工程。使用 Godot 4.7.2 打开 `project.godot`，按 F5 运行。
 
 [下载 Windows 正式版和 Android 安装包](https://github.com/Nerou2/mahou-shoujo-escape-godot/releases)

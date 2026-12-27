@@ -84,7 +84,7 @@ func _layout() -> void:
 	sticks.global_position = Vector2.ZERO
 
 func _blocked() -> bool:
-	return actor.locked or actor.escape.target != null or actor.restraint_controls or actor.stamina_empty() or actor.qte_interrupt_left > 0 \
+	return actor.locked or actor.escape.target != null or actor.restraint_controls or actor.stamina <= 0 or actor.qte_interrupt_left > 0 \
 			or (not game and actor.recovery_stage() < actor.Recovery.ACTION)
 
 func _toggle() -> void:
@@ -111,7 +111,7 @@ func _stop() -> void:
 	_sync_button()
 
 func _score() -> void:
-	board.score_pulse(game.slider_positions(),-1 if game.phase==Round.Phase.FINISHED else 1-game.active_side)
+	board.score_pulse(game.ends,-1 if game.phase==Round.Phase.FINISHED else 1-game.active_side)
 	var damage: float = 3.0*Round.strength_factor(game.strength)*actor.body.struggle_power()
 	if arm is CharacterBody2D: arm.grip_damage(damage)
 	else: arm.take_hit(damage)
@@ -137,7 +137,7 @@ func advance(delta: float) -> void:
 	var p=actor
 	var spent := game.advance(delta,p.stamina_budget())
 	p.escape._pay_qte(spent)
-	if game and (game.phase==Round.Phase.FINISHED or p.stamina_empty()):_stop()
+	if game and (game.phase==Round.Phase.FINISHED or p.stamina<=0):_stop()
 	board.queue_redraw()
 
 func _notification(what: int) -> void:

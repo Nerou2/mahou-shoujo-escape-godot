@@ -170,7 +170,6 @@ func phase_for_health() -> int:
 	return 3 if health * 3 <= max_health else 2 if health * 3 <= max_health*2 else 1
 
 func push_back(motion: Vector2) -> void:
-	if mod_stationary(): return
 	# A heavy chassis slides a short distance. Repeated hits cannot freeze a windup.
 	if act != Act.FREE or special.phase != special.Phase.IDLE or down_left>0:
 		move_and_collide(motion.limit_length(3))
@@ -227,7 +226,6 @@ func grip_damage(amount: float) -> void:
 	if hp <= 0: break_free()
 
 func _can_grab() -> bool:
-	if mod_ignoring(): return false
 	return not actor.capture_arm and not actor.being_escorted and actor.invisible_left<=0 and not actor.body.miracle_rank
 
 func grab() -> void:
@@ -582,7 +580,7 @@ func _scan_sighting(_offset: Vector2, heading: float, delta: float) -> void:
 func _update_behavior(delta: float) -> void:
 	if deploy_pending and act==Act.FREE: _begin_deployment()
 	if act == Act.FREE:
-		if rest > 0 or (not mod_stationary() and (_guard_lane(delta) or tactics.steer(self,delta))): return
+		if rest > 0 or _guard_lane(delta) or tactics.steer(self,delta): return
 		super(delta)
 		return
 	if not encounter.can_engage() or actor.being_escorted:
@@ -824,7 +822,7 @@ func plan_attack(offset: Vector2, delta: float) -> bool:
 		if d<=HAMMER_RADIUS and phase>=2: _offer(pool,Act.HAMMER,14 if area else 4)
 		# After two missed grabs, close a mid-range gap with the existing charge.
 		var close_gap := area and last_move in GRABS and prior_move in GRABS and d>SWEEP_RADIUS and d<=attack_radius
-		if not mod_stationary() and (distant>=.8 or close_gap) and d<175 and cooldowns.get(Act.WINDUP,0.0)<=0:
+		if (distant>=.8 or close_gap) and d<175 and cooldowns.get(Act.WINDUP,0.0)<=0:
 			var obstacle := move_and_collide(offset,true)
 			if not obstacle or obstacle.get_collider()==actor: _offer(pool,Act.WINDUP,6)
 	if pool.is_empty(): return false

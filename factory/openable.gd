@@ -7,8 +7,6 @@ signal open_changed
 
 const SightShapes := preload("res://factory/sight_geometry.gd")
 const Actor := preload("res://player/player.gd")
-const SceneAccess := preload("res://modpanel/scene_access.gd")
-var mod_temporary_grip := false
 var breached := false
 var casts_floor_shadow := true
 var visual_panel: Texture2D
@@ -71,11 +69,11 @@ func lock_tool_slot(actor: Actor) -> int:
 	var fallback := -1
 	for slot: int in Actor.PICKUP_ORDER:
 		var tool := actor.inventory.item_at(slot)
-		if not tool or not tool.opens_lock(lock_kind):
+		if not tool or not actor.inventory.can_use_slot(slot) or not tool.opens_lock(lock_kind):
 			continue
 		if tool.use_method == Actor.Body.Binding.Method.PICK and not Actor.Inventory.is_hand(slot):
 			continue
-		if not SceneAccess.tool_reaches(actor,slot,point,Actor.Item.Height.MEDIUM):
+		if not actor.reaches_height(slot, Actor.Item.Height.MEDIUM, point):
 			continue
 		if slot == preferred:
 			return slot
@@ -120,9 +118,6 @@ func points_at_handle(point: Vector2) -> bool:
 func grip_slot(actor: Actor) -> int:
 	return actor.grip_slot(handle_toward(actor.global_position), round_knob) if has_handle else -1
 
-func _mod_reaches_handle(actor: Actor, handle: Vector2) -> bool:
-	return SceneAccess.hand_reaches(actor,handle,Actor.Item.Height.MEDIUM)
-
 func reachable_grip_slot(actor: Actor) -> int:
 	var side := handle_side_toward(actor.global_position)
 	var handle := interaction_point(side)
@@ -130,8 +125,6 @@ func reachable_grip_slot(actor: Actor) -> int:
 	if _holder or offset.length_squared() > HAND_REACH * HAND_REACH or offset.dot(face_normal()) * side <= 0.0:
 		return -1
 	var slot := grip_slot(actor)
-	if slot < 0 and has_handle and passcode.is_empty() and not actor.zipper_hook and actor.inventory.handle_slot < 0 and _mod_reaches_handle(actor,handle):
-		slot = Actor.Inventory.Slot.LEFT_HAND
 	if slot >= 0 and actor.posture == Actor.Posture.SUPINE:
 		var heading := (-offset).angle() - PI * 0.5
 		if actor.marker.turn_center(actor.posture, heading, false) == Vector2.INF:
@@ -157,23 +150,16 @@ func interaction_label(actor: Actor, slot: int = lock_tool_slot(actor) if has_lo
 	return "勾住把手" if actor.posture == Actor.Posture.SUPINE else "抓住把手"
 
 func grab(actor: Actor) -> bool:
-	if has_lock: return false
-	var slot := reachable_grip_slot(actor)
-	var temporary := slot >= 0 and SceneAccess.enabled() and grip_slot(actor) < 0
-	if not attach_grip(actor,slot,temporary):
+	if has_lock or not attach_grip(actor, reachable_grip_slot(actor)):
 		return false
 	GripFx.new().play(self, actor, false)
 	return true
 
 # Restored grips already have a slot and can be partway through a pull.
-func attach_grip(actor: Actor, slot: int, temporary := false) -> bool:
+func attach_grip(actor: Actor, slot: int) -> bool:
 	if breached: return false
 	if not actor.inventory.hold_handle(slot):
-		if not temporary or not SceneAccess.enabled() or not Actor.Inventory.is_hand(slot) or actor.inventory.handle_slot >= 0: return false
-		# 单独占用握把，不扩充物品栏，也不挪动手里的物品。
-		actor.inventory.handle_slot = slot
-		actor.inventory.changed.emit()
-	mod_temporary_grip = temporary
+		return false
 	_holder = actor
 	# Sample the distance once. Only actual panel travel consumes it, regardless of frame rate.
 	_travel_until_slip = INF
@@ -211,7 +197,6 @@ func pointer_destination(displacement: Vector2, reset_origin := false) -> Vector
 func release_grip() -> void:
 	if not _holder:
 		return
-	mod_temporary_grip = false
 	_holder.posture_changed.disconnect(_release_on_posture)
 	_holder.grip_invalidated.disconnect(release_grip)
 	_holder.end_grip()
@@ -300,3 +285,4 @@ func secure_after_escort(actor: Actor) -> bool:
 		lock_changed.emit()
 		queue_redraw()
 	return true
+

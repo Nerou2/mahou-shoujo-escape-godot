@@ -344,7 +344,7 @@ func show_slot(item:Fixture.Actor.Item,available:bool,bag:Fixture.Actor.Inventor
 	if slot<0:return
 	var pocket:=slot>=Fixture.Actor.Inventory.Slot.size()
 	var stack:=bag.drag_item(slot)
-	var text:=Style.merge_hint(stack,item,Fixture.Actor.pocket_cost() if pocket else 0)
+	var text:=Style.merge_hint(stack,item,Fixture.Actor.POCKET_COST if pocket else 0)
 	label.present(text,pocket)
 	button.accessibility_description=label.tooltip_text
 

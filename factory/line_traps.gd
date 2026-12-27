@@ -26,11 +26,10 @@ class Device:
 			bolt_area=value.grow(10)
 	var room: String
 	var kind: int
-	var custom_height := 0
 	var title: String:
 		get: return "红外线" if kind else "绊线"
 	var height: int:
-		get: return custom_height if custom_height else (Actor.Item.Height.LOW if kind<=1 else (Actor.Item.Height.MEDIUM if kind==2 else Actor.Item.Height.HIGH))
+		get: return Actor.Item.Height.LOW if kind<=1 else (Actor.Item.Height.MEDIUM if kind==2 else Actor.Item.Height.HIGH)
 	var clock: float
 	var cooldown := 0.0
 	var spent := false
@@ -54,7 +53,7 @@ var tier: int:
 var focus: Device:
 	get: return stage.perception.selected_line
 
-func bind_world(world) -> void:
+func install(world,access) -> void:
 	stage=world
 	actor=stage.player
 	sight=stage.get_node("Sight")
@@ -62,9 +61,6 @@ func bind_world(world) -> void:
 	previous=actor.global_position
 	z_index=2
 	process_physics_priority=2
-
-func install(world,access) -> void:
-	bind_world(world)
 	for row in Layout.choose(stage,access,surfaces):
 		var device:=Device.new()
 		device.strip=row[0]
@@ -85,8 +81,8 @@ func reveal() -> int:
 func active(d: Device) -> bool:
 	return not d.spent and d.cooldown<=0 and (d.kind==0 or d.clock<3+tier)
 
-func _safe(kind: int, infrared := true) -> bool:
-	if infrared and kind>0 and actor.invisible_left>0:return true
+func _safe(kind: int) -> bool:
+	if kind>0 and actor.invisible_left>0:return true
 	var low:=actor.posture in [Pose.SITTING,Pose.SUPINE]
 	var jump:=actor.posture==Pose.STANDING and actor.step.active
 	match kind:
@@ -99,7 +95,7 @@ func _safe(kind: int, infrared := true) -> bool:
 func _physics_process(delta: float) -> void:
 	_advance_locks(delta)
 	var at:=actor.global_position
-	var walk:=not preload("res://modpanel/access.gd").enabled_for("traps") and not actor.being_escorted and not actor.bed.transferring and previous.distance_squared_to(at)<32*32
+	var walk:=not actor.being_escorted and not actor.bed.transferring and previous.distance_squared_to(at)<32*32
 	for d in devices:
 		if d.pulse>0:d.pulse=maxf(0,d.pulse-delta)
 		if d.spent:
@@ -118,8 +114,7 @@ func _physics_process(delta: float) -> void:
 		var near:=d.nearest(at)
 		var gap:=near.distance_squared_to(at)
 		if gap>4:d.crossed=false
-		var check_kind := (2 if d.custom_height==Actor.Item.Height.MEDIUM else 3) if d.custom_height>Actor.Item.Height.LOW else d.kind
-		if d.crossed or not active(d) or _safe(check_kind,d.kind>0):continue
+		if d.crossed or not active(d) or _safe(d.kind):continue
 		var hit=Geometry2D.segment_intersects_segment(previous,at,d.strip.position,d.strip.end) if at!=previous else null
 		if hit==null and gap>.25:continue
 		d.crossed=true
@@ -129,7 +124,6 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func decoy_crossed(origin: Vector2, at: Vector2) -> bool:
-	if preload("res://modpanel/access.gd").enabled_for("traps"): return false
 	for d in devices:
 		if not d.strip.grow(5).has_point(at) or not active(d): continue
 		var hit = Geometry2D.segment_intersects_segment(origin,at,d.strip.position,d.strip.end) if at!=origin else null
@@ -139,7 +133,6 @@ func decoy_crossed(origin: Vector2, at: Vector2) -> bool:
 	return false
 
 func _trigger(d: Device, at: Vector2, projection := false) -> void:
-	if preload("res://modpanel/access.gd").enabled_for("traps"): return
 	d.flash_at=at
 	d.pulse=.65
 	if focus:stage.perception.close_detail()
@@ -240,10 +233,9 @@ func can_cut() -> bool:
 	return _can_remove() and _within_reach(focus.nearest(actor.global_position)) and _blade()!=-1
 
 func release_point() -> Vector2:
-	var free := preload("res://modpanel/scene_access.gd").enabled()
-	if not _can_remove() or (not free and actor.body.palm_finger_count) or actor.inventory.handle_slot>=0:return Vector2.INF
+	if not _can_remove() or actor.body.palm_finger_count or actor.inventory.handle_slot>=0:return Vector2.INF
 	for hand in [Inventory.Slot.LEFT_HAND,Inventory.Slot.RIGHT_HAND]:
-		if (not free and not actor.inventory.slot_enabled(hand)) or actor.inventory.item_at(hand):continue
+		if not actor.inventory.slot_enabled(hand) or actor.inventory.item_at(hand):continue
 		for at:Vector2 in [focus.strip.position,focus.strip.end]:
 			if _within_reach(at):return at
 	return Vector2.INF
@@ -298,7 +290,6 @@ func _reachable(d:Device) -> bool:
 func snapshot() -> Dictionary:
 	var rows:={}
 	for d in devices:
-		if d.custom_height: continue
 		rows[d.strip.position]=[d.clock,d.cooldown,d.spent,d.scanned,d.crossed]
 	var seals:={}
 	for door in locks:seals[stage.openables.find(door)]=locks[door].duplicate()

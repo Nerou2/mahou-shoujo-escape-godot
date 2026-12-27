@@ -1,65 +1,6 @@
 extends Node2D
 
 const Terms := preload("res://factory/terms.gd")
-const ToolMode := preload("res://factory/build_mode.gd")
-const Access := preload("res://modpanel/access.gd")
-const CombatRates := preload("res://modpanel/combat_rates.gd")
-# 面板只在白盒中写入临时规则。读档只恢复敌人配置，不恢复作弊开关。
-var mod_roster := false
-var mod_options := {}
-
-func mod_option(key: String, fallback: Variant = false) -> Variant:
-	if mod_options.is_empty() or not ToolMode.allows_panel(): return fallback
-	return mod_options.get(key, fallback)
-
-func mod_stationary() -> bool:
-	return mod_option("freeze")
-
-func mod_ignoring() -> bool:
-	return mod_option("ignore")
-
-func mod_set_behavior(choice: String) -> void:
-	if not ToolMode.allows_panel() or choice not in ["normal","freeze","ignore"]: return
-	mod_options.erase("freeze")
-	mod_options.erase("ignore")
-	if choice == "normal": return
-	mod_options[choice] = true
-	field.pending = null
-	if field.unit: field._end(field.Finish.REASSIGNED)
-	# 两种模式下都不能让查房或押送任务接管巡卫的移动。
-	_pending_defeat.clear()
-	_former_combatants.clear()
-	_summon_left = 0.0
-	_dispatch_origin = null
-	if _dispatch: interrupt_custody(_dispatch)
-	if _carrier: interrupt_custody(_carrier)
-	if _visitor:
-		_visitor.disengage()
-		_cancel_visit()
-		_visit_phase(Visit.ARRIVING)
-		visit_changed.emit()
-	_on_voluntary_action()
-	for unit: Patrol in enemies:
-		if unit.is_queued_for_deletion() or unit.defeated_hidden(): continue
-		if choice == "ignore":
-			unit.disengage()
-			if unit is Turret: unit.rounds.clear()
-			elif unit.iron: unit.shield_left = 0.0
-		else:
-			# 只中断会使机体位移的动作，保留近战、牵引和炮击。
-			unit.recoil = Vector2.ZERO
-			if unit.kind == Patrol.Kind.DRONE and unit.special.phase in [unit.special.Phase.AIM,unit.special.Phase.DASH]:
-				unit.special.cancel(unit)
-			if unit.iron and unit.act in [unit.Act.WINDUP,unit.Act.CHARGE,unit.Act.BREACH]:
-				unit.release()
-			if unit.mode in [Patrol.Mode.SEARCH,Patrol.Mode.INVESTIGATE]: unit.disengage()
-		unit.queue_redraw()
-	if choice == "ignore":
-		actor.sync_focus(false)
-		if actor.in_combat_drive(): actor.end_combat_drive()
-		support.refresh()
-		enemy_cues.advance(enemies,actor.global_position,$"../Sight".view(),0.0)
-	queue_redraw()
 
 const GroundPickup := preload("res://factory/ground_pickup.gd")
 const Patrol := preload("res://factory/patrol.gd")
@@ -86,7 +27,7 @@ var iron_unit
 var destroyed := 0
 
 func _awaken() -> void:
-	if iron_unit or _recovering or not _pending_defeat.is_empty(): return
+	if iron_unit or not can_engage(): return
 	var entry := _entry_point(Patrol.Kind.BOX,-1,$"../Sight".view().grow(24))
 	if entry.x<0: return
 	var boss := _create_unit(Patrol.Kind.BOX,true)
@@ -94,7 +35,7 @@ func _awaken() -> void:
 	boss.investigate(actor.global_position)
 
 func _check_iron() -> void:
-	if iron_unit or mod_option("no_backup") or mod_option("iron_removed"): return
+	if iron_unit: return
 	var cargo = get_parent().mission.cargo
 	if destroyed>=5 or (cargo and (cargo.held_card or cargo.stored_card or cargo.thigh_card)):
 		_awaken()
@@ -113,7 +54,6 @@ var _fitting_slots: Array = []
 const Alert := preload("res://factory/alert_rules.gd")
 signal alert_changed
 signal enemy_disabled(unit: Patrol)
-signal mod_defeated_changed
 signal cargo_released(unit: Patrol)
 var alert := Alert.new()
 const Security := preload("res://factory/security.gd")
@@ -239,8 +179,7 @@ func _ready() -> void:
 	field.bind(actor)
 
 func _inspection_waiting() -> bool:
-	if mod_stationary() or mod_ignoring(): return false
-	return _factory_shift and not _visitor and not security.active(Security.Command.INSPECTION) and not mod_option("interval")
+	return _factory_shift and not _visitor and not security.active(Security.Command.INSPECTION)
 
 func _cell_opened() -> void:
 	if _hunt_active and _inspection_waiting():
@@ -304,10 +243,7 @@ func _sync_patrols() -> void:
 
 # Keep spell targets and survey indices in the same order as the saved roster.
 func saved_enemies() -> Array:
-	return enemies.filter(func(unit): return not unit.is_queued_for_deletion() and not unit.has_meta(&"scene_id"))
-
-func saved_turrets() -> Array:
-	return turrets.filter(func(unit): return not unit.has_meta(&"scene_id"))
+	return enemies.filter(func(unit): return not unit.is_queued_for_deletion())
 
 func _register_unit(unit: Patrol) -> void:
 	unit.encounter = self
@@ -347,24 +283,13 @@ func start_shift(point: Vector2, initial_alert: int, debug_factory := false, res
 	_return_point = point
 	# Old saves index mounts and airborne rounds by their original fixed order.
 	var shift: Dictionary = get_parent().resume_data.shift if restoring else {}
-	mod_roster = ToolMode.allows_panel() and shift.get("mod_roster",false) == true
-	if mod_roster:
-		# 删除过前两台预设巡卫后，必须依存档顺序逐台重建，包括空队列。
-		for unit in patrols.get_children(): unit.free()
 	if $"../Floor".active_plan.has("turret_candidates") and (not restoring or shift.has("mount_indices")):
 		_mount_sites = _ambush_sites()
 		mount_indices.assign(shift.get("mount_indices", range(Turret.BASE_COUNT)))
 		for index in mount_indices:
 			if index < _mount_sites.size(): _mount_turret(_mount_sites[index])
 	else:
-		var legacy := _legacy_sites()
-		if mod_roster and shift.has("mount_indices"):
-			_mount_sites = legacy
-			mount_indices.assign(shift.mount_indices)
-			for index in mount_indices:
-				if index < legacy.size(): _mount_turret(legacy[index])
-		else:
-			for at in legacy: _mount_turret(at)
+		for at in _legacy_sites(): _mount_turret(at)
 	for at in shift.get("iron_sites", []):
 		_mount_turret(at, true)
 	enemies = units + turrets
@@ -447,9 +372,8 @@ func _legacy_sites() -> PackedVector2Array:
 		if at.distance_to(_return_point) > Turret.RANGE.back(): sites.append(at)
 	return sites
 
-func _mount_turret(at: Vector2, deployed := false, scene_id := 0) -> Turret:
+func _mount_turret(at: Vector2, deployed := false) -> Turret:
 	var mount := Turret.new(deployed)
-	if scene_id: mount.set_meta(&"scene_id",scene_id)
 	mount.encounter = self
 	mount.position = to_local(at)
 	add_child(mount)
@@ -459,9 +383,7 @@ func _mount_turret(at: Vector2, deployed := false, scene_id := 0) -> Turret:
 		iron_mounts.append(mount)
 		turrets.append(mount)
 	else:
-		# 先排原生固定炮台，再排自建炮台，最后保留铁男的部署顺序。
-		var count: int = turrets.size() if scene_id else saved_turrets().size()
-		turrets.insert(count - iron_mounts.size(), mount)
+		turrets.insert(turrets.size() - iron_mounts.size(), mount)
 	return mount
 
 func _retire_iron_turret(index: int) -> void:
@@ -514,11 +436,10 @@ func remember_field_changes() -> void:
 	_last_count = Actor.Body.inspection_total(_last_loadout)
 
 func _custody_rules() -> Alert:
-	var custom: Variant = mod_option("uniform", null)
-	if custom == null and not Terms.rank("repeat"): return alert
+	if not Terms.rank("repeat"): return alert
 	var rules:=Alert.new()
 	rules.value=alert.value
-	rules.order=Terms.active if custom == null else custom
+	rules.order=Terms.active
 	return rules
 
 func apply_custody() -> void:
@@ -529,10 +450,10 @@ func apply_custody() -> void:
 
 func _record_custody(reapply := true) -> void:
 	_missing_reported = false
-	if reapply and (Terms.rank("repeat") or mod_option("uniform", null) != null): _custody_rules().finish_order(actor.body,rng,&"footwear" in _fitting_slots)
+	if reapply and Terms.rank("repeat"): _custody_rules().finish_order(actor.body,rng,&"footwear" in _fitting_slots)
 	_passed_last_check = false
 	_remember_loadout()
-	_inspection_left = mod_option("interval", Alert.INSPECTION_SECONDS[alert.tier])
+	_inspection_left = Alert.INSPECTION_SECONDS[alert.tier]
 
 func support_zone(at: Vector2) -> int:
 	return $"../Floor".support_zone(at) if _factory_shift else -1
@@ -576,33 +497,6 @@ func disabled_enemy(unit: Patrol) -> void:
 	if unit.kind != Patrol.Kind.TURRET and not unit.iron:
 		security.disabled(unit)
 		destroyed += 1
-	if unit.health == 0 and mod_option("vanish"):
-		# 保留原版停机记录和巡卫顺序，关闭选项后接着维修。
-		unit.set_meta(Patrol.DEFEATED_HIDDEN, true)
-		unit.hide()
-		unit.set_physics_process(false)
-		unit.collision_layer = 0
-		unit.collision_mask = 0
-		unit.pickup_target = null
-		if unit is Turret:
-			unit.rounds.clear()
-			unit._sparks.clear()
-			queue_redraw()
-		if unit == _carrier or on_assignment(unit): interrupt_custody(unit)
-		if not unit.cargo.is_empty(): cargo_released.emit(unit)
-		mod_defeated_changed.emit()
-
-func mod_restore_defeated() -> void:
-	if not ToolMode.allows_panel(): return
-	mod_options.erase("vanish")
-	for unit: Patrol in enemies:
-		if not is_instance_valid(unit) or not unit.defeated_hidden(): continue
-		unit.remove_meta(Patrol.DEFEATED_HIDDEN)
-		unit._sync_collision()
-		unit.set_physics_process(true)
-		if unit.is_inside_tree() and unit.sight:
-			unit.visible = unit.sight.can_see(unit.global_position, false, true)
-		unit.queue_redraw()
 
 func _interrupt_quiet() -> void:
 	_quiet_seconds = 0.0
@@ -636,13 +530,12 @@ func _advance_quiet(delta: float) -> void:
 		_calm("风平浪静",2)
 
 func change_alert(delta: int, forged := false) -> String:
-	if mod_option("lock_alert"): return "警戒锁定 %d" % alert.value
 	var before := alert.value
 	var previous := alert.tier
 	var previous_stage := alert.security_stage
 	alert.change(delta,forged)
 	if previous != alert.tier:
-		if not _hunt_active and not mod_option("interval"):
+		if not _hunt_active:
 			_inspection_left = maxf(0.0,_inspection_left + Alert.INSPECTION_SECONDS[alert.tier] - Alert.INSPECTION_SECONDS[previous])
 	if previous_stage != alert.security_stage:
 		_update_roster()
@@ -658,12 +551,10 @@ func change_alert(delta: int, forged := false) -> String:
 	return tr("警戒已满" if delta > 0 and alert.value == 100 else "警戒不变")
 
 func _update_roster() -> void:
-	var blocked: bool = mod_option("no_backup")
-	if blocked: mod_options.roster_deferred = true
-	else: _reinforce_turrets()
+	_reinforce_turrets()
 	for unit: Patrol in enemies:
 		unit.apply_alert(alert.tier)
-	if not _factory_shift or blocked: return
+	if not _factory_shift: return
 	var elites: bool = alert.tier >= 2 and get_parent().layout_revision >= Vaults.REVISION
 	var count := alert.security_stage if _scheduled_patrols else (2 if elites else 0)
 	while _reserve.size() < count:
@@ -677,10 +568,7 @@ func _update_roster() -> void:
 
 func _issue_vault_cards() -> void:
 	for unit: Patrol in [_reserve[0], _reserve[1]]:
-		if _factory_shift and ToolMode.allows_panel() and get_parent().mod_keeps_pin(Vaults.ROOMS[unit.kind]): continue
 		unit.cargo.append(Vaults.card(Vaults.ROOMS[unit.kind], get_parent().vault_seed, _returned_cards))
-		# 收押换卡后，已消失的精英不能继续携带玩家无法取得的密码卡。
-		if unit.defeated_hidden(): cargo_released.emit(unit)
 	_returned_cards.clear()
 	_cards_issued = true
 
@@ -699,7 +587,6 @@ func renew_vault_cards(cards: Dictionary) -> void:
 func _withdraw_reserves() -> void:
 	while _reserve.size() > alert.security_stage:
 		var unit: Patrol = _reserve.back()
-		if unit.defeated_hidden(): break
 		if unit == _carrier or on_assignment(unit) or unit.mode == Patrol.Mode.CHASE: break
 		# A carrier stays on its circuit until the player can recover its cargo.
 		if not unit.cargo.is_empty(): break
@@ -808,8 +695,7 @@ func _nearest_box(point: Vector2, for_inspection := false, zone := -1) -> Patrol
 	return nearest
 
 func call_box() -> void:
-	if _carrier or mod_option("no_custody") or mod_stationary() or mod_ignoring(): return
-	if mod_option("no_backup") and not _recovering: return
+	if _carrier: return
 	# A voluntary action ends combat protection, not an outstanding pickup order.
 	if _summon_left <= 0.0 or _recovering:
 		_summon_for_custody = _recovering and actor.exhausted
@@ -853,9 +739,6 @@ func _advance_dispatch(delta: float) -> void:
 		_summon_left = maxf(0.0,_summon_left-delta)
 		if _summon_left > 0.0: return
 		if not _assign_box():
-			if mod_option("no_backup"):
-				_on_voluntary_action()
-				return
 			var zone := _dispatch_zone()
 			if zone >= 0:
 				if security.live_count() >= security.limit(): return
@@ -924,62 +807,45 @@ func _inspection_result(check_decoy := false) -> void:
 		actor.action_reported.emit("巡逻检查了替身，" + ("、".join(reasons) if failed else "一切正常") + " · " + notice, &"enemy" if failed else &"machine")
 		if _visitor: _radio.say(_visitor, "检查异常，已上报。" if failed else "核对完毕。", 1.8, failed)
 		return
-	var protect := Access.enabled_for("inspect") and (not _visitor or (_visitor.kind == Patrol.Kind.BOX and not _visitor.iron))
-	if protect:
-		# 此时只核对了拘束具和锁。随身物品是否违规由后面的实际没收结果决定。
-		reasons.clear()
-		if _factory_shift and not Access.enabled_for("retain") and actor.inventory.thigh_count() > 0:
-			# 没收物品会取空腿部收纳。清除对应的紧度回退记录，保留当前两种耐久。
-			var band := actor.body.binding_at(&"thigh_root")
-			if band: band.storage_gains.clear()
-	if _factory_shift and ToolMode.allows_panel(): get_parent().mod_retain_begin()
 	var seized: int = get_parent().confiscate_items(_visitor) if _factory_shift else 0
 	if seized:
 		reasons.append(tr("发现道具"))
 	if not reasons.is_empty():
 		if seized:
 			actor.action_reported.emit(tr("没收了 %d 件道具") % seized, &"enemy")
-		if not protect: actor.body.restore_missing(_last_loadout)
-	var tightened := 0 if protect else actor.body.retighten_tension()
+		actor.body.restore_missing(_last_loadout)
+	var tightened := actor.body.retighten_tension()
 	if not reasons.is_empty():
 		var change := _check_result(false)
-		if protect:
-			actor.action_reported.emit("、".join(reasons) + " · " + change, &"enemy")
-			if _visitor and _radio: _radio.say(_visitor,"物品已没收。",2.2,true)
-		else:
-			actor.body.reinforce_all()
-			alert.add_random(actor.body, rng, false, true)
-			var updated := actor.body.inspection_locks()
-			var added_lock := false
-			for point in updated:
-				if updated[point] and not locks.get(point, false):
-					added_lock = true
-					break
-			actor.action_reported.emit("、".join(reasons) + tr("，已加固上锁" if added_lock else "，已加固拘束具") + " · " + change, &"enemy")
-			if _visitor:
-				var notice := tr("物品已没收。" if seized else "检查异常。")
-				_radio.say(_visitor, notice + tr("重新上锁。" if added_lock else "加固完成。"), 2.2, true)
+		actor.body.reinforce_all()
+		alert.add_random(actor.body, rng, false, true)
+		var updated := actor.body.inspection_locks()
+		var added_lock := false
+		for point in updated:
+			if updated[point] and not locks.get(point, false):
+				added_lock = true
+				break
+		actor.action_reported.emit("、".join(reasons) + tr("，已加固上锁" if added_lock else "，已加固拘束具") + " · " + change, &"enemy")
+		if _visitor:
+			var notice := tr("物品已没收。" if seized else "检查异常。")
+			_radio.say(_visitor, notice + tr("重新上锁。" if added_lock else "加固完成。"), 2.2, true)
 	else:
 		var notice := _check_result(true)
 		actor.report_action(tr("巡逻检查正常 · ") + notice, &"machine", Patrol.portrait(Patrol.Kind.BOX))
-	if not protect: actor.body.refill_beads()
-	var changes := PackedStringArray() if Access.enabled_for("no_charge") else actor.recharge_motors(true)
+	actor.body.refill_beads()
+	var changes := actor.recharge_motors(true)
 	var powered := not changes.is_empty()
 	if tightened: changes.insert(0,"收紧 %d 件" % tightened)
 	_remember_loadout()
 	if not changes.is_empty():
 		actor.report_action(" · ".join(changes), &"machine", Patrol.portrait(Patrol.Kind.BOX))
 	if _visitor:
-		var binding := not protect and (tightened > 0 or not reasons.is_empty())
+		var binding := tightened > 0 or not reasons.is_empty()
 		if binding or powered: _visitor.show_contact(binding,powered)
 		if reasons.is_empty() and _radio:
 			_radio.say(_visitor,"检查完毕。" if not changes.is_empty() else "检查完毕，一切正常。",2.2,false)
-	if _factory_shift and ToolMode.allows_panel(): get_parent().mod_retain_end()
 
 func _schedule_inspection() -> void:
-	if mod_option("interval"):
-		_inspection_left = mod_option("interval")
-		return
 	if not _hunt_active:
 		_inspection_left = Alert.INSPECTION_SECONDS[alert.tier]
 		return
@@ -1038,7 +904,6 @@ func _search_room(delta: float) -> void:
 		_visit_phase(Visit.REPORT)
 
 func _advance_inspection(delta: float) -> void:
-	if mod_stationary() or mod_ignoring(): return
 	if not _scheduled_patrols or security.active(Security.Command.INSPECTION): return
 	if not _visitor:
 		_inspection_left = maxf(0.0,_inspection_left-delta)
@@ -1221,7 +1086,7 @@ func _visibility_changed(active: bool) -> void:
 
 func can_engage() -> bool:
 	# Only a combat defeat grants recovery protection. Exhaustion alone limits movement.
-	return not mod_ignoring() and not _recovering and _pending_defeat.is_empty()
+	return not _recovering and _pending_defeat.is_empty()
 
 func awaiting_pickup() -> bool:
 	return not _pending_defeat.is_empty() or _dispatch != null or _summon_left > 0.0
@@ -1255,11 +1120,7 @@ func damage_player(damage: float) -> float:
 	if not can_engage() or damage <= 0.0:
 		return 0.0
 	var before := actor.stamina
-	var rate := CombatRates.rate("taken")
-	if rate == 0.0:
-		if before > 0.0: actor.impacted.emit()
-		return 0.0
-	actor.stamina -= damage * rate
+	actor.stamina -= damage
 	var loss := before - actor.stamina
 	if loss > 0.0:
 		actor.impacted.emit()
@@ -1267,16 +1128,10 @@ func damage_player(damage: float) -> float:
 		report_device_hit(loss)
 	return loss
 
-# 零倍率只免除体力损失，命中时仍播放接触效果。
-func contact_player(damage: float) -> bool:
-	if damage_player(damage) > 0.0: return true
-	return damage > 0.0 and CombatRates.rate("taken") == 0.0 and actor.stamina > 0.0 and can_engage()
-
 func _chasing_actor(unit: Patrol) -> bool:
 	return unit.mode == Patrol.Mode.CHASE and not unit.pursuing_decoy and unit.health > 0 and actor.invisible_left <= 0.0
 
 func _on_stamina_depleted() -> void:
-	if mod_option("no_custody") or mod_stationary() or mod_ignoring(): return
 	if _recovering or not _pending_defeat.is_empty():
 		return
 	# Capture the combatants before recovery makes the patrols disengage.
@@ -1662,7 +1517,6 @@ func finish_iron_grip() -> void:
 		iron_unit.release()
 
 func try_iron_escort(direct_hit := false) -> bool:
-	if mod_option("no_custody") or mod_stationary() or mod_ignoring(): return false
 	if alert.value < IRON_ESCORT_ALERT: return false
 	if not iron_unit or iron_unit.health <= 0 or iron_unit.down_left > 0 or iron_unit.is_queued_for_deletion():
 		return false
@@ -1678,10 +1532,6 @@ func try_iron_escort(direct_hit := false) -> bool:
 	return true
 
 func _start_escort(unit: Patrol, pickup := Vector2.INF) -> void:
-	if mod_option("no_custody") or mod_stationary() or mod_ignoring():
-		if unit.iron: unit.release()
-		unit.disengage()
-		return
 	field.reset()
 	# A direct escort supersedes the box request queued by stamina depletion.
 	_pending_defeat.clear()
@@ -1789,7 +1639,6 @@ func _advance_escort(delta: float) -> void:
 			_trail.clear()
 			queue_redraw()
 			actor.velocity = Vector2.ZERO
-			actor.clear_bed_contact()
 			bed.on_surface = not _factory_shift
 			actor.apply_fitted_posture(Actor.Posture.SUPINE, _return_point)
 			_carrier.rotation = _carrier.global_position.angle_to_point(_return_point)
@@ -1801,7 +1650,7 @@ func _advance_escort(delta: float) -> void:
 			# Arrival commits the capture exactly once, before choosing the new tier's gear.
 			_stage = Transfer.FITTING
 			field.reset()
-			var notice := change_alert(mod_option("custody_delta", 10), mod_option("custody_delta", 10) < 0)
+			var notice := change_alert(10)
 			actor.action_reported.emit("已被捕获 · " + notice, &"enemy")
 			actor.body.refill_beads()
 			_recharge_for_custody()
@@ -1825,7 +1674,6 @@ func _advance_fitting() -> void:
 		_handover_left = FIT_INTERVAL
 		return
 	_record_custody()
-	if _factory_shift and ToolMode.allows_panel(): get_parent().mod_retain_end()
 	_stage = Transfer.LEAVE_CELL
 	_route_to(destination_door.to_global(Vector2(_passage_x(destination_door), -_inside_side(destination_door)*36)))
 	if _factory_shift:
@@ -1858,7 +1706,7 @@ func _tow_actor(delta: float) -> void:
 		left -= length
 	if delta > 0.0:
 		actor.velocity = (actor.global_position - start) / delta
-	actor.sync_bed_contact()
+	bed.on_surface = bed.coverage(actor.global_position, actor.marker.global_rotation, actor.posture) >= 0.5
 	queue_redraw()
 
 func _draw() -> void:
@@ -1896,7 +1744,6 @@ func _finish_escort() -> void:
 	if _stage == Transfer.FITTING:
 		_record_custody()
 		_fitting_slots.clear()
-	if _factory_shift and ToolMode.allows_panel(): get_parent().mod_retain_end()
 	if actor.invisible_left <= 0.0:
 		_carrier.remove_collision_exception_with(actor)
 		actor.remove_collision_exception_with(_carrier)

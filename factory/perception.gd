@@ -250,7 +250,6 @@ func target_anchor(key: Variant, bounds: Rect2, pickup: Pickup = null, spell := 
 		return key.global_position if key.in_front(factory.player.global_position) and sight.can_see(key.global_position, spell, true) else Vector2.INF
 	if key is Spring and key.remaining<=0:return Vector2.INF
 	if key is Patrol:
-		if key.defeated_hidden(): return Vector2.INF
 		return key.global_position if sight.can_see(key.global_position, spell, true) else Vector2.INF
 	if factory.locker and pickup == factory.locker.shelf:
 		if sight.can_see(pickup.global_position, spell):
@@ -916,3 +915,4 @@ func _draw_tags() -> void:
 				_tags.draw_rect(rect.grow(-0.5),Style.QualityEdge[stack.rarity],false,1)
 				_tags.draw_texture_rect(stack.icon,rect.grow(-2),false)
 				x+=25
+

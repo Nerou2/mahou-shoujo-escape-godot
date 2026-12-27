@@ -164,12 +164,9 @@ func _dash(unit,p,delta: float) -> void:
 		unit.attack_wait = unit.attack_interval
 		if not p.dodge_attack():
 			unit.show_contact(false)
-			var loss: float = unit.encounter.damage_player(12.0)
+			unit.encounter.damage_player(12.0)
 			p.take_dive_impact()
-			var result := "体力 −12"
-			if preload("res://factory/build_mode.gd").allows_panel():
-				result = "体力 −" + String.num(loss,6).trim_suffix(".0") if loss > 0.0 else "体力未减少"
-			p.action_reported.emit("俯冲命中 · " + result, &"enemy")
+			p.action_reported.emit("俯冲命中 · 体力 −12", &"enemy")
 	elif hit:
 		_recover(unit,DIVE_RECOVERY)
 		if hit.get_collider() is StaticBody2D or hit.get_collider() is AnimatableBody2D:

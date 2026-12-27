@@ -26,7 +26,6 @@ var spent: Dictionary[Vector2i, bool] = {}
 var rearm: Dictionary[Vector2i, float] = {}
 var preferred: Array[Vector2] = []
 var line_exclusion: Callable
-var custom: Dictionary[Vector2i, bool] = {}
 var _pulse := 0.0
 var _flash := Node2D.new()
 var _flash_kind := Kind.BIND
@@ -78,9 +77,6 @@ func _corner(point: Vector2, access: FloorAccess) -> bool:
 	return false
 
 func reset_layout() -> void:
-	for key in custom:
-		custom[key] = not spent.has(key)
-		plates.erase(key)
 	_previous = plates
 	plates = {}
 	spent.clear()
@@ -89,13 +85,10 @@ func reset_layout() -> void:
 	_pulse = 0.0
 	_flash.hide()
 	set_process(false)
-	for key in custom:
-		plates[key] = UNROLLED
-		if not custom[key]: spent[key] = true
 	_top_up()
 
 func _top_up() -> void:
-	var remaining: int = roundi(COUNT[encounter.alert.tier]*(1.0+Terms.factor("traps"))) - plates.size() + custom.size()
+	var remaining: int = roundi(COUNT[encounter.alert.tier]*(1.0+Terms.factor("traps"))) - plates.size()
 	if remaining <= 0: return
 	# Alert changes never rearm a spent plate or put a new one under the player.
 	# Keep the source arrays in map order so the RNG state alone can resume a draw.
@@ -116,13 +109,6 @@ func _place(candidates: Array[Vector2]) -> bool:
 		candidates.pop_back()
 		var key := Vector2i(point/GRID)
 		if plates.has(key) or _previous.has(key) or actor.global_position.distance_squared_to(point) < 48*48: continue
-		if get_parent().has_meta(&"scene_walls"):
-			var blocked := false
-			for segment in get_parent().get_meta(&"scene_walls"):
-				if Geometry2D.get_closest_point_to_segment(point,segment[0],segment[1]).distance_to(point)<16.0:
-					blocked = true
-					break
-			if blocked: continue
 		if line_exclusion.is_valid() and line_exclusion.call(point):continue
 		plates[key] = UNROLLED
 		return true
@@ -170,7 +156,6 @@ func decoy_trigger(at: Vector2) -> bool:
 	return _trigger_at(at,true)
 
 func _trigger_at(at: Vector2, projection: bool) -> bool:
-	if preload("res://modpanel/access.gd").enabled_for("traps"): return false
 	var key := Vector2i((at/GRID).round())
 	if not plates.has(key) or spent.has(key): return false
 	var center := Vector2(key)*GRID

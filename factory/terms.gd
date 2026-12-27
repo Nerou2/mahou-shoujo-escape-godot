@@ -70,7 +70,6 @@ const DRAFT_SEED := &"opening_seed"
 const PENDING := &"pending_terms"
 static var modifiers := {}
 static var active := {}
-static var opening := {}
 static var counters := {}
 static var danger := 0
 
@@ -127,30 +126,14 @@ static func valid(data: Variant) -> bool:
 	return true
 
 static func install(selection := {}, progress := {}) -> void:
-	opening = selection.duplicate()
-	danger = points(opening)
-	counters = progress.duplicate()
-	_apply(selection)
-
-static func edit_run(selection: Dictionary) -> void:
-	if not preload("res://factory/build_mode.gd").allows_panel() or not valid(selection): return
-	_apply(selection)
-
-# 暂时关闭条例不清空已经触发的次数。存档只记录开局条例认可的进度。
-static func saved_counters() -> Dictionary:
-	var result := {}
-	for key in counters:
-		var used := mini(counters[key], limit(key, opening))
-		if used > 0: result[key] = used
-	return result
-
-static func _apply(selection: Dictionary) -> void:
 	modifiers.clear()
 	for key in selection:
 		var text: String = RULES[key][3][selection[key]-1][0]
 		if key in ["search","rearm"]: modifiers[key]=float(text.trim_suffix("秒"))
 		if text.ends_with("%"): modifiers[key]=float(text.trim_suffix("%"))/100.0
 	active = selection.duplicate()
+	danger = points(active)
+	counters = progress.duplicate()
 
 static func rank(key: String) -> int:
 	return active.get(key,0)
@@ -159,8 +142,7 @@ static func factor(key: String) -> float:
 	return modifiers.get(key,0.0)
 
 static func count(key: String) -> int:
-	if not preload("res://factory/build_mode.gd").allows_panel(): return counters.get(key,0)
-	return mini(counters.get(key,0),limit(key,active))
+	return counters.get(key,0)
 
 static func limit(key: String, selection: Dictionary) -> int:
 	if not selection.has(key): return 0

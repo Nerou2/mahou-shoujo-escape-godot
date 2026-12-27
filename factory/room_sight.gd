@@ -76,29 +76,6 @@ func index_cover(containers: Array, scenery: Array, bed: Node2D) -> void:
 	_solid_regions.clear()
 	cover_revision += 1
 
-var _fixed_count := -1
-
-var _extra_beds := {}
-
-func update_scene_walls(extra: Array[Rect2], furniture: Array = []) -> void:
-	# 原版门扇和家具通过固定索引刷新，因此只替换末尾追加的遮挡物。
-	if _fixed_count < 0: _fixed_count = _solids.size()
-	_solids.resize(_fixed_count)
-	_cover_layers.resize(_fixed_count)
-	_solid_bounds.resize(_fixed_count)
-	_region_bounds.resize(_fixed_count)
-	for wall in extra:
-		_add_solid(floor_plan.global_transform * Shapes.rectangle(wall))
-	_extra_beds.clear()
-	for item in furniture:
-		if item[2]: _extra_beds[_solids.size()] = true
-		_add_solid(Shapes.rectangle(item[0]),item[1])
-	_all_indices = range(_solids.size())
-	_solid_regions.clear()
-	_view_dirty = true
-	cover_revision += 1
-	queue_redraw()
-
 func _stool_shifted(_previous: Rect2, index: int, stool: Stool) -> void:
 	var bounds: Rect2 = stool.survey_bounds()
 	_solids[index] = Shapes.rectangle(bounds)
@@ -181,9 +158,9 @@ func _visible_parts(eye: Vector2, outline: PackedVector2Array, record_shadows: b
 		if not _solid_bounds[index].intersects(bounds, true) or not _blocks_view(index, eye_height):
 			continue
 		var solid := _solids[index]
-		if (index == _bed_index or _extra_beds.has(index)) and Geometry2D.is_point_in_polygon(eye, solid):
+		if index == _bed_index and Geometry2D.is_point_in_polygon(eye, solid):
 			continue
-		if not record_shadows and index != _bed_index and not _extra_beds.has(index):
+		if not record_shadows and index != _bed_index:
 			parts.subtract(solid, _solid_bounds[index])
 		for i in solid.size():
 			var a := solid[i-1]
@@ -224,7 +201,7 @@ func clear_between(origin: Vector2, target: Vector2, eye_height := 0) -> bool:
 			continue
 		var polygon := _solids[i]
 		if Geometry2D.is_point_in_polygon(origin, polygon) or Geometry2D.is_point_in_polygon(target, polygon):
-			if i == _bed_index or _extra_beds.has(i):
+			if i == _bed_index:
 				continue
 			return false
 		for j in polygon.size():

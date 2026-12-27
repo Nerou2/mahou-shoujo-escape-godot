@@ -36,11 +36,6 @@ var storage := HBoxContainer.new()
 var storage_grid := VBoxContainer.new()
 var pocket_row := HBoxContainer.new()
 var thigh_row := HBoxContainer.new()
-var _pager := VBoxContainer.new()
-var _previous_page := Button.new()
-var _next_page := Button.new()
-var _page_label := Label.new()
-var _pocket_page := 0
 var storage_key := Control.new()
 var count_plate := Style.box(Color("#10172bf5"),Style.Edge,4,0,4)
 var counts: Array[Label] = []
@@ -233,7 +228,6 @@ func _ready() -> void:
 		line.add_theme_constant_override("separation", StorageGap)
 		storage_grid.add_child(line)
 	storage.add_child(storage_grid)
-	_build_pager()
 	row.add_child(storage)
 	# Reserve stable drag targets for every tier, hiding unavailable pockets.
 	for slot in range(Inventory.Slot.size(), Inventory.THIGH_START + inventory.thighs.size()):
@@ -267,82 +261,14 @@ func _ready() -> void:
 		count.offset_top = 3
 		counts.append(count)
 	player.mana_changed.connect(_sync_pocket_cost.unbind(1))
-	player.costs_changed.connect(_costs_changed)
 	_sync_pocket_cost()
 	inventory.changed.connect(_refresh)
-	inventory.received.connect(_reveal_received)
 	inventory.swapped.connect(_animate_swap)
 	player.body.equipment_changed.connect(_refresh)
 	player.posture_changed.connect(_sync_transfer.bind(true).unbind(1))
 	device.changed.connect(_show_shortcut)
 	_show_shortcut()
 	_refresh()
-
-func _build_pager() -> void:
-	storage.add_child(_pager)
-	_pager.custom_minimum_size.x = 36
-	_pager.add_theme_constant_override("separation", 1)
-	_pager.add_child(_previous_page)
-	_pager.add_child(_page_label)
-	_pager.add_child(_next_page)
-	_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_page_label.add_theme_font_size_override("font_size", 14)
-	_page_label.add_theme_color_override("font_color", Style.Mint)
-	_pager.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pager.mouse_force_pass_scroll_events = false
-	_pager.gui_input.connect(_page_wheel)
-	for button: Button in [_previous_page, _next_page]:
-		var back := button == _previous_page
-		Face.skin(button, 1)
-		button.focus_mode = Control.FOCUS_NONE
-		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 22)
-		button.text = "‹" if back else "›"
-		button.accessibility_name = "背包上一页" if back else "背包下一页"
-		button.tooltip_text = button.accessibility_name + " · 滚轮或拖动物品时悬停翻页"
-		button.mouse_force_pass_scroll_events = false
-		button.gui_input.connect(_page_wheel)
-		button.pressed.connect(turn_pocket_page.bind(-1 if back else 1))
-
-func _page_wheel(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		turn_pocket_page(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
-		accept_event()
-
-func _sync_pages() -> void:
-	var paged := inventory.pockets.size() > Inventory.STANDARD_POCKETS and Inventory.BuildMode.allows_panel()
-	_pager.visible = paged
-	# 给翻页按钮留出宽度，末页也保持原版三格时的总宽度。
-	manipulate.custom_minimum_size.x = 80 if paged else 88
-	shortcut.custom_minimum_size.x = 44 if paged else 52
-	pocket_row.custom_minimum_size.x = 3 * 48 + 2 * StorageGap if paged else 0
-	for i in range(Inventory.Slot.size(), buttons.size()):
-		buttons[i].custom_minimum_size.x = 48 if paged else 56
-	turn_pocket_page(0)
-
-func turn_pocket_page(step: int) -> void:
-	var count := inventory.pockets.size()
-	var pages := ceili(float(count) / Inventory.STANDARD_POCKETS) if _pager.visible else 1
-	_pocket_page = clampi(_pocket_page + step, 0, pages - 1)
-	var first := _pocket_page * Inventory.STANDARD_POCKETS
-	for i in Inventory.MAX_POCKETS:
-		buttons[i + Inventory.Slot.size()].visible = i >= first and i < mini(first + Inventory.STANDARD_POCKETS, count)
-	_previous_page.disabled = _pocket_page == 0
-	_next_page.disabled = _pocket_page == pages - 1
-	_page_label.text = "%d/%d" % [_pocket_page + 1, pages]
-
-func pocket_pager_at(point: Vector2) -> bool:
-	return _pager.is_visible_in_tree() and _pager.get_global_rect().has_point(point)
-
-func pocket_arrow_at(point: Vector2) -> int:
-	if not _previous_page.disabled and _previous_page.get_global_rect().has_point(point): return -1
-	if not _next_page.disabled and _next_page.get_global_rect().has_point(point): return 1
-	return 0
-
-func _reveal_received(_item: Inventory.Item, slot: int) -> void:
-	var index := slot - Inventory.Slot.size()
-	if _pager.visible and index >= 0 and index < inventory.pockets.size():
-		turn_pocket_page(floori(float(index) / Inventory.STANDARD_POCKETS) - _pocket_page)
 
 func _draw_tray() -> void:
 	if item_row.size.y < 1: return
@@ -449,16 +375,11 @@ func _draw_control() -> void:
 		Style.spark(manipulate,center+Vector2.from_angle(angle)*30,5,Style.Gold)
 
 func _sync_control() -> void:
-	var free := Actor.Access.enabled_for("carried")
-	var blind := player.body.blindfold_level > 0 and not free
+	var blind := player.body.blindfold_level > 0
 	manipulate.disabled = blind
 	if blind: manipulate.button_pressed = false
 	manipulate.icon = Face.symbol_texture(&"eyes_blocked" if blind else &"telekinesis")
 	manipulate.tooltip_text = "眼部受限，无法控物" if blind else "魔力控物"
-	if free:
-		manipulate.tooltip_text = "控物 · 免魔力、无冷却。可拖动随身物品和视野内的物品。"
-	_control_clock = 0.0 if free else player.control_left()
-	manipulate.queue_redraw()
 
 func _magic_drag(source: Variant, item: Actor.Item, origin: Control) -> Variant:
 	if not manipulate.button_pressed or not item or player.locked or player.restraint_controls or get_tree().paused:
@@ -502,7 +423,7 @@ func _pocket_pressed(slot: int) -> void:
 	if inventory.drag_item(slot):
 		_inspect(slot, buttons[slot])
 	elif device.using_touch and inventory.item_at(inventory.selected):
-		if not player.move_pocket(inventory.selected, slot) and player.mana < Actor.pocket_cost():
+		if not player.move_pocket(inventory.selected, slot) and player.mana < Actor.POCKET_COST:
 			player.action_reported.emit("魔力不足", &"blocked")
 
 func _thigh_pressed(slot: int) -> void:
@@ -517,9 +438,7 @@ func _inspect(slot: int, launcher: Button) -> void:
 	var locations: Dictionary[Actor.Item, String] = {}
 	for i in buttons.size():
 		var other := inventory.drag_item(i)
-		if other and _pager.visible and i >= Inventory.Slot.size() and i < Inventory.THIGH_START:
-			locations[other] = "空间背包 · 第 %d 格" % (i - Inventory.Slot.size() + 1)
-		elif other and buttons[i].visible:
+		if other and buttons[i].visible:
 			locations[other] = inventory.slot_label(i) if i < Inventory.Slot.size() else ("大腿根" if Inventory.is_thigh(i) else "空间背包")
 	examine_requested.emit(item, locations, launcher)
 
@@ -527,7 +446,7 @@ func _begin_drag(_at_position: Vector2, origin: Control, slot: int) -> Variant:
 	var source := inventory.selected if slot < 0 else slot
 	if player.locked or not inventory.drag_item(source):
 		return null
-	if manipulate.button_pressed and (not Inventory.is_thigh(source) or Actor.Access.enabled_for("carried")):
+	if manipulate.button_pressed and not Inventory.is_thigh(source):
 		return _magic_drag(source, inventory.drag_item(source), origin)
 	var drag := ItemDrag.new(player, source, panel_bounds, buttons)
 	drag.touch = device.using_touch
@@ -535,21 +454,14 @@ func _begin_drag(_at_position: Vector2, origin: Control, slot: int) -> Variant:
 	origin.set_drag_preview(drag.make_preview())
 	return drag.item
 
-func _costs_changed() -> void:
-	_sync_control()
-	_sync_pocket_cost()
-	_refresh()
-	_show_shortcut()
-	storage_key.queue_redraw()
-
 func _sync_pocket_cost() -> void:
-	var short := player.mana < Actor.pocket_cost()
+	var short := player.mana < Actor.POCKET_COST
 	if short == _short_mana: return
 	_short_mana = short
 	storage_key.queue_redraw()
 
 func _draw_storage_key() -> void:
-	var magic := not inventory.pockets.is_empty()
+	var magic := buttons[Inventory.Slot.size()].visible
 	var thigh := buttons[Inventory.THIGH_START].visible
 	var both := magic and thigh
 	var h := (storage_key.size.y-StorageGap)*.5 if both else storage_key.size.y
@@ -565,7 +477,7 @@ func _draw_storage_key() -> void:
 		else:
 			var cost := Color("#ff978c") if _short_mana else Style.Highlight
 			storage_key.draw_polyline(PackedVector2Array([mid+Vector2(-5,6),mid+Vector2(-1,12),mid+Vector2(-5,18),mid+Vector2(-9,12),mid+Vector2(-5,6)]),cost,1.5,true)
-			storage_key.draw_string(Face.BodyFont,mid+Vector2(1,18),str(Actor.pocket_cost()),HORIZONTAL_ALIGNMENT_LEFT,13,15,cost)
+			storage_key.draw_string(Face.BodyFont,mid+Vector2(1,18),str(Actor.POCKET_COST),HORIZONTAL_ALIGNMENT_LEFT,13,15,cost)
 			mid.y -= 10
 			storage_key.draw_arc(mid+Vector2(1,-4),4,PI,TAU,12,color,1.7,true)
 			storage_key.draw_polyline(PackedVector2Array([mid+Vector2(-6,-4),mid+Vector2(8,-4),mid+Vector2(9,7),mid+Vector2(-7,7),mid+Vector2(-6,-4)]),color,1.6,true)
@@ -583,10 +495,6 @@ func _draw_storage_slot(control: Button, slot: int) -> void:
 	elif Style.shows_wear(item):
 		var area := Rect2(5, control.size.y - 5, control.size.x - 10, 3)
 		Style.wear_marks(control,area,item,1.0)
-	if _pager.visible and not Inventory.is_thigh(slot):
-		var number := str(slot - Inventory.Slot.size() + 1)
-		control.draw_string_outline(Face.BodyFont, Vector2(3,15), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3, Style.Ink)
-		control.draw_string(Face.BodyFont, Vector2(3,15), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.Mint)
 
 func _draw_location(button: Button, slot: int, center: Vector2, small: bool, tint: Color) -> void:
 	var scale_factor := 0.62 if small else 1.0
@@ -681,10 +589,8 @@ func _refresh() -> void:
 	item_row.queue_redraw()
 	var thigh := player.body.thigh_storage_site() != &""
 	thigh_row.visible = thigh
-	_sync_pages()
-	var labels := PackedStringArray(["空间背包 · 存取 %d 魔力" % Actor.pocket_cost()])
-	var restricted := player.body.arm_grade > 1 and not Actor.Access.enabled_for("carried")
-	if thigh: labels.append("大腿根 · 双手受限" if restricted else "大腿根")
+	var labels := PackedStringArray(["空间背包 · 存取 %d 魔力" % Actor.POCKET_COST])
+	if thigh: labels.append("大腿根" if player.body.arm_grade <= 1 else "大腿根 · 双手受限")
 	storage_key.tooltip_text = "\n".join(labels)
 	storage_key.queue_redraw()
 	_orb_slot = -1
@@ -698,17 +604,15 @@ func _refresh() -> void:
 		var plate: StyleBox = quality_plates[face.rarity] if face else empty_plates[i-Inventory.Slot.size()]
 		if buttons[i].get_theme_stylebox("normal") != plate:
 			buttons[i].add_theme_stylebox_override("normal",plate)
+		buttons[i].visible = thigh if Inventory.is_thigh(i) else i < Inventory.Slot.size() + inventory.pockets.size()
 		buttons[i].mouse_default_cursor_shape = Control.CURSOR_DRAG if item else Control.CURSOR_ARROW
 		buttons[i].queue_redraw()
 		var summary := item.stack_summary() if item else ""
-		buttons[i].tooltip_text = "空间背包 · %s · 存取 %d 魔力" % [item.inventory_label() if item else "空栏", Actor.pocket_cost()]
+		buttons[i].tooltip_text = "空间背包 · %s · 存取 %d 魔力" % [item.inventory_label() if item else "空栏", Actor.POCKET_COST]
 		if Inventory.is_thigh(i):
-			buttons[i].visible = thigh
-			buttons[i].modulate = Color("#888ca0") if restricted else Color.WHITE
+			buttons[i].modulate = Color.WHITE if player.body.arm_grade <= 1 else Color("#888ca0")
 			buttons[i].tooltip_text = "大腿根 · " + (item.inventory_label() + " · 取出" if item else "从手中放入")
-			if restricted: buttons[i].tooltip_text = "双手受限"
-		elif _pager.visible:
-			buttons[i].tooltip_text = "第 %d 格 · " % (i - Inventory.Slot.size() + 1) + buttons[i].tooltip_text
+			if player.body.arm_grade > 1: buttons[i].tooltip_text = "双手受限"
 		buttons[i].accessibility_name = buttons[i].tooltip_text
 		if summary:
 			buttons[i].tooltip_text += "\n" + summary
@@ -785,7 +689,7 @@ func _process(_delta: float) -> void:
 		if charge != _orb_step:
 			_orb_step = charge
 			buttons[_orb_slot].queue_redraw()
-	var remaining := 0.0 if Actor.Access.enabled_for("carried") else player.control_left()
+	var remaining := player.control_left()
 	if manipulate.button_pressed or _control_clock != remaining:
 		_control_clock = remaining
 		manipulate.queue_redraw()
@@ -912,7 +816,7 @@ func _show_shortcut() -> void:
 	if not device.using_gamepad and not device.using_touch:
 		var modifier := "Ctrl" if Keys.bindings[&"cycle_item_slot"] == KEY_SHIFT else "Shift"
 		shortcut.tooltip_text = "{key} 下一个 · {mod} + {key} 上一个\n滚轮切换 · 右键查看道具".format({"key":Keys.label(&"cycle_item_slot"), "mod":modifier})
-		shortcut.tooltip_text += "\nCtrl + 单击存取背包 · %d 魔力" % Actor.pocket_cost()
+		shortcut.tooltip_text += "\nCtrl + 单击存取背包 · %d 魔力" % Actor.POCKET_COST
 	shortcut.text = "" if device.using_touch else ("LB" if device.using_gamepad else Keys.label(&"cycle_item_slot"))
 	var transfer_key := "" if device.using_touch else ("A" if device.using_gamepad else Keys.label(&"transfer_item"))
 	_action_key(transfer,transfer_key)
@@ -926,9 +830,6 @@ func _cycle(direction := 1) -> void:
 func _slot_input(event: InputEvent, slot: int) -> void:
 	if not event is InputEventMouseButton or not event.pressed or get_viewport().gui_is_dragging(): return
 	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if _pager.visible and slot >= Inventory.Slot.size() and slot < Inventory.THIGH_START:
-			_page_wheel(event)
-			return
 		_cycle(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		accept_event()
 		return
@@ -945,7 +846,7 @@ func _quick_pocket(source: int) -> void:
 		player.action_reported.emit(player.recovery_block(Actor.Recovery.ACTION), &"blocked")
 		return
 	if not player.can_access_pocket():
-		player.action_reported.emit("魔力不足" if player.mana < Actor.pocket_cost() else "当前无法存取", &"blocked")
+		player.action_reported.emit("魔力不足" if player.mana < Actor.POCKET_COST else "当前无法存取", &"blocked")
 		return
 	var storing := source < Inventory.Slot.size()
 	var targets := range(Inventory.Slot.size(), Inventory.Slot.size() + inventory.pockets.size()) if storing else [inventory.selected] + Actor.PICKUP_ORDER
@@ -964,9 +865,8 @@ func _quick_pocket(source: int) -> void:
 			elif not inventory.slot_enabled(source): reason = "道具栏不可用"
 			else: reason = "空间背包已满"
 		player.action_reported.emit(reason, &"blocked")
-	elif player.move_pocket(source, destination):
-		if storing: _reveal_received(inventory.drag_item(destination), destination)
-		else: inventory.select(destination)
+	elif player.move_pocket(source, destination) and not storing:
+		inventory.select(destination)
 
 func _select_slot(slot: int) -> void:
 	if player.locked:

@@ -1,0 +1,2 @@
+# Unified diffs include a context prefix before leading tabs and empty lines.
+game.patch text eol=lf whitespace=-space-before-tab,-blank-at-eol

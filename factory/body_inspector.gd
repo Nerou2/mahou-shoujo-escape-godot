@@ -374,7 +374,6 @@ func _ready() -> void:
 	unlock_spell.add_theme_color_override("font_color", Color("#e2ddff"))
 	info.add_child(finish_bar)
 	actor.mana_changed.connect(_refresh_spells.unbind(1))
-	actor.costs_changed.connect(_refresh_spells)
 	actor.spell_cast.connect(_cast_update)
 	for button: Button in [unlock_spell, slip, untie, struggle]:
 		button.gui_input.connect(_disabled_action.bind(button))
@@ -1379,7 +1378,7 @@ func _refresh_spells() -> void:
 		unlock_title.text = spell.resource_name
 		_layout_unlock_spell()
 	unlock_spell.accessibility_description = readout.summary_text + "　" + readout.parts_hint(spell)
-	unlock_spell.disabled = actor.busy_for_spell() or readout.method == Actor.Spell.Method.NONE or not actor.has_spell_mana(spell) or not actor.recast_block(spell).is_empty()
+	unlock_spell.disabled = actor.busy_for_spell() or readout.method == Actor.Spell.Method.NONE or actor.mana < actor.spell_cost(spell) or not actor.recast_block(spell).is_empty()
 	unlock_title.self_modulate = CommandFace.Disabled if unlock_spell.disabled else CommandFace.Paper
 	unlock_spell.queue_redraw()
 

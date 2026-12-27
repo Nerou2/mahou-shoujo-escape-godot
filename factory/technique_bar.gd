@@ -69,8 +69,7 @@ func _ready() -> void:
 			CommandFace.skin(button)
 			switches.add_child(button)
 		mode.tooltip_text = "远程冷却 %s 秒" % str(actor.skill_cooldown(Actor.Techniques.WAVE_COOLDOWN))
-		actor.costs_changed.connect(_boost_hint)
-		_boost_hint()
+		boost.tooltip_text = "每拳 %d 魔力 · 伤害 +50%% · 击退增强" % Actor.Techniques.WAVE_MANA
 		boost.visible = actor.techniques.wave_rank >= 3
 		mode.toggled.connect(func(on):
 			actor.techniques.cancel_input()
@@ -85,9 +84,6 @@ func _ready() -> void:
 	device.changed.connect(_labels)
 	_labels()
 	_refresh()
-
-func _boost_hint() -> void:
-	boost.tooltip_text = "每拳 %d 魔力 · 伤害 +50%% · 击退增强" % Actor.Rates.mana_cost(Actor.Techniques.WAVE_MANA)
 
 func _place_switches() -> void:
 	switches.position = Vector2(0,-70)
@@ -120,13 +116,13 @@ func describe_move(preview: Control) -> void:
 	var interval := moves.punch_interval() if fist else moves.kick_interval()
 	if fist and moves.gun_rank:
 		var rank := moves.gun_rank
-		var badge := "%d / %d 发　装填 %d 魔力 / 发" % [moves.rounds,actor.build.magazine_capacity(),Actor.Rates.mana_cost(Firearm.MANA[rank])]
+		var badge := "%d / %d 发　装填 %d 魔力 / 发" % [moves.rounds,actor.build.magazine_capacity(),Firearm.MANA[rank]]
 		var stats := "伤害 %d　射程 %d 米　间隔 %s 秒" % [Firearm.DAMAGE[rank],Firearm.RANGE[rank] / preload("res://factory/patrol.gd").UNITS_PER_METRE,str(interval)]
 		preview.present(punch_face.weapon_icon,button.accessibility_name,badge,button.accessibility_description,stats,_blocked_reason(move) if button.disabled else "")
 		return
 	var cost := moves.PUNCH_DRAIN * interval if fist else moves.KICK_COST
-	var badge := "%s 体力" % String.num(snappedf(cost * actor.stamina_factor(),.01)).trim_suffix(".0")
-	if fist and moves.strong_wave: badge += "　%d 魔力" % Actor.Rates.mana_cost(moves.WAVE_MANA)
+	var badge := "%s 体力" % String.num(snappedf(cost,.01)).trim_suffix(".0")
+	if fist and moves.strong_wave: badge += "　%d 魔力" % moves.WAVE_MANA
 	if fist and moves.ranged_wave: interval = maxf(interval,actor.skill_cooldown(moves.WAVE_COOLDOWN))
 	var effect := button.accessibility_description
 	if not fist and actor.posture == Actor.Posture.SITTING: effect = "坐姿踢击不造成伤害。"
@@ -153,8 +149,8 @@ func _blocked_reason(move: Move) -> String:
 	elif actor.recovery_stage() < Actor.Recovery.ACTIVE:
 		reason = actor.recovery_block(Actor.Recovery.ACTIVE)
 	elif move == Move.PUNCH and actor.techniques.gun_rank:
-		if not actor.techniques.rounds and actor.mana < Actor.Rates.mana_cost(Firearm.MANA[actor.techniques.gun_rank]): return "魔力不足"
-	elif move == Move.PUNCH and actor.techniques.strong_wave and actor.mana < Actor.Rates.mana_cost(Actor.Techniques.WAVE_MANA):
+		if not actor.techniques.rounds and actor.mana < Firearm.MANA[actor.techniques.gun_rank]: return "魔力不足"
+	elif move == Move.PUNCH and actor.techniques.strong_wave and actor.mana < Actor.Techniques.WAVE_MANA:
 		reason = "魔力不足，关闭强化可继续出拳"
 	elif move == Move.PUNCH and actor.techniques.ranged_wave and actor.techniques.wave_left > 0.0:
 		reason = "还在冷却"

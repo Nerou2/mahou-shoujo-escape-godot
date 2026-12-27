@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Terms := preload("res://factory/terms.gd")
-const Rates := preload("res://modpanel/actor_rates.gd")
 
 const Height := preload("res://items/item.gd").Height
 const Firearm := preload("res://player/magic_firearm.gd")
@@ -98,8 +97,8 @@ func ready_for(move: Move, early_by := 0.0) -> bool:
 	if actor.inventory.handle_slot >= 0 or (actor.bed and actor.bed.transferring):
 		return false
 	if move == Move.PUNCH and gun_rank:
-		return rounds > 0 or actor.mana >= Rates.mana_cost(Firearm.MANA[gun_rank])
-	if move == Move.PUNCH and ((ranged_wave and wave_left > early_by) or (strong_wave and actor.mana < Rates.mana_cost(WAVE_MANA))):
+		return rounds > 0 or actor.mana >= Firearm.MANA[gun_rank]
+	if move == Move.PUNCH and ((ranged_wave and wave_left > early_by) or (strong_wave and actor.mana < WAVE_MANA)):
 		return false
 	return actor.stamina_budget() >= PUNCH_DRAIN * punch_interval() if move == Move.PUNCH else (kick_left <= early_by and actor.stamina_budget() >= KICK_COST)
 
@@ -199,9 +198,8 @@ func _fire_or_reload() -> void:
 	var rank := gun_rank
 	actor.voluntary_action.emit()
 	if rounds == 0:
-		var price := Rates.mana_cost(Firearm.MANA[rank])
-		rounds = actor.build.magazine_capacity()
-		if price > 0: rounds = mini(rounds, floori(actor.mana / price))
+		var price: int = Firearm.MANA[rank]
+		rounds = mini(actor.build.magazine_capacity(),floori(actor.mana / price))
 		actor.mana -= rounds * price
 		reloading = true
 		punch_left = Firearm.RELOAD[rank]
@@ -236,7 +234,7 @@ func _strike(move: Move) -> void:
 	swing_ranged = move == Move.PUNCH and ranged_wave
 	swing_strong = move == Move.PUNCH and strong_wave
 	if swing_ranged: wave_left = actor.skill_cooldown(WAVE_COOLDOWN)
-	if swing_strong: actor.mana -= Rates.mana_cost(WAVE_MANA)
+	if swing_strong: actor.mana -= WAVE_MANA
 	swing_left = swing_seconds()
 	swing_angle = actor.marker.global_rotation
 	swing_reach = attack_reach(move)

@@ -24,11 +24,6 @@ signal changed
 var sites: Dictionary[Node2D, Vector2] = {}
 # Temporary navigation choice shared by both views, never a source of discovery.
 var tracked: Node2D
-# 两张地图共用一个临时路标。它没有设施类别，因而不会进入筛选统计或发现记录。
-class Waypoint:
-	extends Node2D
-
-var _waypoint: Waypoint
 # Pair order is stable for the saved layout and independent of grille damage.
 var routes: Dictionary[int, PackedVector2Array] = {}
 
@@ -47,19 +42,8 @@ func remember_duct(pair: int, ducts: Array, paths: Array) -> void:
 	route_by_vent[ducts[pair*2+1]] = pair
 	changed.emit()
 
-func mark_position(point: Vector2, map: Control) -> void:
-	if not point.is_finite(): return
-	if not is_instance_valid(_waypoint):
-		_waypoint = Waypoint.new()
-		map.add_child(_waypoint)
-	sites[_waypoint] = point
-	tracked = _waypoint
-	changed.emit()
-
 func toggle_tracking(site: Node2D) -> void:
-	if site == null or not sites.has(site): return
-	if not site is Waypoint and kind(site) == Kind.NONE: return
-	if tracked is Waypoint: sites.erase(tracked)
+	if site == null or not sites.has(site) or kind(site) == Kind.NONE: return
 	tracked = null if tracked == site else site
 	changed.emit()
 
@@ -106,7 +90,6 @@ static func kind(subject: Node2D) -> Kind:
 
 static func description(subject: Node2D) -> String:
 	if subject is Notes.Pin: return subject.label()
-	if subject is Waypoint: return "自定义标记"
 	var icon := kind(subject)
 	if icon == Kind.NONE: return ""
 	if subject is Fixture:
@@ -121,13 +104,6 @@ static func description(subject: Node2D) -> String:
 static func site_symbol(canvas: CanvasItem, at: Vector2, site: Node2D, scale: float) -> void:
 	if site is Notes.Pin:
 		Notes.icon(canvas,at,site,scale)
-		return
-	if site is Waypoint:
-		var r := 7.0 * scale
-		canvas.draw_circle(at, r + 1, Ink, true, -1, true)
-		var diamond := PackedVector2Array([at + Vector2.UP*r, at + Vector2.RIGHT*r, at + Vector2.DOWN*r, at + Vector2.LEFT*r, at + Vector2.UP*r])
-		canvas.draw_polyline(diamond, Mint, 2.0 * scale, true)
-		canvas.draw_circle(at, 2.1 * scale, Color.WHITE, true, -1, true)
 		return
 	var icon := kind(site)
 	if icon == Kind.NONE: return

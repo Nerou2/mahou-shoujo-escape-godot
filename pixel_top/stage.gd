@@ -121,7 +121,7 @@ func describe_fixture(subject:Variant, inspect_contents:=true)->Array:
 		else:kind="patrol-drone" if subject.kind==Patrol.Kind.DRONE else "patrol-box"
 	elif subject is Rect2:kind="wall"
 	elif not subject is Node:return info
-	elif subject is Actor.Bed:kind="cot"
+	elif subject==bed:kind="cot"
 	elif subject is AccessDoor.Reader:kind="card-reader"
 	elif subject is AccessDoor:kind="alarm-gate" if alarm_gates.has(subject) else "access-panel"
 	elif subject is HingedDoor:kind="hinged-panel"
