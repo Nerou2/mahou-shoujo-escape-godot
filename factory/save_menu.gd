@@ -4,6 +4,7 @@ signal closed
 
 const State := preload("res://factory/run_state.gd")
 const Slots := State.Slots
+const StruggleAssist := preload("res://modpanel/struggle.gd")
 const Night := preload("res://factory/night_ui.gd")
 const Style := preload("res://factory/interface_finish.gd")
 const Device := preload("res://factory/input_device.gd")
@@ -145,6 +146,7 @@ func _ready() -> void:
 	vacant.tooltip_text = "跳到首个空存档"
 	message = Style.label(blocked,18,Style.Quiet)
 	message.size_flags_horizontal = SIZE_EXPAND_FILL
+	if Slots.BuildMode.allows_panel(): message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(message)
 	delete_mode.text = "删除"
 	delete_mode.toggle_mode = true
@@ -476,20 +478,29 @@ func _apply() -> void:
 		if saved_slot == slot and records[slot-1].is_empty(): saved_slot = 0
 		_reset(error if not error.is_empty() else "已删除 %02d 号存档" % slot)
 		return
+	if saving and Slots.BuildMode.allows_panel():
+		blocked = State.blocked(stage)
+		if not blocked.is_empty():
+			_reset(blocked)
+			return
 	var saved := saving and Slots.write(slot,State.capture(stage),shown)
+	var write_error := Slots.last_error if saving and not saved and Slots.BuildMode.allows_panel() else ""
 	var current := Slots.read(slot)
 	_set_slot(slot-1,current)
 	if saved:
+		StruggleAssist.remember_chase(get_node_or_null("/root/ModPanel"),stage,slot,current,shown)
 		saved_slot = slot
 		_reset("已保存至 %02d" % slot)
 		_saved_index = slot-1
 		_saved = create_tween()
 		_saved.tween_method(_saved_frame,1.0,0.0,.6)
+	elif not write_error.is_empty():
+		_reset(write_error)
 	elif not Slots.same_revision(shown,current):
 		_reset("存档已更新，请重新选择")
 	elif saving:
 		_reset("保存失败，请检查存档目录和可用空间")
-	elif not Slots.load_run(get_tree(),current.data):
+	elif not Slots.load_run(get_tree(),StruggleAssist.for_load(get_node_or_null("/root/ModPanel"),slot,current)):
 		_reset("读取失败")
 
 func _reset(text: String) -> void:

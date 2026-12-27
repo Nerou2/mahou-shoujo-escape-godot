@@ -14,6 +14,7 @@ class Grid extends AStarGrid2D:
 	var revision := 0
 	var changed_areas: Array[Rect2] = []
 	var next_row: int
+	var scene_walls: Array[Rect2] = []
 
 	func _init(world: World2D, bounds: Rect2i, radius: float, mask: int) -> void:
 		space = world.direct_space_state
@@ -72,6 +73,18 @@ class Grid extends AStarGrid2D:
 		return space.intersect_shape(probe, MAX_HITS)
 
 	func _populate(area: Rect2i) -> void:
+		_refresh_collisions(area)
+		# 暂停时刚加入的碰撞体要等物理帧结束后才能被查询。已知墙面先同步到寻路网格。
+		for box in scene_walls:
+			var cells := _cells(box.grow(query.shape.radius)).intersection(area)
+			for y in range(cells.position.y,cells.end.y):
+				for x in range(cells.position.x,cells.end.x):
+					var id := Vector2i(x,y)
+					var at := get_point_position(id)
+					if at.distance_to(at.clamp(box.position,box.end)) <= query.shape.radius:
+						set_point_solid(id,true)
+
+	func _refresh_collisions(area: Rect2i) -> void:
 		var hits := _row_shapes(area)
 		if hits.size() == MAX_HITS:
 			_scan(area)

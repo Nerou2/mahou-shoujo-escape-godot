@@ -102,8 +102,18 @@ func take(actor: Actor, nudge := false) -> bool:
 	return install_from_slot(actor, slot)
 
 func install_from_slot(actor: Actor, slot: int) -> bool:
-	if item or not actor.inventory.can_install(slot): return false
-	item = actor.inventory.remove_at(slot)
+	if item or slot < 0 or slot == actor.inventory.handle_slot: return false
+	var storage := slot >= Actor.Inventory.Slot.size()
+	if storage and not Actor.Access.enabled_for("carried"): return false
+	if not storage and not actor.inventory.can_install(slot): return false
+	var tool := actor.inventory.drag_item(slot)
+	if not tool or not tool.installable:return false
+	tool = actor.inventory.remove_storage(slot) if storage else actor.inventory.remove_at(slot)
+	return install_tool(tool)
+
+func install_tool(tool: Item) -> bool:
+	if item or not tool or not tool.installable: return false
+	item = tool
 	item.height = height
 	_after_take()
 	return true
@@ -154,4 +164,3 @@ func description(show_contents := true) -> String:
 		return ""
 	var stored := "%s　耐久 %s" % [item.display_name, item.wear_label()] if item else "空"
 	return "缝内　" + stored
-

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Binding := preload("res://player/restraint.gd")
+const Assist := preload("res://modpanel/struggle.gd")
 signal zone_scored
 signal hold_lost
 enum Phase { READY, ACTIVE, FINISHED }
@@ -10,6 +11,7 @@ const SAVE_FIELDS := ["phase","strength","dexterity","other_region_levels","resu
 const DRAIN := 4.0
 const TIGHT_PAIRS := 3
 const RAIL_LENGTH := 13.0
+const MIN_DISTANCE := 0.65
 const REST_LENGTH := [8.60, 7.76, 6.92, 6.08, 5.24]
 const EXTENSION_PER_STRENGTH := 0.12
 const DAMAGE_PER_STRENGTH := 0.05
@@ -42,10 +44,12 @@ var completed := 0
 var active_side: int
 var second_side := false
 var zones: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+# 这里只记录调整距离后实际追赶的位移，不改变原版目标或随机布局。
+var chase_offset := Vector2.ZERO
 var hold_factor := 1.0
 var _base_hold := 0.0
 var hold_seconds: float:
-	get: return _base_hold * hold_factor
+	get: return _base_hold * hold_factor * Assist.hold_scale(false)
 var held := [false, false]
 var ends := Vector2.ZERO
 var dwell := 0.0
@@ -95,7 +99,7 @@ func set_attributes(value: int, dex: int) -> void:
 	extension = EXTENSION_PER_STRENGTH * strength
 	_single_width = (2.05 + 0.10 * strength - 0.20 * (level-1)) / (0.35 + 0.65 * _tension)
 	_single_width *= 0.85 if tight_round else 1.0
-	_single_hold = (1.35 + 0.11 * (level-1) - 0.025 * strength) * (0.65 + 0.35 * _tension)
+	_single_hold = maxf(0.000001, (1.35 + 0.11 * (level-1) - 0.025 * strength) * (0.65 + 0.35 * _tension))
 	var final := is_final_pair()
 	_base_hold = _single_hold * (1.25 if final else 1.0)
 	for side in 2:
@@ -112,6 +116,7 @@ func is_final_pair() -> bool:
 
 func _place_targets() -> void:
 	dwell = 0.0
+	chase_offset = Vector2.ZERO
 	if is_final_pair():
 		_base_hold = 1.25 * _single_hold
 		for side in 2:
@@ -130,38 +135,76 @@ func press(side: int, down: bool) -> void:
 	if down:
 		phase = Phase.ACTIVE
 
-func on_target(side: int) -> bool:
+func _base_zone(side: int) -> Vector2:
 	var zone := zones[side]
-	return zone.y > 0.0 and ends[side] >= zone.x and ends[side] <= zone.y
+	if zone.y <= 0.0 or not Assist.display_enabled(): return zone
+	var band := Assist.widen(zone, (zone.y - zone.x) * 0.5 * Assist.extra_width(false), RAIL_LENGTH)
+	var scale := Assist.distance_scale("pull_zone_distance")
+	if scale == 1.0 and band.x >= 0.0 and band.y <= RAIL_LENGTH: return band
+	var width := minf(band.y - band.x, RAIL_LENGTH)
+	var edge := RAIL_LENGTH - width
+	var inner := clampf(band.x * scale, 0.0, edge)
+	return Vector2(inner, minf(inner + width, RAIL_LENGTH))
+
+func target_zone(side: int) -> Vector2:
+	var band := _base_zone(side)
+	if chase_offset[side] == 0.0 or band.y <= 0.0 or not Assist.display_enabled(): return band
+	var offset := clampf(chase_offset[side], -band.x, RAIL_LENGTH - band.y)
+	return band + Vector2(offset, offset)
+
+func rest_distance() -> float:
+	return clampf(rest_half * Assist.distance_scale("pull_rest_distance"), MIN_DISTANCE, RAIL_LENGTH)
+
+func _positions(rest: float) -> Vector2:
+	var half_length := rest + extension * (_strokes.x + _strokes.y) * 0.5
+	var shift_limit := maxf(0.0, half_length - MIN_DISTANCE)
+	var shift := clampf(SIDE_SHIFT * (_strokes.y - _strokes.x), -shift_limit, shift_limit)
+	return Vector2(half_length - shift, half_length + shift)
+
+func slider_positions() -> Vector2:
+	if not Assist.display_enabled(): return ends
+	var rest := rest_distance()
+	var sliders := ends if rest == rest_half else _positions(rest)
+	return sliders.clampf(MIN_DISTANCE, RAIL_LENGTH)
+
+func on_target(side: int) -> bool:
+	var zone := target_zone(side)
+	var grip := slider_positions()[side]
+	return zone.y > 0.0 and grip >= zone.x and grip <= zone.y
 
 func _move_ends(step: float) -> void:
 	for side in 2:
 		var rate := 0.98 if held[side] else 0.73
 		_strokes[side] = move_toward(_strokes[side], float(held[side]), rate * step)
 	# Unequal pulls shift the whole strap. Equal pulls stretch it about the center.
-	var half_length := rest_half + extension * (_strokes.x + _strokes.y) * 0.5
-	var shift_limit := half_length - 0.65
-	var shift := clampf(SIDE_SHIFT * (_strokes.y - _strokes.x), -shift_limit, shift_limit)
-	ends = Vector2(half_length - shift, half_length + shift)
+	ends = _positions(rest_half)
 
-func _advance_targets(step: float) -> void:
+func _aligned() -> bool:
+	return on_target(0) and on_target(1) if is_final_pair() else on_target(active_side)
+
+func _advance_targets(step: float, hit_at_start := false) -> void:
 	var travel := zone_speed * step
 	if travel > 0.0:
 		for side in 2:
 			var zone := zones[side]
-			if not held[side] or _strokes[side] < 1.0 or zone.y == 0.0:
+			if not held[side] or _strokes[side] < 1.0 or zone.y == 0.0 or on_target(side):
+				continue
+			var grip := slider_positions()[side]
+			if Assist.display_enabled() and (chase_offset[side] != 0.0 or Assist.distance_scale("pull_zone_distance") != 1.0 or Assist.distance_scale("pull_rest_distance") != 1.0):
+				var band := target_zone(side)
+				var nearest := clampf(grip, band.x, band.y)
+				var original := _base_zone(side)
+				var from := original.x if grip < band.x else original.y
+				chase_offset[side] = move_toward(nearest, grip, travel) - from
 				continue
 			var width := zone.y - zone.x
-			var grip := ends[side]
 			if grip < zone.x:
 				var inner := move_toward(zone.x, grip, travel)
 				zones[side] = Vector2(inner, inner + width)
 			elif grip > zone.y:
 				var outer := move_toward(zone.y, grip, travel)
 				zones[side] = Vector2(outer - width, outer)
-	var final_pair := is_final_pair()
-	var aligned := on_target(0) and on_target(1) if final_pair else on_target(active_side)
-	if not aligned:
+	if (not hit_at_start and not _aligned()) or (hold_seconds <= 0.0 and not held.has(true)):
 		if dwell >= 0.2:
 			hold_lost.emit()
 		dwell = 0.0
@@ -169,7 +212,7 @@ func _advance_targets(step: float) -> void:
 	dwell += step
 	if dwell + 0.000001 < hold_seconds:
 		return
-	if final_pair:
+	if is_final_pair():
 		completed += 1
 		phase = Phase.FINISHED
 		zone_scored.emit()
@@ -192,8 +235,10 @@ func advance(delta: float, stamina: float) -> float:
 	var played := 0.0
 	while played < allowed and phase == Phase.ACTIVE:
 		var step := minf(1.0 / 60.0, allowed - played)
+		# 新目标或刚扩大的判定区可能已覆盖当前位置，先检查本帧起点。
+		var hit_at_start := hold_seconds <= 0.0 and _aligned()
 		_move_ends(step)
-		_advance_targets(step)
+		_advance_targets(step, hit_at_start)
 		played += step
 	var spent := minf(stamina, played * DRAIN) if pulling else 0.0
 	if stamina - spent <= 0.00001:
@@ -217,11 +262,36 @@ static func strength_factor(force: int) -> float:
 	return 1.0 + DAMAGE_PER_STRENGTH * force
 
 func zone_damage(neighbor_divisor: int = 1) -> float:
+	return _zone_amount(neighbor_divisor, completed == total_pairs)
+
+func _zone_amount(neighbor_divisor: int, final: bool, lines := PackedStringArray(), factors := {}) -> float:
 	@warning_ignore("integer_division")
 	var bonus := strength / (4 * level * maxi(1, neighbor_divisor))
 	var per_zone := 1 + bonus if tight_round else 3 + 2 * bonus
-	var damage := per_zone * strength_factor(strength)
+	var damage := per_zone * strength_factor(strength) * Assist.damage(false)
+	if not lines.is_empty():
+		# 邻接除数只影响力量取整后的加值，不再对总伤害做一次除法。
+		factors.base = "%d（含邻接除数 %d）" % [per_zone, maxi(1, neighbor_divisor)]
+		factors.attribute = "力量 %d（×%s）" % [strength, Assist.amount_text(strength_factor(strength))]
+		lines.append("有效力量 %d ÷ (4 × 等级 %d × 邻接除数 %d)" % [strength, level, maxi(1, neighbor_divisor)])
+		lines.append("向下取整得 %d" % bonus)
+		lines.append("单区基础伤害 %s = %d" % ["1 + %d" % bonus if tight_round else "3 + 2 × %d" % bonus, per_zone])
+		lines.append("力量加成 ×%s（每点 +5%%）" % Assist.amount_text(strength_factor(strength)))
+		lines.append("MOD ×%s，单区 %s" % [Assist.amount_text(Assist.damage(false)), Assist.amount_text(damage)])
+		if full_round_only:
+			lines.append("整轮完成 ×%d" % (ordinary_zones * 2) if final else "绳索需完成整轮，本次不扣耐久")
+		elif final:
+			lines.append("最后一组 ×%d" % ordinary_zones)
 	if full_round_only:
 		# The final pair pays both halves. Exhaustion also finishes the round without completing it.
-		return damage * ordinary_zones * 2 if completed == total_pairs else 0.0
-	return damage * (ordinary_zones if completed == total_pairs else 1)
+		return damage * ordinary_zones * 2 if final else 0.0
+	return damage * (ordinary_zones if final else 1)
+
+func damage_steps(neighbor_divisor := 1, preview := true) -> Dictionary:
+	# 判定成功时先更新完成组数，再发信号。预览只看下一次命中，不修改当前进度。
+	var final := is_final_pair() if preview else completed == total_pairs
+	var lines := PackedStringArray(["紧绷判定" if tight_round else "普通判定"])
+	var factors := {"talent":"不适用", "rule":"不适用", "restraint":"不适用"}
+	var amount := _zone_amount(neighbor_divisor, final, lines, factors)
+	lines.append("本次判定小计 %s" % Assist.amount_text(amount))
+	return {"lines": lines, "amount": amount, "factors": factors}

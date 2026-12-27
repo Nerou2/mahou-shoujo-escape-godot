@@ -63,6 +63,7 @@ static func blocked(stage) -> String:
 		return "本局已结束"
 	if p.being_escorted and not e._carrier:
 		return "收押结束后可存档"
+	if Slots.BuildMode.allows_panel() and not stage.debug_factory: return Slots.stage_error(stage)
 	return ""
 
 static func capture(stage) -> Dictionary:
@@ -71,9 +72,9 @@ static func capture(stage) -> Dictionary:
 	var book := Items.new(stage)
 	var data := {"time":Time.get_datetime_string_from_system(false,true),"debug":stage.debug_factory,"id":p.build.progress.run_id,
 		"custody_count":stage.custody_count,
-		"terms":Terms.active,"term_progress":Terms.counters,"initial_alert":stage.initial_alert,"run_seconds":stage.run_seconds,"primary_family":p.body.primary_family,"binding_revision":Slots.BINDING_REVISION,
+		"terms":Terms.opening if Slots.BuildMode.allows_panel() else Terms.active,"term_progress":Terms.saved_counters() if Slots.BuildMode.allows_panel() else Terms.counters,"initial_alert":stage.initial_alert,"run_seconds":stage.run_seconds,"primary_family":p.body.primary_family,"binding_revision":Slots.BINDING_REVISION,
 		"room":stage.get_node("Floor").location_at(p.position),"seed":stage.run_seed,"vault_seed":stage.vault_seed,"prior":stage.prior_duct,"layout_revision":stage.layout_revision,
-		"build":{"skill_revision":Slots.SKILL_REVISION,"extra_slots":p.build.extra_slots,"extra_spell_slots":p.build.extra_spell_slots,"skills":p.build.skills.duplicate(),"points":p.build.points,"exchanged":p.build.exchanged,"sensitivity":p.build.sensitivity,"spells":[]}}
+		"build":{"skill_revision":Slots.SKILL_REVISION,"extra_slots":p.build.extra_slots,"extra_spell_slots":p.build.extra_spell_slots,"skills":p.build.skills.duplicate(),"points":p.build.saved_points(),"exchanged":p.build.exchanged,"sensitivity":p.build.sensitivity,"spells":[]}}
 	if p.build.progress.preset: data.preset = true
 	if Terms.rank(K9Save.K.KEY):
 		data.k9 = {"version": K9Save.VERSION, "prone": p.get_meta(&"k9_prone", false), "ack": p.get_meta(&"k9_ack", false)}
@@ -84,11 +85,28 @@ static func capture(stage) -> Dictionary:
 		data.build.spells.append(spell.resource_path)
 	data.pickup_lines = stage.get_node("Overlay/Location").hero_voice.pickup_lines.duplicate()
 	data.actor = _actor(p)
-	if p.seat:
-		data.actor.seat = stage.stools.find(p.seat)
+	if data.build.points.z != p.build.points.z:
+		var available: int = data.build.points.z + p.build.extra_spell_slots - p.build.used_slots()
+		var ammo_limit: int = p.build.Skills.Firearm.capacity(data.build.skills.get(&"firearms", 0), available)
+		data.actor.cooldowns.rounds = mini(data.actor.cooldowns.rounds, ammo_limit)
+		var mana_cap: float = p.Talents.mana_capacity(data.build.points.z + (3 if p.miracle_time > 0 else 0))
+		data.actor.values.mana = minf(data.actor.values.mana, mana_cap)
+		data.actor.values.mana_stored = minf(data.actor.values.mana_stored, p.Talents.mana_capacity(data.build.points.z))
+		data.actor.values.mana_refill_limit = minf(data.actor.values.mana_refill_limit, mana_cap)
+	if Slots.BuildMode.allows_panel() and Terms.rank("sensitive") != Terms.opening.get("sensitive", 0):
+		var maximum: float = p.pleasure.MAXIMUM + 20 * p.build.skill(&"patience")
+		data.actor.effects.value = minf(data.actor.effects.value, maximum * (1.0 - 0.1 * Terms.opening.get("sensitive", 0)))
+	if p.seat and not p.seat.has_meta(&"scene_id"):
+		data.actor.seat = stage.stools.filter(func(stool): return not stool.has_meta(&"scene_id")).find(p.seat)
 		data.actor.on_stool = p.on_stool
 	data.world = _world(stage,book)
 	data.shift = _shift(stage,book)
+	# 旧装备及查房记录可能保留另一种材质的祈祷款。只调整写入的材质，不替换装备。
+	if Slots.BuildMode.allows_panel() and not stage.debug_factory:
+		for rows in [data.actor.wear, data.shift.loadout]:
+			var sleeve = rows.get(&"armbinder", {}).get("kind")
+			if sleeve == Binding.Kind.PRAYER_ARMBINDER: data.primary_family = Binding.Family.LEATHER
+			if sleeve == Binding.Kind.PRAYER_BAG: data.primary_family = Binding.Family.ROPE
 	data.directions = stage.perception.directions.save(stage)
 	data.items = book.capture(stage)
 	var pending: Dictionary = p.crouch_pickup
@@ -125,28 +143,34 @@ static func capture(stage) -> Dictionary:
 		if p.escape._tool:
 			data.action.tool = book.ids[p.escape._tool]
 			if p.escape.suit_hand_site: data.action.suit_hand_site = p.escape.suit_hand_site
-	if p.inventory.handle_slot >= 0:
-		data.grip = {"door":stage.openables.find(stage._gripped_fixture()),"slot":p.inventory.handle_slot,
+	# 保留门板位置，原版无法还原的临时握把在读档时按已松开处理。
+	var gripped = stage._gripped_fixture() if p.inventory.handle_slot >= 0 else null
+	if is_instance_valid(gripped) and not gripped.mod_temporary_grip:
+		data.grip = {"door":stage.openables.find(gripped),"slot":p.inventory.handle_slot,
 			"offset":p._contact_offset,"aim":p._grip_aim_rotation,"drag":p._drag_goal.is_valid()}
-	if is_instance_valid(stage.hold_target) and not stage.hold_target.is_queued_for_deletion():
+	if is_instance_valid(stage.hold_target) and not stage.hold_target.is_queued_for_deletion() and not stage.hold_target.has_meta(&"scene_id"):
 		data.hold = _take(stage,HOLD)
 		if stage.hold_target is Openable:
 			data.hold.door = stage.openables.find(stage.hold_target)
 		elif stage.hold_target is Pickup:
-			data.hold.pickup = stage.pickups.find(stage.hold_target)
+			data.hold.pickup = stage.pickups.filter(func(node): return not node.has_meta(&"scene_id")).find(stage.hold_target)
 		else:
 			data.hold.box = stage.containers.find(stage.hold_target)
 			data.hold.contact = stage.hold_target.selected_contact
 			data.hold.item = book.ids.get(stage._hold_item,0)
 	if p.casting:
 		data.cast = _take(p,CAST)
+		if not Slots.BuildMode.allows_panel(): data.cast._paid_mana = int(p._paid_mana)
 		data.cast.spell = p.casting.resource_path
 		if p.casting_scene_unlock():
 			data.cast.door = stage.openables.find(p.casting_fixture())
 		elif p.casting == p.BOLT and is_instance_valid(p._cast_target):
 			data.cast.target = stage.get_node("PatrolEncounter").saved_enemies().find(p._cast_target)
 	# Survey rows, traps and loadout collections still belong to the live scene.
-	return data.duplicate(true)
+	var result := data.duplicate(true)
+	if Slots.BuildMode.allows_panel() and stage.has_meta(&"mod_scene_layout"):
+		stage.get_meta(&"mod_scene_layout").prepare_save(result, book)
+	return result
 
 # The build must be installed before the player and HUD enter the tree.
 static func prepare(stage) -> void:
@@ -349,6 +373,10 @@ static func restore(stage) -> void:
 	stage.mission._update_goal()
 	var feedback = stage.get_node("Overlay/Location").feedback
 	if feedback and data.get("splash_delay") is float: feedback.restore(data.splash_delay)
+	if Slots.BuildMode.allows_panel() and data.get("_panel_scene") is String:
+		preload("res://modpanel/scene_runtime.gd").for_stage(stage).restore_layout(data._panel_scene, book)
+	if Slots.BuildMode.allows_panel() and data.get("_panel_chase") is Dictionary:
+		Round.Assist.restore_chase(stage, data._panel_chase)
 	stage.minimap.follow(stage.player.position,stage.player.marker.global_rotation)
 
 # Rebind to the restored objects without replaying action requests or costs.
@@ -591,7 +619,7 @@ static func _binding(row: Dictionary, rope: Upper = null) -> Binding:
 
 static func _actor(p) -> Dictionary:
 	var data := {"position":p.global_position,"heading":p.marker.global_rotation,"posture":p.posture,
-		"bed":p.bed.on_surface,"overdrive_left":p.overdrive_left,"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
+		"bed":p.bed.on_surface and not p.bed.has_meta(&"scene_id"),"overdrive_left":p.overdrive_left,"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
 		"balance":_take(p.balance,BALANCE),
 		"cooldowns":_take(p.techniques,TECHNIQUES),"step":_take(p.step,STEP),"motion":_take(p,MOTION),
 		"rng":[p.spell_rng.state,p.pleasure.rng.state,p.balance.rng.state]}
@@ -599,15 +627,15 @@ static func _actor(p) -> Dictionary:
 	if not tolerance.is_empty(): data.effects.tolerance = tolerance
 	if p.bells.hand >= 0: data.bell_hand = p.bells.hand
 	data.wear = _bindings(p.body._worn,data,p.body.active_gear)
-	if p.zipper_hook:
+	if p.zipper_hook and not p.zipper_hook.has_meta(&"scene_id"):
 		data.zipper = {"slot":p.zipper_hook._slot, "index":p.hook_sources.find(p.zipper_hook), "height":p.zipper_hook.initial_height, "origin":p.zipper_hook.pull_origin,"bead_start":p.zipper_hook.bead_start}
 	for point in Binding.HOOK_ASSISTS:
 		var strap = p.body.binding_at(point)
-		if strap and strap.hook_assisted:
+		if strap and strap.hook_assisted and not strap.assist_hook.has_meta(&"scene_id"):
 			data.wear[point].hook_index = p.hook_sources.find(strap.assist_hook)
 	if p.transfer_destination >= 0:
 		data.transfer = _take(p,TRANSFER)
-	if p.bed.transferring:
+	if p.bed.transferring and not p.bed.has_meta(&"scene_id"):
 		data.bed_move = _take(p.bed,BED_MOVE)
 	return data
 
@@ -720,17 +748,19 @@ static func _world(stage,book: Items) -> Dictionary:
 		"traps":stage.traps.plates,"spent":stage.traps.spent,"rearm":stage.traps.rearm,"revealed":stage.traps.revealed,"previous":stage.traps._previous,"closing":[],"gates":{}}
 	# Placement and finish derive from the layout seed, in stable hook order.
 	w.hooks = []
-	for hook in stage.player.hook_sources: w.hooks.append(hook.remaining)
+	for hook in stage.player.hook_sources:
+		if not hook.has_meta(&"scene_id"): w.hooks.append(hook.remaining)
 	w.lines = stage.lines.snapshot() if stage.lines else stage.line_memory
 	w.arms = stage.arm_memory.duplicate(true)
 	for arm in stage.capture_arms:
+		if arm.has_meta(&"scene_id"): continue
 		w.arms[arm.position] = arm.snapshot()
 	for door in stage.alarm_gates:
 		w.gates[door.access_code] = stage.alarm_gates[door].capture()
 	for box in stage.containers:
 		w.boxes.append({"at":box.position,"kind":box.kind,"loot":book.list(box.loot),"searched":box.searched,"contents_seen":box.contents_seen,"opened_once":box.opened_once,
 			"seen_loot":book.list(box.loot.filter(box.has_seen))})
-	w.stools = stage.stools.map(func(stool): return stool.position)
+	w.stools = stage.stools.filter(func(stool): return not stool.has_meta(&"scene_id")).map(func(stool): return stool.position)
 	for door in stage.openables:
 		var row := {"breached":door.breached,"lock":door.has_lock,"open":door.opened,"offset":_door_offset(door)}
 		if door is ReaderDoor:
@@ -739,10 +769,12 @@ static func _world(stage,book: Items) -> Dictionary:
 	for door in stage._pending_closures:
 		w.closing.append(stage.openables.find(door))
 	for spring in stage.mana_springs:
+		if spring.has_meta(&"scene_id"): continue
 		if spring == stage.channel:
 			w.channel = w.springs.size()
 		w.springs.append([spring.rolled_position,spring.remaining])
 	for vent in stage.ducts:
+		if vent.has_meta(&"scene_id"): continue
 		w.vents.append(vent.hits)
 	return w
 
@@ -844,7 +876,7 @@ static func _shift(stage,book: Items) -> Dictionary:
 	if not e.mount_indices.is_empty(): data.mount_indices = e.mount_indices.duplicate()
 	if not e.iron_mounts.is_empty():
 		data.iron_sites = e.iron_mounts.map(func(mount): return mount.global_position)
-	for mount in e.turrets:
+	for mount in e.saved_turrets():
 		data.turrets.append(_take(mount, mount.SAVE_FIELDS))
 	data.destroyed = e.destroyed
 	data.field = e.field.snapshot(units)

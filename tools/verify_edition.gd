@@ -259,7 +259,19 @@ func verify() -> void:
 	check(title.has_node("Menu/Actions/Debug") == whitebox, "home actions")
 	title.get_node("Menu/Community").pressed.emit()
 	var community = title.get_node("CommunityMenu")
-	check(community.choices.size() == 2 and community.visible, "community options")
+	check(community.choices.size() == (3 if whitebox else 2) and community.visible, "community options")
+	check(community.choices.has("f8_panel") == whitebox, "panel option follows edition")
+	var panel := root.get_node_or_null("ModPanel")
+	check(is_instance_valid(panel) == whitebox, "panel available only in whitebox")
+	if whitebox and panel:
+		var was_enabled: bool = mode.allows_panel()
+		panel.set_community_enabled(false)
+		check(not panel.visible and not panel.can_process() and not mode.allows_panel(), "disabled panel is inactive")
+		panel.set_community_enabled(true)
+		check(panel.visible and panel._modules.has("access") and mode.allows_panel(), "enable panel from title")
+		panel.set_community_enabled(was_enabled)
+	else:
+		check(not mode.allows_panel(), "public release refuses panel access")
 	community.find_child("Back", true, false).pressed.emit()
 	await process_frame
 	check(title.get_node("Menu/Community").is_visible_in_tree(), "return from community menu")

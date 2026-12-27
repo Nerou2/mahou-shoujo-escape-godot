@@ -1,6 +1,7 @@
 extends Node2D
 
 const Face := preload("res://factory/command_face.gd")
+const CombatHit := preload("res://modpanel/combat_hit.gd")
 const Skills := preload("res://player/skills.gd")
 const SkillName: String = Skills.NAMES[&"miracle"]
 const Costume := preload("res://factory/art/miracle.png")
@@ -168,7 +169,7 @@ func _beam(delta: float) -> void:
 		for enemy in enemies:
 			var at: Vector2 = enemy.global_position
 			if enemy.health > 0 and (at-origin).dot(axis) >= 0 and (at-origin).dot(axis) <= origin.distance_to(beam_end) and absf((at-origin).cross(axis)) <= 14+enemy.hull_radius:
-				enemy.take_hit(damage,false,0.0,enemy.HitSource.AREA)
+				CombatHit.area_spell(enemy, damage)
 	if p.finale_time <= 0:
 		_cleanse()
 		finish()

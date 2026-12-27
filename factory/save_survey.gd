@@ -4,6 +4,7 @@ extends RefCounted
 # their inventory IDs and patrols use their own roster order.
 static func _subjects(stage) -> Array:
 	var nodes: Array = stage.get_tree().get_nodes_in_group(&"survey_fixtures")
+	nodes = nodes.filter(func(node): return not node.has_meta(&"scene_id"))
 	nodes.append_array(stage.get_node("PatrolEncounter").saved_enemies())
 	return nodes
 

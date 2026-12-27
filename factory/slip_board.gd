@@ -9,6 +9,9 @@ var guide_travel: float:
 var trial: Slip
 var keys := PackedStringArray(["A","D"])
 
+func _ready() -> void:
+	if Slip.Assist.Mode.allows_tools(): add_to_group(Slip.Assist.BOARD_GROUP)
+
 var rail_y: float:
 	get: return roundf((size.y-80)*.5)
 
@@ -44,7 +47,7 @@ func _draw() -> void:
 			draw_dashed_line(Vector2(marker,marker_y),Vector2(marker,rest_y),Palette.METAL,1,2)
 			draw_line(Vector2(marker-6,rest_y),Vector2(marker+6,rest_y),Palette.METAL,2)
 		if aiming and side == cue:
-			var zone := trial.green
+			var zone := trial.green_zone()
 			var direction := signf(displacement - clampf(displacement, zone.x, zone.y))
 			if direction != 0.0:
 				var tip := Vector2(marker+sign_*23,marker_y+direction*5)
@@ -104,10 +107,11 @@ func _draw_guide(x: float, y: float, marker_y: float, active: bool, tint: Color)
 	draw_line(Vector2(x-7,y),Vector2(x+7,y),Palette.DIM,1)
 	var marker_color := Palette.DIM
 	if active:
-		var padding := Rect2(x-10,y-trial.safe.y*guide_travel,20,(trial.safe.y-trial.safe.x)*guide_travel)
+		var margin := trial.safe_zone()
+		var padding := Rect2(x-10,y-margin.y*guide_travel,20,(margin.y-margin.x)*guide_travel)
 		draw_line(Vector2(x,y),Vector2(x,y-guide_travel),Palette.CORAL.darkened(0.3),4)
 		draw_rect(padding,Palette.AMBER)
-		var zone := trial.green
+		var zone := trial.green_zone()
 		var band := Rect2(x-13,y-zone.y*guide_travel,26,(zone.y-zone.x)*guide_travel)
 		var aligned := marker_y >= band.position.y and marker_y <= band.end.y
 		draw_rect(band.grow(5),Color(tint,.16 if aligned else .06))
@@ -117,9 +121,8 @@ func _draw_guide(x: float, y: float, marker_y: float, active: bool, tint: Color)
 	draw_circle(Vector2(x,marker_y),7,Palette.BG,true,-1,true)
 	draw_arc(Vector2(x,marker_y),6,0,TAU,24,marker_color,2,true)
 	draw_circle(Vector2(x,marker_y),2,marker_color,true,-1,true)
-	if active and trial.dwell > 0.0:
+	if active and trial.dwell > 0.0 and trial.hold_seconds > 0.0:
 		var fraction := clampf(trial.dwell / trial.hold_seconds, 0.0, 1.0)
 		var ring := Vector2(x + (-27 if x < size.x*0.5 else 27),marker_y)
 		draw_arc(ring,9,-PI/2,TAU-PI/2,32,Palette.LINE,2.5,true)
 		draw_arc(ring,9,-PI/2,TAU*fraction-PI/2,32,Palette.MINT,2.5,true)
-

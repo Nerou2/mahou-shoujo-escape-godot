@@ -16,6 +16,10 @@ var alarm_gates: Dictionary[AccessDoor,AlarmGate] = {}
 const ThinHook := preload("res://pixel_top/thin_hook.gd")
 const MapFloor:=preload("res://search_floor.gd")
 const Fixture:=preload("res://search_fixture.gd")
+const ModPickup := preload("res://modpanel/world_pickup.gd")
+const ModRetain := preload("res://modpanel/world_retain.gd")
+var _mod_retain := ModRetain.new()
+var _mod_open_box: Fixture
 const CabinetTrack:=preload("res://cabinet_track.gd")
 # Fixture artwork and catches were authored at 40 units per metre.
 # The player silhouette spans 55 cm across the shoulders.
@@ -340,7 +344,7 @@ func _ready()->void:
 
 func _load_supplies(keys:Array)->bool:
 	var bag:=player.inventory
-	if keys.size()>bag.pockets.size():return false
+	if keys.size()>mini(bag.pockets.size(),Actor.Inventory.pocket_capacity(player.build.points.z)):return false
 	var items:=keys.map(Loot.stocked.bind(player.build.points.y))
 	if items.has(null) or bag.pockets.any(func(item):return item!=null):return false
 	# Move the seeded cards only after payment. Their original save IDs stay intact.
@@ -366,7 +370,7 @@ func _can_blink(at: Vector2) -> bool:
 	var room: String = $Floor.location_at(at)
 	if room.is_empty() or room == exit_gate.get_meta(&"room"): return false
 	var heading := player.marker.global_rotation
-	return bed.stays_on_side(at, heading, player.posture, false) and player.marker.fit_center(player.posture, at, heading, false) != Vector2.INF
+	return player.floor_allows_pose(at, heading, player.posture) and player.marker.fit_center(player.posture, at, heading, false) != Vector2.INF
 
 func _blink_to(at: Vector2) -> bool:
 	if not _can_blink(at): return false
@@ -379,7 +383,7 @@ func _relocate_player(at: Vector2) -> void:
 	player._interrupt_movement()
 	if player.capture_arm:player.capture_arm.release()
 	if player.zipper_hook: player.zipper_hook.release()
-	bed.on_surface = false
+	player.clear_bed_contact()
 	player.apply_fitted_posture(player.posture, at)
 	player.sync_skill_room()
 	_duct_motion = Vector2.ZERO
@@ -403,7 +407,7 @@ func _teleport_randomly() -> bool:
 		if at.distance_to(player.global_position) < FloorTraps.GRID: continue
 		var cell := Vector2i((at / FloorTraps.GRID).round())
 		if traps.plates.has(cell) and not traps.spent.has(cell): continue
-		if not bed.stays_on_side(at, heading, player.posture, false): continue
+		if not player.floor_allows_pose(at, heading, player.posture): continue
 		if player.marker.fit_center(player.posture, at, heading, false) == Vector2.INF: continue
 		_relocate_player(at)
 		return true
@@ -541,11 +545,26 @@ func _scan_drops(delta:float)->void:
 		if ground.item.is_needle and ground.global_position.is_equal_approx(needle_home):continue
 		$PatrolEncounter.collect_in_passage(ground)
 
+func mod_retain_begin()->void:
+	_mod_retain.begin(player)
+
+func mod_retain_end()->void:
+	_mod_retain.finish(self)
+
+func mod_keeps_pin(room:String)->bool:
+	return _mod_retain.keeps_pin(self,room)
+
+func _drop_item(item: Actor.Item, at_side: bool, wall_point := Vector2.INF, inward := Vector2.ZERO, scatter := false) -> void:
+	if _mod_retain.protect_drop(self,item):return
+	super(item,at_side,wall_point,inward,scatter)
+
 func _seize(entire_map:bool,keep:Array[int]=[])->Array[Actor.Item]:
 	# Map scope affects ground pickups only. Neither search can access magic pockets.
-	var seized:=player.inventory.confiscate(false,keep)
+	var seized:Array[Actor.Item]=[]
+	if not ModRetain.enabled():seized=player.inventory.confiscate(false,keep)
 	for pickup in pickups:
 		if not pickup.item or pickup.is_queued_for_deletion():continue
+		if _mod_retain.protected.has(pickup.item):continue
 		if pickup is WallCrevice and pickup!=$Equipment/WallCrevice:continue
 		if entire_map and pickup is GroundPickup and pickup.item.is_room_key():continue
 		if not entire_map:
@@ -597,9 +616,14 @@ func confiscate_items(inspector:Patrol)->int:
 
 func _renew_vaults()->void:
 	vault_seed = Vaults.next_seed(vault_seed)
-	var cards := player.inventory.recall_vault_cards()
+	var cards := {}
+	if _mod_retain.active:
+		_mod_retain.renew_pins(vault_seed)
+	else:
+		cards=player.inventory.recall_vault_cards()
 	for pickup in pickups:
 		if not pickup.item or pickup.item.key_group()!=&"card":continue
+		if _mod_retain.protected.has(pickup.item):continue
 		var kept=pickup.item.recall_pins(cards)
 		if kept:
 			pickup.item=kept
@@ -619,6 +643,7 @@ func _renew_vaults()->void:
 	$PatrolEncounter.renew_vault_cards(cards)
 
 func reset_after_custody()->void:
+	mod_retain_begin()
 	custody_count += 1
 	miracle.finish(true)
 	var boss=$PatrolEncounter.iron_unit
@@ -655,6 +680,9 @@ func reset_after_custody()->void:
 		if item.is_room_key():_drop_item(item,true)
 		else:loose.append(item)
 	var retained:=player.inventory.pockets.duplicate()
+	if _mod_retain.active:
+		retained.append_array(_mod_retain.protected.keys())
+		retained.append_array(ModRetain.carried(player.inventory))
 	if player.inventory.garter:retained.append(player.inventory.garter)
 	for slot in keep:retained.append(player.inventory.item_at(slot))
 	for site in crevices:
@@ -676,6 +704,7 @@ func reset_after_custody()->void:
 	perception.contents_changed()
 	_refresh_counter()
 	player.action_reported.emit("箱柜物品已重置",&"open")
+	if not $PatrolEncounter._carrier:mod_retain_end()
 
 func _close_after_custody()->void:
 	# A moving unit can momentarily obstruct a leaf. Retry after it clears.
@@ -689,6 +718,9 @@ func _close_after_custody()->void:
 		var closed:=door.secure_after_escort(player) if door.starts_locked else door.close_for_enemy(player)
 		if closed:_pending_closures.remove_at(index)
 
+var scene_solids: Array[Rect2] = []
+var scene_origin: Vector2
+
 func _scatter_environment(plan:Dictionary)->FloorAccess:
 	var solids:Array[Rect2]=[]
 	for entry:Array in plan.furnishings:
@@ -697,6 +729,8 @@ func _scatter_environment(plan:Dictionary)->FloorAccess:
 		solids.append(Rect2(MapFloor.world(entry[1],entry[2])-size*0.5,size))
 	for group in [containers,scenery]:
 		for prop in group:solids.append(prop.survey_bounds().abs())
+	scene_solids.assign(solids)
+	scene_origin = player.position
 	solids.append_array($Floor.walls)
 	if preload("res://factory/display_options.gd").foundry:
 		lines = LineTraps.new()
@@ -970,7 +1004,7 @@ func room_summary(room:String)->String:
 func _container_status(box:Fixture)->Array:
 	if box.searched:return [&"empty","已搜空"]
 	if box.door.has_lock:
-		if box.passcode:return [&"locked","四位密码 · 手指或脚趾自由时可输入"]
+		if box.passcode:return [&"locked","需要四位密码" if preload("res://modpanel/access.gd").enabled_for("scene") else "四位密码 · 手指或脚趾自由时可输入"]
 		return [&"locked","已上锁\n钥匙或撬具"]
 	if box.door.opened:return [&"open","已打开" if contents_panel.source==box else "从正面搜索"]
 	# Survey entries must stay valid when the player moves away.
@@ -1220,7 +1254,7 @@ func _container_changed(fixture:Openable)->void:
 	var box:=fixture.get_parent() as Fixture
 	if not fixture.opened or not box or not box.searchable or box.opened_once:return
 	box.opened_once=true
-	if Terms.rank("chest") and Terms.count("chest")<2 and box.room!="旧工具间" and box.kind!="safe" and not box.passcode and not box.loot.any(func(item):return item.key_for!=&""):
+	if not preload("res://modpanel/access.gd").enabled_for("traps") and Terms.rank("chest") and Terms.count("chest")<2 and box.room!="旧工具间" and box.kind!="safe" and not box.passcode and not box.loot.any(func(item):return item.key_for!=&""):
 		if drop_rng.randf()<Terms.factor("chest"):
 			for site in [&"ankle",&"wrist",&"sole",&"toes"]:
 				if player.body.is_worn(site) or player.body.covered_for_tools(site): continue
@@ -1445,6 +1479,8 @@ func _finish_interaction(target:Node2D,slot:int,source:StringName,displacement:=
 	return _receive_from_box(target,item,slot)
 
 func _listed_slot(box:Fixture,item:Actor.Item,select_contact:=false)->int:
+	if ModPickup.enabled() and ModPickup.visible_box(self,box):
+		return ModPickup.slot_for(player,item)
 	var slot:=-1
 	var contacts:Array=Fixture.CONTACTS[box.kind]
 	for i in contacts.size():
@@ -1487,8 +1523,9 @@ func _sync_box_prompt(target:Node2D)->void:
 
 func _can_select_listed_item(box:Fixture,item:Actor.Item)->bool:
 	if get_tree().paused or not is_processing_unhandled_input() or player.locked or player.restraint_controls or player.escape.target or aimed_spell:return false
-	if bed.transferring or player.transfer_destination>=0 or player.posture_target>=0 or hold_target:return false
+	if player.bed.transferring or player.transfer_destination>=0 or player.posture_target>=0 or hold_target:return false
 	if not is_instance_valid(box) or contents_panel.source!=box or not box.loot.has(item):return false
+	if ModPickup.enabled() and ModPickup.visible_box(self,box):return true
 	return nearest_container_or_duct()==box and _can_view_contents(box)
 
 func _inspect_listed_item(box:Fixture,item:Actor.Item)->void:
@@ -1499,6 +1536,9 @@ func _inspect_listed_item(box:Fixture,item:Actor.Item)->void:
 
 func _take_listed_item(box:Fixture,item:Actor.Item)->void:
 	if not _can_select_listed_item(box,item):return
+	if ModPickup.enabled() and ModPickup.visible_box(self,box):
+		if not ModPickup.take(self,box,item):contents_panel.blocked(item)
+		return
 	var bag:=player.inventory
 	var reason:=""
 	if bag.handle_slot>=0:reason="先松开把手"
@@ -1520,7 +1560,7 @@ func _finish_crouch_pickup(request:Dictionary)->void:
 	var slot:int=request.slot
 	var bag:=player.inventory
 	var valid:=target!=null and not target.is_queued_for_deletion() and target.is_visible_in_tree()
-	if valid and player.recovery_stage()>=Actor.Recovery.ACTION and not player.locked and not player.restraint_controls and player.body.arm_grade==0 and bag.selected==request.selected and (not item or bag.can_receive(slot,item)):
+	if valid and player.recovery_stage() >= Actor.Recovery.ACTION and not player.locked and not player.restraint_controls and (player.body.arm_grade==0 or (target is CabinetTrack and preload("res://modpanel/access.gd").enabled_for("scene"))) and bag.selected==request.selected and (not item or bag.can_receive(slot,item)):
 		if target is CabinetTrack:
 			if not target.has_lock and interaction_slot(target)==slot and $RoomSight.sees(target.interaction_point()) and super._finish_interaction(target,slot,request.source):
 				return
@@ -1596,7 +1636,8 @@ func _preview_duct(subject: Node2D) -> void:
 func remember_duct(pair: int) -> void:
 	perception.observe(ducts[pair*2])
 	perception.observe(ducts[pair*2+1])
-	landmarks.remember_duct(pair,ducts,$Floor.active_plan.ducts)
+	if not ducts[pair*2].has_meta(&"scene_id"):
+		landmarks.remember_duct(pair,ducts,$Floor.active_plan.ducts)
 
 # Consume the intended scoot after collision has resolved. Actual velocity is zero
 # when the player is already against the grille. A teleport must not count as travel.
@@ -1687,6 +1728,9 @@ func _unhandled_input(event:InputEvent)->void:
 			_begin_steering(event)
 			get_viewport().set_input_as_handled()
 			return
+		if ModPickup.enabled() and Playfield.rect(get_viewport_rect().size).has_point(event.position) and ModPickup.click(self,event.position):
+			get_viewport().set_input_as_handled()
+			return
 		if lines and lines.inspect_at(event.position):
 			get_viewport().set_input_as_handled()
 			return
@@ -1709,7 +1753,10 @@ func _physics_process(delta:float)->void:
 	var hud:Control=$Overlay/Location
 	var box:=_nearby_target as Fixture
 	var previous:Fixture=contents_panel.source
-	contents_panel.display(box if _can_view_contents(box) else null,hud.console.map_header.get_rect())
+	if not ModPickup.enabled() or player.locked or player.restraint_controls or not ModPickup.visible_box(self,_mod_open_box):
+		_mod_open_box=null
+	if _mod_open_box:box=_mod_open_box
+	contents_panel.display(box if _mod_open_box or _can_view_contents(box) else null,hud.console.map_header.get_rect())
 	if previous!=contents_panel.source and (not contents_panel.source or _chosen_loot not in box.loot):_chosen_loot=null
 	_box_options=-1
 	if previous!=contents_panel.source and perception.selected>=0:

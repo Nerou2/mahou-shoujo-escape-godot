@@ -11,6 +11,7 @@ static var settings_path := "user://display.cfg":
 		scene_quality = _saved_quality()
 		imbalance_fx = _community("imbalance_fx",2)
 		k9_enabled = _community("k9",1) == 1
+		panel_enabled = preload("res://factory/build_mode.gd").allows_tools() and _community("f8_panel",1) == 1
 
 const BORDERLESS := Vector2i.ZERO
 const EXCLUSIVE := Vector2i(-1, -1)
@@ -58,6 +59,8 @@ static var scene_quality := _saved_quality()
 static var imbalance_fx := _community("imbalance_fx",2)
 static var k9_enabled := _community("k9",1) == 1
 
+static var panel_enabled := preload("res://factory/build_mode.gd").allows_tools() and _community("f8_panel",1) == 1
+
 static func _community(key: String, maximum: int) -> int:
 	var config := ConfigFile.new()
 	if config.load(settings_path) != OK: return 0
@@ -98,6 +101,12 @@ static func store_option(section: String, key: String, value: Variant) -> bool:
 		scene_quality = value
 	elif section == "community" and key == "imbalance_fx":
 		imbalance_fx = value
+	elif section == "community" and key == "f8_panel":
+		if not preload("res://factory/build_mode.gd").allows_tools(): return false
+		panel_enabled = value == 1
+		var tree := Engine.get_main_loop() as SceneTree
+		var panel := tree.root.get_node_or_null("ModPanel") if tree else null
+		if panel: panel.set_community_enabled(panel_enabled)
 	elif section == "community" and key == "k9":
 		k9_enabled = value == 1
 	elif section == "portrait" and key == "suit_black":

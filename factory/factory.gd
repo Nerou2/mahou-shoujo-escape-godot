@@ -16,6 +16,7 @@ const FloorPlan := preload("res://factory/floor.gd")
 const Patrol := preload("res://factory/patrol.gd")
 const ManaSpring := preload("res://factory/mana_spring.gd")
 const MagicBolt := preload("res://factory/magic_bolt.gd")
+const CombatHit := preload("res://modpanel/combat_hit.gd")
 const CaptureArm := preload("res://factory/capture_arm.gd")
 var capture_arms: Array[CaptureArm] = []
 var arm_memory := {}
@@ -127,6 +128,7 @@ func _ready() -> void:
 	for unit: Patrol in $Patrols.get_children():
 		unit.status_changed.connect(_patrol_changed.bind(unit))
 	player.bed = bed
+	player.home_bed = bed
 	player.escape.find_installation = nearby_crevice
 	player.escape.telekinesis = preload("res://factory/telekinesis.gd").new(perception)
 	openables.assign($Doors.get_children())
@@ -286,9 +288,9 @@ func _melee_strike(move: Actor.Techniques.Move, direction: Vector2, reach: float
 		player.techniques.swing_angle = Vector2.UP.angle_to(aim)
 		var kick := move == Actor.Techniques.Move.KICK
 		if kick and nearest is Patrol and player.posture == Actor.Posture.STANDING:
-			nearest.take_hit(damage, true, moves.STANDING_KICK_STUN)
+			CombatHit.direct(nearest, damage, true, true, moves.STANDING_KICK_STUN)
 		else:
-			nearest.take_hit(damage, kick)
+			CombatHit.direct(nearest, damage, true, kick)
 		moves.confirm_hit(origin + aim * best)
 		if nearest is Patrol and move == Actor.Techniques.Move.PUNCH and moves.wave_rank >= 2:
 			nearest.push_back(aim * moves.PUSH_DISTANCE * (2.0 if moves.swing_strong else 1.0))
@@ -334,7 +336,7 @@ func _burst(point: Vector2) -> void:
 		if _burst_reaches(point,arm.global_position): arm.take_hit(12)
 	for unit: Patrol in $PatrolEncounter.enemies:
 		if _burst_reaches(point,unit.global_position):
-			unit.take_hit(12, false, 0.0, Patrol.HitSource.AREA)
+			CombatHit.area_spell(unit, 12)
 	spell_fx.flash(Actor.Spell.Effect.BURST, point, BURST_RADIUS)
 
 func _held_capsule() -> ShockCapsule:
@@ -458,6 +460,11 @@ func lock_in_reach(target: Node2D) -> bool:
 func _gripped_fixture() -> Openable:
 	return player.grip_owner() as Openable
 
+func mod_release_grip() -> void:
+	if not is_instance_valid(player): return
+	var door := _gripped_fixture()
+	if door and door.mod_temporary_grip: door.release_grip()
+
 func _spring_in_reach(spring: ManaSpring) -> bool:
 	return spring.reachable(player) and $RoomSight.sees(spring.global_position)
 
@@ -515,7 +522,7 @@ func select_pickup(pickup: Pickup) -> void:
 func interaction_target(pointer_world := Vector2.INF, precise := false) -> Node2D:
 	if pointer_world == Vector2.INF:
 		pickup_choices.clear()
-	if player.locked or bed.transferring or player.posture_target >= 0:
+	if player.locked or player.bed.transferring or player.posture_target >= 0:
 		return null
 	if pointer_world != Vector2.INF and not $RoomSight.sees(pointer_world):
 		return null
@@ -680,7 +687,7 @@ func describe_fixture(subject: Variant, inspect_contents := true) -> Array:
 		if subject.get_parent().automatic_at(subject.global_position):
 			return ["门禁读卡器", "无需刷卡，靠近即可通行。", Detail.READER]
 		return ["门禁读卡器", "通行凭证　%s" % subject.get_parent().get_meta(&"card_label","大门钥匙卡"), Detail.READER,"",{"height":Actor.Item.Height.HIGH,"height_label":"感应高度"}]
-	if subject == bed:
+	if subject is Actor.Bed:
 		return BED_INFO + ["",{"height":bed.CORNER_HEIGHT,"height_label":"床角高度"}]
 	if subject is WallCrevice:
 		return ["墙面裂隙", subject.description(inspect_contents or not subject.item or perception.sensed.has(subject.item)), Detail.CREVICE,"",{"height":subject.height}]
@@ -745,6 +752,8 @@ func _nearby_fixture(action_target: Node2D) -> Variant:
 		if minf(local.distance_to(edge), player.global_position.distance_to(door.handle_toward(player.global_position))) <= INFO_RANGE:
 			return door
 	if bed.survey_bounds().grow(INFO_RANGE).has_point(point): return bed
+	for cot in player.scene_beds:
+		if cot.survey_bounds().grow(INFO_RANGE).has_point(point): return cot
 	if not cell_bounds.has_point(point):
 		for fixture in [get_node_or_null("Equipment/StorageRack"), get_node_or_null("Equipment/StorageCrate")]:
 			if not fixture: continue
@@ -810,6 +819,7 @@ func _hold_duration(target: Node2D, slot: int, nudge := false) -> float:
 			grade = player.body.arm_grade
 		elif slot == Actor.Inventory.Slot.FEET:
 			grade = player.body.leg_grade()
+		if preload("res://modpanel/scene_access.gd").enabled(): grade = 0
 		return Actor.EscapeActions.TOOL_SECONDS[grade] * player.tool_time_factor(tool) * player.action_time_factor()
 	if slot == Actor.Inventory.Slot.MOUTH:
 		return HOLD_BASE * player.action_time_factor() if nudge or target is Openable or _relocates(target, slot) else 0.0
@@ -841,7 +851,7 @@ func _interaction_recovery(target: Node2D) -> Actor.Recovery:
 	return Actor.Recovery.ACTION
 
 func try_interact(target: Node2D, source: StringName, nudge := false, finger := -1) -> bool:
-	if player.locked or player.restraint_controls or bed.transferring or player.posture_target >= 0 or _hold_slot >= 0:
+	if player.locked or player.restraint_controls or player.bed.transferring or player.posture_target >= 0 or _hold_slot >= 0:
 		if source == &"move_to_pointer": return false
 		return _blocked("动作进行中")
 	if not is_instance_valid(target):
@@ -951,7 +961,7 @@ func _interrupt_actions() -> void:
 		panel._cancel_action()
 
 func _advance_hold(delta: float) -> void:
-	if (not is_instance_valid(hold_target) or bed.transferring or player.posture_target >= 0
+	if (not is_instance_valid(hold_target) or player.bed.transferring or player.posture_target >= 0
 			or player.recovery_stage() < _interaction_recovery(hold_target)
 			or (_hold_finger < 0 and _hold_source != &"" and not Input.is_action_pressed(_hold_source))
 			or interaction_slot(hold_target, _nudging) != _hold_slot
@@ -1353,7 +1363,7 @@ func _moving_to_interact() -> bool:
 			or not player.movement_keys().is_zero_approx() or not player.movement_stick(true).is_zero_approx()
 
 func _can_approach() -> bool:
-	return not (player.locked or player.restraint_controls or player.posture_target >= 0 or bed.transferring
+	return not (player.locked or player.restraint_controls or player.posture_target >= 0 or player.bed.transferring
 			or hold_target or aimed_spell or player.transfer_destination >= 0)
 
 func _advance_approach(delta: float) -> void:

@@ -1,6 +1,16 @@
 extends CharacterBody2D
 
 const Terms := preload("res://factory/terms.gd")
+const DEFEATED_HIDDEN := &"mod_defeated_hidden"
+
+func defeated_hidden() -> bool:
+	return has_meta(DEFEATED_HIDDEN) and preload("res://factory/build_mode.gd").allows_panel()
+
+func mod_stationary() -> bool:
+	return encounter != null and encounter.has_method("mod_stationary") and encounter.mod_stationary()
+
+func mod_ignoring() -> bool:
+	return encounter != null and encounter.has_method("mod_ignoring") and encounter.mod_ignoring()
 
 const Item := preload("res://items/item.gd")
 const GroundPickup := preload("res://factory/ground_pickup.gd")
@@ -158,6 +168,7 @@ var _strike_axis := Vector2.ZERO
 var _impact_axis := Vector2.ZERO
 var _wreck_tilt := 0.0
 var _sector := PackedVector2Array()
+var _base_sight_distance := 0.0
 var _visible_sector: Array[PackedVector2Array] = []
 var _beam := Node2D.new()
 var _beam_pose: Transform2D
@@ -166,8 +177,19 @@ var _beam_revision := -1
 var _beam_chasing := false
 @onready var sight: Sight = $"../../Sight"
 
+func refresh_term_sight() -> void:
+	if kind == Kind.TURRET: return
+	view_distance = _base_sight_distance * (1.0 + Terms.factor("sight"))
+	_sector.clear()
+	_sector.append(Vector2.ZERO)
+	for i in 49:
+		var angle := deg_to_rad(view_degrees) * (i / 48.0 - 0.5)
+		_sector.append(Vector2.from_angle(angle) * view_distance)
+	_beam_revision = -1
+
 func _ready() -> void:
-	if kind!=Kind.TURRET: view_distance *= 1.0+Terms.factor("sight")
+	_base_sight_distance = view_distance
+	refresh_term_sight()
 	add_to_group(&"melee_targets")
 	base_health = max_health
 	health = max_health
@@ -181,10 +203,6 @@ func _ready() -> void:
 	_start = position
 	if kind != Kind.TURRET:
 		_build_route()
-		_sector.append(Vector2.ZERO)
-		for i in 49:
-			var angle := deg_to_rad(view_degrees) * (i / 48.0 - 0.5)
-			_sector.append(Vector2.from_angle(angle) * view_distance)
 	_beam.z_as_relative = false
 	_beam.z_index = 0
 	_beam.show_behind_parent = true
@@ -359,6 +377,7 @@ func _advance_recoil(delta: float) -> void:
 	recoil = Vector2.ZERO if move_and_collide(motion) else recoil-motion
 
 func push_back(motion: Vector2) -> void:
+	if mod_stationary(): return
 	if health <= 0 or kind == Kind.TURRET: return
 	if kind == Kind.DRONE or special.phase == special.Phase.MELEE: special.cancel(self)
 	recoil = motion
@@ -371,6 +390,7 @@ func _leave_route() -> void:
 		status_changed.emit()
 
 func restore_service() -> void:
+	if defeated_hidden(): return
 	special.cooldown = 0.0
 	disengage()
 	health = max_health
@@ -402,6 +422,7 @@ func _exit_tree() -> void:
 	special.cancel(self)
 
 func _physics_process(delta: float) -> void:
+	if mod_stationary(): recoil = Vector2.ZERO
 	special.cooldown = maxf(0.0,special.cooldown-delta)
 	if dazzle_left > 0.0:
 		dazzle_left = maxf(0.0, dazzle_left - delta)
@@ -444,7 +465,10 @@ func _physics_process(delta: float) -> void:
 var pursuing_decoy := false
 
 func sees_actor() -> bool:
-	return actor.invisible_left <= 0.0 and _sees(actor.global_position)
+	if mod_ignoring() or actor.invisible_left > 0.0: return false
+	if mod_stationary() and kind != Kind.TURRET and global_position.distance_to(actor.global_position) <= attack_radius:
+		return has_line_to(actor.global_position)
+	return _sees(actor.global_position)
 
 func actor_closer_than(lure: Node2D) -> bool:
 	# Overlapping projections still work. A hidden caster cannot win by proximity.
@@ -464,6 +488,7 @@ func sees_preferred_decoy() -> bool:
 
 func investigate(origin: Vector2, epoch := -1) -> void:
 	if encounter and encounter.field.unit == self: return
+	if mod_ignoring() or mod_stationary(): return
 	if health <= 0 or down_left > 0.0 or is_queued_for_deletion():
 		return
 	if mode in [Mode.CHASE, Mode.ESCORT]:
@@ -548,6 +573,7 @@ func _prefer_decoy(lure: Node2D, seen: bool, _delta: float) -> bool:
 	return seen or (pursuing_decoy and lure != null and not sees_actor())
 
 func begin_chase(announce := true) -> void:
+	if mod_ignoring(): return
 	if not pursuing_decoy and actor.invisible_left > 0.0:
 		return
 	if not iron and encounter.support.waiting(self): return
@@ -612,7 +638,8 @@ func _scan_sighting(offset: Vector2, _heading: float, delta: float) -> void:
 func _update_behavior(delta: float) -> void:
 	if mode == Mode.ESCORT or (encounter and encounter.on_assignment(self)):
 		return
-	var lure := _patrol_lure()
+	var stationary := mod_stationary()
+	var lure := _patrol_lure() if not mod_ignoring() else null
 	var lure_seen := lure != null and _sees(lure.global_position)
 	# Only compare observed positions. Keep the last sighting during brief occlusion.
 	if lure_seen and actor_closer_than(lure):
@@ -636,7 +663,7 @@ func _update_behavior(delta: float) -> void:
 			rotation = offset.angle()
 			var step := Vector2.ZERO
 			var gap := minf(encounter.support.STANDOFF,view_distance-5.0)-offset.length()
-			if gap>0:
+			if gap>0 and not stationary:
 				step = -offset.normalized()*minf(speed*delta,gap)
 				_leave_route()
 				move_and_collide(step)
@@ -676,17 +703,17 @@ func _update_behavior(delta: float) -> void:
 			disengage()
 		else:
 			attack_wait = maxf(0.0, attack_wait - delta)
-			if iron and not seen:
+			if iron and not seen and not stationary:
 				_approach_sighting(delta)
 				return
-			var destination: Vector2 = encounter.door_waypoint(self, last_seen)
-			if destination == Vector2.INF or encounter.clear_passage(self, last_seen, delta):
+			var destination: Vector2 = global_position if stationary else encounter.door_waypoint(self, last_seen)
+			if not stationary and (destination == Vector2.INF or encounter.clear_passage(self, last_seen, delta)):
 				return
 			# Opening a hinged door can move the player before contact.
 			if not pursuing_decoy:
 				target = actor.global_position
 				offset = target - global_position
-			if seen and not pursuing_decoy and plan_attack(offset,delta): return
+			if seen and not pursuing_decoy and not (stationary and kind == Kind.DRONE) and plan_attack(offset,delta): return
 			# A drone can descend between spotting a target and its first hit.
 			# Iron can strike from across the doorway. Keep closing between attacks.
 			var stop_range := BOX_REACH if iron and not pursuing_decoy else attack_radius
@@ -716,7 +743,9 @@ func _update_behavior(delta: float) -> void:
 			else:
 				move_toward_point(destination, delta)
 			return
-	if mode == Mode.SEARCH:
+	if stationary:
+		_animate_travel(delta,0.0)
+	elif mode == Mode.SEARCH:
 		_search_last_seen(delta)
 	elif mode == Mode.INVESTIGATE:
 		advance_investigation(delta)
@@ -751,7 +780,7 @@ func _box_action(delta: float) -> void:
 		attack_wait = attack_interval
 		_box_remote = actor.dodge_attack() or _remote_attack()
 	if _box_remote: return
-	if encounter.damage_player(BOX_DAMAGE_PER_SECOND * delta) > 0.0 and strike:
+	if encounter.contact_player(BOX_DAMAGE_PER_SECOND * delta) and strike:
 		show_contact(false)
 
 func _drone_action() -> void:
@@ -768,7 +797,7 @@ func _drone_action() -> void:
 				encounter.call_box()
 			status_changed.emit()
 			return
-	if encounter.damage_player(DRONE_HIT_DAMAGE) > 0.0:
+	if encounter.contact_player(DRONE_HIT_DAMAGE):
 		show_contact(false)
 		actor.action_reported.emit("无人机撞击命中", &"enemy")
 
@@ -945,6 +974,7 @@ func _travel_target(target: Vector2, delta: float) -> Vector2:
 	return target
 
 func move_toward_point(target: Vector2, delta: float, travel_speed := -1.0) -> void:
+	if mod_stationary(): return
 	# Investigation and last-sighting searches already have a short time limit.
 	if mode not in [Mode.SEARCH, Mode.INVESTIGATE]:
 		target = _travel_target(target, delta)

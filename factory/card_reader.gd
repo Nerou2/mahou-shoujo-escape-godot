@@ -40,9 +40,9 @@ func card_slot(actor: Actor, code: StringName) -> int:
 		return -1
 	for slot: int in Actor.PICKUP_ORDER:
 		var card := actor.inventory.item_at(slot)
-		if not card or not card.has_key(code) or not actor.inventory.can_use_slot(slot):
+		if not card or not card.has_key(code):
 			continue
-		if actor.reaches_height(slot, Actor.Item.Height.HIGH, global_position):
+		if preload("res://modpanel/scene_access.gd").tool_reaches(actor,slot,global_position,Actor.Item.Height.HIGH):
 			return slot
 	return -1
 

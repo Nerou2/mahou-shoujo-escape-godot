@@ -73,6 +73,7 @@ func sheltered() -> bool:
 
 # Called by mobile patrols only, after identification. Resolve competing bids after all units tick.
 func consider(guard: Patrol) -> bool:
+	if e.mod_ignoring() or e.mod_stationary(): return true
 	_seen = true
 	if sheltered(): return true
 	if guard.retaliate_left > 0.0: return false

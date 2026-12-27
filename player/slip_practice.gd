@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Binding := preload("res://player/restraint.gd")
+const Assist := preload("res://modpanel/struggle.gd")
 enum Grade { CLEAN, GRAZE, TIGHTEN }
 enum Phase { READY, PUSH, RECOIL, LIFT, RESET }
 signal stroke_resolved(grade: Grade)
@@ -34,7 +35,7 @@ var dwell := 0.0
 var hold_factor := 1.0
 var _base_hold := 0.0
 var hold_seconds: float:
-	get: return _base_hold * hold_factor
+	get: return _base_hold * hold_factor * Assist.hold_scale(true)
 var _rng := RandomNumberGenerator.new()
 
 func _init(item: Binding, dex: int, layout_seed: int = randi()) -> void:
@@ -87,18 +88,55 @@ func finished() -> bool:
 static func damage_for(grade: Grade, target: Binding, dex: int, divisor := 1) -> float:
 	var damage := target.slip_stroke_effort(dex) * STROKE_SCALE / divisor
 	match grade:
-		Grade.CLEAN: return damage * target.slip_damage_factor()
+		Grade.CLEAN: return damage * target.slip_damage_factor() * Assist.damage(true)
 		Grade.TIGHTEN: return -0.5 * damage
 	return 0.0
+
+static func damage_steps(grade: Grade, target: Binding, dex: int, divisor := 1) -> Dictionary:
+	var lines := PackedStringArray()
+	var effective := target.action_dexterity(dex)
+	var tight := target.state(Binding.Method.SLIP) == Binding.State.TIGHT
+	var factor := 1.0 + 0.35 * (target.difficulty - 1)
+	var base := target.slip_stroke_effort(dex) * STROKE_SCALE / divisor
+	var amount := damage_for(grade, target, dex, divisor)
+	var factors := {
+		"base":"%s（含邻接除数 %d）" % [Assist.amount_text(base), divisor],
+		"attribute":"灵巧 %d 已计入基础" % effective,
+		"talent":"不适用", "rule":"不适用", "restraint":"不适用"
+	}
+	if effective != dex: lines.append("加固带将灵巧降至 0")
+	lines.append("4 + 2 × 有效灵巧 %d = %d" % [effective, 4 + 2 * effective])
+	lines.append("难度 %d，除以 %s 得 %s" % [target.difficulty, Assist.amount_text(factor), Assist.amount_text(target.base_effort(effective))])
+	lines.append("紧绷 ×0.35" if tight else "贴身 ×0.65")
+	lines.append("%s ÷ 3 ÷ 邻接除数 %d = %s（单次基础伤害）" % [Assist.amount_text(target.slip_stroke_effort(dex)), divisor, Assist.amount_text(base)])
+	match grade:
+		Grade.CLEAN:
+			factors.attribute = "灵巧 %d，进度 ×%s" % [effective, Assist.amount_text(target.slip_damage_factor())]
+			lines.append("滑脱进度 ×%s" % Assist.amount_text(target.slip_damage_factor()))
+			lines.append("MOD ×%s，伤害 %s" % [Assist.amount_text(Assist.damage(true)), Assist.amount_text(amount)])
+		Grade.TIGHTEN:
+			lines.append("失败回紧 ×0.5 = %s" % Assist.amount_text(-amount))
+			lines.append("回紧不乘 MOD 伤害倍率")
+		Grade.GRAZE:
+			lines.append("擦边，耐久不变")
+	return {"lines": lines, "amount": amount, "factors": factors}
 
 func travel() -> float:
 	return pose if lead == 0 else -pose
 
+func green_zone() -> Vector2:
+	return Assist.widen(green, (green.y - green.x) * 0.5 * Assist.extra_width(true), 1.0)
+
+func safe_zone() -> Vector2:
+	return Assist.widen(safe, (green.y - green.x) * 0.5 * Assist.extra_width(true), 1.0)
+
 func position_grade() -> Grade:
 	var position := travel()
-	if position >= green.x and position <= green.y:
+	var band := green_zone()
+	if position >= band.x and position <= band.y:
 		return Grade.CLEAN
-	if position >= safe.x and position <= safe.y:
+	var margin := safe_zone()
+	if position >= margin.x and position <= margin.y:
 		return Grade.GRAZE
 	return Grade.TIGHTEN
 
@@ -189,10 +227,12 @@ func advance(delta: float, stamina: float) -> float:
 	return used * STAMINA_RATE
 
 func _push(budget: float) -> float:
+	if budget <= 0.0: return 0.0
 	var start := travel()
-	var to_edge := maxf(0.0, (safe.y-start)/drive_speed)
+	var edge := safe_zone().y
+	var to_edge := maxf(0.0, (edge-start)/drive_speed)
 	var duration := minf(budget, to_edge)
-	var end := safe.y if duration == to_edge else start + duration*drive_speed
+	var end := edge if duration == to_edge else start + duration*drive_speed
 	var used := _track_segment(end, duration)
 	if phase == Phase.PUSH and budget > to_edge:
 		_resolve(Grade.TIGHTEN)
@@ -211,15 +251,24 @@ func _recoil(delta: float) -> void:
 
 # Count only the portion of the movement that was inside the band in either direction.
 func _track_segment(end: float, duration: float) -> float:
-	if duration <= 0.0:
-		return 0.0
 	var start := travel()
 	var distance := end-start
+	var band := green_zone()
+	var direction := 1.0 if lead == 0 else -1.0
+	# 零保持时间也必须实际碰到判定区。往返移动都停在第一个交点，只扣到达交点的体力。
+	if hold_seconds <= 0.0 and minf(start, end) <= band.y and maxf(start, end) >= band.x:
+		var hit := clampf(start, band.x, band.y)
+		var used := duration * (hit - start) / distance if distance != 0.0 else 0.0
+		pose = hit * direction
+		_resolve(Grade.CLEAN)
+		return used
+	if duration <= 0.0:
+		return 0.0
 	var enter := 0.0
 	var leave := duration
 	if distance != 0.0:
-		var a := (green.x-start)/distance
-		var b := (green.y-start)/distance
+		var a := (band.x-start)/distance
+		var b := (band.y-start)/distance
 		enter = clampf(minf(a,b), 0.0, 1.0) * duration
 		leave = clampf(maxf(a,b), 0.0, 1.0) * duration
 	elif position_grade() != Grade.CLEAN:
@@ -228,12 +277,11 @@ func _track_segment(end: float, duration: float) -> float:
 		dwell = 0.0
 	var inside := leave-enter
 	var remaining := maxf(0.0, hold_seconds - dwell)
-	var direction := 1.0 if lead == 0 else -1.0
 	if inside > 0.0 and inside >= remaining:
 		var used := enter+remaining
 		pose = lerpf(start, end, used/duration)*direction
 		_resolve(Grade.CLEAN)
 		return used
 	pose = end*direction
-	dwell = dwell+inside if end >= green.x and end <= green.y else 0.0
+	dwell = dwell+inside if end >= band.x and end <= band.y else 0.0
 	return duration

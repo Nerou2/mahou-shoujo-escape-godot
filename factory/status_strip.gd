@@ -538,7 +538,7 @@ func _update_caption() -> void:
 		elif skill == &"wave":
 			detail += tr("远程冷却 %s 秒") % str(actor.skill_cooldown(actor.Techniques.WAVE_COOLDOWN))
 			if rank >= 2: detail += " · 近战击退"
-			if rank >= 3: detail += " · 强化消耗 %d 魔力" % int(actor.Techniques.WAVE_MANA)
+			if rank >= 3: detail += " · 强化消耗 %d 魔力" % actor.Rates.mana_cost(actor.Techniques.WAVE_MANA)
 		elif skill == &"eye":
 			detail += "背后的挂钩可见"
 			if rank >= 2: detail += "，显示视野内的墙缝"

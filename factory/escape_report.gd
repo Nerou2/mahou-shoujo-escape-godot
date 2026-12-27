@@ -117,7 +117,7 @@ func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes
 	detail.visible = tape_scroll.visible
 	shown_xp = before
 	summary = {"date":Time.get_datetime_string_from_system(false,true),"seconds":int(seconds),
-		"terms":Terms.active.duplicate(),"alert_danger":Terms.alert_points(initial),"initial":initial,"alert":alert,"hard":hard,"searched":searched,"before":before,"target":target,
+		"terms":Terms.opening.duplicate(),"alert_danger":Terms.alert_points(initial),"initial":initial,"alert":alert,"hard":hard,"searched":searched,"before":before,"target":target,
 		"tiers":cargo.tiers.duplicate(),"coins":coins,"alert_bonus":alert_bonus,"bound":paid_bonus,
 		"custody_count":cargo.custody_count,"custody_bonus":reward.custody_bonus,"gross_coins":reward.gross_coins,
 		"spare":spare.duplicate(),"relic_coins":cargo.relics.size()*Progress.Pool.RATES[2],

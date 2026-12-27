@@ -8,6 +8,8 @@ const Turret := preload("res://factory/restraint_turret.gd")
 const Alert := preload("res://factory/alert_rules.gd")
 const Security := preload("res://factory/security.gd")
 const BuildMode := preload("res://factory/build_mode.gd")
+const Routes := preload("res://factory/patrol_routes.gd")
+static var last_error := ""
 
 const Binding := preload("res://player/restraint.gd")
 const Items := preload("res://factory/save_items.gd")
@@ -570,6 +572,107 @@ static func _upgrade_trial_belt(data: Dictionary) -> void:
 					data.erase(key)
 					if key == "action": data.erase("pick")
 
+const DEBUG_ERROR := "原版不能读取调试地图，请在普通对局中存档。"
+const PATROL_ERROR := "原版要求前两台移动敌人依次为无人机、拘束盒，不能用铁男或临时增援代替。"
+const MOUNT_ERROR := "炮台与原版地图不符，请恢复原炮位。新地图需保留 4～7 台。"
+const TERMS_ERROR := "开局条例或条例进度与原版不兼容，无法保存此局。"
+
+# 公开版会直接复用场景中的前两个节点，不会根据存档更换它们的脚本。
+static func _roster_error(units: Array) -> String:
+	if units.size() < 2: return PATROL_ERROR
+	var reserve := 0
+	for i in units.size():
+		var row = units[i]
+		if not row is Dictionary: return PATROL_ERROR
+		if i < 2 and (row.get("kind") != Routes.BASE[i][0] or row.has("iron") or row.get("reinforcement", false) or row.get("reserve", false)):
+			return PATROL_ERROR
+		if row.get("reserve", false):
+			if reserve >= Routes.EXTRA.size() or row.has("iron") or row.get("kind") != Routes.EXTRA[reserve][0]:
+				return "后备巡卫顺序与原版不符，无法正常配发密码卡。"
+			reserve += 1
+	return ""
+
+static func _mount_error(indices: Variant, turrets: Variant, deployed: Variant) -> String:
+	if not indices is Array or not turrets is Array or not deployed is Array: return MOUNT_ERROR
+	if deployed.size() > Turret.IRON_LIMIT or indices.size() + deployed.size() != turrets.size(): return MOUNT_ERROR
+	if indices.size() < Turret.BASE_COUNT or indices.size() > Turret.BASE_COUNT + 3: return MOUNT_ERROR
+	var seen := {}
+	for index in indices:
+		if not index is int or index < 0 or index >= Turret.SITE_COUNT or seen.has(index): return MOUNT_ERROR
+		seen[index] = true
+	return ""
+
+static func stage_error(stage, snapshot: Dictionary = {}) -> String:
+	if stage.debug_factory: return DEBUG_ERROR
+	var e = stage.get_node("PatrolEncounter")
+	var units := []
+	for unit in e.saved_enemies():
+		if unit.kind == Turret.Kind.TURRET: continue
+		var row := {"kind":unit.kind,"reinforcement":unit.reinforcement,"reserve":unit in e._reserve}
+		if unit.iron: row.iron = true
+		units.append(row)
+	var error := _roster_error(units)
+	if not error.is_empty(): return error
+	var indices: Array = e.mount_indices
+	var turrets: Array = e.saved_turrets()
+	var fixed: int = turrets.size() - e.iron_mounts.size()
+	if fixed < 0 or e.iron_mounts.size() > Turret.IRON_LIMIT: return MOUNT_ERROR
+	for i in e.iron_mounts.size():
+		if turrets[fixed + i] != e.iron_mounts[i]: return MOUNT_ERROR
+	if not snapshot.is_empty():
+		if snapshot.get("mount_indices", []) != indices or not snapshot.get("turrets") is Array or snapshot.turrets.size() != turrets.size(): return MOUNT_ERROR
+	var indexed: bool = not indices.is_empty()
+	if indexed and not _mount_error(indices,turrets,e.iron_mounts).is_empty(): return MOUNT_ERROR
+	# 按原版 start_shift 的分支验证实际位置，旧地图仍沿用原有固定炮位。
+	var modern: bool = indexed and stage.get_node("Floor").active_plan.has("turret_candidates")
+	var sites: PackedVector2Array = e._ambush_sites() if modern else e._legacy_sites()
+	if not modern and sites.size() != fixed: return MOUNT_ERROR
+	for i in fixed:
+		var index: int = indices[i] if modern else i
+		if index >= sites.size() or not sites[index].is_equal_approx(turrets[i].global_position): return MOUNT_ERROR
+	return ""
+
+static func compatibility_error(data: Dictionary) -> String:
+	if data.is_empty(): return "本局没有可保存的数据。"
+	if data.get("items") is Dictionary and data.items.get("pocket_error") is String: return data.items.pocket_error
+	if data.get("debug") is bool and data.debug: return DEBUG_ERROR
+	if not data.has_all(["id","debug","time","room","seed","prior"]) or not data.debug is bool or not data.seed is int:
+		return "对局缺少原版所需的存档信息。"
+	if not data.id is String or data.id.length() != 32 or not data.time is String or not data.room is String:
+		return "对局的存档信息异常。"
+	var shift = data.get("shift")
+	if not shift is Dictionary or not shift.get("units") is Array: return "对局缺少巡卫数据。"
+	if data.get("actor") is Dictionary:
+		var wear = data.actor.get("wear", {})
+		var held = data.items.get("held", []) if data.get("items") is Dictionary else []
+		if wear is Dictionary and held is Array and held.size() == 4 and (Binding.has_separate_tape(wear) or wear.has(Binding.TAPE_OUTER)):
+			if held[Inventory.Slot.RIGHT_HAND] or (Binding.hand_capacity(wear) == 0 and held[Inventory.Slot.LEFT_HAND]):
+				return "手部胶带与手持物品不符合原版存档规则，请先把手中的物品移到背包等位置。"
+		for rows in [data.actor.get("wear", {}), shift.get("loadout", {})]:
+			if not rows is Dictionary or not rows.get(&"armbinder", {}) is Dictionary: continue
+			var sleeve = rows.get(&"armbinder", {}).get("kind")
+			if (sleeve == Binding.Kind.PRAYER_ARMBINDER and data.get("primary_family", Binding.Family.LEATHER) != Binding.Family.LEATHER) or (sleeve == Binding.Kind.PRAYER_BAG and data.get("primary_family", Binding.Family.LEATHER) != Binding.Family.ROPE):
+				return "身上的祈祷款与收押记录材质冲突，请移除当前祈祷款或在再次收押后保存。"
+	if shift.has("mod_roster"): return "独立版专用敌人配置不能写入原版。"
+	var error := _roster_error(shift.units)
+	if not error.is_empty(): return error
+	if shift.has("mount_indices"):
+		error = _mount_error(shift.mount_indices,shift.get("turrets"),shift.get("iron_sites",[]))
+		if not error.is_empty(): return error
+	var selection = data.get("terms", {})
+	var progress = data.get("term_progress", {})
+	if not Terms.valid(selection) or not progress is Dictionary: return TERMS_ERROR
+	for key in progress:
+		if not key is String or not progress[key] is int or progress[key] <= 0 or progress[key] > Terms.limit(key,selection): return TERMS_ERROR
+	var opening := Alert.new()
+	if not data.get("initial_alert",0) is int: return TERMS_ERROR
+	opening.value = data.get("initial_alert",0)
+	for key in selection:
+		if opening.unavailable(key,selection[key],selection): return TERMS_ERROR
+	if not K9Save.decode(data.duplicate(true)): return "当前穿戴与 K9 开局条例不一致，请检查装备后再保存。"
+	if not _can_restore(data): return "本局未通过原版存档校验，请检查装备、物品或正在进行的动作。"
+	return ""
+
 static func _read(file: String) -> Dictionary:
 	if not FileAccess.file_exists(file):
 		return {}
@@ -586,6 +689,9 @@ static func _read(file: String) -> Dictionary:
 	var data = bytes_to_var(bytes)
 	if not data is Dictionary or not data.has_all(["id","debug","time","room","seed","prior"]):
 		return {"error":"存档不完整"}
+	# 布局路径和练习位移由本地配置提供，不接受存档指定的值。
+	data.erase("_panel_scene")
+	data.erase("_panel_chase")
 	if not data.id is String or data.id.length() != 32 or not data.time is String or not data.room is String:
 		return {"error":"存档信息异常"}
 	if data.get("k9") is Dictionary and data.k9.get("version") is int and data.k9.version != K9Save.VERSION:
@@ -601,12 +707,18 @@ static func _read(file: String) -> Dictionary:
 static func read(slot: int) -> Dictionary:
 	var main := _read(path(slot))
 	if main.has("data") or main.get("incompatible",false):
-		return main
+		return _scene_record(slot, main)
 	var previous := _read(path(slot) + ".bak")
 	if previous.has("data"):
 		previous.backup = true
-		return previous
+		return _scene_record(slot, previous)
 	return previous if main.is_empty() else main
+
+static func _scene_record(slot: int, record: Dictionary) -> Dictionary:
+	if record.has("digest") and BuildMode.allows_panel():
+		var file := "user://mod_scene_layouts/%d-%s.bin" % [slot,record.digest.hex_encode()]
+		if FileAccess.file_exists(file): record.data._panel_scene = file
+	return record
 
 static func same_revision(a: Dictionary, b: Dictionary) -> bool:
 	# Two saves from the same run can share a timestamp.
@@ -635,13 +747,35 @@ static func erase(slot: int, expected: Dictionary, revision: Dictionary) -> Stri
 	return ""
 
 static func write(slot: int, data: Dictionary, expected = null) -> bool:
+	last_error = ""
+	if data.has("_panel_scene") or data.has("_panel_chase"):
+		data = data.duplicate()
+		data.erase("_panel_scene")
+		data.erase("_panel_chase")
+	if BuildMode.allows_panel() and not data.get("debug",false):
+		# 对局仍用原版写入和备份流程。先验证，避免不兼容的数据改动原版存档。
+		last_error = compatibility_error(data)
+		if not last_error.is_empty(): return false
+		var tree := Engine.get_main_loop() as SceneTree
+		var stage := tree.current_scene if tree else null
+		if stage and stage.has_node("PatrolEncounter") and stage.get("run_seed") == data.seed:
+			last_error = stage_error(stage,data.shift)
+			if not last_error.is_empty(): return false
 	if data.is_empty(): return false
 	var file := path(slot)
 	var temp := file + ".%d.tmp" % OS.get_process_id()
 	var ok := _write_temp(temp,data)
 	if ok:
 		var current := read(slot)
-		ok = not current.get("incompatible",false) and (expected == null or same_revision(expected,current)) and _replace(file,temp,current)
+		ok = not current.get("incompatible",false) and (expected == null or same_revision(expected,current))
+		if ok and BuildMode.allows_panel():
+			var tree := Engine.get_main_loop() as SceneTree
+			var stage := tree.current_scene if tree else null
+			var layout_file := "user://mod_scene_layouts/%d-%s.bin" % [slot,_hash(var_to_bytes(data)).hex_encode()]
+			if stage and stage.has_meta(&"mod_scene_layout"):
+				ok = stage.get_meta(&"mod_scene_layout").commit_save(layout_file, data)
+				if not ok: last_error = "无法保存场景布局，原存档已保留。"
+		if ok: ok = _replace(file,temp,current)
 	if not ok and FileAccess.file_exists(temp):
 		DirAccess.remove_absolute(temp)
 	return ok

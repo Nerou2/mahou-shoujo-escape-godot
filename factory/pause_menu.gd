@@ -117,7 +117,7 @@ func _ready() -> void:
 	load_button.draw.connect(func(): SaveMenu.draw_tray(load_button, Vector2(23, load_button.size.y * .5), false))
 	catalog.name = "Catalog"
 	_add_action(commands, catalog, "图鉴", _open_guide)
-	if Terms.active or hud.factory.initial_alert: _add_action(commands,term_button,"收押条例　危险值 %d"%Terms.effective(Terms.danger+Terms.alert_points(hud.factory.initial_alert),hud.factory.hardcore),_show_terms)
+	if Terms.opening or hud.factory.initial_alert: _add_action(commands,term_button,"收押条例　危险值 %d"%Terms.effective(Terms.danger+Terms.alert_points(hud.factory.initial_alert),hud.factory.hardcore),_show_terms)
 	else: term_button.free()
 	catalog.draw.connect(func(): Style.draw_book(catalog, Vector2(23, catalog.size.y * .5)))
 	var pairing := Button.new()
@@ -522,7 +522,7 @@ func _restore_panel(origin: Button) -> void:
 func _show_terms() -> void:
 	var page := preload("res://factory/terms_menu.gd").new()
 	page.viewing=true
-	page.selected=Terms.active.duplicate()
+	page.selected=Terms.opening.duplicate()
 	page.build=hud.player.build
 	page.alert=hud.factory.initial_alert
 	page.hardcore=hud.factory.hardcore

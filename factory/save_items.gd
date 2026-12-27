@@ -5,6 +5,7 @@ const Ground := preload("res://factory/ground_pickup.gd")
 const Item := preload("res://items/item.gd")
 const ShockCapsule := preload("res://items/shock_capsule.gd")
 const Capsule := preload("res://items/shock_capsule.tres")
+const Inventory := preload("res://player/inventory.gd")
 
 const AIRBORNE := ["_elapsed","_start","_landing","_direction","_at_side","_lift","_scatter","_throw_scale","_fall_height"]
 
@@ -40,6 +41,77 @@ static func knife_ids(data: Dictionary) -> Array:
 	if data.has("knife"): return [data.knife]
 	return data.get("knives",[])
 
+# 沿用原版地面物品的碰撞半径、拾取距离和视线检查。只查询场景，
+# 不生成掉落节点，也不改变物品高度、玩家状态或随机数序列。
+static func _nearby_points(actor) -> PackedVector2Array:
+	var origin: Vector2 = actor.global_position
+	var space: PhysicsDirectSpaceState2D = actor.get_world_2d().direct_space_state
+	var shape := CircleShape2D.new()
+	shape.radius = Ground.CLEARANCE
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	query.exclude = [actor.get_rid()]
+	var ray := PhysicsRayQueryParameters2D.create(origin, origin, actor.collision_mask | 1, query.exclude)
+	var points := PackedVector2Array()
+	for radius in [Ground.REACH - 1.0, 12.0, 6.0, 0.0]:
+		for i in (12 if radius else 1):
+			var at := origin + Vector2.from_angle(actor.marker.global_rotation + TAU * i / 12.0) * float(radius)
+			query.transform = Transform2D(0.0, at)
+			if not space.intersect_shape(query, 1).is_empty(): continue
+			ray.to = at
+			if radius and not space.intersect_ray(ray).is_empty(): continue
+			points.append(at)
+		if points.size() >= Inventory.MAX_EXTRA_POCKETS: break
+	return points
+
+func _save_extra(actor, data: Dictionary) -> void:
+	var slots: Array = actor.inventory.pockets
+	var standard := Inventory.pocket_capacity(actor.build.saved_points().z)
+	while data.pockets.size() < standard: data.pockets.append(0)
+	if slots.size() <= standard: return
+	var tail: Array = data.pockets.slice(standard)
+	data.pockets.resize(standard)
+	if tail.count(0) == tail.size(): return
+	var points := _nearby_points(actor)
+	if points.is_empty():
+		data.pocket_error = "身旁没有能放下扩展格物品的位置，请移到空旷处再存档。"
+		return
+	# 扩展格只借用原版地面记录，附表不复制物品。原版重存会自然舍弃附表。
+	var hints := {}
+	var taken: Array = data.held + data.pockets + data.thighs + [data.garter]
+	for row in data.ground + data.sites: taken.append(row[0])
+	for i in tail.size():
+		var number: int = tail[i]
+		if not number: continue
+		if number in taken or hints.has(number) or standard + i >= Inventory.MAX_POCKETS:
+			data.pocket_error = "扩展格的物品记录冲突，请整理背包后再存档。"
+			return
+		var at := points[hints.size() % points.size()]
+		data.ground.append([number, at])
+		hints[number] = [standard + i, at]
+	data.mod_pocket_slots = hints
+
+# 只取回附表所指的那一条静止地面记录。位置变更或附表失效时，以原版位置为准。
+func _restore_extra(actor, data: Dictionary, saved: Array) -> Dictionary:
+	var hints = data.get("mod_pocket_slots")
+	var restored := {}
+	if not Inventory.BuildMode.allows_panel() or not hints is Dictionary: return restored
+	var standard := Inventory.pocket_capacity(actor.build.points.z)
+	if data.pockets.size() != standard: return restored
+	for row in data.ground:
+		if row.size() != 2 or not hints.has(row[0]) or restored.has(row[0]): continue
+		var hint = hints[row[0]]
+		if not hint is Array or hint.size() != 2 or not hint[0] is int or not hint[1] is Vector2: continue
+		var slot: int = hint[0]
+		if slot < standard or slot >= Inventory.MAX_POCKETS or hint[1] != row[1]: continue
+		if slot < saved.size() and saved[slot] != null: continue
+		# 仅为本局的已占用格增容，不修改以后开局使用的全局配置。
+		if saved.size() <= slot: saved.resize(slot + 1)
+		saved[slot] = pool[row[0]]
+		restored[row[0]] = true
+	return restored
+
 func capture(stage) -> Dictionary:
 	var inv = stage.player.inventory
 	var data := {"held":list(inv._contents), "pockets":list(inv.pockets), "thighs":list(inv.thighs), "garter":id(inv.garter), "selected":inv.selected,
@@ -56,7 +128,12 @@ func capture(stage) -> Dictionary:
 			if node.patrol_delay > 0:
 				data.delays[drop[0]] = node.patrol_delay
 	for site in stage.crevices:
+		if site.has_meta(&"scene_id"):
+			# 原版无法指向新增墙缝。共用档保存同一工具的地面位置，MOD 再按物品编号装回。
+			if site.item: data.ground.append([id(site.item), site.global_position + site.inward * 14.0])
+			continue
 		data.sites.append([id(site.item),site.height])
+	if Inventory.BuildMode.allows_panel(): _save_extra(stage.player, data)
 	if stage.player.has_magic_knife():
 		data.knives = list(stage.player.magic_knives.filter(func(item): return item.usable()))
 		data.knife_limit = stage.player.magic_knife.maximum_uses
@@ -168,7 +245,12 @@ func restore(stage, data: Dictionary) -> void:
 		item.quantity = row[1]
 		item.height = row[2]
 		item.stack_members.assign(resolve(row[3]))
+	var inv = stage.player.inventory
+	var saved_pockets := resolve(data.pockets)
+	saved_pockets.resize(inv.pockets.size())
+	var restored := _restore_extra(stage.player, data, saved_pockets)
 	for row: Array in data.ground:
+		if restored.has(row[0]): continue
 		var node := Ground.new()
 		stage.get_node("GroundItems").add_child(node)
 		node.global_position = row[1]
@@ -187,10 +269,7 @@ func restore(stage, data: Dictionary) -> void:
 		site.item = pool[data.sites[i][0]]
 		site.height = data.sites[i][1]
 		site.queue_redraw()
-	var inv = stage.player.inventory
 	inv._contents.assign(resolve(data.held))
-	var saved_pockets := resolve(data.pockets)
-	saved_pockets.resize(inv.pockets.size())
 	inv.pockets.assign(saved_pockets)
 	inv.thighs.assign(resolve(data.get("thighs",[0,0])))
 	inv.garter = pool[data.get("garter",0)]

@@ -108,6 +108,7 @@ func _add_spell(spell: Spell, button: SpellSlot) -> void:
 var cut_anchor := Button.new()
 
 func _ready() -> void:
+	actor.costs_changed.connect(_labels)
 	cut_anchor.text = "切断钢索"
 	cut_anchor.hide()
 	CommandFace.skin(cut_anchor, 2, 4, Color("#563733"))
@@ -269,6 +270,10 @@ func _labels() -> void:
 	last_availability.x = -1
 	_refresh_stats(true)
 
+func refresh_access() -> void:
+	_labels()
+	_process(0.0)
+
 func _refresh_stats(parts_changed := false) -> void:
 	# The inspector can query before the HUD process tick, including while the scene is paused.
 	var speed := actor.action_time_factor()
@@ -307,15 +312,14 @@ func _effect(spell: Spell) -> String:
 
 func describe_spell(preview: Preview, spell: Spell) -> void:
 	var readout := spell_readout(spell)
-	var cooldown := Readout.time_text(actor.spell_duration(spell))
+	var cooldown := _cooldown_hint(spell)
 	var cast_time := "咏唱 " + Readout.time_text(readout.windup) if readout.windup > 0 else "瞬发"
-	var stats := "成功率 %s　%s　%s %s" % [readout.odds.text, cast_time,
-			"现身后冷却" if spell == Actor.Talents.INVISIBLE else ("效果结束后冷却" if spell == Actor.Talents.CALM else "冷却"), cooldown]
+	var stats := "成功率 %s　%s　%s" % [readout.odds.text, cast_time, cooldown]
 	var badge := "%s　%d 魔力" % [readout.parts_text(spell), actor.spell_cost(spell)]
 	var reason := ""
 	if preview.source.disabled:
 		if readout.method == Spell.Method.NONE: reason = readout.blocked_parts(spell)
-		elif actor.mana < actor.spell_cost(spell): reason = "魔力不足"
+		elif not actor.has_spell_mana(spell): reason = "魔力不足"
 		elif actor.cooldown_left(spell) > 0: reason = "冷却剩余 " + readout.clock.text
 		elif actor.busy_for_spell(): reason = _cast_block()
 		elif spell == Actor.UNLOCK: reason = "附近没有可开启的锁"
@@ -323,6 +327,11 @@ func describe_spell(preview: Preview, spell: Spell) -> void:
 	var remaining := buttons[spell].remaining_hint()
 	if not remaining.is_empty(): stats += "\n" + remaining
 	preview.present(buttons[spell].icon, spell.resource_name, badge, _effect(spell), stats, reason)
+
+func _cooldown_hint(spell: Spell) -> String:
+	if actor.spell_unrestricted(spell): return "无视冷却"
+	var prefix := "现身后冷却 " if spell == Actor.Talents.INVISIBLE else ("效果结束后冷却 " if spell == Actor.Talents.CALM else "冷却 ")
+	return prefix + Readout.time_text(actor.spell_duration(spell))
 
 func _spell_hint(spell: Spell, readout: Readout) -> void:
 	var button := buttons[spell]
@@ -336,8 +345,7 @@ func _spell_hint(spell: Spell, readout: Readout) -> void:
 			key += " / View" if device.using_gamepad else " / L"
 		lines[0] += "　[" + key + "]"
 	lines.append(readout.summary_text)
-	var cooldown := Readout.time_text(actor.spell_duration(spell))
-	lines.append(("现身后冷却 " if spell == Actor.Talents.INVISIBLE else ("效果结束后冷却 " if spell == Actor.Talents.CALM else "冷却 ")) + cooldown)
+	lines.append(_cooldown_hint(spell))
 	lines.append(_effect(spell))
 	lines.append(readout.parts_hint(spell))
 	lines.append("拖动左上角换位" if device.using_touch or spell == Actor.BOLT else "拖动图标换位")
@@ -406,7 +414,7 @@ func _process(_delta: float) -> void:
 	var current: Spell = active if active in buttons else survey.factory.aimed_spell
 	if not current: current = _pointed
 	var locked := actor.busy_for_spell()
-	var has_target := not locked and actor.mana >= actor.spell_cost(Actor.UNLOCK) and buttons.has(Actor.UNLOCK) and _unlock_target() != null
+	var has_target := not locked and actor.has_spell_mana(Actor.UNLOCK) and buttons.has(Actor.UNLOCK) and _unlock_target() != null
 	# Costs are whole numbers. Equipment and durability changes invalidate this snapshot in _labels.
 	var state := Vector4i(floori(actor.mana), int(locked), int(has_target), actor.magic_knife_count())
 	var calming := actor.pleasure.calm_left > 0.0
@@ -425,7 +433,7 @@ func _process(_delta: float) -> void:
 		last_cast = active
 		for spell: Spell in buttons:
 			var readout := readouts[spell]
-			readout.set_low_mana(actor.mana < actor.spell_cost(spell) and active != spell)
+			readout.set_low_mana(not actor.has_spell_mana(spell) and active != spell)
 			var unavailable := locked or readout.low_mana or readout.method == Spell.Method.NONE
 			if spell == Actor.UNLOCK and not has_target: unavailable = true
 			if spell != Actor.BOLT or not bolt_window:
@@ -473,11 +481,11 @@ func report_unavailable(spell: Spell) -> void:
 	var readout := spell_readout(spell)
 	var history = survey.hud.event_log
 	var reason := actor.recast_block(spell)
-	if readout.method == Spell.Method.NONE or actor.mana < actor.spell_cost(spell) or actor.cooldown_left(spell) > 0:
+	if readout.method == Spell.Method.NONE or not actor.has_spell_mana(spell) or actor.cooldown_left(spell) > 0:
 		readout.flash_restriction()
 	if readout.method == Spell.Method.NONE:
 		history.spell_result(spell, Spell.Result.NO_METHOD, Spell.Method.NONE)
-	elif actor.mana < actor.spell_cost(spell):
+	elif not actor.has_spell_mana(spell):
 		history.spell_result(spell, Spell.Result.NO_MANA, Spell.Method.NONE)
 	elif not reason.is_empty():
 		history.spell_blocked(spell, "冷却中" if actor.cooldown_left(spell) > 0 else reason)

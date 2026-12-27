@@ -2,6 +2,9 @@ extends "res://factory/hinged_door.gd"
 
 var height:int
 
+func _mod_reaches_handle(actor: Actor, handle: Vector2) -> bool:
+	return SceneAccess.hand_reaches(actor,handle,height)
+
 func grip_slot(actor:Actor)->int:
 	return actor.grip_slot(interaction_point(),round_knob,height)
 

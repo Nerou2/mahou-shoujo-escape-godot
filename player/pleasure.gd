@@ -1,6 +1,9 @@
 extends RefCounted
 
 const Terms := preload("res://factory/terms.gd")
+const Rates := preload("res://modpanel/actor_rates.gd")
+const Effects := preload("res://modpanel/actor_effects.gd")
+var panel_locked := false
 
 signal changed
 signal value_changed(amount: float)
@@ -29,6 +32,7 @@ var _decay_wait := 0.0
 var maximum := MAXIMUM
 var value := 0.0:
 	set(next):
+		if Effects.on(&"never"): next = minf(maximum, next)
 		var difference := next - value
 		value = next
 		if difference > 0.0:
@@ -46,16 +50,40 @@ var permanent_mark: bool:
 var marked: bool:
 	get: return mark_left > 0.0 or permanent_mark
 var gain_factor := 1.0
-var lock_left := 0.0
-var lock_duration := 0.0
-var after_left := 0.0
-var _next_after := 0.0
+# 读档会直接写回这些计时器。在赋值时检查开关，避免加载后短暂恢复已取消的限制。
+var lock_left := 0.0:
+	set(next): lock_left = 0.0 if Effects.on(&"never") else next
+var lock_duration := 0.0:
+	set(next): lock_duration = 0.0 if Effects.on(&"never") else next
+var after_left := 0.0:
+	set(next): after_left = 0.0 if _skip_after() else next
+var _next_after := 0.0:
+	set(next): _next_after = 0.0 if _skip_after() else next
 # Retain the chain between bursts until afterglow ends. Voice checks reset independently.
 var _tolerance_rank := 0
 var tolerance_left := 0.0
 var tolerance_level: int:
 	get: return _tolerance_rank if tolerance_left > 0.0 else 0
 var rng := RandomNumberGenerator.new()
+
+func _skip_after() -> bool:
+	return Effects.on(&"never") or Effects.on(&"after")
+
+func action_locked() -> bool:
+	return lock_left > 0.0 and not Effects.on(&"move")
+
+func show_cutin() -> bool:
+	return lock_left > 0.0 and not Effects.on(&"hide")
+
+func apply_effect_options() -> void:
+	if Effects.on(&"never"):
+		lock_left = 0.0
+		lock_duration = 0.0
+		value = minf(maximum, value)
+	if _skip_after():
+		after_left = 0.0
+		_next_after = 0.0
+	changed.emit()
 
 func expression_stage() -> ExpressionStage:
 	if lock_left > 0.0: return ExpressionStage.CLIMAX
@@ -109,6 +137,8 @@ func restore_tolerance(saved: Dictionary) -> void:
 	tolerance_left = saved.get("left", 0.0)
 
 func gain(amount: float) -> void:
+	if panel_locked or Rates.gain == 0.0: return
+	amount *= Rates.gain
 	# Several pieces can pulse on one payment. A reset ends that accumulation.
 	if lock_left > 0.0 or calm_left > 0.0 or amount <= 0.0:
 		return
@@ -116,7 +146,7 @@ func gain(amount: float) -> void:
 	if after_left > 0.0:
 		multiplier *= AFTERGLOW_GAIN * (1.0 - TOLERANCE_REDUCTION[tolerance_level])
 	value += amount * (1.0+0.05*Terms.count("buildup")) * multiplier
-	if value >= maximum:
+	if value >= maximum and not Effects.on(&"never"):
 		tolerance_left = 0.0
 		var scale := value / maximum
 		value = maximum*Terms.factor("retain")
@@ -168,14 +198,15 @@ func advance(delta: float, restraint_count := 0, decay_factor := 1.0) -> void:
 	var before := value
 	var calming := minf(calm_left, delta)
 	calm_left -= calming
-	value = maxf(0.0, value - calming * calm_rate)
+	var decay := 0.0 if panel_locked else Rates.decay
+	value = maxf(0.0, value - calming * calm_rate * decay)
 	var decay_time := delta - calming
 	if not decay_paused:
 		var waiting := minf(_decay_wait, decay_time)
 		_decay_wait -= waiting
 		if value > 0.0 and decay_time > waiting:
 			var rate := BASE_DECAY_PER_SECOND / (1.0 + SLOWDOWN_PER_RESTRAINT * restraint_count)
-			value = maxf(0.0, value - rate * decay_factor * (decay_time - waiting))
+			value = maxf(0.0, value - rate * decay_factor * (decay_time - waiting) * decay)
 	var was_locked := lock_left > 0.0
 	var was_after := after_left > 0.0
 	var was_tolerant := tolerance_left > 0.0

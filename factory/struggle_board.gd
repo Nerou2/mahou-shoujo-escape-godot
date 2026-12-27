@@ -19,6 +19,9 @@ var flash_positions := PackedVector2Array()
 var round_state: Round
 var keys := PackedStringArray(["A", "D"])
 
+func _ready() -> void:
+	if Round.Assist.Mode.allows_tools(): add_to_group(Round.Assist.BOARD_GROUP)
+
 func set_controls(touch: bool, pad := false, mouse := false) -> void:
 	if touch:
 		keys = PackedStringArray(["向左","向右"])
@@ -56,8 +59,9 @@ func _draw() -> void:
 	for side in 2:
 		if round_state.zones[side].y > 0.0:
 			_draw_zone(side, mid, pitch)
-	var lx := mid - pitch * round_state.ends.x
-	var rx := mid + pitch * round_state.ends.y
+	var sliders := round_state.slider_positions()
+	var lx := mid - pitch * sliders.x
+	var rx := mid + pitch * sliders.y
 	_draw_strap(lx, rx)
 	for side in 2:
 		var x := lx if side == 0 else rx
@@ -108,7 +112,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw_zone(side: int, mid: float, pitch: float) -> void:
-	var zone := round_state.zones[side]
+	var zone := round_state.target_zone(side)
 	var direction := -1.0 if side == 0 else 1.0
 	var inner := mid + direction * pitch * zone.x
 	var outer := mid + direction * pitch * zone.y
@@ -126,6 +130,7 @@ func _draw_zone(side: int, mid: float, pitch: float) -> void:
 		draw_line(Vector2(x,track_y-30),Vector2(x,track_y+26),tint,1.6)
 	var mark := Vector2(band.get_center().x,track_y-34)
 	draw_colored_polygon(PackedVector2Array([mark,mark+Vector2(-6,-7),mark+Vector2(6,-7)]),tint)
+	if round_state.hold_seconds <= 0.0: return
 	var progress := clampf(round_state.dwell / round_state.hold_seconds, 0.0, 1.0)
 	var fill_end := lerpf(inner, outer, progress)
 	draw_rect(Rect2(band.position.x,track_y+32,band.size.x,6),LINE)

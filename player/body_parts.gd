@@ -11,6 +11,7 @@ const Binding := preload("res://player/restraint.gd")
 const Upper := Binding.Upper
 const Balance := preload("res://player/balance_struggle.gd")
 const Slip := preload("res://player/slip_practice.gd")
+const WearReport := preload("res://modpanel/wear_report.gd")
 static var belt_preset := preload("res://player/belt_preset.gd").new()
 var primary_family := Binding.Family.LEATHER
 
@@ -51,6 +52,7 @@ signal binding_equipped(item: Binding)
 signal bead_pulses(count: int, gain: float)
 signal bell_rang(power: int)
 signal slip_motion
+signal escape_settled(slot: StringName, method: Binding.Method, info: Dictionary)
 signal struggle_tension(item: Binding, continuing: bool)
 # Partial pulls are local foley only. The struggle signal also alerts nearby enemies via bells.
 signal pull_tension(item: Binding)
@@ -241,11 +243,11 @@ func wears_garter() -> bool:
 
 func thigh_storage_site() -> StringName:
 	for site in THIGH_SITES:
-		if is_worn(site) and not covered_for_tools(site): return site
+		if is_worn(site) and (not covered_for_tools(site) or preload("res://modpanel/access.gd").enabled_for("carried")): return site
 	return &""
 
 func wear_garter(alert_tier := -1) -> bool:
-	if is_worn(&"thigh_root") or covered_for_tools(&"thigh_root"): return false
+	if is_worn(&"thigh_root") or (covered_for_tools(&"thigh_root") and not preload("res://modpanel/access.gd").enabled_for("carried")): return false
 	return _commit_binding(&"thigh_root", Binding.new(Binding.Kind.GARTER,clampi(_motor_tier(alert_tier)+1,2,4)))
 
 func set_thigh_load(count: int) -> void:
@@ -283,9 +285,9 @@ func has_sensitivity(point: StringName) -> bool:
 func sensitivity(point: StringName) -> int:
 	return _sensitivity.get(_sensitivity_site(point), 0)
 
-func set_sensitivity(point: StringName, value: int) -> void:
+func set_sensitivity(point: StringName, value: int, temporary := false) -> void:
 	var site := _sensitivity_site(point)
-	var next_value := clampi(value, 0, Talents.SENSITIVITY_CAP)
+	var next_value := maxi(0, value) if temporary and BuildMode.allows_tools() else clampi(value, 0, Talents.SENSITIVITY_CAP)
 	if not has_sensitivity(site) or sensitivity(site) == next_value:
 		return
 	_sensitivity[site] = next_value
@@ -638,18 +640,21 @@ func arm_struggle_choices(strength_at: Callable) -> Dictionary[StringName, float
 			rivals[point] = item.remaining_ratio(Binding.Method.STRUGGLE)
 	return rivals
 
-func arm_struggle_factor(slot: StringName, strength_at: Callable) -> float:
+func arm_struggle_factor(slot: StringName, strength_at: Callable, details = null) -> float:
 	if not in_armbinder_contest(slot):
 		return 1.0
-	return arm_choice_factor(slot, arm_struggle_choices(strength_at))
+	var choices := arm_struggle_choices(strength_at)
+	if details != null: details.choices = choices
+	return arm_choice_factor(slot, choices, details)
 
-func arm_choice_factor(slot: StringName, choices: Dictionary[StringName, float]) -> float:
+func arm_choice_factor(slot: StringName, choices: Dictionary[StringName, float], details = null) -> float:
 	if not choices.has(slot) or not is_equal_approx(choices[slot], choices.values().max()):
 		return 0.0
 	var blocked_sites := {}
 	for point in ARM_COVERAGE + BAND_SITES.keys():
 		if is_worn(point) and not covered_by_tape(point) and not choices.has(point):
 			blocked_sites[BAND_SITES.get(point, point)] = true
+	if details != null: details.blocked = blocked_sites.size()
 	return maxf(0.0, 1.0 - 0.2 * blocked_sites.size()) * reinforcement_damage_factor(slot)
 
 func reinforcement_damage_factor(slot: StringName) -> float:
@@ -1597,37 +1602,77 @@ func _struggle_factor(target: Binding) -> float:
 		return 0.5 * power if target.family == Binding.Family.LEATHER else power
 	return power
 
+func preview_escape(slot: StringName, method: Binding.Method, round_result: Balance = null) -> Dictionary:
+	if not Balance.Assist.display_enabled(): return {}
+	var actor := get_parent()
+	if not actor or not actor.has_method("escape_dexterity_at"): return {}
+	var target := binding_at(slot)
+	var dexterity: int = actor.escape_dexterity_at(slot)
+	if not target or not allows_active(target, method, dexterity) or (method == Binding.Method.SLIP and target.state(method) >= Binding.State.LOOSE):
+		return WearReport.blocked(self, slot, target, method, Slip.Grade.CLEAN, round_result, dexterity, true)
+	var divisor := _escape_divisor(occupied_neighbors(slot, method))
+	if method == Binding.Method.SLIP:
+		return WearReport.slip(self, target, dexterity, divisor, Slip.Grade.CLEAN)
+	if method != Binding.Method.STRUGGLE or not round_result: return {}
+	var force: int = actor.struggle_strength_at(slot)
+	var limit := target.struggle_damage_limit(force)
+	var details := {}
+	var arm := arm_struggle_factor(slot, actor.struggle_strength_at, details) if limit > 0.0 else 1.0
+	return WearReport.pull(self, slot, target, round_result, divisor, limit, arm, true, force, details)
+
+func _report_wear(slot: StringName, method: Binding.Method, info: Dictionary, dealt: float) -> void:
+	if info.is_empty(): return
+	info.dealt = dealt
+	escape_settled.emit(slot, method, info)
+
 func resolve_escape(slot: StringName, method: Binding.Method, strength_at: Callable, dexterity_at: Callable, round_result: Balance, slip_grade: Slip.Grade) -> bool:
 	var target := binding_at(slot)
 	var dexterity: int = dexterity_at.call(slot)
+	var show_wear := Balance.Assist.display_enabled()
+	var report := {}
 	if not target or not allows_active(target, method, dexterity) or (method == Binding.Method.SLIP and target.state(method) >= Binding.State.LOOSE):
+		if show_wear: _report_wear(slot, method, WearReport.blocked(self, slot, target, method, slip_grade, round_result, dexterity, false), 0.0)
 		return false
 	var adjacent := occupied_neighbors(slot, method)
 	var divisor := _escape_divisor(adjacent)
 	var limit := INF
 	var loss: float
 	if method == Binding.Method.STRUGGLE and round_result:
-		limit = target.struggle_damage_limit(strength_at.call(slot))
+		var force: int = strength_at.call(slot)
+		limit = target.struggle_damage_limit(force)
 		if limit <= 0.0:
+			if show_wear:
+				report = WearReport.pull(self, slot, target, round_result, divisor, limit, 1.0, false, force, {})
+				_report_wear(slot, method, report, 0.0)
 			return false
-		loss = (1.0-Terms.factor("tight")) * round_result.zone_damage(divisor) * _struggle_factor(target) * arm_struggle_factor(slot, strength_at)
+		loss = (1.0-Terms.factor("tight")) * round_result.zone_damage(divisor) * _struggle_factor(target)
+		var details = {} if show_wear else null
+		var arm := arm_struggle_factor(slot, strength_at, details)
+		loss *= arm
+		if show_wear: report = WearReport.pull(self, slot, target, round_result, divisor, limit, arm, false, force, details)
 		loss = minf(loss, minf(limit, target.max_durability))
 		if loss <= 0.0:
+			_report_wear(slot, method, report, 0.0)
 			return true
 		round_result.result_damage += loss
 	elif method == Binding.Method.SLIP:
 		slip_motion.emit()
 		loss = Slip.damage_for(slip_grade, target, dexterity, divisor)
 		if loss>0: loss *= 1.0-Terms.factor("grip")
+		if show_wear: report = WearReport.slip(self, target, dexterity, divisor, slip_grade)
 		if slip_grade != Slip.Grade.CLEAN:
 			if loss < 0.0:
+				var before := target.slip_durability
 				target.receive_escape_damage(loss, method, true)
+				_report_wear(slot, method, report, before - target.slip_durability)
 				_finish_durability_change()
+			else:
+				_report_wear(slot, method, report, 0.0)
 			return true
 	else:
 		return false
 	var direct := loss * _direct_slip_factor(target) if method == Binding.Method.SLIP else loss
-	_apply_escape_wear(slot, method, direct, loss, limit, adjacent, strength_at, dexterity_at, true)
+	_apply_escape_wear(slot, method, direct, loss, limit, adjacent, strength_at, dexterity_at, true, report)
 	if method == Binding.Method.STRUGGLE and direct > 0.0:
 		struggle_tension.emit(target, false)
 	return true
@@ -1644,6 +1689,10 @@ func advance_loose_escape(slot: StringName, method: Binding.Method, strength_at:
 	var limit := target.struggle_damage_limit(attribute) if struggle else INF
 	var direct_factor := 1.0
 	var rate := target.base_effort(attribute) / _escape_divisor(adjacent) * (1.0-Terms.factor("tight" if struggle else "grip"))
+	# 松动后按连续速率结算，不再经过小游戏的单次伤害计算。
+	var multiplier := Balance.Assist.damage(not struggle)
+	if multiplier == 0.0: return 0.0
+	rate *= multiplier
 	if struggle:
 		rate *= Balance.strength_factor(attribute) * _struggle_factor(target) * arm_struggle_factor(slot, strength_at)
 		if rate <= 0.0:
@@ -1684,7 +1733,7 @@ func _released_by(item: Binding, method: Binding.Method) -> bool:
 		return method == Binding.Method.STRUGGLE and item.durability <= 0.0
 	return item.released_by(method)
 
-func _apply_escape_wear(slot: StringName, method: Binding.Method, damage: float, linked_damage: float, limit: float, adjacent: Array[StringName], strength_at: Callable, dexterity_at: Callable, apply_oil: bool) -> void:
+func _apply_escape_wear(slot: StringName, method: Binding.Method, damage: float, linked_damage: float, limit: float, adjacent: Array[StringName], strength_at: Callable, dexterity_at: Callable, apply_oil: bool, report: Dictionary = {}) -> void:
 	var target := binding_at(slot)
 	var spread := linked_damage / maxi(adjacent.size(), 1) if method == Binding.Method.STRUGGLE else linked_damage
 	# Snapshot each neighbor's reach before removal can change hand restrictions.
@@ -1698,6 +1747,8 @@ func _apply_escape_wear(slot: StringName, method: Binding.Method, damage: float,
 	var before := target.max_durability if cap_damage else target.remaining_for(method)
 	target.receive_escape_damage(damage, method, apply_oil)
 	var dealt := before - (target.max_durability if cap_damage else target.remaining_for(method))
+	# 先记录主目标实际变化，后续的脱离、联动和挂钩事件可能会关闭判定界面。
+	_report_wear(slot, method, report, dealt)
 	_anchor_damage(slot,target,dealt)
 	var removed := is_inf(limit) and _released_by(target, method)
 	var event := &"slipped" if method == Binding.Method.SLIP else &"escaped"

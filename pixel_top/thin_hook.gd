@@ -33,6 +33,7 @@ func wear_color() -> Color:
 	return Color("#ff8679") if ratio <= 0.25 else (Color("#ffd086") if ratio <= 0.5 else METAL[quality])
 
 func spend(actor, cost: float, falling := false) -> bool:
+	if preload("res://modpanel/access.gd").enabled_for("hook"): return false
 	if cost <= 0.0 or remaining <= 0.0: return false
 	remaining = maxf(0.0, snappedf(remaining - cost, 0.0000001))
 	queue_redraw()

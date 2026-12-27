@@ -22,6 +22,7 @@ func active(id: Command) -> bool:
 	return command == id and remaining > 0.0
 
 func reduction() -> int:
+	if encounter.has_method("mod_option") and encounter.mod_option("lock_alert"): return 0
 	var value: int = encounter.alert.value
 	return mini(15,value)
 
@@ -61,6 +62,7 @@ func disabled(unit: Patrol) -> void:
 	unit.boot_left = 0.0
 
 func alarm(at: Vector2) -> String:
+	if encounter.has_method("mod_option") and encounter.mod_option("no_backup"): return "已关闭增援"
 	var drone: Patrol
 	var zone: int = encounter.support_zone(at)
 	if live_count() < limit():
@@ -69,6 +71,7 @@ func alarm(at: Vector2) -> String:
 			drone.reinforcement = true
 			drone.investigate(at)
 			return "无人机增援"
+	if encounter.has_method("mod_option") and (encounter.mod_option("freeze") or encounter.mod_option("ignore")): return "警报响起"
 	for unit: Patrol in encounter.units:
 		if unit.kind != Patrol.Kind.DRONE or unit.health <= 0 or unit.down_left > 0.0 or unit.is_queued_for_deletion(): continue
 		if unit.mode not in [Patrol.Mode.PATROL, Patrol.Mode.RETURN] or encounter.on_assignment(unit): continue
@@ -80,6 +83,7 @@ func alarm(at: Vector2) -> String:
 	return "附近无人机前往调查"
 
 func retire(unit: Patrol) -> void:
+	if unit.defeated_hidden(): return
 	# Preserve confiscated items even if their temporary carrier leaves the map.
 	if not unit.cargo.is_empty():
 		for other: Patrol in encounter.units:
@@ -121,7 +125,7 @@ func advance(delta: float) -> void:
 			retire(unit)
 			if unit.is_queued_for_deletion(): count -= 1
 	for unit: Patrol in encounter.units:
-		if unit.is_queued_for_deletion(): continue
+		if unit.is_queued_for_deletion() or unit.defeated_hidden(): continue
 		if unit.reinforcement and unit.kind == Patrol.Kind.DRONE:
 			if unit.mode == Patrol.Mode.CHASE or encounter.on_assignment(unit):
 				unit.retire_left = 120.0
@@ -159,7 +163,7 @@ func redeploy() -> void:
 		var regular: Array[Patrol] = []
 		var routes := []
 		for unit: Patrol in encounter.units:
-			if unit.iron or unit.kind != kind or unit.is_queued_for_deletion(): continue
+			if unit.iron or unit.kind != kind or unit.is_queued_for_deletion() or unit.defeated_hidden(): continue
 			unit.repair_count = 0
 			if unit.reinforcement:
 				if unit != encounter._carrier: retire(unit)
@@ -174,5 +178,6 @@ func redeploy() -> void:
 		for i in regular.size():
 			var unit := regular[i]
 			unit.restore_service()
+			if unit.mod_stationary(): continue
 			unit.assign_circuit(routes[(i+1)%routes.size()],0)
 			unit.mode = Patrol.Mode.PATROL

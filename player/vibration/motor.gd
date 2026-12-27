@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Library := preload("res://player/vibration/patterns.gd")
+const Access := preload("res://modpanel/access.gd")
 enum Mode { LOW, MEDIUM, HIGH, RANDOM }
 const NAMES := ["低", "中", "高", "随机"]
 const PERIOD := 90000.0
@@ -217,13 +218,13 @@ func advance(seconds: float, pulse: Callable, start: Callable) -> void:
 			tick += 1
 			pulse.call(band)
 		if tick < times.size(): boundary = minf(boundary,times[tick])
-		var rate: float = 0.0 if overdrive else DRAIN[band] / 1000.0
+		var rate: float = 0.0 if overdrive else DRAIN[band] / 1000.0 * Access.drain_rate()
 		var step := minf(left,boundary - t)
 		if rate > 0: step = minf(step,charge / rate)
 		charge = maxf(0.0,charge - step * rate)
 		elapsed += step
 		left -= step
-		if charge < 0.000001:
+		if charge < 0.000001 and (overdrive or rate > 0.0):
 			charge = 0
 			band = 0
 			clip = -1

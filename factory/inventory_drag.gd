@@ -25,6 +25,8 @@ var touch := false
 var touch_at := Vector2.INF
 var icon: TextureRect
 var _preview_slot := INVALID
+var _page_step := 0
+var _page_wait := 0.0
 
 func _init(player: Actor, slot: Variant, bounds: Control, buttons: Array[Button], controlled: Actor.Item = null) -> void:
 	actor = player
@@ -78,7 +80,7 @@ func _slot_at(point: Vector2) -> int:
 	# A raised touch preview can overlap the pockets while the finger is on
 	# the row below. Direct hits win except for thighs, which reject telekinesis.
 	if not touch or not source is int or source >= SLOTS.size(): return slot
-	if slot != INVALID and not (magic and Actor.Inventory.is_thigh(slot)): return slot
+	if slot != INVALID and (Actor.Access.enabled_for("carried") or not (magic and Actor.Inventory.is_thigh(slot))): return slot
 	var preview := Rect2(point + PREVIEW_OFFSET - PREVIEW_SIZE * 0.5, PREVIEW_SIZE)
 	var best_area := PREVIEW_SIZE.x * PREVIEW_SIZE.y * 0.1
 	for i in range(SLOTS.size(), Actor.Inventory.THIGH_START):
@@ -121,7 +123,7 @@ func _destination(point: Vector2, data: Variant, slot: int) -> int:
 		if maxi(slot, source) >= SLOTS.size():
 			return slot if actor.can_move_pocket(source, slot) else INVALID
 		return slot if actor.transfer_targets(source) & (1 << slot) else INVALID
-	return GROUND if source < SLOTS.size() and _on_ground(point) else INVALID
+	return GROUND if (source < SLOTS.size() or Actor.Access.enabled_for("carried")) and _on_ground(point) else INVALID
 
 func _hint(at: Vector2, text: String, tint: Color) -> void:
 	drop_label.visible = not text.is_empty()
@@ -145,17 +147,20 @@ func _hint(at: Vector2, text: String, tint: Color) -> void:
 func _action(slot: int, target: int) -> String:
 	if target == GROUND: return "丢弃"
 	if slot == INVALID or slot == source: return ""
+	if mini(source, slot) >= SLOTS.size():
+		if target == INVALID: return "无法放入"
+		return "放入大腿根" if Actor.Inventory.is_thigh(slot) else "存入背包"
 	if Actor.Inventory.is_thigh(slot) or Actor.Inventory.is_thigh(source):
 		if target == INVALID:
 			var reason := actor.thigh_move_block(source, slot)
 			return reason if not reason.is_empty() else "暂时无法存取"
 		return "放入大腿根" if Actor.Inventory.is_thigh(slot) else "取到" + actor.inventory.slot_label(slot)
 	if target == INVALID:
-		if maxi(source, slot) >= SLOTS.size() and actor.mana < Actor.POCKET_COST: return "魔力不足"
+		if maxi(source, slot) >= SLOTS.size() and actor.mana < Actor.pocket_cost(): return "魔力不足"
 		return "无法放入"
-	if slot >= SLOTS.size(): return "存入背包 · %d 魔力" % Actor.POCKET_COST
+	if slot >= SLOTS.size(): return "存入背包 · %d 魔力" % Actor.pocket_cost()
 	var place := actor.inventory.slot_label(slot)
-	if source >= SLOTS.size(): return "取到%s · %d 魔力" % [place, Actor.POCKET_COST]
+	if source >= SLOTS.size(): return "取到%s · %d 魔力" % [place, Actor.pocket_cost()]
 	var other := actor.inventory.item_at(slot)
 	if not other: return "移到" + place
 	if Actor.Inventory.can_stack(other, item): return "合并到" + place
@@ -179,7 +184,7 @@ func _magic_destination(at: Vector2) -> Variant:
 			if button.is_visible_in_tree() and button.get_global_rect().has_point(screen):
 				hover_rect = button.get_global_rect()
 				return point
-	if source is int:
+	if source is int or Actor.Access.enabled_for("carried"):
 		var survey = hud.factory.perception
 		var detail = hud.get_node("MagicHUD").panel
 		if detail.visible and detail.get_global_rect().has_point(screen) and survey.selected >= 0:
@@ -194,20 +199,44 @@ func _magic_destination(at: Vector2) -> Variant:
 				return site
 	return null
 
+func _process(delta: float) -> void:
+	if _page_step == 0 or not get_viewport().gui_is_dragging(): return
+	_page_wait -= delta
+	if _page_wait > 0.0: return
+	get_parent().console.bag.turn_pocket_page(_page_step)
+	_page_wait = 0.85
+	queue_redraw()
+
 func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
 	if touch_at.is_finite(): at_position = touch_at
-	if magic:
+	var point := get_global_transform() * at_position
+	var bar = get_parent().console.bag
+	if bar.pocket_pager_at(point):
+		var step: int = bar.pocket_arrow_at(point)
+		if _page_step != step: _page_wait = 0.5
+		_page_step = step
+		hover_target = INVALID
+		hover_rect = Rect2()
+		_align_preview(point, INVALID)
+		_hint(at_position, "悬停翻页" if step else "", TARGET_COLOR)
+		queue_redraw()
+		return false
+	_page_step = 0
+	var direct := not magic and Actor.Access.enabled_for("carried")
+	var dest: Variant = _magic_destination(at_position) if direct else null
+	var install: bool = dest is WallCrevice and bar.manipulate.button_pressed
+	if direct and not dest is StringName and not install: hover_rect = Rect2()
+	if magic or dest is StringName or install:
 		if data != item or get_tree().paused: return false
 		var previous := hover_rect
 		hover_rect = Rect2()
-		var destination: Variant = _magic_destination(at_position)
+		var destination: Variant = dest if direct else _magic_destination(at_position)
 		var offer: Dictionary = actor.escape.telekinesis.offer(source, item, destination) if destination != null else {}
 		var valid: bool = not offer.is_empty() and offer.reason.is_empty()
 		if not valid: hover_rect = Rect2()
 		if previous != hover_rect: queue_redraw()
 		_hint(at_position, offer.label if valid else offer.get("reason", item.inventory_label()), Style.Highlight if valid or offer.is_empty() else WARNING)
 		return valid
-	var point := get_global_transform() * at_position
 	var slot := _slot_at(point)
 	_align_preview(point, slot)
 	var target := _destination(point, data, slot)
@@ -222,6 +251,12 @@ func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
 
 func _drop_data(at_position: Vector2, data: Variant) -> void:
 	if touch_at.is_finite(): at_position = touch_at
+	if get_parent().console.bag.pocket_pager_at(get_global_transform() * at_position): return
+	if not magic and Actor.Access.enabled_for("carried") and data == item and not get_tree().paused:
+		var destination: Variant = _magic_destination(at_position)
+		if destination is StringName or (destination is WallCrevice and get_parent().console.bag.manipulate.button_pressed):
+			actor.escape.telekinesis.use(source, item, destination)
+			return
 	if magic:
 		if data == item and not get_tree().paused:
 			actor.escape.telekinesis.use(source, item, _magic_destination(at_position))
@@ -238,13 +273,14 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 		actor.transfer_item(source, target)
 
 func _draw() -> void:
-	if magic and hover_rect.has_area():
+	if hover_rect.has_area():
 		draw_rect(get_global_transform().affine_inverse() * hover_rect.grow(-2), Color("#c8bbff"), false, 2)
 	elif not magic:
 		var inverse := get_global_transform().affine_inverse()
-		var origin := inverse * slots[source].get_global_rect()
-		draw_rect(origin.grow(-2), Color(Style.Ink, 0.42))
-		if hover_target >= 0:
+		if slots[source].is_visible_in_tree():
+			var origin := inverse * slots[source].get_global_rect()
+			draw_rect(origin.grow(-2), Color(Style.Ink, 0.42))
+		if hover_target >= 0 and slots[hover_target].is_visible_in_tree():
 			var bounds := inverse * slots[hover_target].get_global_rect().grow(-2)
 			var tint := TARGET_COLOR if hover_valid else WARNING
 			draw_rect(bounds, Color(tint, 0.16))
