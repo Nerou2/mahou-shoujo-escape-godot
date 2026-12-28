@@ -75,10 +75,16 @@ func _record(amount: float, kind: Kind) -> void:
 	var entry: Change
 	for i in range(changes.size() - 1, -1, -1):
 		var previous := changes[i]
-		if previous.kind == kind:
-			if previous.quiet <= MERGE_GAP and signf(previous.amount) == signf(amount):
-				entry = previous
-			break
+		if previous.kind != kind: continue
+		# Reserve refill and a channelled spell can alternate every physics tick.
+		# Keep one mana row per direction, restarting its total after a pause.
+		var same_direction := signf(previous.amount) == signf(amount)
+		if kind == Kind.MANA and not same_direction: continue
+		if same_direction and previous.quiet <= MERGE_GAP:
+			entry = previous
+		elif kind == Kind.MANA:
+			changes.remove_at(i)
+		break
 	if not entry:
 		entry = Change.new()
 		entry.kind = kind

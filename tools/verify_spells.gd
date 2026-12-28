@@ -221,6 +221,34 @@ func single_source() -> void:
 	edited(Talents.BURST, "damage", 23, func(): stage._burst(p.global_position); return unit.health == 37, func(): return [])
 	edited(Talents.DAZZLE, "resist_seconds", 19.0, func(): unit.dazzle(); return unit.dazzle_left == 19.0, both.bind(Talents.DAZZLE))
 
+func burst_mana_feedback() -> void:
+	var feedback = stage.perception.hud.value_feedback
+	p.build.skills = {&"charged_burst":1}
+	p.spell_cooldowns.clear()
+	p.sage_ready = true
+	p.mana = 100.0
+	p.mana_clock = 0.0
+	p.mana_stored = 10.0
+	p.set_mana_refill_limit(100.0)
+	feedback.changes.clear()
+	p.cast_spell(Talents.BURST)
+	var peak := 0
+	for tick in 120:
+		p._refill_mana(1.0 / 60.0)
+		p._advance_cast(1.0 / 60.0)
+		feedback._process(1.0 / 60.0)
+		peak = maxi(peak, feedback.changes.size())
+	check(peak == 2 and feedback.changes.size() == 2, "魔力池回补与蓄力扣魔各占一行")
+	if feedback.changes.size() == 2:
+		check(is_equal_approx(feedback.changes[0].amount, -28.0) and is_equal_approx(feedback.changes[1].amount, 10.0), "魔力飘字分别累计收支")
+	check(is_equal_approx(p.mana, 82.0) and is_zero_approx(p.mana_stored), "合并飘字不影响实际扣魔与回补")
+	p.cancel_cast()
+	feedback._process(feedback.MERGE_GAP + 0.01)
+	p.mana -= 5.0
+	check(feedback.changes.size() == 2 and feedback.changes.back().amount == -5.0, "间隔后重新计数，不叠加旧的消耗")
+	feedback._process(feedback.LIFETIME)
+	check(feedback.changes.is_empty(), "停止收支后飘字正常消失")
+
 func charged_burst() -> void:
 	var hud = stage.perception.magic_hud
 	var spell := Talents.BURST
@@ -362,6 +390,7 @@ func run() -> void:
 	saved_ids()
 	speech_cards()
 	single_source()
+	burst_mana_feedback()
 	charged_burst()
 	stage.queue_free()
 	await process_frame
