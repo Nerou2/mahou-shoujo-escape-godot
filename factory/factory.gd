@@ -1246,6 +1246,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_begin_steering(event)
 		get_viewport().set_input_as_handled()
 		return
+	if player.sight_enabled and event.is_action_pressed("cast_perception"):
+		player.cast_spell(Actor.PERCEPTION)
+		get_viewport().set_input_as_handled()
+		return
 	if player.movement_locked:
 		return
 	if event.is_action_pressed("cycle_pickup") and cycle_pickup():

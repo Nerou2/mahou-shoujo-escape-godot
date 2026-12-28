@@ -47,6 +47,8 @@ var has_state: bool:
 var double_row: bool:
 	get: return size.y < Face.CommandHeight
 var mana_cost := 0
+var sustaining := false
+var drain := 0
 var title := Label.new()
 var shortcut := Label.new()
 var cost := Label.new()
@@ -136,7 +138,7 @@ func _layout() -> void:
 	var compact := size.x < 68
 	var cost_points := 13 if compact else (16 if double_row else 18)
 	var baseline := (9 if title.visible else 11) if double_row else 14
-	cost.text = str(mana_cost)
+	cost.text = ("%d/s" % drain if drain else "0") if sustaining else str(mana_cost)
 	var cost_width := ceilf(_width(cost.text, cost_points))
 	var cost_x := size.x - (4 if double_row else 7) - cost_width * .5
 	_place(cost, Vector2(cost_x, baseline), cost_points, cost_width)
@@ -147,7 +149,7 @@ func _layout() -> void:
 	fit_title(shortcut, key_box.get_center(), key_box.size.x - 3, key_points)
 
 	clock.visible = last_clock.y == Phase.CAST or last_clock.y == Phase.COOLDOWN
-	odds.visible = title.visible and not clock.visible and has_state
+	odds.visible = not sustaining and title.visible and not clock.visible and has_state
 	var slot := get_parent() as SpellSlot
 	slot.set_layout(title.visible)
 	if clock.visible: _place_clock(slot)
@@ -211,6 +213,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	title.self_modulate = Face.Disabled if (get_parent() as Button).disabled else Face.Paper
+	if sustaining:
+		draw_rect(Rect2(Vector2(2,2),size-Vector2(4,4)), Face.Style.Gold, false, 2.0)
+		title.self_modulate = Face.Style.Gold
 	if cooldown_fraction > 0:
 		Face.cooldown_sweep(self, Rect2(Vector2.ZERO,size).grow(-2), cooldown_fraction)
 	elif ready_light > 0 and not (get_parent() as Button).disabled:
@@ -249,7 +254,15 @@ func _draw() -> void:
 		if method == Spell.Method.NONE: draw_rect(parts_box, Color(Warning, .35 * _intensity))
 		if clock.visible: draw_rect(clock.get_rect(), Color(Face.Style.Gold, .35 * _intensity))
 	draw_mana(self, jewel, 12 if double_row else 16)
-	draw_parts(self, parts_box.get_center(), parts_box.size.y)
+	if sustaining:
+		var center := parts_box.get_center()
+		var r := 5.0 if double_row else 6.0
+		draw_line(center - Vector2(r,0), center + Vector2(r,0), Face.Style.Gold, 2*r, true)
+		draw_circle(center - Vector2(r,0), r, Face.Style.Gold, true, -1, true)
+		draw_circle(center + Vector2(r,0), r, Face.Style.Gold, true, -1, true)
+		draw_circle(center + Vector2(r,0), r - 1.5, Face.Track, true, -1, true)
+	else:
+		draw_parts(self, parts_box.get_center(), parts_box.size.y)
 
 func _draw_charge(slot: SpellSlot) -> void:
 	var center := slot.glyph_center()
@@ -322,14 +335,22 @@ func refresh_stats(actor: Actor, spell: Spell) -> bool:
 	var next_chance := roundi(actor.cast_chance(spell, method) * 1000)
 	var seconds := actor.cast_windup_seconds(spell)
 	var next_cost := actor.spell_cost(spell)
-	if chance == next_chance and windup == seconds and mana_cost == next_cost:
+	var enabled := spell == Actor.PERCEPTION and actor.sight_enabled
+	if chance == next_chance and windup == seconds and mana_cost == next_cost and enabled == sustaining and (not enabled or drain == actor.sight_drain()):
 		return false
+	sustaining = enabled
+	if spell == Actor.PERCEPTION:
+		drain = actor.sight_drain()
+		title.text = "感知中" if sustaining else spell.resource_name
+		_resize()
+		queue_redraw()
 	chance = next_chance
 	windup = seconds
 	mana_cost = next_cost
 	odds.text = chance_text(chance)
 	_layout()
 	summary_text = "%d 魔力 · %s · %s" % [mana_cost, odds.text, time_text(windup)]
+	if sustaining: summary_text = "持续感知中，再按关闭"
 	if actor.casting != spell:
 		display_clock(actor, spell)
 	return true
@@ -348,7 +369,7 @@ func display_clock(actor: Actor, spell: Spell) -> void:
 			phase = Phase.CAST
 			fill = actor.cast_progress
 			tenths = ceili(windup * (1.0 - fill) * 10)
-	elif actor.cooldown_left(spell) > 0.0:
+	elif not sustaining and actor.cooldown_left(spell) > 0.0:
 		phase = Phase.COOLDOWN
 		var left := actor.cooldown_left(spell)
 		tenths = ceili(left) * 10 if left >= 1.0 else ceili(left * 10)

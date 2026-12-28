@@ -9,7 +9,8 @@ const MAX_EXTRA := MAX_SLOTS - BASE_SLOTS
 const THRESHOLDS := [1,5,13]
 const UNCOMMON_THRESHOLDS := [1,4,9]
 const RARE_THRESHOLDS := [1,3,6]
-const RARE := [&"toes",&"endurance",&"lucid",&"pyramid",&"contortion",&"luck",&"speaker",&"ecstasy",&"firearms"]
+const RARE := [&"toes",&"endurance",&"lucid",&"pyramid",&"contortion",&"luck",&"speaker",&"ecstasy",&"firearms",&"ever_sight"]
+const SIGHT_DRAIN := [0, 2, 1, 0]
 const TOE_BONUS := [0,1,2,5]
 const SLIP_PER_DEX := [0.0,0.005,0.01,0.02]
 const COMMON := [&"home",&"swift",&"eye",&"sense",&"reserve",&"breath",&"blade",&"power",&"plumber",&"bolt_mastery"]
@@ -26,9 +27,10 @@ const NAMES := {
 	&"wave":"波动拳", &"balance":"平衡极佳",
 	&"toes":"足趾灵活", &"endurance":"耐绑王", &"lucid":"玲珑心", &"pyramid":"金字塔符文",
 	&"contortion":"缩骨术", &"luck":"小福星", &"projection":"替身术增强", &"speaker":"自带音响", &"plumber":"水管工", &"ecstasy":"性爱魔法？", &"firearms":"时代变了", &"miracle":"变身",
-	&"bolt_mastery":"魔法弹精通"
+	&"bolt_mastery":"魔法弹精通", &"ever_sight":"常驻感知"
 }
 const COST := {&"home":1,&"swift":1,&"eye":2,&"sense":2,&"reserve":1,&"breath":2,&"blade":1,&"power":1,&"plumber":1,&"bolt_mastery":1,
+	&"ever_sight":3,
 	&"affinity":2,&"current":3,&"focus":2,&"stride":1,&"patience":2,&"wave":1,&"balance":2,&"projection":2,
 	&"toes":2,&"endurance":2,&"lucid":2,&"pyramid":1,&"contortion":3,&"luck":1,&"speaker":1,&"ecstasy":4,&"firearms":3,&"miracle":0}
 const BOLT_BONUS := [0,1,2,2]
@@ -77,6 +79,7 @@ static func progress(count: int, id := &"") -> String:
 
 # The skill page shows these conditions once above all three ranks.
 const CONTEXT := {
+	&"ever_sight":"施放感知术可持续探查视野，再按一次关闭。",
 	&"miracle":"每局首次击败铁男获得 1 盘「变身」录像带。首次解锁时立即变身。",
 	&"firearms":"满 4 个法术位时，魔法枪械替代近身打。\n至少留空 4 格，空位越多，弹量越大。",
 	&"focus":"战斗中，体力恢复不会被打断。",
@@ -90,6 +93,9 @@ static func description(id: StringName, rank: int) -> String:
 
 static func rank_effect(id: StringName, rank: int) -> String:
 	match id:
+		&"ever_sight":
+			if rank == 3: return "开启和维持感知术均不消耗魔力。"
+			return String(TranslationServer.translate("开启消耗照常，随后每秒消耗 %d 点魔力。魔力耗尽时自动关闭。")) % SIGHT_DRAIN[rank]
 		&"miracle": return String(TranslationServer.translate("持续 %s 秒。")) % String.num(MIRACLE_SECONDS[rank],1) + String(TranslationServer.translate(RANKS[id][rank-1]))
 		&"firearms": return Firearm.effect(rank)
 		&"stride":

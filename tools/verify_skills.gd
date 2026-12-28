@@ -323,7 +323,7 @@ func packed_page() -> void:
 			check(id in Skills.COMMON and Skills.COST[id] == 1, "bolt mastery is common and costs one slot")
 			var tape := Loot.recording(id,1)
 			check(tape.inspect_model != null and tape.rarity == Loot.Item.Rarity.COMMON, "bolt mastery inspection model and tape rarity")
-		if id in [&"plumber",&"bolt_mastery"]:
+		if id in [&"plumber",&"bolt_mastery",&"ever_sight",&"miracle"]:
 			check(page.rows[i].get_rect().end.y < 740 and page.switches[i].get_rect().end.y < 740, str(id) + " row clears loadout")
 			check(page.icons[i].region.end.x <= page.icons[i].atlas.get_width(), str(id) + " icon inside atlas")
 		if id == &"projection":
@@ -504,6 +504,60 @@ func menu_flow() -> void:
 	build.adjust_sensitivity(&"sole",build.sensitivity_remaining())
 	check(build.remaining()==Progress.MAXIMUM-extra-4 and build.save(),"save full loadout")
 
+func ever_sight(stage) -> void:
+	var p = stage.player
+	var survey = stage.perception
+	var hud = stage.get_node("Overlay/Location/MagicHUD")
+	var events := {"scans": 0, "casts": 0}
+	survey.scanned.connect(func(_count): events.scans += 1)
+	p.spell_cast.connect(func(_spell, _result, _method): events.casts += 1)
+	var tape := Loot.recording(&"ever_sight", 1)
+	check(tape.rarity == Loot.Item.Rarity.RARE and tape.inspect_model != null, "ever sight: rare tape")
+	check(Skills.thresholds(&"ever_sight") == [1,3,6] and Skills.COST[&"ever_sight"] == 3, "ever sight: progression")
+	p.build.skills = {&"ever_sight": 1}
+	p.mana = 60
+	p.spell_cooldowns.clear()
+	p.cast_spell(Build.PERCEPTION)
+	p.cancel_cast()
+	check(not p.sight_enabled, "ever sight: interrupted chant")
+	for rank in [1,2,3]:
+		p.build.skills = {&"ever_sight": rank}
+		p.spell_cooldowns.clear()
+		p.mana = 0 if rank == 3 else 60
+		var start: float = p.mana
+		var cost: int = p.spell_cost(Build.PERCEPTION)
+		check(cost == (0 if rank == 3 else Build.PERCEPTION.mana_cost), "ever sight: activation cost %d" % rank)
+		hud.cast.pressed.emit()
+		if p.casting: p._advance_cast(10.0)
+		hud._process(0.0)
+		check(p.sight_enabled and not hud.cast.disabled and p.mana == start - cost, "ever sight: toggle during cooldown")
+		var cooldown: float = p.cooldown_left(Build.PERCEPTION)
+		var before := events.duplicate()
+		survey._process(survey.SIGHT_INTERVAL)
+		check(events.scans == before.scans + 1 and events.casts == before.casts, "ever sight: pulse without recasting")
+		p._advance_sight(0.5)
+		p._advance_sight(2.5)
+		check(p.sight_enabled and p.mana == start - cost - [0,6,3,0][rank], "ever sight: game time drain %d" % rank)
+		hud.cast.pressed.emit()
+		survey._process(survey.SIGHT_INTERVAL)
+		check(events.scans == before.scans + 1, "ever sight: no pulse after switch off")
+		check(not p.sight_enabled and p.cooldown_left(Build.PERCEPTION) == cooldown, "ever sight: off without recasting")
+	p.build.skills = {&"ever_sight":1}
+	p._set_sight(true)
+	p.mana = 1
+	p._advance_sight(1.0)
+	check(not p.sight_enabled and p.mana == 0, "ever sight: stop on exhaustion")
+	p.mana = 30
+	p._set_sight(true)
+	p._advance_sight(0.25)
+	var saved := State.capture(stage)
+	check(Slots._can_restore(saved) and saved.actor.values.sight_enabled and saved.actor.values.sight_clock == 0.25, "ever sight: save fractional drain")
+	saved.actor.values.sight_clock = -1.0
+	check(not Slots._can_restore(saved), "ever sight: reject invalid time")
+	saved.actor.values.erase("sight_clock")
+	saved.actor.values.erase("sight_enabled")
+	check(Slots._can_restore(saved), "ever sight: accept older saves")
+
 func run() -> void:
 	var prefix := "user://skill_test_%d_" % OS.get_process_id()
 	Progress.storage_path=prefix+"progress.cfg"
@@ -675,6 +729,9 @@ func run() -> void:
 			stage.run_seconds+=0.02
 			check(survey.directions.update(stage),"expired target refreshes directions")
 			check(not survey.directions.targets.has(1),"tracking timeout")
+	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
+	await scene_changed
+	ever_sight(current_scene)
 	unload_current_scene()
 	await process_frame
 	await legacy_run()

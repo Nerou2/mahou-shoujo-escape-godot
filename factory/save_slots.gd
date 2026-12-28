@@ -336,6 +336,8 @@ static func _can_restore(data: Dictionary) -> bool:
 	for shot in bolts:
 		if not shot is Dictionary or shot.get("gun_rank",0) not in [0,rank]: return false
 	if not a.values is Dictionary: return false
+	var sight_clock: Variant = a.values.get("sight_clock", 0.0)
+	if not a.values.get("sight_enabled", false) is bool or not sight_clock is float or not (sight_clock >= 0.0 and sight_clock < 1.0): return false
 	var orb_clock: Variant = a.values.get("orb_clock",0.0)
 	if not orb_clock is float or not is_finite(orb_clock) or orb_clock < 0 or orb_clock >= 12.0 or not a.values.get("orb_ready",false) is bool: return false
 	var timers: Variant = a.values.get("spell_cooldowns", {})

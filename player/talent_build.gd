@@ -99,12 +99,15 @@ var sensitivity: Dictionary[StringName, int] = {}
 var loadout: Array[Resource] = []
 
 func spell_cost(spell: Resource) -> int:
+	if spell == PERCEPTION and skill(&"ever_sight") == 3: return 0
 	return spell.mana_cost * (Skills.DIRECT_BLADE_COST if spell == BLADE and skill(&"blade") >= 3 else 1)
 
 func decoy_seconds() -> float:
 	return DECOY.duration + (Skills.PROJECTION_SECONDS if skill(&"projection") else 0.0)
 
 func spell_hint(spell: Resource) -> String:
+	if spell == PERCEPTION and skill(&"ever_sight"):
+		return Skills.description(&"ever_sight", skill(&"ever_sight"))
 	if spell == DECOY and skill(&"projection"):
 		var hint := "替身持续 %d 秒。敌人同时看见你和替身时，优先追踪较近的目标。" % decoy_seconds()
 		if skill(&"projection") >= 2: hint += Skills.rank_effect(&"projection",2)

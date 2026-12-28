@@ -75,9 +75,13 @@ func _ready() -> void:
 	var first := ids.find(build.skills.keys()[0]) if not build.skills.is_empty() else levels.find_custom(func(level): return level > 0)
 	_select(menu.last_skill if menu.last_skill >= 0 else maxi(first, 0))
 
+func _row_step(group: Array) -> int:
+	return mini(RowStep, (740 - ListTop) / group.size())
+
 func _make_group(group: Array, category: int) -> void:
 	var learned := 0
 	var start := ids.size()
+	var step := _row_step(group)
 	for j in group.size():
 		var id: StringName = group[j]
 		var i := ids.size()
@@ -87,8 +91,8 @@ func _make_group(group: Array, category: int) -> void:
 		if rank:
 			if not learned: start = i
 			learned += 1
-		var y := ListTop + j * RowStep
-		var row: Button = menu._button(self, Rect2(30, y, 652, 54), "", _select.bind(i), false, true)
+		var y := ListTop + j * step
+		var row: Button = menu._button(self, Rect2(30, y, 652, step - 1), "", _select.bind(i), false, true)
 		row.toggle_mode = true
 		row.focus_entered.connect(_select.bind(i))
 		var active := Style.box(Color("#263b3b"), Color.TRANSPARENT, 0, 0)
@@ -98,13 +102,13 @@ func _make_group(group: Array, category: int) -> void:
 		for state in ["pressed", "hover_pressed"]: row.add_theme_stylebox_override(state, active)
 		rows.append(row)
 		icons.append(Strip.status_icon(Strip.first_skill + Skills.NAMES.keys().find(id)))
-		var glyph: TextureRect = menu._icon(row, Vector2(17, 5), icons[i], 44)
+		var glyph: TextureRect = menu._icon(row, Vector2(17, (step - 45) * .5), icons[i], 44)
 		glyphs.append(glyph)
-		row_names.append(menu._label(row, Rect2(78, 0, 228, 54), Skills.NAMES[id], 22))
+		row_names.append(menu._label(row, Rect2(78, 0, 228, step - 1), Skills.NAMES[id], 22))
 		if rank:
-			row_ranks[id] = menu._label(row, Rect2(315, 0, 74, 54), tr("%d 级") % rank, 19, Style.Mint)
+			row_ranks[id] = menu._label(row, Rect2(315, 0, 74, step - 1), tr("%d 级") % rank, 19, Style.Mint)
 		row.draw.connect(_draw_cost.bind(row,id,rank))
-		var button: Button = menu._button(self, Rect2(548, y + 3, 120, 48), "", _toggle.bind(i))
+		var button: Button = menu._button(self, Rect2(548, y + 3, 120, step - 7), "", _toggle.bind(i))
 		button.focus_neighbor_left = button.get_path_to(row)
 		button.focus_entered.connect(_select.bind(i))
 		button.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
@@ -139,7 +143,7 @@ func _draw_cost(row: Button, id: StringName, rank: int) -> void:
 	if rank:
 		var ink := Style.Mint if build.skills.has(id) else Night.Gold
 		for j in Skills.COST[id]:
-			var at := Vector2(409+19*j,30)
+			var at := Vector2(409+19*j,row.size.y * .5)
 			Art.diamond(row,at,6,ink,false)
 			Art.diamond(row,at,3,ink)
 	else:
@@ -427,8 +431,10 @@ func _paint() -> void:
 	Art.wash(self,Rect2(741,607,531,103),Color("#162124"),Color("#1b292b"))
 	_meter(Rect2(816, 70, 292, 8), used, build.capacity() if plus.visible else ids.size(), Style.Mint)
 	var id: StringName = ids[choice]
-	for j in Skills.GROUPS[Skills.group(id)].size():
-		var y: int = ListTop + j * RowStep - 2
+	var group: Array = Skills.GROUPS[Skills.group(id)]
+	var row_step := _row_step(group)
+	for j in group.size():
+		var y: int = ListTop + j * row_step - 2
 		if j: draw_line(Vector2(42, y), Vector2(670, y), Color(Art.Rule, 0.65))
 	var level := levels[choice]
 	var count: int = build.progress.tapes.get(id, 0)

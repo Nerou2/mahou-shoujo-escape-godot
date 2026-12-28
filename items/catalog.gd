@@ -182,7 +182,8 @@ static func recording(skill: StringName, level: int) -> Item:
 	item.rarity = level as Item.Rarity
 	if known:
 		item.display_name = "%s录像带" % RECORDINGS[skill]
-		item.inspect_model = load("res://items/models/gear/video_%s.glb" % skill)
+		var model := &"sense" if skill == &"ever_sight" else skill
+		item.inspect_model = load("res://items/models/gear/video_%s.glb" % model)
 	else:
 		item.display_name = "%s录像带·%d级" % [LEGACY_RECORDINGS[skill],level]
 	item.icon = Tapes[item.rarity-1]

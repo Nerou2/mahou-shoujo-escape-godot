@@ -25,6 +25,8 @@ var buttons: Dictionary[Spell, SpellSlot] = {}
 var readouts: Dictionary[Spell, Readout] = {}
 var last_cast_penalty := -1.0
 var last_sage := false
+var last_sight := false
+var last_sight_rank := -1
 var last_proficiency := -1
 var last_availability := Vector4i(-1, -1, -1, -1)
 var last_cast: Spell
@@ -270,6 +272,12 @@ func _labels() -> void:
 	_refresh_stats(true)
 
 func _refresh_stats(parts_changed := false) -> void:
+	var rank := actor.build.skill(&"ever_sight")
+	if last_sight != actor.sight_enabled or last_sight_rank != rank:
+		last_sight = actor.sight_enabled
+		last_sight_rank = rank
+		last_availability.x = -1
+		parts_changed = true
 	# The inspector can query before the HUD process tick, including while the scene is paused.
 	var speed := actor.action_time_factor()
 	if last_sage != actor.sage_ready:
@@ -294,6 +302,7 @@ func spell_readout(spell: Spell) -> Readout:
 	return readouts[spell]
 
 func _effect(spell: Spell) -> String:
+	if spell == Actor.PERCEPTION and last_sight_rank > 0: return actor.build.spell_hint(spell)
 	if spell == Actor.Talents.BLADE and actor.build.skill(&"blade") >= 3: return "可直接切割 %d 次，不占道具栏。" % actor.blade_limit()
 	if spell.brief:
 		var values := {}
@@ -309,6 +318,9 @@ func describe_spell(preview: Preview, spell: Spell) -> void:
 	var stats := "成功率 %s　%s　%s %s" % [readout.odds.text, cast_time,
 			spell.cooldown_after + "冷却", cooldown]
 	var badge := "%s　%d 魔力" % [readout.parts_text(spell), actor.spell_cost(spell)]
+	if spell == Actor.PERCEPTION and actor.sight_enabled:
+		badge = "常驻感知已开启"
+		stats = "立即关闭，无需咏唱"
 	var reason := ""
 	if preview.source.disabled:
 		if readout.method == Spell.Method.NONE: reason = readout.blocked_parts(spell)
@@ -334,9 +346,11 @@ func _spell_hint(spell: Spell, readout: Readout) -> void:
 		lines[0] += "　[" + key + "]"
 	lines.append(readout.summary_text)
 	var cooldown := Readout.time_text(actor.spell_duration(spell))
-	lines.append(spell.cooldown_after + "冷却 " + cooldown)
+	if spell != Actor.PERCEPTION or not actor.sight_enabled:
+		lines.append(spell.cooldown_after + "冷却 " + cooldown)
 	lines.append(_effect(spell))
-	lines.append(readout.parts_hint(spell))
+	if spell != Actor.PERCEPTION or not actor.sight_enabled:
+		lines.append(readout.parts_hint(spell))
 	lines.append("拖动左上角换位" if device.using_touch or spell == Actor.BOLT else "拖动图标换位")
 	button.accessibility_description = "\n".join(lines)
 	if _shown == spell: _update_context(spell)
@@ -345,11 +359,14 @@ func _update_context(spell: Spell) -> void:
 	_shown = spell
 	if not spell: return
 	context.text = spell.resource_name
+	if spell == Actor.PERCEPTION and actor.sight_enabled:
+		context.text = "感知中 · 再按关闭"
 	context.accessibility_description = buttons[spell].accessibility_description
 	context.queue_redraw()
 
 func _draw_context() -> void:
 	if not _shown: return
+	if _shown == Actor.PERCEPTION and actor.sight_enabled: return
 	var readout := readouts[_shown]
 	var y := context.size.y * .5
 	var x := context.size.x - 162
@@ -421,6 +438,11 @@ func _process(_delta: float) -> void:
 		last_cast = active
 		for spell: Spell in buttons:
 			var readout := readouts[spell]
+			if spell == Actor.PERCEPTION and actor.sight_enabled:
+				buttons[spell].disabled = false
+				readout.set_low_mana(false)
+				readout.display_clock(actor, spell)
+				continue
 			readout.set_low_mana(actor.mana < actor.spell_cost(spell) and active != spell)
 			var unavailable := locked or readout.low_mana or readout.method == Spell.Method.NONE
 			if spell == Actor.UNLOCK and not has_target: unavailable = true
@@ -564,6 +586,7 @@ func _survey_changed() -> void:
 		panel.reset_size()
 
 func _scan_feedback(count: int) -> void:
+	if survey.auto_scanning: return
 	var summary := "新发现 %d 项" % count if count > 0 else "没有新发现"
 	if survey.restored_view:
 		summary = "视野已恢复" + ("，" + summary if count > 0 else "")

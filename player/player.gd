@@ -224,6 +224,8 @@ func busy_for_spell() -> bool:
 
 var muscle_uses := 0
 var muscle_active := false
+var sight_enabled := false
+var sight_clock := 0.0
 var mana_clock := 0.0
 var mana_limit: float:
 	get: return Talents.mana_capacity(magic_proficiency)
@@ -693,6 +695,31 @@ func cast_chance(spell: Spell, method: Spell.Method) -> float:
 	chance = minf(1.0, chance + (0.30 if build.points.z >= 10 else 0.0))
 	return 1.0 if chance > 0.75 and build.skill(&"luck") >= 2 else chance
 
+func sight_drain() -> int:
+	return Talents.Skills.SIGHT_DRAIN[build.skill(&"ever_sight")]
+
+func _set_sight(enabled: bool) -> void:
+	sight_enabled = enabled
+	sight_clock = 0.0
+	cooldown_revision += 1
+
+func _advance_sight(delta: float) -> void:
+	if not sight_enabled: return
+	if not build.skill(&"ever_sight"):
+		_set_sight(false)
+		return
+	var rate := sight_drain()
+	if not rate: return
+	# Charge on game seconds, including fractional and accelerated ticks.
+	sight_clock += delta
+	var seconds := floori(sight_clock + 0.000001)
+	if seconds > 0:
+		sight_clock = maxf(0.0, sight_clock - seconds)
+		mana -= rate * seconds
+	if mana <= 0.0:
+		_set_sight(false)
+		report_action("魔力耗尽，常驻感知已关闭", &"blocked", PERCEPTION)
+
 func spell_cost(spell: Spell) -> int:
 	var base := build.spell_cost(spell)
 	if body.collar_charm == Charm.COST: base = roundi(base * 1.1)
@@ -845,6 +872,10 @@ func _advance_bolt_press(with_controls: bool) -> void:
 	cast_spell(BOLT, &"", target, source)
 
 func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, held_by: StringName = &"", location := Vector2.INF) -> Spell.Result:
+	# Switching off is always free, even mid-cooldown or during another cast.
+	if spell == PERCEPTION and sight_enabled:
+		_set_sight(false)
+		return Spell.Result.SUCCESS
 	if spell == UNLOCK:
 		spell = unlock_spell()
 	if spell == Talents.DECOY and build.skill(&"projection") >= 2 and location != Vector2.INF and (not decoy_allowed.is_valid() or not decoy_allowed.call(location)):
@@ -956,6 +987,8 @@ func _finish_cast(result: Spell.Result, method: Spell.Method) -> void:
 	# A target can disappear during the chant. Only a resolved spell spends the charge.
 	if result == Spell.Result.SUCCESS:
 		sage_ready = false
+		if spell == PERCEPTION and build.skill(&"ever_sight"):
+			_set_sight(true)
 		if Terms.rank("shared"):
 			for other in Talents.BASICS+build.loadout:
 				if other!=spell: spell_cooldowns[SHARED+other.id]=2.0*Terms.rank("shared")
@@ -2210,6 +2243,7 @@ func advance_condition(delta: float, with_controls := false) -> bool:
 			invisible_cooldown = 0.0
 	_advance_collar(delta)
 	_refill_mana(delta)
+	_advance_sight(delta)
 	# Count down before motor events so the triggering tick cannot poll held movement.
 	vibration_pause_left = maxf(0.0, vibration_pause_left - delta)
 	if is_zero_approx(vibration_pause_left): vibration_pause_left = 0.0

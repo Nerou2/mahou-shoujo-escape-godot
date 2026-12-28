@@ -23,7 +23,7 @@ const FLIGHT := ["gun_rank","wave","interceptions","windup","global_position","d
 const Survey := preload("res://factory/save_survey.gd")
 
 const VITALS := ["starlight","miracle_time","finale_time","finale_axis","focus_active","dodge_ready","sage_ready","orb_ready","orb_clock","mana","mana_stored","mana_refill_limit","mana_clock","stamina","exhausted",
-	"muscle_uses","invisible_left","invisible_cooldown","spell_cooldowns","jump_preparation","reverse_mode","_prefer_hop","_free_hop","_prefer_scoot","bounce_left","vibration_pause_left","qte_interrupt_left","qte_input_left"]
+	"sight_enabled","sight_clock","muscle_uses","invisible_left","invisible_cooldown","spell_cooldowns","jump_preparation","reverse_mode","_prefer_hop","_free_hop","_prefer_scoot","bounce_left","vibration_pause_left","qte_interrupt_left","qte_input_left"]
 const MOTION := ["posture_target","posture_progress","_pending_posture","_hop_supported","_hop_sprinting","_travel_reported",
 	"windup_elapsed","_hop_chain_started","_stick_grace_left"]
 const BALANCE := ["added","idle","extra_letters","sequence","cursor","remaining"]
@@ -574,6 +574,8 @@ static func _restore_actor(p, data: Dictionary) -> void:
 	p._last_stamina_limit = p.stamina_limit
 	p.set_block_signals(true)
 	_put(p,VITALS,data.values)
+	if not p.build.skill(&"ever_sight"): p.sight_enabled = false
+	p.sight_clock = clampf(p.sight_clock, 0.0, 1.0) if p.sight_enabled else 0.0
 	p.mana_stored = minf(p.mana_stored,p.mana_storage_capacity)
 	p.miracle_time = minf(p.miracle_time,p.build.Skills.MIRACLE_SECONDS[body.miracle_rank])
 	# Older saves started this timer while the effect was still active.

@@ -33,6 +33,9 @@ var sensed := {}
 const NO_CONTENTS := {"items": [], "summary": ""}
 var _box_contents := {}
 var _scanning_spell := false
+const SIGHT_INTERVAL := 0.35
+var sight_elapsed := 0.0
+var auto_scanning := false
 var restored_view := false
 var _world_dirty := true
 var _scan_area := Rect2()
@@ -112,8 +115,14 @@ func observe(subject: Variant) -> void:
 func on_spell_cast(spell: Spell, result: Spell.Result, _method: Spell.Method) -> void:
 	if result != Spell.Result.SUCCESS or spell.effect != Spell.Effect.PERCEPTION:
 		return
+	sight_elapsed = 0.0
+	_sense(false)
+
+func _sense(automatic: bool) -> void:
 	var view: Rect2 = sight.view()
-	_scan(view)
+	# The ordinary process pass already updates visible objects before a pulse.
+	if not automatic: _scan(view)
+	auto_scanning = automatic
 	_scanning_spell = true
 	restored_view = factory.player.body.blindfold_level > 0 and sight.restore(view)
 	new_count = 0
@@ -125,8 +134,10 @@ func on_spell_cast(spell: Spell, result: Spell.Result, _method: Spell.Method) ->
 	_scanning_spell = false
 	directions.scan(factory)
 	_refresh_drawing()
-	survey_changed.emit()
+	if not automatic or new_count or restored_view:
+		survey_changed.emit()
 	scanned.emit(new_count)
+	auto_scanning = false
 
 # Keep tree order for discovery. Only the broad phase is shared across camera steps.
 func _sync_scan_area(view: Rect2) -> void:
@@ -730,6 +741,12 @@ func _process(_delta: float) -> void:
 		if previous != findings.size():
 			survey_changed.emit()
 		_refresh_drawing()
+	# A moving target can enter a stationary view. Coalesce high time scales.
+	if factory.player.sight_enabled:
+		sight_elapsed += _delta
+		if sight_elapsed >= SIGHT_INTERVAL:
+			sight_elapsed = fmod(sight_elapsed, SIGHT_INTERVAL)
+			_sense(true)
 	# A patrol may enter a stationary camera after the static room has already been scanned.
 	if directions.update(factory): _tags.queue_redraw()
 	var see_cargo: bool = factory.player.build.skill(&"eye") >= 3

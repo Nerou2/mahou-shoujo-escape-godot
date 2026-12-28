@@ -58,6 +58,11 @@ static func _static_init() -> void:
 # Equipment and penalties keep their illustrated atlas. The new atlas starts
 # with environmental effects in Id order, followed by the six build traits.
 static func status_icon(index: int) -> AtlasTexture:
+	if index >= first_skill and skill_ids[index-first_skill] == &"ever_sight":
+		var eye := AtlasTexture.new()
+		eye.atlas = preload("res://factory/art/commands/ever_sight.svg")
+		eye.region = Rect2(Vector2.ZERO, eye.atlas.get_size())
+		return eye
 	if index >= first_skill or index == Id.SAGE:
 		if index >= first_skill and skill_ids[index-first_skill] == &"projection": return CommandFace.spell_texture(Build.DECOY)
 		if index >= first_skill and skill_ids[index-first_skill] == &"bolt_mastery": return CommandFace.spell_texture(Build.BOLT)
