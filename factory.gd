@@ -233,6 +233,8 @@ func _ready()->void:
 	if not stocked:
 		var rules = Catalog if resume_data.is_empty() else OldSaves.new(layout_revision)
 		Loot.populate(containers,card_rooms,debug_factory,player.build.skill(&"luck")>=3,initial_alert,hardcore,run_seed,rules)
+		# New saves carry the actual box contents, so the private pool ID is no longer needed.
+		if layout_revision == OldSaves.SIGHT_LAYOUT: layout_revision = OldSaves.MEDIA_LAYOUT
 	for box in containers:
 		for item in box.loot:item.apply_pick_limit(player.build.points.y)
 		_initial_stock[box]=box.loot.duplicate()

@@ -102,7 +102,7 @@ func _draw() -> void:
 	if actor.invisible_left > 0 and actor.invisible_left <= WARNING_SECONDS:
 		draw_set_transform(to_local(actor.global_position))
 		_cloak_warning(actor.invisible_left)
-	if actor.casting:
+	if actor.casting and not actor.burst_aiming:
 		draw_set_transform(to_local(actor.global_position))
 		_chant(actor.casting.effect, actor.cast_progress, actor.bolt_charge)
 		if actor.casting == Actor.BOLT:

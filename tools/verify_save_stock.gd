@@ -250,6 +250,16 @@ func check_changed_tables() -> void:
 
 func check_layout() -> void:
 	var data := State.capture(await start(11))
+	var sight := data.duplicate(true)
+	sight.layout_revision = OldSaves.SIGHT_LAYOUT
+	sight.erase("scene_seed")
+	sight.items.erase("initial")
+	Slots._write_temp(Slots.path(1), sight)
+	check(Slots.read(1).has("data"), "layout: local Ever Sight save")
+	check(OldSaves.new(OldSaves.SIGHT_LAYOUT).TAPES[2] == OldSaves.RECORDINGS[2] + [&"ever_sight"], "layout: frozen Ever Sight pool")
+	sight.actor.values.erase("sight_clock")
+	Slots._write_temp(Slots.path(1), sight)
+	check(Slots.read(1).get("incompatible",false), "layout: unknown revision 24 remains unsupported")
 	for revision in [data.layout_revision, data.layout_revision - 1, data.layout_revision + 1, 1, str(data.layout_revision), null, float(data.layout_revision), 9223372036854775807]:
 		var saved := data.duplicate(true)
 		if revision == null: saved.erase("layout_revision")

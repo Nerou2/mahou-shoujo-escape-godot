@@ -487,7 +487,8 @@ func _draw_meters(c: Control) -> void:
 		var projected := used
 		if preview_spell >= 0:
 			var spell = Build.OPTIONS[preview_spell]
-			projected += -spell.slot_cost if build.loadout.has(spell) else spell.slot_cost
+			if not build.spell_locked(spell):
+				projected += -spell.slot_cost if build.loadout.has(spell) else spell.slot_cost
 		var height := 8 if available < total else 4
 		for i in total:
 			var cell := Rect2(886+i*step,75-height*0.5,step-4,height)
@@ -591,6 +592,10 @@ func _change_spell_slots(delta: int) -> void:
 
 func _toggle_spell(i: int) -> void:
 	var button := spell_buttons[i]
+	if build.spell_locked(Build.OPTIONS[i]):
+		button.set_pressed_no_signal(true)
+		_inspect(button)
+		return
 	if not button.toggle_mode:
 		_inspect(button)
 		return
@@ -654,6 +659,9 @@ func _sync() -> void:
 	if left > 0: notice.text = "还有 %d 点敏感度未分配" % left
 	if left < 0: notice.text = "请收回 %d 点敏感度" % -left
 	save_button.disabled = left != 0
+	if build.used_slots() > build.spell_capacity():
+		save_button.disabled = true
+		notice.text = "「蓄力爆发」需要 1 个法术栏，请增加法力或额外法术栏。"
 	sensitive_pool.add_theme_color_override("font_color", Style.Gold if left != 0 else Style.Highlight)
 	for site: StringName in Build.SENSITIVE_SITES:
 		var value: int = build.sensitivity.get(site, 0)
@@ -673,7 +681,12 @@ func _sync() -> void:
 		numbers[i].text = str(value)
 		minus[i].disabled = value == 0
 		if i == 2:
-			minus[i].tooltip_text = "减少 1 点将卸下「%s」" % build.loadout.back().resource_name if build.spell_capacity(-1) < used and value > 0 else ""
+			minus[i].tooltip_text = ""
+			if build.spell_capacity(-1) < used and value > 0:
+				for j in range(build.loadout.size()-1,-1,-1):
+					if not build.spell_locked(build.loadout[j]):
+						minus[i].tooltip_text = "减少 1 点将卸下「%s」" % build.loadout[j].resource_name
+						break
 		plus[i].disabled = value == Build.Progress.ATTRIBUTE_CAP or build.remaining() == 0
 		for j in Build.Progress.ATTRIBUTE_CAP:
 			var step := steps[i*Build.Progress.ATTRIBUTE_CAP+j]
@@ -694,6 +707,7 @@ func _sync() -> void:
 		var spell = Build.OPTIONS[i]
 		var on := build.loadout.has(spell)
 		var button := spell_buttons[i]
+		spell_names[i].text = spell.resource_name + ("·必选" if build.spell_locked(spell) else "")
 		# With too few slots, keep the row available for touch and keyboard inspection.
 		var missing: int = used + spell.slot_cost - build.spell_capacity()
 		button.toggle_mode = on or missing <= 0
@@ -702,6 +716,7 @@ func _sync() -> void:
 		spell_icons[i].modulate.a = 1.0 if button.toggle_mode else .42
 		spell_names[i].add_theme_color_override("font_color", Style.Gold if on else (Style.Paper if button.toggle_mode else Color("#9692aa")))
 		button.accessibility_description = "%s　%d 个法术栏　%d 魔力　%s" % [spell.resource_name, spell.slot_cost, build.spell_cost(spell), spell.required_parts_text()]
+		if build.spell_locked(spell): button.accessibility_description += "　蓄力爆发 · 必选"
 		if spell in [Build.TELEPORT, Build.INVISIBLE, Build.DAZZLE, Build.BLINK, Build.CALM]:
 			button.accessibility_description += "　%s冷却 %d 秒" % [spell.cooldown_after, spell.cooldown]
 		button.accessibility_description += "\n" + build.spell_hint(spell)

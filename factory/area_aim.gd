@@ -11,21 +11,23 @@ var radius := 0.0
 var target := Vector2.INF
 var valid := false
 var chant := -1.0
+var framed := false
 
 func _init() -> void:
 	z_index = 5
 	hide()
 
-func present(origin: Vector2, point: Vector2, limit: float, area: float, allowed: bool, progress := -1.0) -> void:
+func present(origin: Vector2, point: Vector2, limit: float, area: float, allowed: bool, progress := -1.0, frame := false) -> void:
 	global_position = origin
 	var local := point - origin
-	if visible and target == local and reach == limit and radius == area and valid == allowed and chant == progress:
+	if visible and target == local and reach == limit and radius == area and valid == allowed and chant == progress and framed == frame:
 		return
 	target = local
 	reach = limit
 	radius = area
 	valid = allowed
 	chant = progress
+	framed = frame
 	show()
 	queue_redraw()
 
@@ -34,6 +36,13 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, reach, 0, TAU, 100, Color("#a8d5e99c"), 0.65, true)
 	if not target.is_finite(): return
 	var tint := MINT if reach > 0.0 else LILAC
+	if framed:
+		# Corner marks identify the cursor. The circle is the actual damage boundary.
+		for side in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+			var corner: Vector2 = target + side * 12.0
+			var mark := PackedVector2Array([corner - Vector2(5*side.x,0),corner,corner - Vector2(0,5*side.y)])
+			draw_polyline(mark, INK, 2.4, true)
+			draw_polyline(mark, tint if valid else BLOCKED, 1.2, true)
 	if valid:
 		draw_circle(target, radius, Color(tint, 0.08))
 		draw_arc(target, radius, 0, TAU, 80, INK, 1.6, true)

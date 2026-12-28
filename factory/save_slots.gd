@@ -301,6 +301,14 @@ static func _can_restore(data: Dictionary) -> bool:
 	if not a.cooldowns is Dictionary: return false
 	const Miracle := preload("res://factory/miracle.gd")
 	if not a.values is Dictionary: return false
+	var ready: Variant = a.values.get("ready_burst", {})
+	if not ready is Dictionary: return false
+	if not ready.is_empty():
+		const Spell := preload("res://player/spell.gd")
+		if data.build.get("skills",{}).get(&"charged_burst",0) != 3: return false
+		if ready.get("method") not in [Spell.Method.MOUTH, Spell.Method.FREE]: return false
+		if not ready.get("chance") is float or not (ready.chance >= 0.0 and ready.chance <= 1.0): return false
+		if not ready.get("paid") is float or not is_finite(ready.paid) or ready.paid < 0: return false
 	var light = a.values.get("starlight",0)
 	var duration = a.values.get("miracle_time",0.0)
 	var beam = a.values.get("finale_time",0.0)
@@ -599,7 +607,8 @@ static func _read(file: String) -> Dictionary:
 	if not data is Dictionary or not data.has_all(["id","debug","time","room","seed"]):
 		return {"error":"存档不完整"}
 	var revision: Variant = data.get("layout_revision",0)
-	if not revision is int or revision < OldSaves.FIRST_LAYOUT or revision > LAYOUT:
+	var sight_run: bool = revision is int and revision == OldSaves.SIGHT_LAYOUT and OldSaves.is_sight_run(data)
+	if not revision is int or revision < OldSaves.FIRST_LAYOUT or (revision > LAYOUT and not sight_run):
 		return _incompatible(revision is int and revision < OldSaves.FIRST_LAYOUT)
 	if not data.id is String or data.id.length() != 32 or not data.time is String or not data.room is String:
 		return {"error":"存档信息异常"}

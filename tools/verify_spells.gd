@@ -221,6 +221,129 @@ func single_source() -> void:
 	edited(Talents.BURST, "damage", 23, func(): stage._burst(p.global_position); return unit.health == 37, func(): return [])
 	edited(Talents.DAZZLE, "resist_seconds", 19.0, func(): unit.dazzle(); return unit.dazzle_left == 19.0, both.bind(Talents.DAZZLE))
 
+func charged_burst() -> void:
+	var hud = stage.perception.magic_hud
+	var spell := Talents.BURST
+	var unit = stage.get_node("PatrolEncounter").enemies[0]
+	var radius: float = stage.spell_reach(spell)
+	var point: Vector2 = p.global_position
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = hud.Keys.spell_codes[hud.buttons[spell].get_index()]
+	var hits := []
+	p.burst_at.connect(func(at, charge): hits.append([at, charge]))
+	for rank in [1,2,3]:
+		p.build.skills = {&"charged_burst":rank}
+		p.spell_cooldowns.clear()
+		p.mana = 100.0
+		p.sage_ready = true
+		var duration: float = [0,10,5,3][rank]
+		var cost: int = 10 if rank == 1 else 5
+		unit.health = 200
+		unit.global_position = point + Vector2(6,0)
+		p.cast_spell(spell)
+		check(p.charging_burst() and p.cast_windup_seconds(spell) == duration and p.mana == 100-cost, "蓄力开始 %d" % rank)
+		p._advance_cast(duration * 0.5)
+		stage._update_area_preview()
+		check(is_equal_approx(p.mana,100.0-cost*5.5) and p.cast_progress == 0.5, "连续扣魔 %d" % rank)
+		check(not stage.area_aim.visible and not stage.aimed_spell, "按住时不选点")
+		p._advance_cast(duration * 0.5)
+		check(unit.health == 200 and hits.size() == rank - 1, "蓄满不自动引爆")
+		if rank == 3:
+			stage._update_area_preview()
+			check(not p.casting and not p.busy_for_spell() and not p.ready_burst.is_empty(), "三级满蓄结束施法")
+			check(stage.aimed_spell == spell and stage.area_aim.framed and is_equal_approx(stage.area_aim.radius, radius * 2.0), "三级满三秒自动进入瞄准，半径翻倍")
+			p.cast_spell(spell)
+			check(p.mana == 50.0 and p.cooldown_left(spell) == 0.0, "持续按住不再耗魔或提前冷却")
+			p._land_fall(p.Posture.SUPINE, false)
+			p.confirm_burst(point)
+			stage._update_area_preview()
+			check(not stage.aimed_spell and not p.ready_burst.is_empty() and hits.size() == 2, "倒地期间保留满蓄但不能释放")
+			var saved: Dictionary = stage.RunState.capture(stage)
+			p.discard_ready_burst()
+			stage.RunState._restore_actor(p, saved.actor)
+			p.bounce_left = 0.0
+			stage._update_area_preview()
+			check(stage.aimed_spell == spell and not p.casting and not saved.has("cast"), "读档后恢复满蓄瞄准")
+		else:
+			check(p.burst_capped and not p.burst_aiming and not stage.aimed_spell, "一二级满蓄仍等待松手")
+		p.release_burst()
+		stage._update_area_preview()
+		check(stage.aimed_spell == spell and stage.area_aim.framed and is_equal_approx(pow(stage.area_aim.radius/radius,2),4.0 if rank == 3 else 1.0), "松开后范围预览 %d" % rank)
+		stage._cast_at(point + Vector2(100000,0))
+		check(stage.aimed_spell == spell and p.cooldown_left(spell) == 0.0, "无效落点继续等待")
+		stage._cast_at(point)
+		p.confirm_burst(point)
+		check(p.casting == null and p.cooldown_left(spell) > 0 and p.mana == 100-cost*10, "满蓄总耗魔和冷却 %d" % rank)
+		check(unit.health == 200 - spell.damage*10 and hits.size() == rank, "满蓄伤害 %d" % rank)
+		check(is_equal_approx(pow(stage._burst_radius(1.0)/radius,2),4.0 if rank == 3 else 1.0), "满蓄面积 %d" % rank)
+	p.spell_cooldowns.clear()
+	p.mana = 20
+	p.sage_ready = true
+	p.cast_spell(spell)
+	p._advance_cast(5.0)
+	check(p.mana == 0 and p.burst_capped and not p.burst_aiming and hits.size() == 3, "耗尽时等待松手")
+	p.release_burst()
+	stage._cast_at(point)
+	check(not p.casting and is_equal_approx(hits.back()[1],1.0/3.0), "耗尽只结算已支付的倍率")
+	p.spell_cooldowns.clear()
+	p.mana = 100
+	p.sage_ready = true
+	hud._process(0.0)
+	hud._unhandled_key_input(key)
+	check(p.charging_burst() and not stage.aimed_spell, "快捷键直接蓄力")
+	if p.casting:
+		p._advance_cast(1.5)
+		hud._process(0.0)
+		var other := InputEventKey.new()
+		other.keycode = KEY_SPACE
+		hud._input(other)
+		check(not stage.aimed_spell, "其他按键松开不影响蓄力")
+		key.pressed = false
+		hud._input(key)
+		p._advance_cast(5.0)
+		stage._update_area_preview()
+		check(stage.aimed_spell == spell and hits.size() == 4 and p.cast_progress == 0.5 and p.mana == 72.5, "松键冻结倍率和费用")
+		check(is_equal_approx(pow(stage.area_aim.radius/radius,2),2.5), "三级半蓄预览面积")
+		var data: Dictionary = stage.RunState.capture(stage)
+		stage._cancel_aim()
+		check(not p.casting and hits.size() == 4, "取消选点不造成伤害")
+		stage.RunState._restore_actions(stage,data,null)
+		check(stage.aimed_spell == spell and p.burst_aiming, "读档恢复已支付的选点状态")
+		stage._cast_at(point)
+		check(not p.casting and hits.size() == 5 and hits.back() == [point,0.5] and p.mana == 72.5, "点击指定位置后只引爆一次")
+		key.pressed = true
+	p.spell_cooldowns.clear()
+	p.mana = 100.0
+	p.sage_ready = true
+	p.cast_spell(spell)
+	p._advance_cast(2.9)
+	p._land_fall(p.Posture.SUPINE, false)
+	p.bounce_left = 0.0
+	stage._update_area_preview()
+	check(not p.casting and not stage.aimed_spell and p.ready_burst.is_empty(), "三级未蓄满时倒地仍然打断")
+	p.mana = 100.0
+	p.cast_spell(spell)
+	p._advance_cast(3.0)
+	p.pleasure.gain(p.pleasure.maximum)
+	p.bounce_left = 0.0
+	stage._update_area_preview()
+	p.confirm_burst(point)
+	check(p.pleasure.lock_left > 0.0 and not stage.aimed_spell and not p.ready_burst.is_empty() and hits.size() == 5, "高潮期间隐藏满蓄且禁止释放")
+	p.pleasure.lock_left = 0.0
+	p.mana = 0.0
+	stage._update_area_preview()
+	check(stage.aimed_spell == spell and not p.casting, "高潮结束后无需再次吟唱")
+	stage._cast_at(point)
+	p.confirm_burst(point)
+	check(p.ready_burst.is_empty() and hits.size() == 6 and hits.back() == [point,1.0] and p.mana == 0.0, "满蓄只能释放一次且不再耗魔")
+	p.mana = 100.0
+	p.build.skills = {}
+	p.spell_cooldowns.clear()
+	hud._process(0.0)
+	hud._unhandled_key_input(key)
+	check(stage.aimed_spell == spell and not p.casting, "未装备时保留原有选点操作")
+
 func run() -> void:
 	roster()
 	stage = load(ProjectSettings.get_setting_with_override("application/run/play_scene")).instantiate()
@@ -239,6 +362,7 @@ func run() -> void:
 	saved_ids()
 	speech_cards()
 	single_source()
+	charged_burst()
 	stage.queue_free()
 	await process_frame
 	print("SPELLS ", checks, " checks ", failures, " failures")

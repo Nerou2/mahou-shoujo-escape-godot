@@ -183,6 +183,7 @@ static func recording(skill: StringName, level: int) -> Item:
 	if known:
 		item.display_name = "%s录像带" % RECORDINGS[skill]
 		var model := &"sense" if skill == &"ever_sight" else skill
+		if skill == &"charged_burst": model = &"bolt_mastery"
 		item.inspect_model = load("res://items/models/gear/video_%s.glb" % model)
 	else:
 		item.display_name = "%s录像带·%d级" % [LEGACY_RECORDINGS[skill],level]

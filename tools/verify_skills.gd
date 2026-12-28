@@ -323,7 +323,7 @@ func packed_page() -> void:
 			check(id in Skills.COMMON and Skills.COST[id] == 1, "bolt mastery is common and costs one slot")
 			var tape := Loot.recording(id,1)
 			check(tape.inspect_model != null and tape.rarity == Loot.Item.Rarity.COMMON, "bolt mastery inspection model and tape rarity")
-		if id in [&"plumber",&"bolt_mastery",&"ever_sight",&"miracle"]:
+		if id in [&"plumber",&"bolt_mastery",&"ever_sight",&"charged_burst",&"miracle"]:
 			check(page.rows[i].get_rect().end.y < 740 and page.switches[i].get_rect().end.y < 740, str(id) + " row clears loadout")
 			check(page.icons[i].region.end.x <= page.icons[i].atlas.get_width(), str(id) + " icon inside atlas")
 		if id == &"projection":
@@ -492,6 +492,30 @@ func menu_flow() -> void:
 	menu._close_skills()
 	menu._adjust(2,-6)
 	check(menu.build.skills.has(&"firearms") and not menu.build.skill(&"firearms") and menu.build.used_slots()==2,"firearms: inactive after refund")
+	menu.build.set_skill(&"firearms", false)
+	menu.build.progress.tapes[&"charged_burst"] = 6
+	var tape := Loot.recording(&"charged_burst", 1)
+	check(tape.rarity == Loot.Item.Rarity.RARE and tape.inspect_model != null and Skills.thresholds(&"charged_burst") == [1,3,6], "charged burst: rare recording")
+	menu._open_skills()
+	panel = menu.skill_panel
+	var burst_index: int = panel.ids.find(&"charged_burst")
+	panel._select(burst_index)
+	click(panel.switches[burst_index])
+	menu._close_skills()
+	var burst_button: Button = menu.spell_buttons[Build.OPTIONS.find(Build.BURST)]
+	check(menu.build.skill(&"charged_burst") == 3 and burst_button.button_pressed and menu.build.used_slots() == 3, "charged burst: required spell costs a slot")
+	click(burst_button)
+	check(burst_button.button_pressed and Build.BURST in menu.build.loadout, "charged burst: cannot toggle off")
+	menu._adjust(2,-2)
+	check(menu.build.loadout == [Build.BURST], "charged burst: trim only optional spells")
+	menu._adjust(2,-1)
+	check(menu.save_button.disabled and not menu.build.can_save(), "charged burst: need a slot to save")
+	menu._adjust(2,1)
+	menu.build.restore_spells([Build.MUSCLE.id])
+	check(menu.build.loadout == [Build.BURST], "charged burst: reserve slot on restore")
+	menu.build.set_skill(&"charged_burst",false)
+	menu.build.equip(Build.BURST,false)
+	check(menu.build.loadout.is_empty(), "charged burst: unlock after removing passive")
 	menu.free()
 	var build := Build.new()
 	var extra := -Skills.BASE_SLOTS

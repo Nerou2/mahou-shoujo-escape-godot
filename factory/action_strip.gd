@@ -60,9 +60,14 @@ func present(hud, key: String) -> void:
 		var duration: float = actor.cast_windup_seconds(spell)
 		if spell == actor.BOLT and (duration == 0 or actor.cast_progress >= 1):
 			_set_action("魔法弹蓄力",actor.bolt_charge,Face.spell_texture(spell))
+		elif actor.charging_burst():
+			var label := "点击引爆" if actor.burst_aiming else ("松开选点" if actor.burst_capped else "蓄力中")
+			_set_action(label, actor.cast_progress, Face.spell_texture(spell), "×%.1f" % actor.Talents.Skills.burst_power(actor.cast_progress))
 		else:
 			var left := ceilf(duration * (1.0-actor.cast_progress)*10.0)*0.1
 			_set_action(spell.resource_name,actor.cast_progress,Face.spell_texture(spell),"%.1fs" % left)
+	elif field.aimed_spell == actor.Talents.BURST and not actor.ready_burst.is_empty():
+		_set_action("点击引爆", 1.0, Face.spell_texture(field.aimed_spell), "×%.1f" % actor.Talents.Skills.BURST_POWER)
 	elif field.aimed_spell:
 		_set_action(field.aimed_spell.resource_name,-1,Face.spell_texture(field.aimed_spell))
 	elif actor.escape.target:

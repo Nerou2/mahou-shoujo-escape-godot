@@ -361,7 +361,11 @@ func display_clock(actor: Actor, spell: Spell) -> void:
 	var fill := 0.0
 	var tenths := roundi(windup * 10)
 	if actor.casting == spell:
-		if spell == Actor.BOLT and (windup == 0 or actor.cast_progress >= 1.0):
+		if actor.charging_burst() and (actor.burst_aiming or actor.burst_capped):
+			phase = Phase.CHARGE
+			fill = actor.cast_progress
+			tenths = 0
+		elif spell == Actor.BOLT and (windup == 0 or actor.cast_progress >= 1.0):
 			phase = Phase.CHARGE
 			fill = actor.bolt_charge
 			tenths = 0

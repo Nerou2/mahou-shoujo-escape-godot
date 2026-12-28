@@ -20,6 +20,7 @@ var bolt := SpellSlot.new()
 var bolt_pending: ReferenceRect
 var order_profile := ""
 var held_bolt_key: Key = KEY_NONE
+var held_burst_key: Key = KEY_NONE
 var _disabled_press: Spell
 var buttons: Dictionary[Spell, SpellSlot] = {}
 var readouts: Dictionary[Spell, Readout] = {}
@@ -125,7 +126,15 @@ func _ready() -> void:
 		if spell != actor.unlock_spell():
 			var button := SpellSlot.new()
 			_add_spell(spell, button)
-			button.pressed.connect(_optional_cast.bind(spell))
+			if actor.build.spell_locked(spell):
+				button.charge_slot = true
+				button.charge_started.connect(_begin_burst)
+				button.charge_released.connect(_release_burst)
+				button.charge_canceled.connect(func():
+					if held_burst_key == KEY_NONE and actor.charging_burst(): actor.cancel_cast()
+				)
+			else:
+				button.pressed.connect(_optional_cast.bind(spell))
 	cast.pressed.connect(func(): actor.cast_spell(Actor.PERCEPTION))
 	bolt.charge_slot = true
 	bolt_pending = CommandFace.pending_border(bolt)
@@ -209,6 +218,8 @@ func _ready() -> void:
 	actor.spell_cast.connect(func(spell: Spell, result: int, _method: int):
 		if result == Spell.Result.STARTED and buttons.has(spell):
 			buttons[spell].pulse()
+		elif spell == Actor.Talents.BURST and not actor.charging_burst():
+			held_burst_key = KEY_NONE
 	)
 	actor.body.equipment_changed.connect(_labels)
 	actor.body.durability_changed.connect(_labels)
@@ -351,7 +362,7 @@ func _spell_hint(spell: Spell, readout: Readout) -> void:
 	lines.append(_effect(spell))
 	if spell != Actor.PERCEPTION or not actor.sight_enabled:
 		lines.append(readout.parts_hint(spell))
-	lines.append("拖动左上角换位" if device.using_touch or spell == Actor.BOLT else "拖动图标换位")
+	lines.append("拖动左上角换位" if device.using_touch or button.charge_slot else "拖动图标换位")
 	button.accessibility_description = "\n".join(lines)
 	if _shown == spell: _update_context(spell)
 
@@ -383,6 +394,16 @@ func _unlock_target() -> Variant:
 	var point: StringName = $"../BodyInspector".selected
 	var item := actor.body.binding_at(point)
 	return point if item and not actor.body.covered_by_suit(point) and not actor.body.covered_by_tape(point) and item.locked_at(point) else null
+
+func _begin_burst(key: Key = KEY_NONE) -> void:
+	if actor.charging_burst() or not actor.ready_burst.is_empty(): return
+	if actor.cast_spell(Actor.Talents.BURST) == Spell.Result.STARTED:
+		held_burst_key = key
+
+func _release_burst(key: Key = KEY_NONE) -> void:
+	if key != held_burst_key: return
+	held_burst_key = KEY_NONE
+	actor.release_burst()
 
 func _optional_cast(spell: Spell) -> void:
 	if spell.aim_prompt and (spell != Actor.Talents.DECOY or actor.build.skill(&"projection") >= 2):
@@ -438,7 +459,7 @@ func _process(_delta: float) -> void:
 		last_cast = active
 		for spell: Spell in buttons:
 			var readout := readouts[spell]
-			if spell == Actor.PERCEPTION and actor.sight_enabled:
+			if (spell == Actor.PERCEPTION and actor.sight_enabled) or (spell == Actor.Talents.BURST and not actor.ready_burst.is_empty()):
 				buttons[spell].disabled = false
 				readout.set_low_mana(false)
 				readout.display_clock(actor, spell)
@@ -448,8 +469,8 @@ func _process(_delta: float) -> void:
 			if spell == Actor.UNLOCK and not has_target: unavailable = true
 			if spell != Actor.BOLT or not bolt_window:
 				unavailable = unavailable or not actor.recast_block(spell).is_empty()
-			# Keep the held bolt enabled until its release event.
-			buttons[spell].disabled = unavailable and not (active == Actor.BOLT and spell == active)
+			# Charge buttons must still receive their release event.
+			buttons[spell].disabled = unavailable and not (spell == active and (active == Actor.BOLT or actor.charging_burst()))
 			if spell != active:
 				readout.display_clock(actor, spell)
 	if current != _shown or (changed and current): _update_context(current)
@@ -596,6 +617,8 @@ func _input(event: InputEvent) -> void:
 	if device.using_touch and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
 		_pointed = null
 	if event is InputEventKey and not event.pressed and not event.echo:
+		if held_burst_key != KEY_NONE and Keys.code_of(event) == held_burst_key:
+			_release_burst(held_burst_key)
 		if Keys.code_of(event) == held_bolt_key:
 			held_bolt_key = KEY_NONE
 			actor.release_bolt(&"bolt_digit")
@@ -610,6 +633,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if button.is_visible_in_tree():
 		if button.disabled:
 			report_unavailable(buttons.find_key(button))
+		elif button == buttons.get(Actor.Talents.BURST) and actor.build.spell_locked(Actor.Talents.BURST):
+			_begin_burst(Keys.code_of(event))
 		elif button == bolt:
 			held_bolt_key = Keys.code_of(event)
 			actor.press_bolt(&"bolt_digit")

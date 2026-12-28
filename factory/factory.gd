@@ -68,6 +68,8 @@ var aimed_spell: Actor.Spell:
 		if aimed_spell == next: return
 		var previous := aimed_spell
 		aimed_spell = next
+		if previous == Actor.Talents.BURST and player.burst_aiming:
+			player.cancel_cast()
 		if next:
 			player.clear_bolt_press()
 			throw_button.button_pressed = false
@@ -137,6 +139,7 @@ func _ready() -> void:
 	player.scene_lock_visible = lock_visible
 	player.dazzle_cast.connect(_dazzle)
 	player.burst_at.connect(_burst)
+	player.burst_target_requested.connect(func(): aimed_spell = Actor.Talents.BURST)
 	add_child(spell_fx)
 	spell_fx.bind(player)
 	if locker: pickups.append(locker.shelf)
@@ -157,6 +160,8 @@ func _ready() -> void:
 		if result == Actor.Spell.Result.STARTED:
 			_cancel_aim()
 			_cancel_hold()
+		elif _spell == Actor.Talents.BURST and aimed_spell == _spell and not player.casting:
+			aimed_spell = null
 	)
 	player.door_resistance = _motion_factor
 	player.motion_requested.connect(_push_doors)
@@ -215,7 +220,7 @@ func _launch_bolt(direction: Vector2, subject: Node2D, charge: float, damage: in
 	bolt.launch(player, $Sight, muzzle)
 
 func _patrol_changed(unit: Patrol) -> void:
-	if perception.selected >= 0 and perception.findings[perception.selected].key == unit:
+	if perception.selected >= 0 and is_same(perception.findings[perception.selected].key, unit):
 		perception.survey_changed.emit()
 
 func firearm_direction(origin: Vector2, facing: Vector2) -> Vector2:
@@ -328,16 +333,22 @@ func _dazzle() -> void:
 	if immune: result += (" · " if hits else "") + "%d 个目标免疫" % immune
 	player.report_action("耀光 · " + (result if result else "未命中"), &"info", Actor.Talents.DAZZLE)
 
-func _burst_reaches(point: Vector2, target: Vector2) -> bool:
-	return point.distance_to(target) <= spell_reach(Actor.Talents.BURST) and $RoomSight.clear_between(point,target)
+func _burst_radius(charge: float) -> float:
+	var area := lerpf(1.0, Actor.Talents.Skills.BURST_MAX_AREA, charge) if player.build.skill(&"charged_burst") == 3 else 1.0
+	return spell_reach(Actor.Talents.BURST) * sqrt(area)
 
-func _burst(point: Vector2) -> void:
+func _burst_reaches(point: Vector2, target: Vector2, radius: float) -> bool:
+	return point.distance_to(target) <= radius and $RoomSight.clear_between(point,target)
+
+func _burst(point: Vector2, charge := 0.0) -> void:
+	var radius := _burst_radius(charge)
+	var damage := roundi(Actor.Talents.BURST.damage * Actor.Talents.Skills.burst_power(charge))
 	for arm in capture_arms:
-		if _burst_reaches(point,arm.global_position): arm.take_hit(Actor.Talents.BURST.damage)
+		if _burst_reaches(point,arm.global_position,radius): arm.take_hit(damage)
 	for unit: Patrol in $PatrolEncounter.enemies:
-		if _burst_reaches(point,unit.global_position):
-			unit.take_hit(Actor.Talents.BURST.damage, false, 0.0, Patrol.HitSource.AREA)
-	spell_fx.flash(Actor.Spell.Effect.BURST, point, spell_reach(Actor.Talents.BURST))
+		if _burst_reaches(point,unit.global_position,radius):
+			unit.take_hit(damage, false, 0.0, Patrol.HitSource.AREA)
+	spell_fx.flash(Actor.Spell.Effect.BURST, point, radius)
 
 func _held_capsule() -> ShockCapsule:
 	var bag := player.inventory
@@ -369,13 +380,30 @@ func _cancel_aim() -> void:
 	aimed_spell = null
 	throw_button.button_pressed = false
 
+func discard_aimed_burst() -> void:
+	if aimed_spell == Actor.Talents.BURST and not player.ready_burst.is_empty():
+		player.discard_ready_burst()
+		aimed_spell = null
+
+func _can_target_ready_burst() -> bool:
+	return is_processing_unhandled_input() and not hold_target and not channel and not throw_button.button_pressed and player.can_aim_ready_burst()
+
 func _area_point(screen: Vector2) -> Vector2:
 	if not Playfield.rect(get_viewport_rect().size).has_point(screen) or (_aim_finger < 0 and get_viewport().gui_get_hovered_control()):
 		return Vector2.INF
 	return get_canvas_transform().affine_inverse() * screen
 
 func _update_area_preview() -> void:
-	if player.casting == Actor.Talents.BURST:
+	var ready := not player.ready_burst.is_empty()
+	if ready:
+		if _can_target_ready_burst():
+			if not aimed_spell: aimed_spell = Actor.Talents.BURST
+		elif aimed_spell == Actor.Talents.BURST:
+			aimed_spell = null
+	if player.casting == Actor.Talents.BURST and not player.burst_aiming:
+		if player.charging_burst():
+			area_aim.hide()
+			return
 		area_aim.present(player.global_position, player.casting_location(), 0.0, spell_reach(player.casting), true, player.cast_progress)
 		return
 	var burst := aimed_spell == Actor.Talents.BURST
@@ -392,7 +420,8 @@ func _update_area_preview() -> void:
 	elif blink:
 		area_aim.present(player.global_position, at, spell_reach(aimed_spell), 9.0, player.blink_allowed.is_valid() and player.blink_allowed.call(at))
 	elif burst:
-		area_aim.present(player.global_position, at, 0.0, spell_reach(aimed_spell), at.is_finite() and $Sight.view().has_point(at))
+		var radius := _burst_radius(1.0 if ready else (player.cast_progress if player.burst_aiming else 0.0))
+		area_aim.present(player.global_position, at, 0.0, radius, at.is_finite() and $Sight.view().has_point(at), -1.0, ready or player.burst_aiming)
 	else:
 		var reach: float = ShockCapsule.THROW_REACH[player.body.arm_grade]
 		area_aim.present(player.global_position, at, reach, ShockCapsule.RADIUS, at.is_finite() and _throw_allowed(at))
@@ -408,6 +437,7 @@ func _finish_area_drag(event: InputEvent) -> void:
 		_cast_at(point)
 
 func _cast_at(at: Vector2) -> void:
+	if not aimed_spell: return
 	if aimed_spell == Actor.Talents.REMOTE:
 		for door in openables:
 			if (door.contains_pointer(at) or door.points_at_handle(at)) and lock_visible(door):
@@ -416,7 +446,11 @@ func _cast_at(at: Vector2) -> void:
 				return
 		_blocked("请选择视野内的锁")
 	elif aimed_spell in [Actor.Talents.BLINK,Actor.Talents.DECOY] or $Sight.view().has_point(at):
-		player.cast_spell(aimed_spell, &"", null, &"", at)
+		if aimed_spell == Actor.Talents.BURST and (player.burst_aiming or not player.ready_burst.is_empty()):
+			if not player.ready_burst.is_empty() and not _can_target_ready_burst(): return
+			player.confirm_burst(at)
+		else:
+			player.cast_spell(aimed_spell, &"", null, &"", at)
 		aimed_spell = null
 	else:
 		_blocked("目标不在视野内")
@@ -1150,7 +1184,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_approach_left = 0.0
 		_tap_detail = -1
-		if is_node_ready(): _cancel_aim()
+		if is_node_ready() and not (player.menu_paused and player.burst_aiming): _cancel_aim()
 		if _hold_finger >= 0 or not (player and player.menu_paused):
 			_cancel_hold()
 
@@ -1220,6 +1254,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var right_click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed
 	if aimed_spell and (event.is_action_pressed("ui_cancel") or right_click):
 		player.action_reported.emit("取消施放%s" % aimed_spell.resource_name, &"info")
+		discard_aimed_burst()
 		aimed_spell = null
 		get_viewport().set_input_as_handled()
 		return

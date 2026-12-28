@@ -394,6 +394,8 @@ func _select(index: int) -> void:
 		label.text = "%d%%" % roundi(100 * Skills.CONVERSION[i + 1]) if id == &"current" else effect
 		label.add_theme_color_override("font_color", Style.Paper if current or (not level and not i) else Color("#b1bed4"))
 	note.text = Skills.CONTEXT.get(id,"包含低等级效果" if id in Stacking else "")
+	if id == &"charged_burst" and Build.BURST not in build.loadout and build.used_slots() + Build.BURST.slot_cost > build.spell_capacity():
+		note.text = "装上后锁定「魔力爆发」。法术栏已满，将从末尾卸下法术。" if build.loadout else "装上后锁定「魔力爆发」。请在天赋与法术页增加 1 个法术栏。"
 	if id == &"firearms":
 		var total := build.points.z + build.extra_spell_slots
 		if build.missing_gun_slots():

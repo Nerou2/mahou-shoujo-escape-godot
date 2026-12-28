@@ -23,6 +23,7 @@ const FLIGHT := ["gun_rank","wave","interceptions","windup","global_position","d
 const Survey := preload("res://factory/save_survey.gd")
 
 const VITALS := ["starlight","miracle_time","finale_time","finale_axis","focus_active","dodge_ready","sage_ready","orb_ready","orb_clock","mana","mana_stored","mana_refill_limit","mana_clock","stamina","exhausted",
+	"ready_burst",
 	"sight_enabled","sight_clock","muscle_uses","invisible_left","invisible_cooldown","spell_cooldowns","jump_preparation","reverse_mode","_prefer_hop","_free_hop","_prefer_scoot","bounce_left","vibration_pause_left","qte_interrupt_left","qte_input_left"]
 const MOTION := ["posture_target","posture_progress","_pending_posture","_hop_supported","_hop_sprinting","_travel_reported",
 	"windup_elapsed","_hop_chain_started","_stick_grace_left"]
@@ -357,6 +358,9 @@ static func _restore_actions(stage, data: Dictionary, book: Items) -> void:
 	if spell in p.Talents.BASICS + spells: p.casting = spell
 	p._paid_mana = 0
 	_put(p,CAST,cast)
+	if p.charging_burst():
+		# A saved key press cannot be resumed. Keep exactly the paid charge.
+		p.release_burst()
 	if p.casting == p.Talents.BLADE:
 		p._cast_slot = &""
 	if cast.get("door",-1) >= 0:

@@ -596,6 +596,7 @@ func _can_interrupt() -> bool:
 
 func _interrupt_action() -> void:
 	if not _can_interrupt(): return
+	factory.discard_aimed_burst()
 	player.cancel_current_action()
 	_sync_interrupt()
 

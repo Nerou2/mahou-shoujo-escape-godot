@@ -64,6 +64,7 @@ static func status_icon(index: int) -> AtlasTexture:
 		eye.region = Rect2(Vector2.ZERO, eye.atlas.get_size())
 		return eye
 	if index >= first_skill or index == Id.SAGE:
+		if index >= first_skill and skill_ids[index-first_skill] == &"charged_burst": return CommandFace.spell_texture(Build.BURST)
 		if index >= first_skill and skill_ids[index-first_skill] == &"projection": return CommandFace.spell_texture(Build.DECOY)
 		if index >= first_skill and skill_ids[index-first_skill] == &"bolt_mastery": return CommandFace.spell_texture(Build.BOLT)
 		if index >= first_skill and skill_ids[index-first_skill] == &"miracle":

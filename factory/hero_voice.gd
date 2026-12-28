@@ -101,6 +101,7 @@ func bind(player: Actor, menu: Control) -> void:
 	was_muffled = actor.body.effective_gag() != null
 	player.body.binding_equipped.connect(_binding_equipped)
 	player.spell_cast.connect(_spell_cast)
+	player.burst_target_requested.connect(_stop_chant)
 	player.noise_made.connect(func(cue, _at):
 		if cue == Actor.NoiseCue.ALARM:
 			get_tree().create_timer(0.24, false).timeout.connect(_alarm_reaction))
@@ -149,6 +150,12 @@ func bindings_returned() -> void:
 func _mouth_changed() -> void:
 	_event_line(&"gag_on" if actor.body.effective_gag() != null else &"gag_off", Priority.MOUTH)
 
+func _stop_chant() -> void:
+	if playing and active_priority == Priority.CHANT:
+		chant_end.stop()
+		stop()
+	chant_stopped.emit()
+
 func _spell_cast(spell: Actor.Spell, result: int, _method: int) -> void:
 	if result == Actor.Spell.Result.STARTED:
 		chant_end.stop()
@@ -164,10 +171,7 @@ func _spell_cast(spell: Actor.Spell, result: int, _method: int) -> void:
 		return
 	bolt_delay.stop()
 	if result != Actor.Spell.Result.SUCCESS:
-		if playing and active_priority == Priority.CHANT:
-			chant_end.stop()
-			stop()
-		chant_stopped.emit()
+		_stop_chant()
 		if result == Actor.Spell.Result.FAILED and Time.get_ticks_msec() >= next_failure_ms:
 			if moment(&"spell_failed"):
 				next_failure_ms = Time.get_ticks_msec() + FAILURE_COOLDOWN_MS

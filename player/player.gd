@@ -79,7 +79,12 @@ const Charm := Body.Binding.Charm
 signal collar_ping(origin: Vector2)
 var _monitor_stride := 0.0
 signal manual_unlock
-var _paid_mana := 0
+var _paid_mana := 0.0
+var _burst_unit_cost := 0
+var burst_aiming := false
+var burst_capped := false
+# A completed rank-three chant survives interruptions independently of the next cast.
+var ready_burst := {}
 var casting: Spell
 var cast_progress := 0.0
 var _cast_slot: StringName
@@ -119,7 +124,8 @@ func direct_blade() -> bool:
 
 signal visibility_spell_changed(active: bool)
 signal dazzle_cast
-signal burst_at(point: Vector2)
+signal burst_at(point: Vector2, charge: float)
+signal burst_target_requested
 signal decoy_cast(at: Vector2)
 var decoy_allowed: Callable
 var steering_decoy := false
@@ -300,7 +306,7 @@ var prayer_bound: bool:
 var movement_locked: bool:
 	get: return being_escorted or pleasure.lock_left > 0.0 or balance.checking() or vibration_pause_left > 0.0
 var cast_move_factor: float:
-	get: return Spell.CHANT_MOVE_FACTOR if casting else 1.0
+	get: return Spell.CHANT_MOVE_FACTOR if casting and not burst_aiming else 1.0
 var tow_source: Node
 var being_escorted := false
 var restraint_controls := false
@@ -732,6 +738,8 @@ func cast_seconds(spell: Spell) -> float:
 	return (1.0+Terms.factor("chant")) * maxf(0.1, spell.mana_cost * 0.1) * action_time_factor() / proficiency_rate * (0.8 if build.points.z >= 10 else 1.0)
 
 func cast_windup_seconds(spell: Spell) -> float:
+	if build.spell_locked(spell):
+		return Talents.Skills.BURST_SECONDS[build.skill(&"charged_burst")]
 	return 0.0 if body.miracle_rank >= 2 or (spell == BOLT and build.points.z >= 5) else cast_seconds(spell)
 
 func casting_scene_unlock() -> bool:
@@ -872,6 +880,8 @@ func _advance_bolt_press(with_controls: bool) -> void:
 	cast_spell(BOLT, &"", target, source)
 
 func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, held_by: StringName = &"", location := Vector2.INF) -> Spell.Result:
+	if spell == Talents.BURST and not ready_burst.is_empty():
+		return Spell.Result.INTERRUPTED
 	# Switching off is always free, even mid-cooldown or during another cast.
 	if spell == PERCEPTION and sight_enabled:
 		_set_sight(false)
@@ -884,7 +894,7 @@ func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, h
 	if spell == Talents.BLINK and (not blink_allowed.is_valid() or not blink_allowed.call(location)):
 		report_action("闪现 · 无法落脚", &"blocked", spell, "无法落脚")
 		return Spell.Result.NO_TARGET
-	if spell == Talents.BURST and not location.is_finite():
+	if spell == Talents.BURST and not build.spell_locked(spell) and not location.is_finite():
 		report_action("%s · 先选择目标位置" % spell.resource_name, &"blocked", spell, "先选择目标位置")
 		return Spell.Result.NO_TARGET
 	var missing := spell.slot_cost > 0 and spell not in build.loadout
@@ -911,10 +921,12 @@ func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, h
 		if method in [Spell.Method.HANDS, Spell.Method.BOTH]: bells.release()
 		voluntary_action.emit()
 		_paid_mana = spell_cost(spell)
+		_burst_unit_cost = int(_paid_mana) if build.spell_locked(spell) else 0
 		mana -= _paid_mana
 		cancel_transfer()
 		casting = spell
-		_cast_location = location
+		_cast_location = Vector2.INF if build.spell_locked(spell) else location
+		if charging_burst(): burst_capped = mana <= 0.0
 		_cast_slot = point
 		_cast_target = null if spell == BOLT and body.blindfold_level > 0 else target
 		if spell == BOLT:
@@ -931,15 +943,22 @@ func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, h
 		_advance_cast(0.0)
 	return result
 
-func _finish_cast(result: Spell.Result, method: Spell.Method) -> void:
-	_arm_method=Spell.Method.NONE
-	var spell := casting
-	var point := _cast_slot
-	var target := _cast_target
+func _clear_cast() -> void:
+	_arm_method = Spell.Method.NONE
+	_burst_unit_cost = 0
+	burst_aiming = false
+	burst_capped = false
 	casting = null
 	_cast_target = null
 	_cast_slot = &""
 	cast_progress = 0.0
+
+func _finish_cast(result: Spell.Result, method: Spell.Method) -> void:
+	var spell := casting
+	var charge := cast_progress if charging_burst() else 0.0
+	var point := _cast_slot
+	var target := _cast_target
+	_clear_cast()
 	if spell == BOLT:
 		if result == Spell.Result.SUCCESS:
 			var direction := Vector2.UP.rotated(marker.global_rotation) if bolt_aim.is_zero_approx() else bolt_aim
@@ -970,7 +989,7 @@ func _finish_cast(result: Spell.Result, method: Spell.Method) -> void:
 				invisible_left = spell.duration
 				visibility_spell_changed.emit(true)
 			Spell.Effect.DAZZLE: dazzle_cast.emit()
-			Spell.Effect.BURST: burst_at.emit(_cast_location)
+			Spell.Effect.BURST: burst_at.emit(_cast_location, charge)
 			Spell.Effect.BLADE: conjure_knife()
 			Spell.Effect.BLINK:
 				if not blink_to.is_valid() or not blink_to.call(_cast_location):
@@ -987,6 +1006,10 @@ func _finish_cast(result: Spell.Result, method: Spell.Method) -> void:
 	# A target can disappear during the chant. Only a resolved spell spends the charge.
 	if result == Spell.Result.SUCCESS:
 		sage_ready = false
+	_complete_spell(spell, result, method, _paid_mana)
+
+func _complete_spell(spell: Spell, result: Spell.Result, method: Spell.Method, paid: float) -> void:
+	if result == Spell.Result.SUCCESS:
 		if spell == PERCEPTION and build.skill(&"ever_sight"):
 			_set_sight(true)
 		if Terms.rank("shared"):
@@ -996,9 +1019,9 @@ func _finish_cast(result: Spell.Result, method: Spell.Method) -> void:
 		if Terms.rank("recharge"):
 			for motor: Body.Binding.Motor in _active_motors.values():
 				if motor.running and motor.charge<motor.capacity:
-					motor.charge=minf(motor.capacity,motor.charge+_paid_mana*Terms.factor("recharge"))
+					motor.charge=minf(motor.capacity,motor.charge+paid*Terms.factor("recharge"))
 					break
-		if Terms.rank("feedback"): pleasure.gain(_paid_mana*Terms.factor("feedback"))
+		if Terms.rank("feedback"): pleasure.gain(paid*Terms.factor("feedback"))
 		if spell.cooldown_after.is_empty():
 			_start_cooldown(spell.id, spell.cooldown)
 	spell_cast.emit(spell, result, method)
@@ -1052,6 +1075,60 @@ func _aim_bolt() -> void:
 		return
 	bolt_aim = bolt_front.rotated(clampf(angle,-PI/2,PI/2))
 
+func charging_burst() -> bool:
+	return casting == Talents.BURST and build.spell_locked(casting)
+
+func release_burst() -> void:
+	if not charging_burst() or burst_aiming: return
+	if cast_progress >= 1.0 and build.skill(&"charged_burst") == 3:
+		var method := cast_method(casting) if _arm_method == Spell.Method.NONE else _arm_method
+		var chance := cast_chance(casting, method) if _arm_method == Spell.Method.NONE else _arm_chance
+		ready_burst = {"method":method, "chance":chance, "paid":_paid_mana}
+		sage_ready = false
+		_clear_cast()
+	else:
+		burst_aiming = true
+	burst_target_requested.emit()
+
+func can_aim_ready_burst() -> bool:
+	return not ready_burst.is_empty() and not busy_for_spell() and bounce_left <= 0.0 \
+		and transfer_destination < 0 and not restraint_controls and not menu_paused
+
+func discard_ready_burst() -> void:
+	ready_burst.clear()
+	cooldown_revision += 1
+
+func confirm_burst(at: Vector2) -> void:
+	if not at.is_finite(): return
+	if not ready_burst.is_empty():
+		if not can_aim_ready_burst(): return
+		var method: Spell.Method = ready_burst.method
+		var paid: float = ready_burst.paid
+		var result := _roll_spell(ready_burst.chance)
+		discard_ready_burst()
+		if result == Spell.Result.SUCCESS: burst_at.emit(at, 1.0)
+		_complete_spell(Talents.BURST, result, method, paid)
+		return
+	if not burst_aiming or not charging_burst(): return
+	_cast_location = at
+	_advance_cast(0.0)
+
+func _advance_burst(delta: float, seconds: float) -> void:
+	# The first unit was paid on press. Bill only the additional power,
+	# keeping the starting price even if a temporary discount expires.
+	var next := minf(1.0, cast_progress + delta / seconds)
+	if is_equal_approx(next, 1.0): next = 1.0
+	var due := maxf(0.0, _burst_unit_cost * Talents.Skills.burst_power(next) - _paid_mana)
+	var spent := minf(mana, due)
+	_paid_mana += spent
+	mana -= spent
+	if spent < due and _burst_unit_cost > 0:
+		next = clampf((_paid_mana / _burst_unit_cost - 1.0) / (Talents.Skills.BURST_POWER - 1), 0.0, 1.0)
+	cast_progress = next
+	burst_capped = cast_progress >= 1.0 or mana <= 0.0
+	if cast_progress >= 1.0 and build.skill(&"charged_burst") == 3:
+		release_burst()
+
 func _advance_cast(delta: float) -> void:
 	var method := cast_method(casting) if _arm_method==Spell.Method.NONE else _arm_method
 	if method == Spell.Method.NONE or (casting.effect == Spell.Effect.UNLOCK and not _valid_cast_lock(casting, _cast_slot, _cast_target)):
@@ -1059,7 +1136,11 @@ func _advance_cast(delta: float) -> void:
 		return
 	var seconds := cast_windup_seconds(casting)
 	var quick_left := (1.0 - cast_progress) * seconds
-	if seconds == 0.0:
+	if charging_burst():
+		# Holding can cap the charge but only a confirmed target resolves it.
+		if not burst_aiming and not burst_capped: _advance_burst(delta, seconds)
+		if not casting or not _cast_location.is_finite(): return
+	elif seconds == 0.0:
 		cast_progress = 1.0
 		quick_left = 0.0
 	else:
@@ -1067,14 +1148,17 @@ func _advance_cast(delta: float) -> void:
 	if casting == BOLT:
 		_aim_bolt()
 		marker.queue_redraw()
-	if not is_equal_approx(cast_progress, 1.0):
+	if not charging_burst() and not is_equal_approx(cast_progress, 1.0):
 		return
 	if casting == BOLT and _bolt_source != &"":
 		bolt_charge = minf(1.0, bolt_charge + maxf(0.0, delta - quick_left) / (cast_seconds(BOLT) * BOLT.charge_casts))
 		return
 	var chance := cast_chance(casting, method) if _arm_method==Spell.Method.NONE else _arm_chance
+	_finish_cast(_roll_spell(chance), method)
+
+func _roll_spell(chance: float) -> Spell.Result:
 	var success := chance >= 1.0 or (chance > 0.0 and spell_rng.randf() < chance)
-	_finish_cast(Spell.Result.SUCCESS if success else Spell.Result.FAILED, method)
+	return Spell.Result.SUCCESS if success else Spell.Result.FAILED
 
 func _can_transfer_from(source: int) -> bool:
 	return (inventory.slot_enabled(source) and source != inventory.handle_slot and inventory.item_at(source) != null
@@ -2103,6 +2187,7 @@ func _notification(what: int) -> void:
 			_release_controls()
 		elif what == NOTIFICATION_UNPAUSED:
 			menu_paused = false
+			if charging_burst(): release_burst()
 			# Releases may have gone to the menu. Resolve the shot on the next game tick.
 			if _bolt_source != &"cast_bolt" or not Input.is_action_pressed("cast_bolt"):
 				_bolt_source = &""
@@ -2118,7 +2203,7 @@ func set_restraint_controls(active: bool) -> void:
 		_clear_field_input()
 
 func _clear_field_input() -> void:
-	if casting == BOLT:
+	if casting == BOLT or charging_burst():
 		cancel_cast()
 	_release_controls()
 	_cancel_windup()

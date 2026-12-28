@@ -43,7 +43,7 @@ func set_skill(id: StringName, on: bool) -> bool:
 	if not level or not Skills.NAMES.has(id) or skills.has(id) or Skills.cost(skills)+Skills.COST[id] > capacity(): return false
 	skills[id] = level
 	skill_revision += 1
-	if id == &"firearms": trim_spells()
+	if id in [&"firearms", &"charged_burst"]: trim_spells()
 	return true
 
 func can_adjust_slots(delta: int) -> bool:
@@ -99,6 +99,7 @@ var sensitivity: Dictionary[StringName, int] = {}
 var loadout: Array[Resource] = []
 
 func spell_cost(spell: Resource) -> int:
+	if spell == BURST and skill(&"charged_burst") >= 2: return ceili(spell.mana_cost * 0.5)
 	if spell == PERCEPTION and skill(&"ever_sight") == 3: return 0
 	return spell.mana_cost * (Skills.DIRECT_BLADE_COST if spell == BLADE and skill(&"blade") >= 3 else 1)
 
@@ -106,6 +107,11 @@ func decoy_seconds() -> float:
 	return DECOY.duration + (Skills.PROJECTION_SECONDS if skill(&"projection") else 0.0)
 
 func spell_hint(spell: Resource) -> String:
+	if spell_locked(spell):
+		var rank := skill(&"charged_burst")
+		if rank == 3:
+			return "松开或蓄满 %d 秒瞄准，点击引爆。满蓄可保留，最高 %d 魔力、%d 倍伤害、%d 倍面积。" % [Skills.BURST_SECONDS[rank], spell_cost(spell) * Skills.BURST_POWER, Skills.BURST_POWER, Skills.BURST_MAX_AREA]
+		return "按住蓄力，松开后点击引爆。%d 秒蓄满，最多 %d 魔力、%d 倍伤害。" % [Skills.BURST_SECONDS[rank], spell_cost(spell) * Skills.BURST_POWER, Skills.BURST_POWER]
 	if spell == PERCEPTION and skill(&"ever_sight"):
 		return Skills.description(&"ever_sight", skill(&"ever_sight"))
 	if spell == DECOY and skill(&"projection"):
@@ -132,10 +138,19 @@ func magazine_capacity(rank := -1) -> int:
 	var used := slot_cost(loadout,Skills.Firearm.spell_limit(total))
 	return Skills.Firearm.capacity(rank,total - used)
 
+func spell_locked(spell: Resource) -> bool:
+	return spell == BURST and skills.has(&"charged_burst")
+
 func trim_spells() -> PackedStringArray:
 	var removed := PackedStringArray()
-	while used_slots() > spell_capacity():
-		removed.append(loadout.pop_back().resource_name)
+	# A draft can have zero slots before allocating magic. Keep the required
+	# spell selected and let can_save() enforce its normal slot cost.
+	if spell_locked(BURST) and BURST not in loadout: loadout.append(BURST)
+	for i in range(loadout.size() - 1, -1, -1):
+		if used_slots() <= spell_capacity(): break
+		if spell_locked(loadout[i]): continue
+		removed.append(loadout[i].resource_name)
+		loadout.remove_at(i)
 	return removed
 
 func can_adjust_spell_slots(delta: int) -> bool:
@@ -188,6 +203,7 @@ func used_slots() -> int:
 	return slot_cost(loadout)
 
 func equip(spell: Resource, on: bool) -> void:
+	if spell_locked(spell): return
 	if not on:
 		loadout.erase(spell)
 	elif spell in OPTIONS and spell not in loadout and used_slots() + spell.slot_cost <= spell_capacity():
@@ -316,6 +332,7 @@ func adjust_sensitivity(site: StringName, delta: int) -> void:
 		sensitivity[site] = value
 
 func can_save() -> bool:
+	if spell_locked(BURST) and BURST not in loadout: return false
 	return extra_spell_slots >= 0 and extra_spell_slots <= Progress.EXTRA_SPELL_CAP and used_slots() <= spell_capacity() \
 		and sensitivity_remaining() == 0 and remaining() >= 0 and Skills.valid(skills,extra_slots)
 

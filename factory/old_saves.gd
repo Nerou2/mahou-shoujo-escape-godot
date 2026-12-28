@@ -6,6 +6,14 @@ const FIRST_LAYOUT := 20
 const SPRING_LAYOUT := 21
 const CREVICE_LAYOUT := 22
 const MEDIA_LAYOUT := 23
+# The local 0.04 Ever Sight build used the same map but appended one rare tape.
+const SIGHT_LAYOUT := 24
+
+static func is_sight_run(data: Dictionary) -> bool:
+	if data.has("scene_seed") or not data.get("actor") is Dictionary: return false
+	var values: Variant = data.actor.get("values")
+	return values is Dictionary and values.get("sight_enabled") is bool and values.get("sight_clock") is float
+
 const Catalog := preload("res://items/catalog.gd")
 const VIDEO_END := 12
 const MEDIA_END := 35
@@ -88,6 +96,8 @@ var TAPES: Array
 func _init(revision: int) -> void:
 	layout = revision
 	TAPES = RECORDINGS.duplicate()
+	if layout == SIGHT_LAYOUT:
+		TAPES[2] = RECORDINGS[2] + [&"ever_sight"]
 	if layout < CREVICE_LAYOUT:
 		TAPES[0] = RECORDINGS[0].slice(0,-1) # Before bolt mastery.
 
