@@ -91,6 +91,7 @@ func run() -> void:
 	check(not support.waiting(spare),"second place reopens")
 	_controls(p,b,a)
 	await _collisions(p,b,a,spare)
+	await _cuff_tighten(stage,p,b)
 	await _save(stage,e,b,a)
 	print("IRON SUPPORT ",checks," checks ",failures," errors")
 	quit(int(failures>0))
@@ -203,6 +204,38 @@ func _collisions(p,b,a,spare) -> void:
 		if b.act!=b.Act.CHARGE: break
 		b._update_behavior(1.0/60)
 	check(spare.down_left==2 and spare.recoil.x<0 and not spare.provoked_chase,"charge stuns and shoves without aggro")
+
+# Iron's own tighten must settle the joined ankles at once, not at the next equipment change.
+func _cuff_tighten(stage,p,b) -> void:
+	var body = p.body
+	var Binding = body.Binding
+	var alert = b.encounter.alert
+	var strip = stage.get_node("Overlay/Location/BodyInspector").effects
+	var before := [alert.value,body.primary_family,b.upgrade]
+	body.primary_family = Binding.Family.LEATHER
+	b.upgrade = 1
+	# Alert 40 fits at 100% and tightens past it; alert 0 goes from 60% to 80%.
+	for row in [[40,1.2,true,3],[0,0.8,false,2]]:
+		alert.value = row[0]
+		var cuffs = null
+		for roll in 2000:
+			for slot in body._worn.keys(): body._remove_binding(slot)
+			b.encounter.rng.seed = roll
+			b._fit(false)
+			var item = body.binding_at(&"ankle")
+			if item and item.kind == Binding.Kind.LEATHER_ANKLE_CUFFS:
+				cuffs = item
+				break
+		await process_frame
+		var label := "iron tightens cuffs at alert %d" % row[0]
+		check(cuffs and is_equal_approx(cuffs.durability,cuffs.initial_for(Binding.Method.STRUGGLE)*row[1]),label+": fit")
+		check(body.ankles_together == row[2],label+": ankles together")
+		check(body.movement_penalty(true) == row[3],label+": walking penalty "+str(body.movement_penalty(true)))
+		check((strip.Id.ANKLE in body.active_effects) == row[2] and strip.buttons[strip.Id.ANKLE].visible == row[2],label+": status effect")
+	for slot in body._worn.keys(): body._remove_binding(slot)
+	alert.value = before[0]
+	body.primary_family = before[1]
+	b.upgrade = before[2]
 
 func _save(stage,e,b,a) -> void:
 	b.begin_chase(false)

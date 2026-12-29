@@ -521,11 +521,10 @@ func state(method := Method.STRUGGLE) -> State:
 	if ratio > 0.25: return State.LOOSE
 	return State.FAILING
 
-func gag_cast_chance(by_hand := false) -> float:
-	if kind in LIGHT_GAGS and (not by_hand or kind == Kind.CLOTH_GAG):
+# Mouth casting only. Gags never affect hand casting.
+func gag_cast_chance() -> float:
+	if kind in LIGHT_GAGS:
 		return 1.0 - BIT_GAG_PENALTY_PERCENT / 100.0
-	if by_hand:
-		return 1.0
 	if kind == Kind.LATEX_SUIT_II: return 0.0
 	if not deep_gag:
 		return 0.5
