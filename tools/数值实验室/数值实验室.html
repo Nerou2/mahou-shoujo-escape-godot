@@ -407,7 +407,7 @@ function calculate(p){
  row('oneCut','单次切割削减上限',cut,'点',b.metal?'金属铐具不可切割':initial+' × (6 − '+difficulty+') × '+mult(rate,handFactor),b.metal?'':cutKeys,'按初始挣扎耐久计算。手持工具且手部容量为 1 时效果减半。实际削减最多为剩余上限。')
  row('oneOil','单次涂油削减上限',oil,'点',sliding?sliding+' × (6 − '+difficulty+') × '+mult(p.oilRate,handFactor):'无法涂油',sliding?oilKeys:'','另使接下来 3 次有效主动滑脱伤害翻倍。')
  row('wearRoom','锁定规则下可挣扎余量',maxWear,'点',!b.canFight?'不允许挣扎':!locked?'未上锁':force<=0?'判定力量为 0': 'max(0, 当前耐久 − '+initial+' × max(0, 1 − '+force+' ÷ '+p.lockForce+'))',cutKeys+' lockForce sharp bolt boost','判定力量 '+force+'。只看锁与装备类别，实际还受部位、覆盖和动作限制。','player/restraint.gd · struggle_damage_limit / allows')
- for(const [i,entry] of bindings.entries())row('catalog'+i,entry.name+'基础耐久',p[entry.key],'点','原始等级 '+(entry.level||'无')+' · 挣扎 '+fmt(tracks(p,i).initial)+' · 滑脱 '+(tracks(p,i).slide||'无'),entry.key,'基础耐久不随等级改变。','player/restraint.gd · TYPES')
+ for(const [i,entry] of bindings.entries())row('catalog'+i,entry.name+'基础耐久',p[entry.key],'点','原始等级 '+(entry.level||'无')+' · 挣扎 '+fmt(tracks(p,i).initial)+' · 滑脱 '+(tracks(p,i).slide||'无'),entry.key,'基础耐久不随等级改变。','player/restraints.json')
  }
  return {out,detail,item,gait,arm,lg,budget:budget(p.xp),tier:tiers[t],s,d,mode:mode(p.wear)}
 }
