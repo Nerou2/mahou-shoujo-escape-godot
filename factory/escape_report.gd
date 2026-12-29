@@ -503,7 +503,9 @@ func _draw_reward() -> void:
 	_text(525,166,"角色等级",26,Style.Paper,-1,true)
 	if preview: _text(693,164,"调试预览 · 不保存",17,Style.Quiet,243)
 	elif level > old and saved: _text(734,164,"天赋点 +%d" % (level-old),22,Style.Mint,202)
-	elif progress.preset: _text(693,164,tr("预设局 · 独立进度"),17,Style.Quiet,243)
+	elif progress.slot != 0:
+		var profile_label: String = tr("预设局 · 独立进度") if progress.slot == 1 else tr("槽位 %d · 独立进度") % progress.slot
+		_text(693,164,profile_label,17,Style.Quiet,243)
 	if level > old:
 		_text(527,252,str(old),52,Style.Quiet)
 		page.draw_line(Vector2(620,234),Vector2(689,234),Style.Edge,2)

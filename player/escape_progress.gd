@@ -78,13 +78,60 @@ static func _profile_prefix() -> String:
 
 static var profile_prefix := _profile_prefix()
 static var storage_path := profile_prefix + "escape_progress.cfg"
-static var active_preset := false
+const MAX_SLOT := 4
+static var active_slot: int = 0
 
-# The selection follows scene changes. Each open transaction keeps its own profile.
-static func profile_path(path: String, use_preset := active_preset) -> String:
-	return path.get_basename() + "_preset.cfg" if use_preset else path
+static func saves_root() -> String:
+	return profile_prefix.get_base_dir()
 
-var preset := false
+static func slot_name(id: int) -> String:
+	if id == 0: return "个人档"
+	if id == 1: return "预设档"
+	return "槽位 %d" % id
+
+# A bool from old callers maps to 0/1. A transaction always keeps its own slot.
+static func profile_path(path: String, selected = active_slot) -> String:
+	var id: int = int(selected)
+	if id == 0: return path
+	if id == 1: return path.get_basename() + "_preset.cfg"
+	if id < 2 or id > MAX_SLOT: return ""
+	var folder: String = saves_root().path_join("slot%d" % id)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	return folder.path_join(path.get_file())
+
+static func slot_exists(id: int) -> bool:
+	if id == 0 or id == 1: return true
+	if id < 2 or id > MAX_SLOT: return false
+	var folder: String = saves_root().path_join("slot%d" % id)
+	return FileAccess.file_exists(folder.path_join(storage_path.get_file()))
+
+static func list_slots() -> Array[int]:
+	var ids: Array[int] = [0, 1]
+	for folder in DirAccess.get_directories_at(saves_root()):
+		if not folder.begins_with("slot") or folder.length() > 6: continue
+		var id: int = folder.substr(4).to_int()
+		if id >= 2 and id <= MAX_SLOT and folder == "slot%d" % id and slot_exists(id):
+			ids.append(id)
+	ids.sort()
+	return ids
+
+static func next_free_slot() -> int:
+	var root_dir: DirAccess = DirAccess.open(saves_root())
+	if not root_dir: return -1
+	for id in range(2, MAX_SLOT + 1):
+		var name: String = "slot%d" % id
+		if root_dir.file_exists(name): continue
+		if not root_dir.dir_exists(name): return id
+		if OS.has_feature("windows") and root_dir.is_link(name): continue
+		var folder: DirAccess = DirAccess.open(saves_root().path_join(name))
+		if folder:
+			folder.include_hidden = true
+			if folder.get_files().is_empty() and folder.get_directories().is_empty(): return id
+	return -1
+
+var slot: int
+var preset: bool:
+	get: return slot == 1
 var credit := 0
 var run_id := ""
 var _awards := {}
@@ -236,8 +283,8 @@ static func xp_label(amount: int) -> String:
 static func format_credit(amount: int) -> String:
 	return String.num(amount / 100.0, 2).trim_suffix(".0")
 
-func _init(is_preset := active_preset) -> void:
-	preset = is_preset
+func _init(selected = active_slot) -> void:
+	slot = int(selected)
 	var amount := _read()
 	readable = amount >= 0
 	if readable: credit = amount
@@ -251,10 +298,10 @@ func _starter() -> void:
 
 func _read() -> int:
 	var config := ConfigFile.new()
-	var error := config.load(profile_path(storage_path,preset))
+	var error := config.load(profile_path(storage_path,slot))
 	if error == ERR_FILE_NOT_FOUND:
 		# Revision players could save a build or run before their first settlement.
-		if preset or storage_path.get_file() == "v0.03_escape_progress.cfg": _starter()
+		if slot == 1 or storage_path.get_file() == "v0.03_escape_progress.cfg": _starter()
 		return credit
 	if error != OK: return -1
 	var awards = config.get_value("escape", "awards", {})
@@ -446,7 +493,7 @@ func _commit(next: Dictionary, totals: Dictionary, target := credit, awards := _
 	return true
 
 func _persist(next: Dictionary, totals: Dictionary, target: int, awards: Dictionary, history: Dictionary, records: Dictionary) -> bool:
-	var disk = get_script().new(preset)
+	var disk = get_script().new(slot)
 	if not readable or not disk.readable or disk.credit != credit or disk.archive.revision != archive.revision: return false
 	next.revision += 1
 	var config := ConfigFile.new()
@@ -456,7 +503,7 @@ func _persist(next: Dictionary, totals: Dictionary, target: int, awards: Diction
 	config.set_value("escape","tape_awards",history)
 	config.set_value("escape","archive",next)
 	config.set_value("escape","settlements",records)
-	var path := profile_path(storage_path,preset)
+	var path := profile_path(storage_path,slot)
 	var temp := path + ".%d.tmp" % OS.get_process_id()
 	if config.save(temp) != OK: return false
 	var written := ConfigFile.new()

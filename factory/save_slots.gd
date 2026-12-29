@@ -213,6 +213,7 @@ static func _valid_stock(data: Dictionary) -> bool:
 
 static func _can_restore(data: Dictionary) -> bool:
 	if not data.get("preset",false) is bool: return false
+	if data.has("slot") and (not data.slot is int or data.slot < 0 or data.slot > Progress.MAX_SLOT): return false
 	if data.has("vault_seed") and (not data.vault_seed is int or data.vault_seed < 0): return false
 	if not is_same(data.get("binding_revision"),BINDING_REVISION): return false
 	var primary: Variant = data.get("primary_family", Binding.Family.LEATHER)
