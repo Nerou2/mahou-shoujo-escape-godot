@@ -888,7 +888,7 @@ func _fill_sample_options(slot: StringName) -> void:
 		var label: String = option.name
 		if option.kind in [Binding.Kind.LEATHER_ANKLE_CUFFS, Binding.Kind.CHASTITY_BELT]:
 			if body.belt_preset.navy and option.advanced: continue
-			var grade: int = Binding.ADVANCED_BELT_LEVEL if option.advanced else Binding.TYPES[option.kind].level
+			var grade: int = Binding.ADVANCED_BELT_LEVEL if option.advanced else Binding.Traits.row(option.kind).grade
 			label += " · %d 级" % (4 if body.belt_preset.navy else grade)
 		sample_type.add_item(label)
 		sample_type.set_item_metadata(sample_type.item_count - 1, option)
@@ -964,21 +964,21 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 				motor_mode.set_item_text(i, target + " · " + Binding.Motor.NAMES[i])
 	preview_lock.visible = not studio.compact and item != null and item.locked_at(selected)
 	var kind := item.kind if item else body.default_kind(Binding.SUIT_FRONT if selected == Binding.SUIT_BACK else selected)
-	var name_text: String = item.display_name if item else Binding.TYPES[kind].name
+	var name_text: String = item.display_name if item else Binding.belt_name(kind, false)
 	var dildo_gag := item != null and item.dildo_gag
-	var level: int = item.level if item else Binding.TYPES[kind].level
+	var level: int = item.level if item else Binding.Traits.row(kind).grade
 	var show_sample := trying and sample_type.item_count > 0
 	if show_sample and not item:
 		var option: Dictionary = sample_type.get_item_metadata(sample_type.selected)
 		kind = option.kind
 		name_text = option.name
 		dildo_gag = option.dildo_gag
-		level = Binding.ADVANCED_BELT_LEVEL if option.advanced else Binding.TYPES[kind].level
+		level = Binding.ADVANCED_BELT_LEVEL if option.advanced else Binding.Traits.row(kind).grade
 		if Binding.supports_advanced_belt(kind) and body.belt_preset.navy:
 			name_text = Binding.belt_name(kind, option.advanced, true, selected)
 			level = 4
 	if kind == Binding.Kind.MOUTH_PLUG: dildo_gag = not item or item.deep_gag
-	var template: Dictionary = Binding.TYPES[kind]
+	var template := Binding.Traits.row(kind)
 	studio.visible = item != null or show_sample
 	site_preview.visible = not studio.visible
 	if site_preview.is_visible_in_tree(): site_preview.queue_redraw()

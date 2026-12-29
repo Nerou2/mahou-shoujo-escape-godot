@@ -152,7 +152,7 @@ static func _bindings() -> Array:
 				wrap.is_chest_rope = true
 				wraps.append(wrap)
 			result.append(_binding_entry(wraps))
-		if Binding.TYPES[kind].has("dildo_name"):
+		if Binding.Traits.row(kind).has("dildo_name"):
 			var variant := Binding.new(kind)
 			variant.dildo_gag = true
 			result.append(_binding_entry([variant]))

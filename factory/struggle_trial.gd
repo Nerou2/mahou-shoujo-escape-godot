@@ -209,7 +209,7 @@ func _ready() -> void:
 	settings.add_theme_constant_override("separation", 14)
 	_add_slider("有效力量", strength_slider, strength_value, 12, 5, 7)
 	_add_slider("挣扎耐久", durability_slider, durability_value, roundi(100 * Binding.MAX_TIGHTEN_RATIO), 100, 9)
-	_add_slider("拘束具等级", level_slider, level_value, Binding.MAX_LEVEL, Binding.TYPES[Binding.Kind.BELT].level, Binding.MAX_LEVEL, 1)
+	_add_slider("拘束具等级", level_slider, level_value, Binding.MAX_LEVEL, Binding.Traits.row(Binding.Kind.BELT).grade, Binding.MAX_LEVEL, 1)
 	slip_settings.add_theme_constant_override("separation", 14)
 	_add_slider("灵巧", dex_slider, dex_value, 10, 5, 6, 0, slip_settings)
 	_add_slider("起始滑脱耐久", slip_wear_slider, slip_wear_value, 100, 65, 5, 0, slip_settings)
