@@ -1,8 +1,6 @@
 # 拘束具数据
 
-拘束具的固定数据只写在 `player/restraints.json`，代码经 `player/restraint_traits.gd` 读取：`Traits.row(kind)` 取一行，`Traits.of(kind, name)` 取谓词等级。其他脚本经 `Binding.Traits` 调用。
-
-改完用 Godot 无头运行 `--script res://tools/verify_restraints.gd`，退出码 0 且日志无 ERROR 为通过。
+查询经 `player/restraint_traits.gd`：`Traits.row(kind)` 取一行，`Traits.of(kind, name)` 取谓词等级；其他脚本经 `Binding.Traits` 调用。
 
 ## 字段
 

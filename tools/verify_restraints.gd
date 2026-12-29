@@ -36,8 +36,7 @@ func row_problems(key: String, row) -> Array[String]:
 	if row.has("grade") and (not whole(row.grade) or row.grade < 0 or row.grade > Binding.MAX_LEVEL): found.append(key + ".grade 应为 0 到 5 的整数")
 	if row.has("durability") and (not whole(row.durability) or row.durability < 1): found.append(key + ".durability 应为正整数")
 	if row.has("durability_percent") and (not whole(row.durability_percent) or int(row.durability_percent) not in [80, 90, 100]): found.append(key + ".durability_percent 应为 80、90、100")
-	var families: Array = Binding.Family.keys().map(func(id: String): return id.to_lower())
-	if row.has("family") and (not row.family is String or row.family not in families): found.append(key + ".family 不认识")
+	if row.has("family") and (not row.family is String or not Binding.Family.has(row.family.to_upper())): found.append(key + ".family 不认识")
 	if row.has("traits"):
 		if not row.traits is Dictionary: found.append(key + ".traits 应为谓词表")
 		else:
@@ -72,18 +71,18 @@ func doc_problems(doc: String) -> Array[String]:
 	return found
 
 # Each edit breaks one thing. The report must name it.
+func detect(source: Dictionary, prefix: String, mutate: Callable) -> void:
+	var table := source.duplicate(true)
+	mutate.call(table)
+	var found := problems(table)
+	check(found.any(func(message: String): return message.begins_with(prefix)), "没有指出「%s」，实际 %s" % [prefix, found])
+
 func check_detection(source: Dictionary, doc: String) -> void:
 	var edits := [
 		["缺少种类 BELT", func(t): t.erase("BELT")],
 		["多出种类 STRAP", func(t): t["STRAP"] = t.BELT],
 		["BELT 应为字段表", func(t): t.BELT = 1.0],
 		["BELT 有未知字段 level", func(t): t.BELT.level = 2.0],
-		["BELT 缺少 name", func(t): t.BELT.erase("name")],
-		["BELT 缺少 grade", func(t): t.BELT.erase("grade")],
-		["BELT 缺少 durability", func(t): t.BELT.erase("durability")],
-		["BELT 缺少 durability_percent", func(t): t.BELT.erase("durability_percent")],
-		["BELT 缺少 family", func(t): t.BELT.erase("family")],
-		["BELT 缺少 traits", func(t): t.BELT.erase("traits")],
 		["BELT.name 应为非空文字", func(t): t.BELT.name = ""],
 		["BALL_GAG.dildo_name 应为非空文字", func(t): t.BALL_GAG.dildo_name = 1.0],
 		["CROTCH_BELT.gear 应为非空文字", func(t): t.CROTCH_BELT.gear = ""],
@@ -100,11 +99,8 @@ func check_detection(source: Dictionary, doc: String) -> void:
 		["BELT.traits.lockable 应为正整数", func(t): t.BELT.traits.lockable = true],
 		["CROTCH_BELT 的装备资源不存在", func(t): t.CROTCH_BELT.gear = "crotch_belts"],
 		["CROTCH_BELT 的装备资源不存在", func(t): t.CROTCH_BELT.gear = "rusty_saw"]]
-	for edit in edits:
-		var table := source.duplicate(true)
-		edit[1].call(table)
-		var found := problems(table)
-		check(found.any(func(message: String): return message.begins_with(edit[0])), "没有指出「%s」，实际 %s" % [edit[0], found])
+	for edit in edits: detect(source, edit[0], edit[1])
+	for field: String in REQUIRED: detect(source, "BELT 缺少 " + field, func(t): t.BELT.erase(field))
 	for broken in [null, {}]: check(not problems(broken).is_empty(), "空表须判红")
 	var missing := doc.replace("| `special_lock` |", "| special_lock |")
 	check("文档缺少谓词 special_lock" in doc_problems(missing), "文档漏列谓词须判红")

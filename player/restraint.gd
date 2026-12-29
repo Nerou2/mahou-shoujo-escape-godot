@@ -80,7 +80,6 @@ const CUFFS_BY_SLOT := {
 	&"toes": [Kind.TOE_CUFFS],
 }
 const BELT_GRADES := ["普通", "高级", "强化"]
-# 名称带分档前缀的种类；基名写在 restraints.json。
 const BELT_NAMES := [Kind.BELT, Kind.FINE_BELT]
 const ACCESSORY_NAMES := [Kind.CROTCH_BELT, Kind.COLLAR, Kind.BELL_COLLAR, Kind.SHOCK_COLLAR]
 const ROPE_NAMES := [Kind.ROPE, Kind.FINE_ROPE, Kind.UPPER_ROPE, Kind.CROTCH_ROPE]
@@ -198,16 +197,17 @@ func puncture() -> bool:
 
 var display_name: String:
 	get:
-		if not k9_spec.is_empty(): return Traits.row(kind).name + K9Catalog.PAWS[k9_spec].suffix
+		var row := Traits.row(kind)
+		if not k9_spec.is_empty(): return row.name + K9Catalog.PAWS[k9_spec].suffix
 		if bag_strap: return "背祷拘束袋肩带"
 		if leaking: return "漏气的拘束衣"
-		if kind == Kind.BEADS: return BEAD_SIZES[level].label + Traits.row(kind).name
+		if kind == Kind.BEADS: return BEAD_SIZES[level].label + row.name
 		if upper_rope:
 			return BELT_GRADES[level - 2] + Upper.FRONT_LABELS[upper_rope.front] + "＋" + Upper.BACK_LABELS[upper_rope.back]
-		if BELT_NAMES.has(kind) or ROPE_NAMES.has(kind) or ACCESSORY_NAMES.has(kind):
+		if graded_name(kind):
 			return belt_name(kind, level == ADVANCED_BELT_LEVEL, level == 4, CHEST_SLOTS[0] if is_chest_rope else &"")
 		if navy or advanced: return belt_name(kind, advanced, navy)
-		return Traits.row(kind).dildo_name if dildo_gag else Traits.row(kind).name
+		return row.dildo_name if dildo_gag else row.name
 var gear: SensitiveEquipment
 # The contact profile is independent of the sleeve's normal tool reach.
 const SLEEVE_ZIP := {"profile": &"sleeve_zip", "back": true, "anchor": Vector2(762, 1067), "radius": 20.0, "blocker": &"armbinder_upper_band"}
@@ -330,10 +330,11 @@ var difficulty: int:
 var _practice_level: int
 var level: int:
 	get:
-		if kind in MOUTH_KINDS or kind in JACKET_PARTS: return Traits.row(kind).grade
+		var row := Traits.row(kind)
+		if kind in MOUTH_KINDS or kind in JACKET_PARTS: return row.grade
 		if navy: return 4
 		if _practice_level > 0: return _practice_level
-		return ADVANCED_BELT_LEVEL if advanced else Traits.row(kind).grade
+		return ADVANCED_BELT_LEVEL if advanced else row.grade
 var worn_fit := Vector2.ZERO
 var original_durability: float
 var _struggle_durability: float
@@ -370,12 +371,15 @@ func _init(type: Kind, practice_level:= 0, advanced_belt:= false, spec := "") ->
 	slip_max_durability = original_durability if has_slip_track else 0.0
 	slip_durability = slip_max_durability
 
+# 名称带分档前缀的种类；基名写在 restraints.json。
+static func graded_name(type: Kind) -> bool:
+	return BELT_NAMES.has(type) or ACCESSORY_NAMES.has(type) or ROPE_NAMES.has(type)
+
 static func belt_name(type: Kind, high: bool, blue := false, slot := &"") -> String:
 	var grade: String = BELT_GRADES[2 if blue else (1 if high else 0)]
 	if is_chest_rope_at(slot, type): return grade + "胸绳"
 	var base: String = Traits.row(type).name
-	if ACCESSORY_NAMES.has(type) or ROPE_NAMES.has(type) or BELT_NAMES.has(type):
-		return grade + base
+	if graded_name(type): return grade + base
 	return base
 
 static func is_ordinary(type: Kind) -> bool:
