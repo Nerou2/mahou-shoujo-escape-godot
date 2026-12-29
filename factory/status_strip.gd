@@ -560,8 +560,7 @@ func _update_caption() -> void:
 		detail = Build.trait_detail(named - first_trait)
 	elif named == Id.INTERFERENCE:
 		var gag = actor.body.effective_gag()
-		var parts := "口部和手部" if gag.kind == actor.body.Binding.Kind.CLOTH_GAG else "口部"
-		detail = "%s · %s施法基础成功率 %d%%" % [gag.display_name, parts, count] if count else "%s阻止口部施法" % gag.display_name
+		detail = "%s · 口部施法基础成功率 %d%%" % [gag.display_name, count] if count else "%s阻止口部施法" % gag.display_name
 	elif named == Id.AROUSAL:
 		detail = "力量、灵巧各 −%d" % count
 		if not actor.build.skill(&"ecstasy"): detail += "，施法成功率下降"
