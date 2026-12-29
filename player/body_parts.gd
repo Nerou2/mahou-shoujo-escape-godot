@@ -1096,7 +1096,9 @@ func set_sample_fit(slot: StringName, percent: int) -> void:
 
 # Re-fit a worn piece and settle whatever depends on how tight it is.
 func fit_site(slot: StringName, ratio: float, keep_modifiers := false) -> void:
-	binding_at(slot).set_fit(ratio, keep_modifiers)
+	var item := binding_at(slot)
+	if not item: return
+	item.set_fit(ratio, keep_modifiers)
 	_finish_durability_change()
 
 func set_sample_worn(slot: StringName, worn: bool, kind := -1, dildo_gag := false, advanced := belt_preset.black) -> void:

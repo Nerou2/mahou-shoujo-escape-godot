@@ -244,7 +244,7 @@ func _fit(allow_k9 := true) -> bool:
 	var rng: RandomNumberGenerator = encounter.rng
 	var grade := clampi(2+int(upgrade>=2)+int(upgrade>=4),2,4)
 	var point: StringName = encounter.alert.add_random(body, rng, false, upgrade >= 3, grade, allow_k9)
-	var piece = body.binding_at(point) if point else null
+	var piece = body.binding_at(point)
 	if piece and not piece.k9_spec.is_empty(): return true
 	if piece and upgrade:
 		body.fit_site(point,minf(piece.MAX_TIGHTEN_RATIO,encounter.alert.fit+.2))

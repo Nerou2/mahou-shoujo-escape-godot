@@ -406,7 +406,7 @@ func run() -> void:
 			options.item_selected.emit(i)
 	check(matches == 1 and options.is_visible_in_tree() and sheet.studio.model != null, "one fitting option with model")
 	check(sheet.studio.source == preload("res://items/models/bit_gag.glb"), "bit model")
-	check(sheet.selected_name.text == "口衔" and sheet.marks.visible and sheet.marks.level == 1 and "-20%" in sheet.notes.text, "fitting preview")
+	check(sheet.selected_name.text == "口衔" and sheet.marks.visible and sheet.marks.level == 1 and "−20%" in sheet.notes.text, "fitting preview")
 	await _capture("preview")
 	sheet.equip.pressed.emit()
 	sheet._close()

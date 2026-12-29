@@ -1071,7 +1071,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		elif kind == Binding.Kind.VIBRATION_RING:
 			notes.text += "双手自由可取下 · 基础快感 +%d" % int(Binding.Motor.RELEASE_GAIN)
 		elif kind in Binding.LIGHT_GAGS:
-			notes.text += "\n口部施法成功率 -%d%%" % Binding.BIT_GAG_PENALTY_PERCENT
+			notes.text += "\n口部施法成功率 −%d%%" % Binding.BIT_GAG_PENALTY_PERCENT
 		elif kind == Binding.Kind.PLUG_CORE:
 			notes.text += "\n先解锁口栓，再挣扎内件。" if body.binding_at(&"mouth").has_lock else "\n仅挣扎内件"
 		elif kind == Binding.Kind.MOUTH_PLUG:
