@@ -12,7 +12,7 @@
 | `grade` | 默认品级，0 到 5 | 是 |
 | `durability` | 耐久基数。K9 爪套按规格另取 `mods/k9/catalog.gd` | 是 |
 | `durability_percent` | 耐久系数，80、90 或 100 | 是 |
-| `family` | 材质：`other`、`leather`、`cuff`、`collar`、`rope` | 是 |
+| `family` | 材质，只写小写：`other`、`leather`、`cuff`、`collar`、`rope` | 是 |
 | `traits` | `{谓词名: 等级}`，只写大于 0 的，没有就写 `{}` | 是 |
 | `gear` | `items/` 下的感应装备 `.tres` 模板名 | 否 |
 | `dildo_name` | 假阳具款名称。写了才有假阳具款 | 否 |
@@ -24,7 +24,9 @@
 | `lockable` | 能上锁 |
 | `special_lock` | 只认特殊钥匙：锁上时是特殊锁，普通钥匙不管用 |
 
-没写的谓词等级是 0。名字登记在 `player/restraint_traits.gd` 的 `NAMES`，新增谓词要同批写进上表。绳索不写 `lockable`。
+没写的谓词等级是 0。名字登记在 `player/restraint_traits.gd` 的 `NAMES`，新增谓词要同批写进上表。`of()` 遇到没登记的名字会报错，不当 0 用。
+
+写了 `lockable` 的种类要真能存住锁：绳索、胶带、Ⅱ型全身衣与 K9 尾巴存不住，一律不写 `lockable`。`special_lock` 只在锁上时起作用，锁种跟着它走。
 
 ## 加一种拘束具
 

@@ -6,6 +6,8 @@ const Binding := preload("res://player/restraint.gd")
 const Traits := preload("res://player/restraint_traits.gd")
 const RoomsCheck := preload("res://tools/verify_rooms.gd")
 const DOC := "res://docs/spec/restraints.md"
+# 谓词名字写错要立刻报错，不能当 0 用掉；报错打印没法在进程内观测，所以守 of() 的判断本身。
+const ENTRY := "res://player/restraint_traits.gd"
 const REQUIRED := ["name", "grade", "durability", "durability_percent", "family", "traits"]
 const OPTIONAL := ["gear", "dildo_name"]
 var failures := 0
@@ -36,7 +38,7 @@ func row_problems(key: String, row) -> Array[String]:
 	if row.has("grade") and (not whole(row.grade) or row.grade < 0 or row.grade > Binding.MAX_LEVEL): found.append(key + ".grade 应为 0 到 5 的整数")
 	if row.has("durability") and (not whole(row.durability) or row.durability < 1): found.append(key + ".durability 应为正整数")
 	if row.has("durability_percent") and (not whole(row.durability_percent) or int(row.durability_percent) not in [80, 90, 100]): found.append(key + ".durability_percent 应为 80、90、100")
-	if row.has("family") and (not row.family is String or not Binding.Family.has(row.family.to_upper())): found.append(key + ".family 不认识")
+	if row.has("family") and (not row.family is String or row.family != row.family.to_lower() or not Binding.Family.has(row.family.to_upper())): found.append(key + ".family 不认识，只写小写的 other、leather、cuff、collar、rope")
 	if row.has("traits"):
 		if not row.traits is Dictionary: found.append(key + ".traits 应为谓词表")
 		else:
@@ -91,7 +93,9 @@ func check_detection(source: Dictionary, doc: String) -> void:
 		["BELT.durability 应为正整数", func(t): t.BELT.durability = 60.5],
 		["BELT.durability 应为正整数", func(t): t.BELT.durability = 0.0],
 		["BELT.durability_percent 应为 80、90、100", func(t): t.BELT.durability_percent = 95.0],
-		["BELT.family 不认识", func(t): t.BELT.family = "metal"],
+		["BELT.family 不认识，只写小写", func(t): t.BELT.family = "metal"],
+		["BELT.family 不认识，只写小写", func(t): t.BELT.family = "LEATHER"],
+		["BELT.family 不认识，只写小写", func(t): t.BELT.family = 2.0],
 		["BELT.traits 应为谓词表", func(t): t.BELT.traits = []],
 		["BELT.traits 有未登记的 lockabel", func(t): t.BELT.traits = {"lockabel": 1.0}],
 		["BELT.traits.lockable 应为正整数", func(t): t.BELT.traits.lockable = 0.0],
@@ -107,6 +111,15 @@ func check_detection(source: Dictionary, doc: String) -> void:
 	var extra := doc.replace("| `lockable` |", "| `locked` | 多余 |\n| `lockable` |")
 	check("文档多出谓词 locked" in doc_problems(extra), "文档多列谓词须判红")
 
+# 未登记的谓词名不能当 0 悄悄用掉（契约第 3 节）。守住 of() 里的那段判断。
+func guard_problems(source: String) -> Array[String]:
+	var body := source.get_slice("func of(", 1).get_slice("\nstatic func ", 0)
+	if body.is_empty(): return ["restraint_traits.gd 里找不到 of()"]
+	var found: Array[String] = []
+	if not "name not in NAMES" in body: found.append("of() 须先把名字和 NAMES 比一遍")
+	if not "push_error" in body: found.append("of() 对没登记的名字须 push_error，不能当 0")
+	return found
+
 # What the game reads must be what the file says.
 func check_entry(table: Dictionary) -> void:
 	for key: String in Binding.Kind:
@@ -114,18 +127,34 @@ func check_entry(table: Dictionary) -> void:
 		var row: Dictionary = table[key]
 		var loaded := Traits.row(kind)
 		check(loaded.name == row.name and loaded.family == Binding.Family[row.family.to_upper()] and loaded.has("gear") == row.has("gear"), key + " 读出的数据与表不符")
+		# 行是全体同种拘束具共用的缓存，写进去就污染所有实例。
+		check(loaded.is_read_only(), key + " 的行须只读")
+		if loaded.has("gear"): check(loaded.gear is Binding.SensitiveEquipment, key + " 的 gear 须读成装备资源")
 		for id: String in Traits.NAMES:
 			check(Traits.of(kind, id) == int(row.traits.get(id, 0)), "%s 的 %s 与表不符" % [key, id])
+		# 分档前缀由代码拼，表里只写基名；假阳具款只有口部件才有。
+		if Binding.graded_name(kind):
+			for prefix: String in Binding.BELT_GRADES: check(not String(row.name).begins_with(prefix), key + " 的名字已由代码加档位前缀，表里只写基名")
+		if row.has("dildo_name"): check(kind in Binding.MOUTH_KINDS, key + " 写了 dildo_name，却不是口部件")
+		# 写了能上锁的，戴上锁得真的存得住；锁种跟着 special_lock 走。
+		var item := Binding.new(kind)
+		item.has_lock = true
+		if int(row.traits.get("lockable", 0)) > 0: check(item.has_lock, key + " 写了 lockable，戴上锁却存不住")
+		if not item.has_lock: continue
+		var lock: StringName = &"special_restraint" if int(row.traits.get("special_lock", 0)) > 0 else &"restraint"
+		check(item.lock_kind == lock, "%s 锁上后的锁种应为 %s，实际 %s" % [key, lock, item.lock_kind])
 
 func run() -> void:
 	var source := FileAccess.get_file_as_string(Traits.PATH)
 	var table = JSON.parse_string(source)
 	var doc := FileAccess.get_file_as_string(DOC)
-	var found := problems(table) + doc_problems(doc)
+	var entry := FileAccess.get_file_as_string(ENTRY)
+	var found := problems(table) + doc_problems(doc) + guard_problems(entry)
 	if table is Dictionary: found += RoomsCheck.repeats(source)
 	for message in found: check(false, message)
 	if found.is_empty():
 		check_detection(table, doc)
 		check_entry(table)
+		check(not guard_problems(entry.replace("push_error(", "print(")).is_empty(), "of() 去掉 push_error 须判红")
 	print("Restraints: %d kinds, %d failures" % [table.size() if table is Dictionary else 0, failures])
 	quit(1 if failures else 0)
