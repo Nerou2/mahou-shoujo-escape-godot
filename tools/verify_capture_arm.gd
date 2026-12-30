@@ -142,7 +142,7 @@ func run():
 			var contacts=arm.get_world_2d().direct_space_state.intersect_point(point)
 			check(contacts.any(func(hit):return hit.collider is StaticBody2D),"socket inside fixture "+arm.room)
 		for door in stage.alarm_gates:check(door.global_position.distance_to(arm.global_position)>32,"gate safe")
-	for slot in p.body._worn.keys():p.body._remove_binding(slot)
+	for slot in p.body._worn.keys():p.body.remove_binding(slot)
 	for row in [[39,0,12,80],[40,1,18,100],[89,1,18,100],[90,2,24,120],[0,0,12,80]]:
 		a.encounter.alert.value=row[0]
 		a._grade()
@@ -217,7 +217,7 @@ func run():
 	# A low-strength round can take over three more seconds before the first zone.
 	await tick(10)
 	check(collar.charge==345.0 and collar.activity<0.25,"live grip struggle triggers the shared three-second clock")
-	p.body._remove_binding(&"neck")
+	p.body.remove_binding(&"neck")
 	State.Terms.install()
 	for i in 270:
 		await physics_frame

@@ -72,12 +72,12 @@ func pool():
 	var body := Body.new()
 	rules.value = 10
 	rules.opening(body,Terms.active,39)
-	body._remove_binding(F)
+	body.remove_binding(F)
 	assert(rules.add_random(body,rng,false) == F and A.front(body))
-	body._remove_binding(H)
+	body.remove_binding(H)
 	assert(rules.add_random(body,rng,true) == H and A.hind(body))
-	body._remove_binding(F)
-	body._remove_binding(H)
+	body.remove_binding(F)
+	body.remove_binding(H)
 	assert(A.present(body) and not D.eligible(body,49))
 	assert(D.fit(body,rules,rng) == &"" and not D.has_paw(body))
 	assert(D.eligible(body,50))
@@ -172,11 +172,11 @@ func live_iron(patrol, actor):
 	boss.cycle = 1
 	boss.upgrade = 4
 	patrol.alert.value = 49
-	body._remove_binding(H)
+	body.remove_binding(H)
 	boss._cycle()
 	assert(A.hind(body) and body.binding_at(H).k9_spec == C.LIGHT)
 	assert(body.binding_at(H).durability == body.binding_at(H).initial_for(B.Method.STRUGGLE))
-	body._remove_binding(F)
+	body.remove_binding(F)
 	boss._cycle()
 	assert(A.front(body))
 	print("K9 IRON PASS")
@@ -213,7 +213,7 @@ func run():
 		assert(Codec.decode(save) and Slots._can_restore(save))
 		if sample[1] == 49: live_iron(patrol,stage.player)
 		if sample[1] == 10:
-			for slot in body._worn.keys(): body._remove_binding(slot)
+			for slot in body._worn.keys(): body.remove_binding(slot)
 			assert(not D.eligible(body,patrol.alert.value))
 			patrol.alert.value = 49
 			assert(not D.eligible(body,patrol.alert.value))

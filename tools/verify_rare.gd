@@ -43,9 +43,9 @@ func verify_magic(p, rank: int) -> void:
 	body.equip_binding(&"toes")
 	check(spell.best_method(body)==Spell.Method.NONE,"both blocked")
 	check(body.active_gear.has(body.binding_at(&"toes")),"sensitive toe equipment")
-	body._remove_binding(&"fingers")
+	body.remove_binding(&"fingers")
 	check(spell.best_method(body)==Spell.Method.HANDS,"hands alone")
-	body._remove_binding(&"toes")
+	body.remove_binding(&"toes")
 	body.equip_binding(&"nipples",Binding.Kind.VIBRATION_RING)
 	var motor: Binding.Motor = body.motor
 	check(motor.special_only, "luck enables the special pool")
@@ -56,7 +56,7 @@ func verify_magic(p, rank: int) -> void:
 		for i in 100:
 			seen[motor._pick_clip() - tier * Binding.Motor.clips_per_tier()] = true
 		check(seen.size() == 6 and seen.keys().min() == 10 and seen.keys().max() == 15, "luck draws only all six melodies in tier " + str(tier))
-	body._remove_binding(&"nipples")
+	body.remove_binding(&"nipples")
 
 func verify_reach(p, rank: int) -> void:
 	var body=p.body
@@ -94,8 +94,8 @@ func verify_reach(p, rank: int) -> void:
 	p.dexterity=5
 	body.equip_binding(&"toes")
 	check(not p.escape.toes_reach(&"wrist"),"blocked toes")
-	body._remove_binding(&"toes")
-	body._remove_binding(&"thigh_root")
+	body.remove_binding(&"toes")
+	body.remove_binding(&"thigh_root")
 	var tape=Binding.TAPE_OUTER
 	body.equip_binding(tape)
 	body.equip_binding(&"sole")
@@ -107,11 +107,11 @@ func verify_reach(p, rank: int) -> void:
 	body.equip_binding(&"toes")
 	check(body.is_worn(tape) and p.escape.hand_reaches(tape) and not p.escape.hand_assists(tape),"tape permits contact but no hand assist")
 	check(p.dexterity_at(tape) == 5 and p.personal_strength_at(tape) == 2, "binding toes removes both bonuses")
-	body._remove_binding(&"toes")
+	body.remove_binding(&"toes")
 	check(p.escape.toe_assists(tape) == (rank >= 2), "freeing only toes restores assistance")
-	body._remove_binding(&"sole")
+	body.remove_binding(&"sole")
 	check(p.dexterity_at(tape)==(10 if rank>=2 else 5) and p.personal_strength_at(tape)==(4 if rank>=2 else 2),"independent toe assist")
-	body._remove_binding(tape)
+	body.remove_binding(tape)
 	p.apply_fitted_posture(p.Posture.STANDING,p.position)
 
 func verify_custody(stage, rank: int) -> void:
@@ -157,7 +157,7 @@ func run() -> void:
 		stage=current_scene
 		p=stage.player
 		check(not has_meta(&"load_error") and p.body.toe_rank==rank and is_equal_approx(progress,p.body.binding_at(&"wrist").slip_progress()),"no second slip bonus on load")
-		p.body._remove_binding(&"wrist")
+		p.body.remove_binding(&"wrist")
 		verify_custody(stage,rank)
 		await unload_fixture()
 	print("RARE ",checks," checks ",errors," errors")

@@ -88,7 +88,7 @@ func _single_sites() -> void:
 			body.equip_binding(&"mouth", kind, variant)
 			if kind == Kind.MOUTH_PLUG:
 				_expect(2, "mouth plug with its separate core")
-				body._remove_binding(Binding.PLUG_CORE)
+				body.remove_binding(Binding.PLUG_CORE)
 			_expect(1, "mouth " + str(kind))
 			body.take_off(&"mouth")
 	_expect(0, "no single-site equipment")

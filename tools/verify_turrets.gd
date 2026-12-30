@@ -87,7 +87,7 @@ func _shoot(stage, e, live: int, heading: Vector2) -> void:
 	var near_door: Vector2 = door.to_global(Vector2(-4, -12 * side))
 	var inside: Vector2 = door.to_global(Vector2(-4, 19 * side))
 	var start := gun.global_position
-	for key in p.body._worn.keys(): p.body._remove_binding(key)
+	for key in p.body._worn.keys(): p.body.remove_binding(key)
 	p.global_position = inside
 	p.spend_stamina(p.stamina_limit*2.)
 	check(p.exhausted and not e._recovering,"turret: voluntary exhaustion outside combat")

@@ -38,7 +38,7 @@ func clear_body():
 	# Removing an outer sleeve or ring can reveal another layer in the same slot.
 	for layer in 3:
 		if body._worn.is_empty(): break
-		for slot in body._worn.keys(): body._remove_binding(slot)
+		for slot in body._worn.keys(): body.remove_binding(slot)
 	check(body._worn.is_empty(), "keypad fixture starts without covered hands or feet")
 
 func check(ok: bool, label: String):
@@ -135,7 +135,7 @@ func test_keypad(box):
 	check(s.interaction_slot(door)==p.Inventory.Slot.FEET, "toes only")
 	p.body.equip_binding(&"toes",p.body.Binding.Kind.TOE_CUFFS)
 	check(s.interaction_slot(door)<0 and not s.try_interact(door,&"interact") and not paused, "both unavailable")
-	p.body._remove_binding(&"fingers")
+	p.body.remove_binding(&"fingers")
 	check(s.try_interact(door,&"interact") and paused and keypad()!=null, "fingers only")
 	if not keypad():return
 	var encounter = s.get_node("PatrolEncounter")
@@ -147,7 +147,7 @@ func test_keypad(box):
 	key(KEY_ESCAPE)
 	await process_frame
 	check(not paused and door.has_lock and not keypad(),"cancel")
-	p.body._remove_binding(&"toes")
+	p.body.remove_binding(&"toes")
 	check(s.try_interact(door,&"interact"), "retry")
 	if not keypad():return
 	key(KEY_KP_0)

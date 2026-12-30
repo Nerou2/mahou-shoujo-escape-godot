@@ -142,7 +142,7 @@ func run() -> void:
 	current_scene = s
 	await physics_frame
 	await physics_frame
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING,p.position)
 	var e = s.get_node("PatrolEncounter")
 	e.destroyed = 4
@@ -280,16 +280,16 @@ func run() -> void:
 	check(cues.count(&"gag_on")==1 and p.body.effective_gag()!=null,"one mouth reaction on expiry")
 	check(p.body.binding_at(&"wrist")==gear and gear.durability==original,"same bindings intact")
 	check(not p.starlight,"no charge from restoration")
-	p.body._remove_binding(&"wrist")
+	p.body.remove_binding(&"wrist")
 	check(p.escape.can_untie(&"mouth") and p.escape.start(&"mouth",untie),"normal removal resumes after expiry")
 	p.escape.cancel()
 	p.body.equip_binding(&"wrist")
-	p.body._remove_binding(&"mouth")
+	p.body.remove_binding(&"mouth")
 	voice.stop()
 	s.miracle.transform_now(true)
 	s.miracle.finish()
 	check(voice.playing and voice.active_priority == voice.Priority.CONDITION,"ordinary binding voice")
-	p.body._remove_binding(&"wrist")
+	p.body.remove_binding(&"wrist")
 	voice.stop()
 	s.miracle.transform_now(true)
 	voice.stop()
@@ -325,7 +325,7 @@ func run() -> void:
 	check(p.Talents.new().skill(&"miracle")==3,"fresh build inherits transformation")
 	p.body.equip_binding(&"wrist")
 	check(p.starlight==5,"equip charge")
-	p.body._remove_binding(&"wrist",&"escaped")
+	p.body.remove_binding(&"wrist",&"escaped")
 	check(p.starlight==13,"escape charge")
 	p.body.equip_binding(&"mouth",p.body.Binding.Kind.BALL_GAG)
 	check(p.escape.can_untie(&"mouth"),"unlocked before transformation")
@@ -379,7 +379,7 @@ func run() -> void:
 			check(not e.iron_unit,"below alert threshold")
 			e.alert.value=100
 		else:
-			for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+			for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 			for card in s.mission.vault.loot:
 				if card.key_for==s.exit_gate.access_code:
 					s.mission.vault.loot.erase(card)

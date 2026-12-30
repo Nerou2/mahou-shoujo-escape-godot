@@ -113,7 +113,7 @@ func check_low_drawer() -> void:
 	await physics_frame
 	var s = current_scene
 	var p: Actor = s.player
-	for part in p.body._worn.keys(): p.body._remove_binding(part)
+	for part in p.body._worn.keys(): p.body.remove_binding(part)
 	# Use the starting room so a tripwire cannot change the posture under test.
 	var box = s.containers.filter(func(b):return b.room=="旧工具间" and b.door and b.door.height==Height.LOW).front()
 	var door = box.door

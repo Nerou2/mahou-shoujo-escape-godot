@@ -543,7 +543,7 @@ static func _restore_actor(p, data: Dictionary) -> void:
 	for slot in sites:
 		var row: Dictionary = data.wear[slot]
 		var item := _binding(row,rope)
-		body._install_binding(slot, item, true)
+		body.install_binding(slot, item, true)
 		if row.has("timing") and body.active_gear.has(item):
 			var gear: Binding.SensitiveEquipment = body.active_gear[item]
 			_put(gear,["spent","elapsed"],row.timing)
@@ -552,7 +552,7 @@ static func _restore_actor(p, data: Dictionary) -> void:
 			if gear.has_tension and previous_interval > 0.0 and previous_interval != gear.stamina_interval:
 				gear.spent *= gear.stamina_interval / previous_interval
 	if data.get("nipple_rings",false) and not body.nipple_rings:
-		body._install_binding(&"nipples",Binding.new(Binding.Kind.VIBRATION_RING))
+		body.install_binding(&"nipples",Binding.new(Binding.Kind.VIBRATION_RING))
 	var sleeve = body.binding_at(&"armbinder")
 	if sleeve and sleeve.trait_of("sleeve"):
 		for point in body.BAND_SITES:

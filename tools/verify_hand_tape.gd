@@ -40,11 +40,11 @@ func _pool() -> void:
 					for slot in slots:
 						var item := body.binding_at(slot)
 						if item.level != 2 or item.has_lock or item.initial_for(Pull) != 58.0 or not is_equal_approx(item.remaining_ratio(Pull),rules.fit): valid = false
-						body._remove_binding(slot)
+						body.remove_binding(slot)
 				elif site != &"":
-					body._remove_binding(site)
+					body.remove_binding(site)
 					if site == Binding.JACKET_WRIST and body.jacket_upper():
-						body._remove_binding(Binding.JACKET_UPPER)
+						body.remove_binding(Binding.JACKET_UPPER)
 			check(valid and seen.has_all(expected) and seen.size() == expected.size(),
 					"tape: one draw per form at alert %d, drone %s" % [points, drone])
 	body.free()

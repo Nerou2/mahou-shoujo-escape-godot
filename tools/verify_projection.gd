@@ -37,7 +37,7 @@ func run():
 	await physics_frame
 	var e=stage.get_node("PatrolEncounter")
 	var hud=stage.get_node("Overlay/Location/MagicHUD")
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.mana=100
 	check(Skills.group(&"projection")==1 and Skills.COST[&"projection"]==2,"uncommon skill")
 	check(Loot.recording(&"projection",1).inspect_model!=null,"tape model")

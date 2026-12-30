@@ -47,7 +47,7 @@ func check_packaged(actor,card,panel):
 		print("K9 PORTRAIT SOURCE local")
 	for mask in [0,2,3,1]:
 		for slot in [G,&"eyes"]:
-			if b.is_worn(slot): assert(b._remove_binding(slot))
+			if b.is_worn(slot): assert(b.remove_binding(slot))
 		if mask&1: b.equip_binding(G,Gear.B.Kind.HARNESS_GAG,true)
 		if mask&2: b.equip_binding(&"eyes",Gear.B.Kind.BLINDFOLD)
 		var expected="crawl_front_both_tail"+["","_gag","_blind","_gag_blind"][mask]+".png"
@@ -141,8 +141,8 @@ func run():
 	print("K9 PORTRAIT UI PASS 5")
 	var found={}
 	for slot in b.egg_slots():
-		if b.binding_at(slot).kind==Gear.B.Kind.K9_TAIL: assert(b._remove_binding(slot))
-	for slot in [F,H]: assert(b._remove_binding(slot))
+		if b.binding_at(slot).kind==Gear.B.Kind.K9_TAIL: assert(b.remove_binding(slot))
+	for slot in [F,H]: assert(b.remove_binding(slot))
 	assert(Rules.resolve(a,false,false).is_empty())
 	for bits in range(1,8):
 		if bits&1: assert(Gear.add_paw(b,Gear.C.FRONT,100,true,true))
@@ -162,9 +162,9 @@ func run():
 						assert(state.paths[0].ends_with("_locked.png") and state.paths[1].ends_with("_plus.png"))
 		a.k9_prone=false
 		a.posture=a.Posture.SITTING
-		if bits&1: assert(b._remove_binding(F))
-		if bits&2: assert(b._remove_binding(H))
-		if tail: assert(b._remove_binding(tail))
+		if bits&1: assert(b.remove_binding(F))
+		if bits&2: assert(b.remove_binding(H))
+		if tail: assert(b.remove_binding(tail))
 	assert(Gear.add_paw(b,Gear.C.FRONT,100,true))
 	assert(Gear.add_paw(b,Gear.C.HIND,80))
 	assert(Rules.resolve(a,false,false).paths==["kneel_front_both_special.png","kneel_front_both.png"])

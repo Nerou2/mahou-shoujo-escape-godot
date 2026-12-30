@@ -346,7 +346,7 @@ func check_pickup_resume() -> void:
 	ground = guard.pickup_target
 	var item = ground.item
 	var p = stage.player
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.SUPINE,ground.global_position)
 	p.inventory.select(p.Inventory.Slot.LEFT_HAND)
 	check(stage.try_interact(ground,&"interact"),"interact during pickup")

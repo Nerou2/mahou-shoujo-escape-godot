@@ -127,7 +127,7 @@ func run() -> void:
 	root.add_child(stage)
 	current_scene = stage
 	await physics_frame
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	ranks(p,stage.get_node("Overlay/Location/MagicHUD"))
 	await verify_charge(stage)
 	unload_current_scene()

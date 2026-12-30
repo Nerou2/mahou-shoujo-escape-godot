@@ -53,7 +53,7 @@ func run() -> void:
 	for kind in [Binding.Kind.CROTCH_ROPE, Binding.Kind.CROTCH_BELT]:
 		b.equip_binding(&"vagina_outer",kind,false,false,false,false,0.,-1,true)
 		check(panel.insert_material.get_shader_parameter("insert_light") == device.motor.light and device.motor.light > 0., "insert pulse through strap or rope")
-		b._remove_binding(&"vagina_outer")
+		b.remove_binding(&"vagina_outer")
 	p._advance_vibration(.23)
 	panel._process(0.)
 	check(not panel.covered_waves.visible,"insert rest")

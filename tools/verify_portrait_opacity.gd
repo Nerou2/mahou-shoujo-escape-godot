@@ -34,7 +34,7 @@ func run() -> void:
 	suit.value = 0
 	check(panel.figure.texture == Portrait.BaseArt and not panel.suit_shell.visible and not panel.arms.texture, "no fictitious arm harness when the suit alone fades")
 	suit.value = 100
-	body._remove_binding(Suit)
+	body.remove_binding(Suit)
 	body.equip_binding(Eyes,Binding.Kind.BLINDFOLD)
 	check(mask.is_visible_in_tree() and not suit.is_visible_in_tree(), "blindfold only")
 	body.equip_binding(&"mid_thigh")
@@ -98,11 +98,11 @@ func run() -> void:
 	suit.value = 100
 	check(not panel.eye_expression.visible and panel.figure.texture == Portrait.SuitArt and not panel.suit_shell.texture, "return to opaque rendering")
 	suit.value = 30
-	body._remove_binding(Suit)
+	body.remove_binding(Suit)
 	check(not suit.is_visible_in_tree() and not panel.suit_shell.visible and not panel.leg_material.get_shader_parameter("suit_enabled"), "removing suit clears shell and rig")
 	body.equip_binding(Suit,Binding.Kind.LATEX_SUIT_II)
 	check(panel.figure.texture == Portrait.SuitIIArt and not suit.is_visible_in_tree() and not panel.suit_shell.visible, "type II unchanged")
-	body._remove_binding(Eyes)
+	body.remove_binding(Eyes)
 	check(not console.opacity_rail.visible, "cleanup after removing blindfold")
 	unload_current_scene()
 	await process_frame

@@ -129,11 +129,11 @@ func run() -> void:
 	p.body.primary_family = Actor.Body.Binding.Family.LEATHER
 	p.body.equip_binding(&"armbinder", Actor.Body.Binding.Kind.PRAYER_ARMBINDER)
 	_gain(p, 1.25, "prayer: reinforced prayer sleeve")
-	p.body._remove_binding(Actor.Body.Binding.JACKET_UPPER)
+	p.body.remove_binding(Actor.Body.Binding.JACKET_UPPER)
 	_gain(p, 1.25, "prayer: removing arm belt leaves outer bag")
 	check(p.body.take_off(&"armbinder"), "prayer: bag removal")
 	_gain(p, 1.0, "prayer: inner sleeve")
-	p.body._remove_binding(&"armbinder")
+	p.body.remove_binding(&"armbinder")
 	p.body.primary_family = Actor.Body.Binding.Family.ROPE
 	check(not p.has_back_support(), "prayer: unbraced fixture")
 	_gain(p, 1.0, "prayer: bare")

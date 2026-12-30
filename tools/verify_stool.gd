@@ -106,7 +106,7 @@ func run() -> void:
 	await scene_changed
 	await physics_frame
 	bind_stage()
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	await check_seat()
 	var gate = stage._door_by_room["监控室"]
 	var sight = stage.get_node("RoomSight")

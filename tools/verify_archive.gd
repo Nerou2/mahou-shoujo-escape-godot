@@ -693,7 +693,7 @@ func keycards() -> void:
 	check(stock.get(keys[0])==1 and stock.get(keys[1])==1 and cards_in_boxes(stage)==0,"move both seeded cards into pockets once")
 	if bag.pockets.has(null): return
 	# Isolate the two reader scans from the random starting restraints.
-	for slot in stage.player.body._worn.keys(): stage.player.body._remove_binding(slot)
+	for slot in stage.player.body._worn.keys(): stage.player.body.remove_binding(slot)
 	stage.player.mana = stage.player.POCKET_COST*4
 	for i in keys.size():
 		var card = bag.pockets[i]

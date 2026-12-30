@@ -269,7 +269,7 @@ func check_repeated_closing(enc) -> void:
 	var actor = enc.actor
 	actor.set_physics_process(false)
 	actor.inventory.confiscate()
-	for slot in actor.body._worn.keys(): actor.body._remove_binding(slot)
+	for slot in actor.body._worn.keys(): actor.body.remove_binding(slot)
 	actor.posture = actor.Posture.STANDING
 	var drone: Patrol = enc.units[0]
 	var box: Patrol = enc.units[1]
@@ -544,7 +544,7 @@ func check_chase_queue(enc) -> void:
 	const Starts := [Vector2(-13,-32), Vector2(7,-32), Vector2(-13,-53), Vector2(7,-53)]
 	var actor = enc.actor
 	actor.inventory.confiscate()
-	for slot in actor.body._worn.keys(): actor.body._remove_binding(slot)
+	for slot in actor.body._worn.keys(): actor.body.remove_binding(slot)
 	actor.posture = actor.Posture.STANDING
 	var drone: Patrol = enc.units[0]
 	var box: Patrol = enc.units[1]
@@ -658,7 +658,7 @@ func run() -> void:
 	actor.build.loadout.clear()
 	actor.build.equip(Cloak, true)
 	for slot in actor.body._worn.keys():
-		actor.body._remove_binding(slot)
+		actor.body.remove_binding(slot)
 	for other in enc.enemies:
 		other.set_physics_process(false)
 		# Frozen patrols must not occupy a doorway during a solo crossing.

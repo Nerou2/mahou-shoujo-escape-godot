@@ -34,7 +34,7 @@ func play(rank: int) -> void:
 	var encounter = stage.get_node("PatrolEncounter")
 	var drone = encounter.units.filter(func(unit): return unit.kind == unit.Kind.DRONE).front()
 	var box = encounter.units.filter(func(unit): return unit.kind == unit.Kind.BOX).front()
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.pleasure.value = 0
 	p.stamina = p.stamina_limit * .65
 	var normal := recovered(p)

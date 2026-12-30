@@ -243,7 +243,7 @@ func _random_gear() -> void:
 			body.equip_binding(Mouth)
 			check(rules.add_random(body, rng, true) == Alert.Binding.TAPE_OUTER, "drone fills the high-alert outer wrap")
 			body.equip_binding(&"armbinder")
-			body._remove_binding(Mouth)
+			body.remove_binding(Mouth)
 		check(rules.add_random(body, rng, true) == Mouth, "drone fills vacant mouth %d" % alert)
 		var gag := body.binding_at(Mouth)
 		if alert < 40:
@@ -252,7 +252,7 @@ func _random_gear() -> void:
 			check(gag.kind == Kind.HARNESS_GAG or (gag.kind == Kind.BALL_GAG and gag.dildo_gag), "medium drone gag")
 		else:
 			check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag, "high drone gag")
-		body._remove_binding(&"eyes")
+		body.remove_binding(&"eyes")
 		var site := rules.add_random(body, rng, true)
 		if alert < 20:
 			check(site == &"", "no drone blindfold below 20")
@@ -260,13 +260,13 @@ func _random_gear() -> void:
 		else:
 			check(site == &"eyes" and body.binding_at(site).level == (4 if alert >= 70 else (3 if alert >= 40 else 2)), "drone blindfold grade")
 		check(rules.add_random(body, rng, true) == &"" and body.binding_at(Mouth) == gag, "drone skips occupied sites")
-		body._remove_binding(Mouth)
+		body.remove_binding(Mouth)
 		var kinds := {}
 		for i in 32:
 			if rules.add_random(body, rng, false) != Mouth: break
 			var item := body.binding_at(Mouth)
 			kinds[item.kind] = item.level
-			body._remove_binding(Mouth)
+			body.remove_binding(Mouth)
 		if alert < 40:
 			check(kinds == {Kind.BALL_GAG: 2, Kind.BIT_GAG: 1, Kind.CLOTH_GAG: 1, Kind.X_GAG: 1, Kind.CLOTH_WAD: 2}, "basic random mouth pieces %d" % alert)
 		else:
@@ -349,7 +349,7 @@ func _interference(p) -> void:
 	var strip = current_scene.get_node("Overlay/Location/BodyInspector").effects
 	var body = p.body
 	body.set_sample_worn(Suit, false)
-	body._remove_binding(Mouth)
+	body.remove_binding(Mouth)
 	body.equip_binding(Suit, Kind.LATEX_SUIT_II)
 	strip._hover(strip.Id.INTERFERENCE, true)
 	_hint(strip, Sealed, "suit II alone")
@@ -373,7 +373,7 @@ func _interference(p) -> void:
 	current_scene.miracle.finish()
 	strip._hover(strip.Id.INTERFERENCE, true)
 	_hint(strip, Dildo, "after transformation")
-	body._remove_binding(Mouth)
+	body.remove_binding(Mouth)
 	check(not strip.caption.visible, "interference closes when gag removed")
 	strip._hover(strip.Id.INTERFERENCE, false)
 

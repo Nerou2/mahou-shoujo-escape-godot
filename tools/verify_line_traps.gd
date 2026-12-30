@@ -35,7 +35,7 @@ func bind():
 	for unit in stage.get_node("PatrolEncounter").enemies:unit.set_physics_process(false)
 
 func clear_gear():
-	for point in p.body._worn.keys():p.body._remove_binding(point)
+	for point in p.body._worn.keys():p.body.remove_binding(point)
 
 func place(d,offset:float):
 	var axis:=Vector2.RIGHT if d.strip.size.y else Vector2.DOWN

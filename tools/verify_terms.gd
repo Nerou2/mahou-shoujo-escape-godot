@@ -28,7 +28,7 @@ func check_opening() -> void:
 	rules.finish_order(body,roll)
 	var sleeve:=body.binding_at(&"armbinder")
 	check(sleeve.kind==Alert.Binding.Kind.REINFORCED_ARMBINDER and sleeve.has_lock,"recapture upgrades sleeve")
-	body._remove_binding(&"armbinder_upper_band")
+	body.remove_binding(&"armbinder_upper_band")
 	rules.finish_order(body,roll)
 	check(body.is_worn(&"armbinder_upper_band") and body.is_worn(&"suit"),"reissue missing band under suit")
 	body.free()

@@ -51,7 +51,7 @@ func run() -> void:
 	await physics_frame
 	bind_stage()
 	for layer in 3:
-		for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+		for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING,ORIGIN)
 	stage._relocate_player(ORIGIN)
 	p.force_update_transform()
@@ -239,7 +239,7 @@ func run() -> void:
 	f.recorded = Field.restrictions(p.body)
 	f.record_left = 70.0
 	f.latched = true
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	f.advance(.02)
 	check(not f.record_left and not f.latched,"restored mobility voids the record")
 	position_guard(box,Vector2(-28,0))

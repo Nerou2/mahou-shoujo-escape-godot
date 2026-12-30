@@ -350,10 +350,10 @@ func _hand_reach(p) -> void:
 		body.equip_binding(cover)
 		check(body.is_worn(cover) and p.escape.hand_reaches(&"toes") and not p.escape.hand_assists(&"toes"), "reach: wrapping blocks leverage on exposed toes " + cover)
 		check(p.personal_strength_at(&"toes") == 5 and p.dexterity_at(&"toes") == 10, "reach: wrapped hands use unmodified stats " + cover)
-		body._remove_binding(cover)
+		body.remove_binding(cover)
 		if cover == Binding.TAPE_HANDS[0]:
 			check(body.hand_capacity == 1 and not p.escape.hand_assists(&"toes"), "reach: remaining wrap still blocks leverage")
-			body._remove_binding(Binding.TAPE_HANDS[1])
+			body.remove_binding(Binding.TAPE_HANDS[1])
 		check(p.escape.hand_assists(&"toes"), "reach: removing cover restores assistance " + cover)
 	for point in body._worn.keys(): body.take_off(point)
 	body.primary_family = Binding.Family.ROPE
@@ -480,7 +480,7 @@ func _save_round() -> void:
 func _removed_wrist_summary() -> void:
 	var p = current_scene.player
 	var body: Body = p.body
-	for point in body._worn.keys(): body._remove_binding(point)
+	for point in body._worn.keys(): body.remove_binding(point)
 	p.stamina = 100.0
 	check(body.equip_upper_rope(Upper.Front.BOX,Upper.Back.JAPANESE), "upper: summary fitting")
 	body.apply_tool(Wrist,Method.OIL,2.0)

@@ -173,7 +173,7 @@ func _generation(family: Binding.Family) -> void:
 	body.reinforce_all()
 	_check_worn(body)
 	var snapshot := body.inspection_snapshot()
-	body._remove_binding(&"ankle")
+	body.remove_binding(&"ankle")
 	body.restore_missing(snapshot)
 	check(body.binding_at(&"ankle").kind == snapshot[&"ankle"].kind, "inspection restores the same ankle roll")
 	body.free()
@@ -211,7 +211,7 @@ func _tools() -> void:
 func _cut_in_game(actor) -> void:
 	var body: Body = actor.body
 	for point in body._worn.keys():
-		body._remove_binding(point)
+		body.remove_binding(point)
 	body.equip_binding(&"mid_thigh",Kind.ROPE,false,true)
 	var item := body.binding_at(&"mid_thigh")
 	check(not body.add_lock(&"mid_thigh") and not body.unlock(&"mid_thigh"), "lock actions blocked")
@@ -355,11 +355,11 @@ func _inspection_saves() -> void:
 	patrol._remember_loadout()
 	# The inspector saw three items. The decoy has only two, but covers more sites.
 	for point in Binding.TAPE_HANDS:
-		body._remove_binding(point)
+		body.remove_binding(point)
 	body.equip_binding(&"footwear",Kind.HIGH_HEELS)
 	body.equip_binding(Binding.SUIT_FRONT,Kind.LATEX_SUIT)
 	patrol._place_decoy()
-	body._remove_binding(Binding.SUIT_FRONT)
+	body.remove_binding(Binding.SUIT_FRONT)
 	body.equip_binding(&"above_knee")
 	body.equip_binding(&"below_knee")
 	var data := State.capture(current_scene)
@@ -420,7 +420,7 @@ func _bag_fittings() -> void:
 	check(bags >= 96 and bags <= 160, "terms: actual bag rate at zero alert " + str(bags))
 	var partial := _body(Family.ROPE)
 	partial.equip_upper_rope(Upper.Front.BOX,Upper.Back.STRAIGHT,3)
-	for point in Upper.BACK_SLOTS: partial._remove_binding(point)
+	for point in Upper.BACK_SLOTS: partial.remove_binding(point)
 	var front := partial.binding_at(&"mid_upper_arm")
 	front.durability = 17
 	var rng := RandomNumberGenerator.new()
@@ -429,7 +429,7 @@ func _bag_fittings() -> void:
 	for i in 32:
 		rules.fit_uniform_piece(partial,&"armbinder",rng)
 		if partial.wearing_prayer_bag(): break
-		partial._remove_binding(&"armbinder")
+		partial.remove_binding(&"armbinder")
 	check(partial.wearing_prayer_bag() and partial.upper_back_method == Upper.Back.PRAYER and Upper.BACK_SLOTS.all(partial.is_worn), "bag: missing rear refitted")
 	check(partial.binding_at(&"mid_upper_arm") == front and front.durability == 17, "bag: front wear retained")
 	partial.free()
@@ -463,7 +463,7 @@ func _inspection_rear(rear: int, sleeve_kind: int) -> void:
 	body.equip_binding(Binding.SUIT_FRONT,Kind.LATEX_SUIT)
 	patrol._remember_loadout()
 	check(body.is_worn(&"armbinder") and body.open_zipper(Binding.SUIT_FRONT), context+"open suit")
-	check(body._remove_binding(&"armbinder") and body.remove_upper_rope(), context+"remove sleeve and ropes")
+	check(body.remove_binding(&"armbinder") and body.remove_upper_rope(), context+"remove sleeve and ropes")
 	check(body.equip_upper_rope(Upper.Front.BOX,rear,3), context+"change rear between visits")
 	var front := body.binding_at(&"mid_upper_arm")
 	var wrist := body.binding_at(Upper.WRIST_SLOT)
@@ -561,7 +561,7 @@ func _custody_layers() -> void:
 	body.primary_family = Family.ROPE
 	body.equip_binding(&"sole")
 	patrol._remember_loadout()
-	body._remove_binding(&"sole")
+	body.remove_binding(&"sole")
 	body.equip_binding(&"eyes")
 	patrol._decoy_count = body.restraint_total()
 	patrol._decoy_locks = body.inspection_locks()
@@ -569,7 +569,7 @@ func _custody_layers() -> void:
 	check(patrol._last_count == patrol._decoy_count and not patrol._last_locks[&"sole"],"custody: equal counts with an unlocked sole rope")
 	patrol._inspection_result(true)
 	check(patrol.alert.value == 43 and not body.is_worn(&"sole"),"custody: missing layer on decoy detected without changing actor")
-	body._remove_binding(&"eyes")
+	body.remove_binding(&"eyes")
 	body.equip_binding(&"mouth",Kind.HARNESS_GAG)
 	body.equip_binding(Binding.MUZZLE)
 	body.equip_binding(&"neck",Kind.BELL_COLLAR,false,true,true)
@@ -592,7 +592,7 @@ func _custody_layers() -> void:
 	current_scene._seize(false)
 	patrol._inspection_result()
 	check(patrol._passed_last_check,"custody: untouched equipment passes inspection")
-	body._remove_binding(&"sole")
+	body.remove_binding(&"sole")
 	patrol._inspection_result()
 	check(not patrol._passed_last_check and body.is_worn(&"sole"),"custody: missing outer sole rope gets restored")
 	Body.Terms.install()

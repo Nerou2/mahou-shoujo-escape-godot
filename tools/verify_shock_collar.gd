@@ -169,7 +169,7 @@ func check_snapshots(actor: Actor) -> void:
 	copy.shock.advance(4.0,func(_s): pass)
 	check(c.snapshot()==copy.shock.snapshot() and c.remaining>=10.5 and c.remaining<=18.5,"same next draw after load")
 	check(worn[NECK].shock.snapshot()==snapshot and worn[NECK].shock!=c,"inspection copy independent of live gear")
-	body._remove_binding(NECK)
+	body.remove_binding(NECK)
 	body.restore_missing(worn)
 	var restored := body.binding_at(NECK)
 	check(restored.shock.snapshot()==snapshot and restored.charm==B.Charm.TIGHTEN and restored.charm_elapsed==31,"inspection restores collar and charm")
@@ -186,7 +186,7 @@ func check_snapshots(actor: Actor) -> void:
 	check(not State.Slots._valid_bindings({},{NECK:data}),"shock state required")
 	data.kind = Kind.COLLAR
 	check(State.Slots._valid_bindings({},{NECK:data}) and not State._binding(data).shock,"legacy leather save")
-	body._remove_binding(NECK)
+	body.remove_binding(NECK)
 
 func equip(actor: Actor, grade := 4) -> Collar:
 	actor.body.equip_binding(NECK,Kind.SHOCK_COLLAR,false,false,grade==3,grade==4,1.0,grade-1)
@@ -276,8 +276,8 @@ func check_equipment(actor: Actor) -> void:
 	c.switched_off = true
 	rng.seed = 42
 	check(actor.apply_remote(false,rng) and motor.tier==Mode.MEDIUM and c.switched_off and c.strength==1,"off collar ignores raise for active motor")
-	body._remove_binding(slot)
-	body._remove_binding(NECK)
+	body.remove_binding(slot)
+	body.remove_binding(NECK)
 
 func check_effects(actor: Actor) -> void:
 	var c := equip(actor)
@@ -328,7 +328,7 @@ func check_effects(actor: Actor) -> void:
 	actor._collar_activity(6.0)
 	check(actor.stamina==0 and exhausted.size()==1,"loss clamps to zero and signals once")
 	reset_actor(actor)
-	actor.body._remove_binding(NECK)
+	actor.body.remove_binding(NECK)
 
 func check_support(actor: Actor) -> void:
 	const Height := Actor.Item.Height
@@ -349,7 +349,7 @@ func check_support(actor: Actor) -> void:
 	actor._advance_collar(0.5)
 	check(actor.has_back_support() and actor.balance.added==0 and not actor.balance.checking(),"wall prevents fall load")
 	check(actor.stamina==start-15 and actor.pleasure.value==3 and c.charge==675,"support leaves all other effects intact")
-	actor.body._remove_binding(NECK)
+	actor.body.remove_binding(NECK)
 	wall.queue_free()
 	await physics_frame
 	await physics_frame
@@ -419,7 +419,7 @@ func check_effort(actor: Actor) -> void:
 	escape.advance(0.2)
 	escape.cancel()
 	check(is_zero_approx(c.activity),"hand removal ignored")
-	body._remove_binding(SLOT)
+	body.remove_binding(SLOT)
 	body.equip_beads(2)
 	body.binding_at(B.BEADS).durability = 1.0
 	check(escape.start(B.BEADS,Method.STRUGGLE) and not body.is_worn(B.BEADS),"instant effort removes its target")
@@ -427,7 +427,7 @@ func check_effort(actor: Actor) -> void:
 	escape._pay_qte(2.0)
 	check(is_equal_approx(c.activity,1.5),"shared mechanical arm / iron grip payment")
 	Terms.install()
-	body._remove_binding(NECK)
+	body.remove_binding(NECK)
 
 func check_live_balance(actor: Actor) -> void:
 	const SLOT := &"above_knee"
@@ -453,8 +453,8 @@ func check_live_balance(actor: Actor) -> void:
 		check(not paused and hud.anticipating and actor.balance.remaining>0,"only the balance timer owns the next input")
 	reset_actor(actor)
 	hud._process(0.01)
-	actor.body._remove_binding(SLOT)
-	actor.body._remove_binding(NECK)
+	actor.body.remove_binding(SLOT)
+	actor.body.remove_binding(NECK)
 	Terms.install()
 
 func check_recapture(actor: Actor) -> void:

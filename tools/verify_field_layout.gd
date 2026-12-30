@@ -137,7 +137,7 @@ func clear_equipment(body) -> void:
 	var slots: Array = body._worn.keys()
 	slots.reverse()
 	for slot in slots:
-		body._remove_binding(slot)
+		body.remove_binding(slot)
 	check(not body.has_bindings(), "clear equipment before fitting")
 
 # Measure the visible text, not just the control's accessible name or the font's line padding.
@@ -202,7 +202,7 @@ func check_unlock_row(stage, panel) -> void:
 	await touch_layout(panel)
 	check_caption(sheet.unlock_spell, sheet.unlock_title, actor.unlock_spell())
 	for hand in hands: actor.inventory.remove_at(hand)
-	actor.body._remove_binding(&"mid_calf")
+	actor.body.remove_binding(&"mid_calf")
 	actor.body.primary_family = previous
 	await settle()
 

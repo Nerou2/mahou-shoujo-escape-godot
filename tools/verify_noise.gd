@@ -30,7 +30,7 @@ static func wear_mouth(body, label: String) -> void:
 	const Binding := State.Binding
 	body.miracle_rank = 0
 	for slot in [Binding.SUIT_FRONT, &"mouth"]:
-		if body.is_worn(slot): body._remove_binding(slot)
+		if body.is_worn(slot): body.remove_binding(slot)
 	var row: Array = MOUTHS[label]
 	if row.size() == 1: return
 	if row[1] == Kind.LATEX_SUIT_II:
@@ -40,7 +40,7 @@ static func wear_mouth(body, label: String) -> void:
 	if row.size() > 3:
 		body.equip_binding(Binding.MUZZLE)
 		body.set_sample_fit(Binding.MUZZLE, row[3])
-	if label == "open plug": body._remove_binding(Binding.PLUG_CORE)
+	if label == "open plug": body.remove_binding(Binding.PLUG_CORE)
 	if label.begins_with("transformed"):
 		body.miracle_rank = 1
 		body.settle_equipment()
@@ -168,11 +168,11 @@ func check_gag_and_count(p: Actor) -> void:
 		body.equip_binding(&"mouth", sample[0], sample[1])
 		check(is_equal_approx(body.gag_pressure(),sample[2]),"mouth pressure " + str(sample))
 		if sample[0] == Kind.MOUTH_PLUG:
-			body._remove_binding(State.Binding.PLUG_CORE)
+			body.remove_binding(State.Binding.PLUG_CORE)
 			check(is_equal_approx(body.gag_pressure(),0.12),"open plug matches a regular gag")
 	body.equip_binding(State.Binding.MUZZLE,Kind.MUZZLE)
 	check(is_equal_approx(body.gag_pressure(),0.48),"cover adds difficulty")
-	body._remove_binding(State.Binding.MUZZLE)
+	body.remove_binding(State.Binding.MUZZLE)
 	meter.climax_count = 0
 	for n in range(1,13):
 		meter.advance(150.0)
@@ -196,7 +196,7 @@ func check_gag_and_count(p: Actor) -> void:
 			meter.try_quiet()
 		meter.advance(2.0)
 		check(meter.climax_count == expected_count and cues == [Actor.NoiseCue.CLIMAX],"no duplicate voice or count")
-	body._remove_binding(&"mouth")
+	body.remove_binding(&"mouth")
 	meter.advance(150.0)
 	p.stamina = p.stamina_limit
 	meter.gain(meter.maximum)
@@ -215,7 +215,7 @@ func check_cabinet(p: Actor, encounter, unit) -> void:
 	p.pleasure.after_left = 0.0
 	p.pleasure.lock_left = 0.0
 	for slot in p.body._worn.keys():
-		p.body._remove_binding(slot)
+		p.body.remove_binding(slot)
 	var drawer := preload("res://cabinet_track.gd").new()
 	drawer.size = Vector2(16, 12)
 	drawer.drawer = true
@@ -425,7 +425,7 @@ func run() -> void:
 	u.global_position = p.global_position + Vector2(Actor.Bells.SMALL_RADIUS,0)
 	p.bells.ring(0)
 	check(u.mode == u.Mode.INVESTIGATE,"small boundary")
-	p.body._remove_binding(&"nipples")
+	p.body.remove_binding(&"nipples")
 	check(p.body.take_off(&"mouth"), "remove gag")
 	encounter._inspection_left = 120.0
 	check_quiet(p,encounter,u)

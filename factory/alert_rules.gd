@@ -95,7 +95,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 	var original_suit:=body.binding_at(Binding.SUIT_FRONT)
 	var shoes_issued := tier == 3 and not body.sealed_suit and not shoes_pending
 	if original_suit and order.has("repeat"):
-		body._remove_binding(Binding.SUIT_FRONT,&"")
+		body.remove_binding(Binding.SUIT_FRONT,&"")
 	var kinds := {
 		&"eyes":Binding.Kind.BLINDFOLD, &"mouth":Binding.Kind.HARNESS_GAG,
 		&"fingers":Binding.Kind.FINGER_CUFFS, &"footwear":Binding.Kind.HIGH_HEELS,
@@ -134,7 +134,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		if body.is_worn(slot): remaining-=1
 	if original_suit and not body.is_worn(Binding.SUIT_FRONT):
 		if tier==3: original_suit.has_lock=true
-		body._commit_binding(Binding.SUIT_FRONT,original_suit)
+		body.commit_binding(Binding.SUIT_FRONT,original_suit)
 	elif order.has("suit") and not body.is_worn(Binding.SUIT_FRONT):
 		body.equip_binding(Binding.SUIT_FRONT,Binding.Kind.LATEX_SUIT_II if order.suit==2 else Binding.Kind.LATEX_SUIT,false,tier==3,false,false,fit,tier,false,true,roll)
 	elif value == 100 and not k9_start and not body.is_worn(Binding.SUIT_FRONT):

@@ -121,7 +121,7 @@ func run() -> void:
 		State._restore_actor(p,full.actor)
 		var shell = body.binding_at(Sleeve)
 		check(p.prayer_bound and shell.reinforcements.size()==2,"prayer restore")
-		body._remove_binding(Upper)
+		body.remove_binding(Upper)
 		check_prayer_bands(panel,body,false,true)
 		check(p.prayer_bound and body.wearing_prayer_sleeve() and not body.open_zipper(Sleeve),"lower belt alone leaves bag")
 		var partial := State.capture(current_scene)
@@ -176,7 +176,7 @@ func run() -> void:
 		check(rear.finished and piece.hook_assisted and after==before*2,"catch and assist "+str(buckle))
 		if not rear.finished: rear._close()
 		hook.release()
-	body._remove_binding(Wrist)
+	body.remove_binding(Wrist)
 	check(p.prayer_bound,"wrist removal keeps prayer")
 	check_prayer_bands(hud.console.portrait,body,true,false)
 	var inspection = body.inspection_snapshot()
@@ -199,20 +199,20 @@ func run() -> void:
 	State._restore_actor(p,rewrapped.actor)
 	var bag_snapshot = body.inspection_snapshot()
 	body.miracle_rank = 3
-	body._remove_binding(Sleeve)
+	body.remove_binding(Sleeve)
 	body.miracle_rank = 0
 	body.settle_equipment()
 	check(body.is_worn(Left) and body.binding_at(Sleeve).durability==inner_wear,"transformation reveals the worn liner")
 	body.apply_tool(Sleeve,Method.CUT,0.25)
 	check(bag_snapshot[Sleeve].liner.durability==inner_wear,"inspection remains independent")
-	body._remove_binding(Sleeve)
+	body.remove_binding(Sleeve)
 	body.equip_binding(Sleeve,Binding.Kind.PRAYER_ARMBINDER)
 	body.miracle_rank = 2
 	body.apply_tool(Sleeve,Method.CUT,1.0)
 	body.miracle_rank = 0
 	body.settle_equipment()
 	check(body.binding_at(Sleeve).kind==Binding.Kind.ARMBINDER and not body.is_worn(Upper) and not body.is_worn(Wrist),"cut full bag removes both outer bands")
-	body._remove_binding(Sleeve)
+	body.remove_binding(Sleeve)
 	rules.value = 75
 	for i in 12:
 		rules.fit_uniform_piece(body,Sleeve,rng)
@@ -221,8 +221,8 @@ func run() -> void:
 	rules.value = 95
 	rules.fit_uniform_piece(body,Sleeve,rng)
 	check(body.binding_at(Sleeve).trait_of("sleeve") >= 2 and not body.jacket_upper(),"reinforced kept separate")
-	body._remove_binding(Sleeve)
-	if body.is_worn(Sleeve): body._remove_binding(Sleeve)
+	body.remove_binding(Sleeve)
+	if body.is_worn(Sleeve): body.remove_binding(Sleeve)
 	body.primary_family = Binding.Family.ROPE
 	body.equip_binding(Sleeve,Binding.Kind.PRAYER_ARMBINDER)
 	check(not body.is_worn(Sleeve),"leather only")
@@ -235,7 +235,7 @@ func run() -> void:
 	for i in 32:
 		rules.fit_uniform_piece(body,Sleeve,rng)
 		if body.wearing_prayer_bag(): break
-		body._remove_binding(Sleeve)
+		body.remove_binding(Sleeve)
 	check(body.wearing_prayer_bag(),"rope bag from uniform")
 	if body.wearing_prayer_bag():
 		var hands: StringName = body.exposed_tape_slot() if body.covered_by_tape(&"palm") else &"palm"

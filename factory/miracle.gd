@@ -150,7 +150,7 @@ func _cleanse() -> void:
 		var slot = candidates.pop_at(p.spell_rng.randi_range(0,candidates.size()-1))
 		var item = p.body.binding_at(slot)
 		if item and not item.has_lock and not item.trait_of("accessory") and not item.locked_at(slot) and not p.body.covered_for_tools(slot):
-			if p.body._remove_binding(slot): remaining -= 1
+			if p.body.remove_binding(slot): remaining -= 1
 
 func _beam(delta: float) -> void:
 	var before: float = p.finale_time

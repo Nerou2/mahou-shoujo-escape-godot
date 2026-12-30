@@ -22,7 +22,7 @@ func _init():
 func prepare(stage):
 	var actor = stage.player
 	var body = actor.body
-	for slot in body._worn.keys(): body._remove_binding(slot)
+	for slot in body._worn.keys(): body.remove_binding(slot)
 	assert(Gear.add_paw(body,C.FRONT,100,true))
 	assert(Gear.add_paw(body,C.HIND,100,true))
 	var front = body.binding_at(F)
@@ -173,7 +173,7 @@ func run():
 	assert(hook.remaining == 0 and not body.is_worn(H))
 	assert(Gear.add_paw(body,C.HIND,99))
 	assert(not hook.can_use(actor) and not hook.attach(actor,H))
-	assert(body._remove_binding(H))
+	assert(body.remove_binding(H))
 	assert(Gear.add_paw(body,C.FRONT,100,true))
 	body.binding_at(F).receive_escape_damage(901.0,M.STRUGGLE,false)
 	assert(Gear.add_paw(body,C.HIND,100,true,true))

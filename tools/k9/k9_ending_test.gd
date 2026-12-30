@@ -36,8 +36,8 @@ func matrix():
 					body.binding_at(G).has_lock = bool(bits & 4)
 					assert(End.matches(body)==(special and bits==7))
 					count += 1
-				assert(body._remove_binding(G))
-		assert(body._remove_binding(H) and body._remove_binding(F))
+				assert(body.remove_binding(G))
+		assert(body.remove_binding(H) and body.remove_binding(F))
 	body.free()
 	Terms.install()
 	assert(count==96)
@@ -101,7 +101,7 @@ func run():
 	# Seed 701 starts with the special harness. Inspection restores it and locks the set.
 	var patrol = stage.get_node("PatrolEncounter")
 	assert(b.binding_at(G).dildo_gag and not End.matches(b))
-	assert(b._remove_binding(G))
+	assert(b.remove_binding(G))
 	patrol._inspection_result()
 	assert(End.matches(b))
 	await settle()
@@ -145,7 +145,7 @@ func run():
 	await settle()
 	assert(not paused and not ui.visible and a.get_meta(End.ACK))
 	for point in b.egg_slots():
-		if b.binding_at(point).kind==B.Kind.K9_TAIL: assert(b._remove_binding(point))
+		if b.binding_at(point).kind==B.Kind.K9_TAIL: assert(b.remove_binding(point))
 	b.equipment_changed.emit()
 	await settle()
 	assert(End.matches(b) and not ui.visible and a.get_meta(End.ACK))

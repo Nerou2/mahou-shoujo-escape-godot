@@ -67,12 +67,12 @@ func _pool(family: Binding.Family, point: StringName) -> void:
 				var chosen := rules.add_random(body, rng, drone, i % 2 == 0)
 				if chosen == Binding.TAPE_OUTER and points >= 70:
 					if body.binding_at(chosen).kind != Kind.TAPE_TOGETHER: valid = false
-					body._remove_binding(chosen)
+					body.remove_binding(chosen)
 					continue
 				if chosen == &"armbinder" and points >= 70 and not drone:
 					# Jackets and prayer sleeves replace the inner arms. Reset the fixture after either draw.
-					body._remove_binding(chosen)
-					body._remove_binding(Binding.JACKET_UPPER)
+					body.remove_binding(chosen)
+					body.remove_binding(Binding.JACKET_UPPER)
 					for arm in Body.LIMBS[0]:
 						if arm != point and not body.is_worn(arm): body.equip_binding(arm)
 					continue
@@ -85,14 +85,14 @@ func _pool(family: Binding.Family, point: StringName) -> void:
 				elif not is_equal_approx(item.remaining_ratio(Method.STRUGGLE),rules.fit):
 					valid = false
 				seen[item.kind] = true
-				body._remove_binding(point)
+				body.remove_binding(point)
 			check(valid and seen.has_all(expected) and seen.size() == expected.size(), "%s family %d drone %s alert %d" % [point, family, drone, points])
 	rules.value = 70
 	rules.fit_uniform_piece(body, point, rng)
 	var equipped := body.binding_at(point)
 	check(equipped and (equipped.kind in ordinary or (point == Ankle and _fixed(equipped, Stocks)) or _fixed(equipped, Joined if point == Ankle else Binding.CUFFS_BY_SLOT[point][0])), "custody uses compatible gear")
 	var normal := body.inspection_snapshot()
-	body._remove_binding(point)
+	body.remove_binding(point)
 	for kind in Cases:
 		if Cases[kind][0] != point: continue
 		body.equip_binding(point, kind, false, false, true, true, 1.5)
@@ -102,21 +102,21 @@ func _pool(family: Binding.Family, point: StringName) -> void:
 		var added := [rules.add_random(body, rng, true),rules.add_random(body, rng, false)]
 		check(added == [Binding.TAPE_OUTER, &"armbinder"] and body.binding_at(point) == current, "high alert can add sleeve and tape over occupied sites")
 		check(_fixed(current, kind) and rules.add_random(body, rng, false) == &"", "occupied slot")
-		body._remove_binding(&"armbinder")
-		body._remove_binding(Binding.TAPE_OUTER)
+		body.remove_binding(&"armbinder")
+		body.remove_binding(Binding.TAPE_OUTER)
 		rules.fit_uniform_piece(body, point)
 		rules.fit_trap_gear(body, point)
 		body.restore_missing(normal)
 		check(body.binding_at(point) == current, "recapture, traps and inspection cannot replace locked shackles")
 		var snapshot := body.inspection_snapshot()
-		if snapshot.has(Binding.TAPE_OUTER): body._remove_binding(Binding.TAPE_OUTER)
-		body._remove_binding(point)
+		if snapshot.has(Binding.TAPE_OUTER): body.remove_binding(Binding.TAPE_OUTER)
+		body.remove_binding(point)
 		body.restore_missing(snapshot)
 		check(_fixed(body.binding_at(point), kind), "inspection restores shackles")
 		if snapshot.has(Binding.TAPE_OUTER):
 			check(body.is_worn(Binding.TAPE_OUTER), "inspection restores outer tape after finger cuffs")
-			body._remove_binding(Binding.TAPE_OUTER)
-		body._remove_binding(point)
+			body.remove_binding(Binding.TAPE_OUTER)
+		body.remove_binding(point)
 	if family == Family.LEATHER and point == Fingers:
 		body.equip_binding(&"armbinder")
 		check(rules.add_random(body, rng, false) == &"" and not body.is_worn(point), "no cuffs through sleeve")
@@ -144,7 +144,7 @@ func _roll_rates() -> void:
 			elif not is_equal_approx(piece.remaining_ratio(Method.STRUGGLE), rules.fit) or piece.state() != (Binding.State.FITTED if points < 40 else Binding.State.TIGHT):
 				break
 			seen[piece.kind] = true
-			body._remove_binding(&"toes")
+			body.remove_binding(&"toes")
 		check(not body.is_worn(&"toes") and seen.has_all([Kind.TOE_CUFFS, Kind.FINE_BELT]), "toe alternatives at %d" % points)
 	body.equip_binding(&"footwear", Kind.HIGH_HEELS)
 	rules.fit_uniform_piece(body, &"toes", rng)
@@ -179,7 +179,7 @@ func _detector(p) -> void:
 	var family: int = p.body.primary_family
 	p.body.primary_family = Family.LEATHER
 	for slot in slots:
-		if p.body.is_worn(slot): p.body._remove_binding(slot)
+		if p.body.is_worn(slot): p.body.remove_binding(slot)
 	check(gate.status(Gate.Rule.NO_CUFFS, p, null, &"") == Gate.Status.PASS, "detector: bare")
 	for row in [[Wrist,Kind.HANDCUFFS,true],[Fingers,Kind.FINGER_CUFFS,true],[&"toes",Kind.TOE_CUFFS,true],[Ankle,Short,true],[Ankle,Joined,true],
 		[Ankle,Stocks,false],[Ankle,Kind.LEATHER_ANKLE_CUFFS,false],[Ankle,Kind.BELT,false]]:
@@ -187,7 +187,7 @@ func _detector(p) -> void:
 		var name: String = Binding.belt_name(row[1], false)
 		check(p.body.is_worn(row[0]) and p.body.binding_at(row[0]).kind == row[1], "detector: wear " + name)
 		check((gate.status(Gate.Rule.NO_CUFFS, p, null, &"") == Gate.Status.FAIL) == row[2], "detector: " + name)
-		p.body._remove_binding(row[0])
+		p.body.remove_binding(row[0])
 	p.body.primary_family = family
 
 func _legacy_actions() -> void:
@@ -516,7 +516,7 @@ func _check_strength(p) -> void:
 	body.primary_family = Family.LEATHER
 	body.equip_binding(Ankle, Kind.LEATHER_ANKLE_CUFFS)
 	check(body.is_worn(Fingers) and body.is_worn(&"toes") and body.is_worn(Ankle) and p.strength == 5, "light cuffs preserve strength")
-	body._remove_binding(Ankle)
+	body.remove_binding(Ankle)
 	body.primary_family = family
 	body.equip_binding(Wrist, Kind.HANDCUFFS)
 	check(p.strength == 4 and p.stamina_limit == 120, "wrist penalty reduces base stamina")
@@ -525,7 +525,7 @@ func _check_strength(p) -> void:
 	p.strength = 1
 	check(p.strength == 0 and p.build.points.x == 1, "strength floor preserves talent")
 	p.strength = 5
-	for point in [Fingers, &"toes", Ankle, Wrist]: body._remove_binding(point)
+	for point in [Fingers, &"toes", Ankle, Wrist]: body.remove_binding(point)
 	check(p.strength == 5 and p.stamina_limit == 125, "strength recovers on removal")
 
 func run() -> void:

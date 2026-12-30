@@ -60,7 +60,7 @@ func inspect_room(stage):
 	# One safe approach crosses a pressure plate. Keep the door and loot checks independent of its random effect.
 	stage.traps.set_physics_process(false)
 	var p = stage.player
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.invisible_left = 60.0
 	var gate = stage._door_by_room[Room]
 	var safe = stage.mission.vault

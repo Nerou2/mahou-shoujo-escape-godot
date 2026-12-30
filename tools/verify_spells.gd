@@ -233,7 +233,7 @@ func run() -> void:
 	current_scene = stage
 	await physics_frame
 	stage.process_mode = Node.PROCESS_MODE_DISABLED
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.pleasure.value = 0.0
 	placeholders()
 	saved_ids()

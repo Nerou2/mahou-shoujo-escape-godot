@@ -10,7 +10,7 @@ var drone: Patrol
 func clear_gear() -> void:
 	var body = stage.player.body
 	for slot in body.inspection_locks():
-		body._remove_binding(slot)
+		body.remove_binding(slot)
 	check(body.inspection_locks().is_empty(),"field: gear cleared")
 
 func check_field_items() -> void:
@@ -111,7 +111,7 @@ func check_choices() -> void:
 		clear_gear()
 	var done := {}
 	Actions.perform(encounter,drone,40,2,done,"spell")
-	body._remove_binding(&"mouth")
+	body.remove_binding(&"mouth")
 	Actions.perform(encounter,drone,40,2,done,"spell")
 	check(not body.is_worn(&"mouth"),"field: no repeated action after intervening release")
 	clear_gear()
