@@ -33,11 +33,11 @@ static func retire_snapshot(patrol) -> void:
 	var body = patrol.actor.body
 	for slot in [&"armbinder", &"thigh_root"]:
 		var paw = body.binding_at(slot)
-		if paw and paw.kind in [B.Kind.K9_FRONT, B.Kind.K9_HIND]: return
+		if paw and paw.trait_of("k9_paw"): return
 	var retired := {}
 	for slot in patrol._last_loadout.keys():
 		var saved = patrol._last_loadout[slot]
-		if not B.K9_IDS.has(saved.kind): continue
+		if not saved.trait_of("k9"): continue
 		var current = body.binding_at(slot)
 		if current and current.kind == saved.kind: continue
 		retired[slot] = saved

@@ -82,7 +82,8 @@ static func _valid_chest(rows: Dictionary) -> bool:
 	if point == &"": return true
 	if not Binding.chest_rope_supported(rows) or not _valid_single_track(rows[point]): return false
 	if point == &"nipples": return not rows.has(&"nipples_outer")
-	return rows.get(&"nipples",{}).get("kind") in Binding.RINGS
+	var ring: Variant = rows.get(&"nipples",{}).get("kind")
+	return ring is int and Binding.Traits.of(ring, "nipple_ring") > 0
 
 static func chest_rope_trial(trial: Dictionary, chest: StringName) -> bool:
 	if trial.slot not in Binding.CHEST_SLOTS: return false
@@ -118,7 +119,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 			if not liner.get("has_lock") is bool or not liner.get("oiled_slips") is int: return false
 			for field in ["durability","max_durability","slip_durability","slip_max_durability"]:
 				if not liner.get(field) is float or not is_finite(liner[field]) or liner[field] < 0: return false
-		if row.kind in Binding.PRAYER_BAGS and (point != &"armbinder" or row.get("zipper_open",false)): return false
+		if Binding.Traits.of(row.kind, "prayer_sleeve") and (point != &"armbinder" or row.get("zipper_open",false)): return false
 		if row.kind == Binding.Kind.PRAYER_ARMBINDER:
 			if section.has("upper_rope"): return false
 			var band: Variant = rows.get(Binding.JACKET_UPPER)
@@ -133,25 +134,25 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 		elif row.has("shock"): return false
 		if row.kind == Binding.Kind.BELL_COLLAR and point != &"neck": return false
 		if row.has("charm") or row.has("charm_elapsed"):
-			if point != &"neck" or row.kind not in [Binding.Kind.COLLAR,Binding.Kind.BELL_COLLAR,Binding.Kind.SHOCK_COLLAR]: return false
+			if point != &"neck" or Binding.Traits.row(row.kind).get("family") != Binding.Family.COLLAR: return false
 			var grade := 4 if row.get("navy",false) else (3 if row.get("advanced",false) else 2)
 			if not row.get("charm") is int or row.charm < 1 or row.charm > Binding.charm_limit(grade): return false
 			if not row.get("charm_elapsed") is float or not (row.charm_elapsed >= 0 and row.charm_elapsed < 60): return false
-		if row.kind in Binding.JACKET_PARTS:
+		if Binding.Traits.of(row.kind, "jacket"):
 			if point != (Binding.JACKET_WRIST if row.kind == Binding.Kind.JACKET else Binding.JACKET_UPPER): return false
 			if row.get("level") != 0 or row.get("zipper_open",false) or section.has("upper_rope"): return false
 			for other in [Binding.JACKET_UPPER, Binding.JACKET_WRIST]:
-				if rows.has(other) and (not rows[other] is Dictionary or rows[other].get("kind") not in Binding.JACKET_PARTS): return false
+				if rows.has(other) and (not rows[other] is Dictionary or not rows[other].get("kind") is int or not Binding.Traits.of(rows[other].kind, "jacket")): return false
 			for blocked in Upper.SHOULDERS + [&"armbinder_wrist_band"]:
 				if rows.has(blocked): return false
 		if point in Binding.ChastityGear.covered or row.kind == Binding.Kind.CHASTITY_BELT:
 			var sites: Array = Binding.ChastityGear.covered
 			if point not in sites or row.kind != Binding.Kind.CHASTITY_BELT: return false
 			if not detached and (point != sites[0] or rows.has(sites[1])): return false
-		if point == Binding.BEADS or row.kind in Binding.PULL_KINDS:
+		if point == Binding.BEADS or Binding.Traits.of(row.kind, "pull_out"):
 			# Older saves used the template level (zero override) for medium.
 			if row.get("level") != 0 and row.get("level") not in Binding.BEAD_SIZES: return false
-			if point != Binding.BEADS or row.kind not in Binding.PULL_KINDS or row.get("has_lock",false): return false
+			if point != Binding.BEADS or not Binding.Traits.of(row.kind, "pull_out") or row.get("has_lock",false): return false
 			if row.get("max_durability") != 100.0 or not (row.get("durability",0) > 0 and row.durability <= 100.0): return false
 		if row.kind == Binding.Kind.MOUTH_PLUG and (point != &"mouth" or row.get("dildo_gag", false)): return false
 		if point == Binding.PLUG_CORE or row.kind == Binding.Kind.PLUG_CORE:
@@ -169,7 +170,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 			if point != Binding.WAND or row.kind != Binding.Kind.WAND or not rows.has(&"thigh_root"): return false
 			if row.get("level") not in [3,4] or not row.get("motor") is Dictionary: return false
 		if row.kind == Binding.Kind.GARTER and (point != &"thigh_root" or row.get("has_lock",false)): return false
-		if point in Binding.TAPE_SLOTS or row.get("kind") in Binding.TAPE_KINDS:
+		if point in Binding.TAPE_SLOTS or Binding.Traits.of(row.kind, "tape"):
 			if not point is StringName or not _valid_tape(point,row,detached): return false
 			continue
 		if row.has("leaking"):
@@ -180,7 +181,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 		if point == Binding.SUIT_BACK: return false
 		if point == Binding.SUIT_FRONT:
 			if row.get("kind") == Binding.Kind.LATEX_SUIT_II and (row.has_lock or row.get("suit_locks",0) != 0): return false
-			if row.get("kind") not in [Binding.Kind.LATEX_SUIT,Binding.Kind.LATEX_SUIT_II] or row.get("suit_locks", 0) not in [0,1,2,3]: return false
+			if not Binding.Traits.of(row.kind, "full_suit") or row.get("suit_locks", 0) not in [0,1,2,3]: return false
 		if row.get("kind") != Binding.Kind.UPPER_ROPE:
 			if point == Upper.WRIST_SLOT or point in Upper.INNER_SHOULDERS.values(): return false
 			if point in Upper.SHOULDERS and section.has("upper_rope"):
@@ -503,7 +504,7 @@ static func _can_restore(data: Dictionary) -> bool:
 		if slot == Binding.BEADS:
 			if not a.wear.has(slot) or not latch.get("bead_start") is float or not (a.wear[slot].durability <= latch.bead_start and latch.bead_start <= 100.0): return false
 		if slot not in [Binding.BEADS, Binding.SUIT_FRONT, Binding.SUIT_BACK, &"armbinder"] or not _has_target(a.wear, slot): return false
-		if slot == Binding.JACKET_WRIST and not Binding.ZIPPERS.has(a.wear[slot].kind): return false
+		if slot == Binding.JACKET_WRIST and not Binding.Traits.of(a.wear[slot].kind, "zipper"): return false
 		if slot in Binding.SUIT_ZIPS:
 			var row: Dictionary = a.wear[Binding.SUIT_FRONT]
 			if row.kind == Binding.Kind.LATEX_SUIT_II: return false

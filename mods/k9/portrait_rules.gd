@@ -28,8 +28,8 @@ static func resolve(actor, rear: bool, ending: bool) -> Dictionary:
 	var base := pose + "_" + side + "_" + gear
 	var mouth = b.binding_at(&"mouth")
 	var eyes = b.binding_at(&"eyes")
-	var special: bool = mouth != null and mouth.dildo_gag and mouth.kind in [B.Kind.BALL_GAG,B.Kind.HARNESS_GAG]
-	var gagged: bool = mouth != null and mouth.kind in [B.Kind.BALL_GAG,B.Kind.HARNESS_GAG]
+	var special: bool = mouth != null and mouth.dildo_gag and mouth.trait_of("ball") > 0
+	var gagged: bool = mouth != null and mouth.trait_of("ball") > 0
 	var blind: bool = eyes != null and eyes.kind == B.Kind.BLINDFOLD
 	# Optional gag and blindfold files stay out of paths, so the 148-name list is unchanged.
 	var head := ""

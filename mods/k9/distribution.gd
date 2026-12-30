@@ -100,7 +100,7 @@ static func fit(body, rules, rng: RandomNumberGenerator, custody := false, plus 
 		if added == &"": added = other
 	if first:
 		var current = body.binding_at(&"mouth")
-		if not (current and current.dildo_gag and current.kind in [B.Kind.BALL_GAG,B.Kind.HARNESS_GAG]):
+		if not (current and current.dildo_gag and current.trait_of("ball")):
 			body._erase_equipment(&"mouth")
 			var gag := B.new(B.Kind.BALL_GAG if rng.randi_range(0,1) == 0 else B.Kind.BIT_GAG)
 			gag.has_lock = rules.tier == 3
@@ -111,7 +111,7 @@ static func fit(body, rules, rng: RandomNumberGenerator, custody := false, plus 
 static func _remove_k9(body) -> void:
 	for slot in [FRONT,HIND] + B.EGG_SLOTS:
 		var item = body.binding_at(slot)
-		if item and B.K9_IDS.has(item.kind): body._erase_equipment(slot)
+		if item and item.trait_of("k9"): body._erase_equipment(slot)
 	body._refresh_equipment()
 
 # Called after the custody alert increase, before constructing the fitting queue.

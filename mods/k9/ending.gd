@@ -18,7 +18,7 @@ static func matches(body) -> bool:
 	if not Terms.rank("k9_mode"): return false
 	var gag = body.binding_at(&"mouth")
 	if not gag or not gag.dildo_gag or not gag.has_lock: return false
-	if gag.kind not in [B.Kind.BALL_GAG,B.Kind.HARNESS_GAG]: return false
+	if not gag.trait_of("ball"): return false
 	for slot in [&"armbinder",&"thigh_root"]:
 		var paw = body.binding_at(slot)
 		var kind = B.Kind.K9_FRONT if slot == &"armbinder" else B.Kind.K9_HIND

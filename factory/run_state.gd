@@ -445,7 +445,7 @@ static func _binding_state(item: Binding, section: Dictionary) -> Dictionary:
 	if item.liner: row.liner = _binding_state(item.liner, section)
 	if item.kind == Binding.Kind.LATEX_SUIT: row.suit_locks = item.suit_locks
 	K9Save.tag(row, item)
-	if item.kind in [Binding.Kind.VIBRATION_EGG, Binding.Kind.K9_TAIL]: row.egg_site = item.egg_site
+	if item.trait_of("egg_slot"): row.egg_site = item.egg_site
 	if item.motor: row.motor = item.motor.snapshot()
 	if item.shock: row.shock = item.shock.snapshot()
 	row.kind = item.kind
@@ -490,13 +490,13 @@ static func _binding(row: Dictionary, rope: Upper = null) -> Binding:
 	_put(item,["charm","charm_elapsed","wet_left"],row)
 	if row.has("storage_gains"): item.storage_gains.assign(row.storage_gains)
 	# An unlocked shackle has already fallen off and cannot be in a worn snapshot.
-	if item.is_shackle and not item.has_hand_fastening:
+	if item.trait_of("key_only") and not item.trait_of("hand_fastening"):
 		item.has_lock = true
 		item.slip_max_durability = 0.0
 		item.slip_durability = 0.0
 		item.oiled_slips = 0
 	if row.has("liner"): item.liner = _binding(row.liner)
-	item.zipper_open = Binding.ZIPPERS.has(item.kind) and row.get("zipper_open", false)
+	item.zipper_open = item.trait_of("zipper") > 0 and row.get("zipper_open", false)
 	item.egg_site = row.get("egg_site", &"")
 	if item.motor and row.has("motor"): item.motor.restore(row.motor)
 	if item.shock and row.has("shock"): item.shock.restore(row.shock)
@@ -554,7 +554,7 @@ static func _restore_actor(p, data: Dictionary) -> void:
 	if data.get("nipple_rings",false) and not body.nipple_rings:
 		body._install_binding(&"nipples",Binding.new(Binding.Kind.VIBRATION_RING))
 	var sleeve = body.binding_at(&"armbinder")
-	if sleeve and sleeve.is_sleeve:
+	if sleeve and sleeve.trait_of("sleeve"):
 		for point in body.BAND_SITES:
 			if body.is_worn(point):
 				sleeve.reinforcements.append(body.binding_at(point))
