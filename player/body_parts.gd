@@ -1769,6 +1769,19 @@ func settle_equipment(structural := true) -> void:
 	# Kept after equipment_changed: the inspector's live meter and the bead view only follow this one.
 	if not structural: durability_changed.emit()
 
+# Fit a whole set as one change. Every piece still settles as it goes on, because the
+# next pick reads coverage and restrictions left by the one before; only signals wait.
+func dress(outfit: Callable) -> void:
+	set_block_signals(true)
+	outfit.call()
+	set_block_signals(false)
+	settle_equipment()
+
+# Dispatch padlocks skip add_lock()'s reach and notice rules. A kind without a lock ignores them.
+func padlock(items: Array[Binding]) -> void:
+	for item in items: item.has_lock = true
+	settle_equipment()
+
 # Every value _recompute_equipment() caches. A new cached value belongs here too.
 func _summary() -> Array:
 	return [blindfold_level, hands_bound, restraint_count, worn_restraints, leg_pieces, upper_rope,

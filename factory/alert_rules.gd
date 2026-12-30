@@ -146,10 +146,10 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 			var complete:=item.suit_locks==3 if item.kind==Binding.Kind.LATEX_SUIT else item.has_lock
 			if item.trait_of("lockable") and not complete and item not in candidates: candidates.append(item)
 		var count: int=[0,2,4,candidates.size()][order.padlocks]
+		var locking: Array[Binding]=[]
 		for i in mini(count,candidates.size()):
-			var item: Binding=candidates.pop_at(roll.randi_range(0,candidates.size()-1))
-			item.has_lock=true
-		body.equipment_changed.emit()
+			locking.append(candidates.pop_at(roll.randi_range(0,candidates.size()-1)))
+		body.padlock(locking)
 
 var tier: int:
 	get: return tier_for(value)
