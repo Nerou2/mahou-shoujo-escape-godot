@@ -206,9 +206,9 @@ func run() -> void:
 	check(FileAccess.file_exists(rules_path),"independent preset opening rules")
 	check(files.map(func(f): return FileAccess.get_sha256(f)) == hashes,"profile files unchanged")
 	check(FileAccess.get_sha256(Slots.path(24))==digest,"preset leaves manual save alone")
-	report = Report.new()
-	current_scene.add_child(report)
-	report._leave(false)
+	current_scene._finish_escape()
+	check(current_scene.report.saved,"preset second run saved")
+	current_scene.report._leave(false)
 	await scene_changed
 	check(Progress.active_slot==1 and not current_scene.hub.visible,"return home on preset profile")
 	current_scene.back.pressed.emit()

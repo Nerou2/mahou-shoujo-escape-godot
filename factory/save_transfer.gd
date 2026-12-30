@@ -1,6 +1,7 @@
 extends ColorRect
 
 signal closed
+signal portable_requested
 signal slot_changed(slot: int)
 
 enum WriteMode { NEW_SLOT, OVERWRITE, RESTORE_PERSONAL }
@@ -59,6 +60,7 @@ var imported_slot: int = -1
 var import_report: Dictionary = {}
 var must_return: bool = false
 var current_replaced: bool = false
+var portable_button: Button
 var manage_button: Button
 var delete_box := VBoxContainer.new()
 var delete_label: Label
@@ -381,6 +383,11 @@ func _ready() -> void:
 	var title := _message_label(header, "#fff0c2", 25)
 	title.text = "存档管理"
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if portable_requested.has_connections():
+		portable_button = _choice(header, "全部档案备份", portable_requested.emit, "#83eed1")
+		portable_button.name = "PortableBackup"
+		portable_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		portable_button.custom_minimum_size = Vector2(210, 54)
 	close_button = _choice(header, "关闭", _press.bind(6), "#fff0c2")
 	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close_button.custom_minimum_size = Vector2(110, 54)
@@ -1360,6 +1367,7 @@ func _busy(number: int) -> void:
 	home.visible = not _has_dialog()
 	slot_picker.disabled = locked
 	manage_button.disabled = locked
+	if portable_button: portable_button.disabled = locked
 	var available: bool = _has_previous()
 	restore_button.disabled = locked or not available
 	restore_button.tooltip_text = "" if available else "没有个人档上一版本备份"

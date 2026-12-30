@@ -161,6 +161,8 @@ func _ready() -> void:
 	Finish.reveal($Menu)
 	if get_tree().has_meta(&"load_error"):
 		_open_saves()
+	if (OS.has_feature("android") or OS.has_feature("progress_test")) and not OS.has_feature("moonlight_integrated"):
+		preload("res://factory/portable_progress/entry.gd").mount(self)
 
 var profile_level: int
 
@@ -283,6 +285,12 @@ func _make_navigation() -> void:
 	transfer.pressed.connect(func():
 		var panel = TransferPanel.new()
 		panel.setup($Menu/Location.get_theme_font("font"), Build.Progress.profile_prefix, Build.Progress.active_slot)
+		var portable := get_node_or_null("PortableProgress")
+		if portable:
+			panel.portable_requested.connect(func():
+				panel.queue_free()
+				portable.open_from_manager(panel.current_replaced)
+			, CONNECT_ONE_SHOT)
 		panel.slot_changed.connect(func(id: int):
 			panel.queue_free()
 			_select_profile(id)
