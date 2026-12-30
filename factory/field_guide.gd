@@ -468,7 +468,7 @@ func _exhibit(preferred: int) -> void:
 		for i in active.variants.size():
 			var variant: Binding = active.variants[i]
 			var label := "%d 级" % variant.level
-			if variant.kind in Binding.BELT_NAMES or variant.kind in Binding.ROPE_NAMES or variant.kind in Binding.ACCESSORY_NAMES:
+			if variant.trait_of("graded_name"):
 				label = Binding.BELT_GRADES[variant.level - 2]
 			var button := _button(label,94)
 			button.toggle_mode = true
@@ -565,11 +565,11 @@ func _grade(choice: int) -> void:
 	_facts(Guide.binding_facts(binding))
 	if binding.kind == Kind.LATEX_SUIT:
 		_show_suit(binding)
-	elif binding.is_sleeve:
-		var reinforced := binding.kind in Binding.REINFORCED_SLEEVES
+	elif binding.trait_of("sleeve"):
+		var reinforced := binding.trait_of("sleeve") >= 2
 		studio.show_armbinder(true,reinforced,reinforced,Inspector.equipment_model(binding.kind,binding))
 	else:
-		studio.show_equipment(Inspector.equipment_model(binding.kind,binding,wand_strapped),binding.kind,binding.level,binding.deep_gag)
+		studio.show_equipment(Inspector.equipment_model(binding.kind,binding,wand_strapped),binding.kind,binding.level,binding.trait_of("deep_gag") > 0)
 
 func _facts(values: Dictionary) -> void:
 	for child in stats.get_children():

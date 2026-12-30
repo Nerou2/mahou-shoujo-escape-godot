@@ -259,9 +259,12 @@ func _show_gag_core(extended: bool) -> void:
 	_remember_home()
 	_render()
 
+# 模型默认正对镜头展示的种类。
+const FRONT_VIEW := {Binding.Kind.BALL_GAG: true, Binding.Kind.HARNESS_GAG: true, Binding.Kind.OPENER: true, Binding.Kind.CLOTH_WAD: true, Binding.Kind.MOUTH_PLUG: true, Binding.Kind.BIT_GAG: true, Binding.Kind.CLOTH_GAG: true, Binding.Kind.X_GAG: true, Binding.Kind.BLINDFOLD: true, Binding.Kind.HIGH_HEELS: true}
+
 func show_equipment(asset: PackedScene, kind: Binding.Kind, level: int, dildo_gag := false, rear := false) -> void:
 	var same := source == asset
-	show_model(asset, kind in Binding.MOUTH_KINDS or kind in [Binding.Kind.BLINDFOLD, Binding.Kind.HIGH_HEELS], false, true)
+	show_model(asset, FRONT_VIEW.get(kind, false), false, true)
 	if kind == Binding.Kind.LATEX_SUIT and (not same or (_home.x > 0) != rear):
 		yaw = PI - 0.18 if rear else -0.18
 		pitch = 0.08
@@ -271,11 +274,11 @@ func show_equipment(asset: PackedScene, kind: Binding.Kind, level: int, dildo_ga
 		for part in model.find_children("Core_*","MeshInstance3D",true,false):
 			part.visible = dildo_gag
 		_render()
-	if kind in [Binding.Kind.BALL_GAG, Binding.Kind.HARNESS_GAG]:
+	if Binding.Traits.of(kind, "ball"):
 		_show_gag_core(dildo_gag)
 		return
 	var rope: bool = Binding.Traits.row(kind).family == Binding.Family.ROPE
-	if (not rope and not Binding.supports_advanced_belt(kind)) or level == _leather_level:
+	if (not rope and not Binding.Traits.of(kind, "upgradable")) or level == _leather_level:
 		return
 	_leather_level = level
 	var colors := RopeColors if rope else LeatherColors

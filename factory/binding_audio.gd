@@ -30,20 +30,36 @@ func _ready() -> void:
 	fitting.bus = bus
 	add_child(fitting)
 
+# 这些种类有专门的声音，其余按材质。
+const SOUND := {
+	Kind.TAPE_SEPARATE: MaterialType.TAPE,
+	Kind.TAPE_TOGETHER: MaterialType.TAPE,
+	Kind.X_GAG: MaterialType.TAPE,
+	Kind.LATEX_SUIT: MaterialType.RUBBER,
+	Kind.LATEX_SUIT_II: MaterialType.RUBBER,
+	Kind.PLUG_CORE: MaterialType.RUBBER,
+	Kind.MOUTH_PLUG: MaterialType.RUBBER,
+	Kind.BALL_GAG: MaterialType.RUBBER,
+	Kind.ANKLE_STOCKS: MaterialType.WOOD,
+	Kind.CLOTH_WAD: MaterialType.FABRIC,
+	Kind.CLOTH_GAG: MaterialType.FABRIC,
+	Kind.FINGER_CUFFS: MaterialType.CLASP,
+	Kind.TOE_CUFFS: MaterialType.CLASP,
+	Kind.BIT_GAG: MaterialType.CLASP,
+	Kind.OPENER: MaterialType.CLASP,
+	Kind.ANAL_HOOK: MaterialType.CLASP,
+	Kind.TENSION_RING: MaterialType.CLASP,
+	Kind.VIBRATION_RING: MaterialType.CLASP,
+	Kind.BELL_RING: MaterialType.CLASP,
+	Kind.VIBRATION_EGG: MaterialType.DEVICE,
+	Kind.WAND: MaterialType.DEVICE,
+	Kind.INSERT_WAND: MaterialType.DEVICE,
+	Kind.BEADS: MaterialType.DEVICE,
+}
+
 static func material_for(item: Binding) -> MaterialType:
-	if item.is_tape or item.kind == Kind.X_GAG: return MaterialType.TAPE
-	match item.kind:
-		Kind.LATEX_SUIT, Kind.LATEX_SUIT_II, Kind.PLUG_CORE, Kind.MOUTH_PLUG, Kind.BALL_GAG:
-			return MaterialType.RUBBER
-		Kind.ANKLE_STOCKS:
-			return MaterialType.WOOD
-		Kind.CLOTH_WAD, Kind.CLOTH_GAG:
-			return MaterialType.FABRIC
-		Kind.FINGER_CUFFS, Kind.TOE_CUFFS, Kind.BIT_GAG, Kind.OPENER, Kind.ANAL_HOOK:
-			return MaterialType.CLASP
-		Kind.VIBRATION_EGG, Kind.WAND, Kind.INSERT_WAND, Kind.BEADS:
-			return MaterialType.DEVICE
-	if item.kind in Binding.RINGS: return MaterialType.CLASP
+	var sound: Variant = SOUND.get(item.kind)
+	if sound != null: return sound
 	match item.family:
 		Binding.Family.CUFF: return MaterialType.METAL
 		Binding.Family.ROPE: return MaterialType.ROPE

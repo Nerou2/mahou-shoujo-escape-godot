@@ -574,7 +574,7 @@ func _update_caption() -> void:
 		detail = "拉链已勾住" if actor.zipper_hook.mount_height != actor.Item.Height.LOW else "拉链已勾住 · 低位"
 	elif named == Id.THIN_HOOK:
 		var part = actor.body.binding_at(_assisted_slot())
-		var actions: String = "挣扎和滑脱" if part.allows(part.Method.STRUGGLE) and part.has_slip_track else ("挣扎" if not part.has_slip_track else "滑脱")
+		var actions: String = "挣扎和滑脱" if part.allows(part.Method.STRUGGLE) and part.trait_of("slip_track") > 0 else ("挣扎" if not part.trait_of("slip_track") else "滑脱")
 		detail = "%s · %s伤害 ×2" % [sheet.names_by_point.get(_assisted_slot(), ""), actions]
 	elif named == Id.TINGLE:
 		detail = "快感自然消退速度 -%d%%" % count if count else "乳头敏感度每增加 1 点，快感自然消退速度降低 10%。"
