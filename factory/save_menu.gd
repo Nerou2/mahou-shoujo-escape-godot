@@ -294,7 +294,9 @@ func _draw_tab(index: int) -> void:
 
 func _slot_flags(record: Dictionary) -> String:
 	var flags := PackedStringArray()
-	if record.data.get("preset",false): flags.append(tr("预设局"))
+	var id := Slots.Progress.run_slot(record.data)
+	if id == 1: flags.append(tr("预设局"))
+	elif id >= 2: flags.append(tr("槽位 %d") % id)
 	if record.data.debug: flags.append("调试")
 	if record.get("backup",false): flags.append("备份")
 	return " · ".join(flags)
@@ -307,6 +309,7 @@ func _set_slot(i: int, record: Dictionary) -> void:
 		var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60] if data.has("run_seconds") else ""
 		record.data = {"time":data.time, "room":data.room, "debug":data.debug, "duration":duration, "alert":data.shift.alert}
 		if data.get("preset",false): record.data.preset = true
+		if data.has("slot"): record.data.slot = data.slot
 	records[i] = record
 	var caption: String = record.get("error","空存档")
 	if record.has("data"):
@@ -423,8 +426,8 @@ func _enable_rows() -> int:
 				tabs[index / PAGE_SIZE].queue_redraw()
 	recent.visible = _latest >= 0
 	vacant.visible = saving and _empty >= 0 and blocked.is_empty()
-	if recent.visible: recent.text = "最新　%02d" % (_latest+1)
-	if vacant.visible: vacant.text = "空档　%02d" % (_empty+1)
+	if recent.visible: recent.text = tr("最新　%02d") % (_latest+1)
+	if vacant.visible: vacant.text = tr("空档　%02d") % (_empty+1)
 	delete_mode.visible = used > 0
 	if delete_mode.button_pressed: vacant.hide()
 	occupancy.text = "%d / %d" % [used, Slots.COUNT]
@@ -458,10 +461,10 @@ func _choose(slot: int) -> void:
 		if row.visible and row != rows[slot-1]: row.modulate.a = .5
 	message.text = "覆盖当前存档？" if saving else "读取后，未保存的进度会丢失。"
 	back.text = "取消"
-	confirm.text = ("覆盖 " if saving else "读取 ") + "%02d" % slot
+	confirm.text = (tr("覆盖 ") if saving else tr("读取 ")) + "%02d" % slot
 	if delete_mode.button_pressed:
-		message.text = "删除 %02d 号存档及其备份？此操作无法撤销。" % slot
-		confirm.text = "删除 %02d" % slot
+		message.text = tr("删除 %02d 号存档及其备份？此操作无法撤销。") % slot
+		confirm.text = tr("删除 %02d") % slot
 	confirm.show()
 	Style.reveal(confirm)
 	back.grab_focus()
@@ -490,7 +493,7 @@ func _apply() -> void:
 	elif saving:
 		_reset("保存失败，请检查存档目录和可用空间")
 	elif not Slots.load_run(get_tree(),current.data):
-		_reset("读取失败")
+		_reset("读取失败" if Slots.Progress.owns_run(current.data) else "原档案已更换，请先恢复对应档案")
 
 func _reset(text: String) -> void:
 	delete_mode.set_pressed_no_signal(false)

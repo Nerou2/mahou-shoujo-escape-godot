@@ -16,10 +16,13 @@ func check(ok: bool, label: String) -> void:
 const B := preload("res://player/restraint.gd")
 const Terms := preload("res://factory/terms.gd")
 const Method := B.Method
+const Magnet := preload("res://factory/magnet_hook.gd")
+const Hook := preload("res://pixel_top/thin_hook.gd")
 const CACHED := ["blindfold_level", "hands_bound", "restraint_count", "worn_restraints", "leg_pieces", "upper_rope",
 	"upper_back_method", "ankles_together", "impairment_sources", "forefoot_binding_count", "feet_bound", "ankles_only",
 	"leg_impairment", "hand_capacity", "palm_finger_count", "arm_impairment", "arm_grade", "fully_bound", "active_effects", "_has_wet_ropes"]
 var body
+var actor
 var heard := ""
 
 func bare(family := B.Family.LEATHER) -> void:
@@ -158,8 +161,111 @@ func settlement() -> void:
 	body._recompute_equipment()
 	check(snapshot() != stale, "detector: a skipped exit leaves a stale cache")
 
+# 再次抓捕整套配发与变身进出：走场景里的真实入口，每步之后缓存必须已是最新。
+func custody_and_transform() -> void:
+	var stage := current_scene
+	var encounter := stage.get_node("PatrolEncounter")
+	encounter.rng.seed = 41
+	bare()
+	wear(&"wrist", B.Kind.BELT)
+	for value in [0, 45, 100]:
+		encounter.alert.change(value - encounter.alert.value, true)
+		current("recapture at %d" % value, "E", func(): encounter.apply_custody())
+	for tier in [1, 2, 3]:
+		bare()
+		wear(&"wrist", B.Kind.BELT)
+		wear(&"eyes", B.Kind.BLINDFOLD)
+		body.wear_garter(2)
+		actor.build.rank_choices[&"miracle"] = tier
+		actor.starlight = 100
+		settles("transform %d" % tier, "E", func(): stage.miracle.transform_now(false))
+		stage.miracle._end_intro()
+		check(body.miracle_rank == tier, "setup: transformed at rank %d" % tier)
+		check(body.effective_binding_at(&"wrist") == null and body.restraint_total() == 1, "transform %d: only the garter counts" % tier)
+		current("recapture while transformed %d" % tier, "", func(): encounter.apply_custody())
+		settles("transform %d ends" % tier, "E", func(): stage.miracle.finish())
+	actor.build.rank_choices.erase(&"miracle")
+
+# 一件或多件连续配发：发出的信号条数不定，只核对缓存；kind 非空时必须出现过。
+func current(label: String, kind: String, act: Callable) -> void:
+	heard = ""
+	act.call()
+	var got := heard
+	var left := snapshot()
+	body._recompute_equipment()
+	check(snapshot() == left, label + ": cache is current")
+	check(got.contains(kind) if kind else true, "%s: signals %s" % [label, got])
+
+# 换着钢板、姿势和朝向挂磁力钩，直到够得到该部位。
+func mount_magnet(slot: StringName) -> Hook:
+	var stage := current_scene
+	for index in stage.magnet_plates.wall_count:
+		var site: Array = stage.magnet_plates.anchors[index]
+		for posture in [actor.Posture.CROUCHING, actor.Posture.SITTING, actor.Posture.SUPINE, actor.Posture.STANDING]:
+			for turn in [PI, 0.0, PI / 2, -PI / 2]:
+				Magnet.clear(stage)
+				Magnet.restore(stage, [[index, Hook.Height.LOW if posture in [actor.Posture.SITTING, actor.Posture.SUPINE] else Hook.Height.MEDIUM, 2]])
+				var hook: Hook = actor.hook_sources.back()
+				actor.apply_fitted_posture(posture, site[0] + site[1] * 13)
+				actor.marker.global_rotation = Vector2.DOWN.angle_to(site[1]) + turn
+				if hook.available(actor, slot): return hook
+	return null
+
+# 磁力钩：挂上、挣扎借力、松开、拉链脱落，走 thin_hook 与 magnet_hook 的实际路径。
+func magnet() -> void:
+	var stage := current_scene
+	bare(B.Family.ROPE)
+	var hook: Hook
+	# 前面的拖珠会把角色刺激到动弹不得，这里不跑物理帧，手动清掉计时。
+	actor.pleasure.lock_left = 0.0
+	var caught := &""
+	for slot in [&"ankle", &"mid_calf", &"below_knee", &"above_knee", &"mid_thigh", &"mouth", &"eyes", &"wrist"]:
+		bare()
+		body.equip_binding(slot, -1, false, false, false, false, 0.35)
+		if not body.binding_at(slot) or body.binding_at(slot).trait_of("zipper"): continue
+		hook = mount_magnet(slot)
+		actor.stamina = actor.stamina_limit
+		if hook and actor.escape.start(slot, Method.STRUGGLE):
+			actor.escape.cancel()
+			caught = slot
+			break
+	check(caught != &"", "setup: magnet in reach of a strap")
+	if not caught: return
+	settles("magnet hooks a strap", "D", func(): hook.attach(actor, caught))
+	check(body.binding_at(caught).assist_hook == hook, "magnet: strap is hooked")
+	actor.stamina = actor.stamina_limit
+	check(actor.escape.start(caught, Method.STRUGGLE), "magnet struggle starts")
+	heard = ""
+	for i in 60:
+		actor.stamina = actor.stamina_limit
+		actor.escape.advance(1.0 / 60.0)
+	# 借力次数用完时钩子自己松开，会多发一次耐久信号。
+	check(heard.count("D") >= 60 and not heard.contains("E"), "magnet struggle: one second sends only durability changes, got %s" % heard)
+	actor.escape.cancel()
+	hook = mount_magnet(caught)
+	check(hook != null and hook.attach(actor, caught), "magnet: hooks the strap again")
+	if not hook: return
+	settles("magnet lets the strap go", "D", func(): hook.release())
+	Magnet.clear(stage)
+	# 拉链脱落会让角色失衡、暂时动弹不得，放在挣扎之后。
+	bare()
+	wear(&"armbinder", B.Kind.ARMBINDER)
+	hook = mount_magnet(&"armbinder")
+	check(hook != null, "setup: magnet in reach")
+	if not hook: return
+	check(hook.quality == Hook.MAGNETIC, "setup: magnetic quality")
+	current("magnet catches the zipper", "D", func(): check(hook.attach(actor, &"armbinder"), "magnet: attaches to the sleeve"))
+	current("magnet lets the zipper go", "D", func(): hook.release())
+	check(actor.zipper_hook == null, "magnet: released")
+	check(hook.attach(actor, &"armbinder"), "magnet: attaches again")
+	current("magnet unzips and drops", "E", func():
+		actor.posture = actor.Posture.STANDING
+		hook.posture_settled())
+	check(actor.zipper_hook == null and body.binding_at(&"armbinder") == null, "magnet: sleeve unzipped off")
+	Magnet.clear(stage)
+
 # 持续挣扎、滑脱和钩子拖珠每帧只动耐久，不得让听众按装备变化整页重画。
-func frequency(actor) -> void:
+func frequency() -> void:
 	var escape = actor.escape
 	for row in [["struggle", Method.STRUGGLE], ["slip", Method.SLIP], ["hook drag", -1]]:
 		bare()
@@ -181,7 +287,7 @@ func run() -> void:
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
 	await scene_changed
 	await physics_frame
-	var actor = current_scene.player
+	actor = current_scene.player
 	var sheet = current_scene.get_node("Overlay/Location/BodyInspector")
 	var strip = sheet.effects
 	var build = actor.build
@@ -229,7 +335,9 @@ func run() -> void:
 	body.durability_changed.connect(func(): heard += "D")
 	actor.build.points = Vector3i(4,0,0)
 	actor.build.skills = {}
-	frequency(actor)
+	frequency()
 	settlement()
+	magnet()
+	custody_and_transform()
 	print("HUD REFRESH ",checks," checks ",errors," errors")
 	quit(int(errors > 0))

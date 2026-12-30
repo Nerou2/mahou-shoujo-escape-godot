@@ -216,9 +216,8 @@ func economy() -> void:
 	menu.free()
 	var prev := Progress.storage_path
 	Progress.storage_path = prev+"/bad"
-	var bad := Progress.new()
-	bad.archive.coins = 1
-	check(bad.draw_prizes(1).is_empty() and bad.archive.coins==1 and bad.archive.draws==0,"write failure rollback")
+	var bad := Progress.new(true)
+	check(bad.draw_prizes(1).is_empty() and bad.archive.coins==80 and bad.archive.draws==0,"write failure rollback")
 	Progress.storage_path = prev
 
 func projector(menu: Menu) -> void:
@@ -496,13 +495,17 @@ func expedition() -> void:
 	root.add_child(host)
 	for rank in [0,4,5,9,10]:
 		build.points.z = rank
-		var limit := 1 if rank < 5 else (2 if rank < 10 else 3)
+		var limit := 2 if rank < 5 else (3 if rank < 10 else 4)
 		Menu.prepare(host,build,func(): pass,func(_keys): pass,[])
 		var window := host.get_child(-1) as Menu
 		check(window.view == Menu.View.PACK and window.capacity == limit,"packing capacity at %d" % rank)
-		window._toggle_item("knife/4",-1)
-		window._toggle_item("capsule/0",-1)
-		check(window.selection.size() == mini(2,limit),"packing limit at %d" % rank)
+		var keys := ["capsule/0","master_key/0","binding_key/0","knife/4"].slice(0,limit)
+		for key in keys: window._toggle_item(key,-1)
+		check(window.selection == keys and window.pockets.size() == limit,"packing limit at %d" % rank)
+		var last: Dictionary = window.pockets.back()
+		check(last.button.get_rect().end.y < window.launch.position.y and last.wear.get_rect().end.y <= last.button.size.y,"last slot clears launch at %d" % rank)
+		press(last.button)
+		check(window.selection == keys.slice(0,-1),"remove final packed item at %d" % rank)
 		window.free()
 	host.free()
 	build.points.z = 5
@@ -511,38 +514,26 @@ func expedition() -> void:
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	await create_timer(.5).timeout
-	var title := current_scene
-	press(title.get_node("Menu/More"))
+	press(current_scene.get_node("Menu/Actions/Start"))
+	await scene_changed
+	var home = current_scene
+	home.player.position = home.spring.position
 	await process_frame
-	press(title.get_node("Menu/Warehouse"))
 	await process_frame
-	var depot = title.get_child(-1)
-	check(depot is Menu and depot.view==Menu.View.DEPOT,"title warehouse")
-	if not depot is Menu: return
-	depot._back()
+	press(home.prompt)
 	await process_frame
-	press(title.get_node("Menu/Return"))
-	await process_frame
-	press(title.get_node("Menu/StarPool"))
-	await process_frame
-	var pool = title.get_child(-1)
-	check(pool is Menu and pool.view==Menu.View.BANNER,"title pool")
+	var pool = home.hub.get_child(-1)
+	check(pool is Menu and pool.view==Menu.View.BANNER,"living room pool")
 	if not pool is Menu: return
 	pool._back()
 	await process_frame
-	press(title.start_button)
+	home.player.position = Vector2(148,40)
 	await process_frame
-	var talent = title.get_child(-1)
-	talent._save()
 	await process_frame
-	const TermsMenu := preload("res://factory/terms_menu.gd")
-	var terms = title.get_child(-1)
-	check(terms is TermsMenu,"departure terms")
-	if not terms is TermsMenu: return
-	press(terms.pack)
+	press(home.prompt)
 	await process_frame
-	var menu = terms.get_child(-1)
-	check(menu is Menu and menu.view==Menu.View.PACK,"departure screen")
+	var menu = home.hub.get_child(-1)
+	check(menu is Menu and menu.view==Menu.View.PACK,"storage cabinet opens pack")
 	if not menu is Menu: return
 	menu._toggle_item("knife/4",-1)
 	menu._toggle_item("capsule/0",-1)
@@ -550,29 +541,62 @@ func expedition() -> void:
 	menu._back()
 	await process_frame
 	check(Progress.new().archive.stock.has("knife/4") and not has_meta(Pool.PENDING),"cancel leaves stock untouched")
-	terms = title.get_child(-1)
-	check(terms is TermsMenu and terms.cargo.is_empty() and terms.pack.has_focus(),"return to departure terms")
-	press(terms.pack)
+	check(home.hub.cargo.is_empty() and not home.hub.visible,"cancel returns to house")
+	press(home.prompt)
 	await process_frame
-	menu = terms.get_child(-1)
+	menu = home.hub.get_child(-1)
 	menu._toggle_item("knife/4",-1)
 	menu._toggle_item("capsule/0",-1)
 	press(menu.launch)
 	await process_frame
-	check(terms.cargo == ["knife/4","capsule/0"] and Progress.new().archive.stock.has("knife/4"),"packing is a draft")
-	press(terms.pack)
+	check(home.hub.cargo == ["knife/4","capsule/0"] and Progress.new().archive.stock.has("knife/4"),"packing is a draft")
+	press(home.prompt)
 	await process_frame
-	menu = terms.get_child(-1)
-	check(menu.selection == terms.cargo,"reopen pack with selected items")
+	menu = home.hub.get_child(-1)
+	check(menu.selection == home.hub.cargo,"reopen pack with selected items")
 	menu._clear_pack()
 	menu._back()
 	await process_frame
-	check(terms.cargo.size()==2,"cancel preserves earlier selection")
+	check(home.hub.cargo.size()==2,"cancel preserves earlier selection")
+	var stock_before: Dictionary = Progress.new().archive.stock
+	press(home.prompt)
+	await process_frame
+	menu = home.hub.get_child(-1)
+	menu._toggle_item("master_key/0",-1)
+	press(menu.launch)
+	await process_frame
+	check(home.hub.cargo.size()==3,"pack the last slot before changing build")
+	home.player.position = Vector2(23,144)
+	home.interact()
+	var book = home.hub.get_child(-1)
+	book._adjust(2,-1)
+	book._save()
+	await process_frame
+	check(home.hub.cargo==["knife/4","capsule/0"] and Progress.new().archive.stock==stock_before,"lost capacity returns excess pick without withdrawing stock")
+	home.interact()
+	book = home.hub.get_child(-1)
+	book._adjust(2,1)
+	book._save()
+	await process_frame
+	check(home.hub.cargo.size()==2 and Build.new().points.z==5,"increasing capacity does not restore a dropped selection")
+	home.player.position = Vector2(278,208)
+	await process_frame
+	await process_frame
+	press(home.prompt)
+	await process_frame
+	var terms = home.hub.get_node("TermsMenu")
+	check(terms.cargo == home.hub.cargo,"door inherits pack")
+	terms.cancel()
+	await process_frame
+	check(home.hub.cargo.size()==2 and Progress.new().archive.stock.has("knife/4"),"leaving setup preserves loadout and stock")
+	press(home.prompt)
+	await process_frame
+	terms = home.hub.get_node("TermsMenu")
 	terms.selected["no_cargo"] = 1
 	terms.update()
-	check(terms.pack.disabled,"no cargo disables pack")
+	check(terms.pack.text == "禁止携带","no cargo disables pack")
 	terms._clear()
-	check(not terms.pack.disabled and terms.cargo.size()==2,"removing restriction restores pack")
+	check(terms.pack.text.ends_with("2 / 3") and terms.cargo.size()==2,"removing restriction restores pack")
 	press(terms.start)
 	await scene_changed
 	await physics_frame
@@ -598,19 +622,36 @@ func expedition() -> void:
 	var cargo := Progress.Cargo.new(stage.player.inventory,stage.exit_gate.access_code)
 	stage.report.present(stage.player.build.progress,cargo,20,0,false)
 	check(stage.report.saved and Progress.new().archive.stock.get("knife/4")==1,"unused items return to storage")
-	stage.report._leave(true)
-	check(stage.report.get_child(-1) is Menu and not stage.report.page.visible,"restart packing")
-	stage.report.get_child(-1)._toggle_item("knife/4",-1)
-	stage.report.get_child(-1)._send()
+	press(stage.report.restart)
+	await scene_changed
+	terms = current_scene.hub.get_node("TermsMenu")
+	check(terms.cargo.is_empty() and Progress.new().archive.stock.get("knife/4")==1,"restart opens rules without packing or spending stock")
+	terms.cancel()
+	await process_frame
+	check(not current_scene.hub.visible and current_scene.player.can_process(),"restart cancel returns control to resident")
+	current_scene.hub.warehouse()
+	var repack = current_scene.hub.get_child(-1)
+	repack._toggle_item("knife/4",-1)
+	repack._send()
+	await process_frame
+	current_scene.hub.depart()
+	press(current_scene.hub.get_node("TermsMenu").start)
 	await scene_changed
 	await physics_frame
 	check(current_scene.player.inventory.pockets[0].remaining_uses==2 and not Progress.new().archive.stock.has("knife/4"),"equipment on restart")
-	var scene := current_scene.scene_file_path
 	current_scene._finish_escape()
-	current_scene.report._leave(false)
+	check(current_scene.report.home.text=="返回住宅" and paused,"settlement offers residence")
+	press(current_scene.report.home)
 	await scene_changed
-	current_scene._terms(scene,Build.new())
-	terms = current_scene.get_node("TermsMenu")
+	check(not paused and not current_scene.hub.visible and current_scene.player.can_process(),"return home without rules")
+	current_scene.hub.warehouse()
+	var depot = current_scene.hub.get_child(-1)
+	depot._toggle_item("knife/4",-1)
+	depot._send()
+	await process_frame
+	current_scene.hub.depart()
+	terms = current_scene.hub.get_node("TermsMenu")
+	check(terms.cargo == ["knife/4"],"no-cargo test starts with packed knife")
 	terms.set_alert(40)
 	terms._toggle_hard()
 	terms.toggle("no_cargo",1)
@@ -620,13 +661,17 @@ func expedition() -> void:
 	await physics_frame
 	current_scene._finish_escape()
 	check(Progress.new().archive.stock.has("knife/4"),"restart has stock to offer")
-	current_scene.report._leave(true)
-	check(current_scene==null,"no cargo skips restart packing")
-	if current_scene==null:
-		await scene_changed
-		await physics_frame
-		check(current_scene.hardcore and current_scene.initial_alert==40 and State.Terms.active=={"no_cargo":1,"weak":2},"restart keeps rules, initial alert and hardcore")
-		check(current_scene.player.inventory.pockets[0]==null and Progress.new().archive.stock.has("knife/4"),"restart leaves stock untouched")
+	press(current_scene.report.restart)
+	await scene_changed
+	terms = current_scene.hub.get_node("TermsMenu")
+	check(not paused and terms.hardcore and terms.alert==40 and terms.selected=={"no_cargo":1,"weak":2},"restart keeps rules, initial alert and hardcore")
+	check(terms.cargo.is_empty() and terms.pack.text=="禁止携带","no cargo still shows editable rules")
+	terms.set_alert(50)
+	press(terms.start)
+	await scene_changed
+	await physics_frame
+	check(current_scene.hardcore and current_scene.initial_alert==50 and State.Terms.active=={"no_cargo":1,"weak":2},"restart applies edited rules")
+	check(current_scene.player.inventory.pockets[0]==null and Progress.new().archive.stock.has("knife/4"),"restart leaves stock untouched")
 	unload_current_scene()
 	State.Alert.initial = 0
 	State.Alert.hardcore_requested = false
@@ -691,7 +736,8 @@ func keycards() -> void:
 	var bag = stage.player.inventory
 	var stock: Dictionary = Progress.new().archive.stock
 	check(stock.get(keys[0])==1 and stock.get(keys[1])==1 and cards_in_boxes(stage)==0,"move both seeded cards into pockets once")
-	if bag.pockets.has(null): return
+	check(bag.pockets.size() == 3 and not bag.pockets[2],"two cards leave the third pocket free")
+	if bag.pockets.slice(0,keys.size()).has(null): return
 	# Isolate the two reader scans from the random starting restraints.
 	for slot in stage.player.body._worn.keys(): stage.player.body.remove_binding(slot)
 	stage.player.mana = stage.player.POCKET_COST*4
@@ -707,7 +753,7 @@ func keycards() -> void:
 	stage = current_scene
 	stage.reset_after_custody()
 	bag = stage.player.inventory
-	check(cards_in_boxes(stage)==0 and not bag.pockets.has(null) and bag.pockets[0].key_for==Pool.CARDS[0] and bag.pockets[1].key_for==Pool.CARDS[1],"custody keeps one of each room card")
+	check(cards_in_boxes(stage)==0 and bag.pockets.count(null)==1 and bag.pockets[0].key_for==Pool.CARDS[0] and bag.pockets[1].key_for==Pool.CARDS[1],"custody keeps one of each room card")
 	var cargo := Progress.Cargo.new(bag,stage.exit_gate.access_code)
 	stage.report.present(stage.player.build.progress,cargo,20,0,false)
 	check(stage.report.saved and cargo.supplies.is_empty() and Progress.new().archive.stock==stock,"no second charge or extraction refund")
@@ -764,22 +810,26 @@ func pick_durability() -> void:
 	unload_current_scene()
 	await process_frame
 
-func check_capacity(rank: int) -> void:
+func check_capacity(rank: int, count: int) -> void:
 	var b := Build.new()
 	b.points = Vector3i(0,0,rank)
 	b.sensitivity.clear()
 	b.adjust_sensitivity(&"sole",b.sensitivity_remaining())
 	check(b.save(),"capacity build %d" % rank)
 	var seeded := b.progress.archive.duplicate(true)
-	seeded.stock["capsule/0"] = 4
+	seeded.stock["capsule/0"] = 5
 	check(b.progress._commit(seeded,b.progress.tapes),"capacity stock")
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
 	await scene_changed
 	await physics_frame
 	var before := State.capture(current_scene)
-	var count := 3 if rank == 10 else 1
 	check(before.items.pockets.size() == count and Slots._can_restore(before),"empty bag save %d" % rank)
+	before.items.pockets.append(0)
+	check(not Slots._can_restore(before),"reject extra pocket %d" % rank)
+	before.items.pockets = [] if rank == 0 else [0]
+	check(not Slots._can_restore(before),"reject incomplete bag %d" % rank)
 	before.items.pockets = [0,0]
+	check(Slots._can_restore(before),"accept old two-slot save %d" % rank)
 	check(Slots.load_run(self,bytes_to_var(var_to_bytes(before))), "old two-slot save %d" % rank)
 	await scene_changed
 	await physics_frame
@@ -788,10 +838,16 @@ func check_capacity(rank: int) -> void:
 	var keys := []
 	keys.resize(count+1)
 	keys.fill("capsule/0")
-	check(not current_scene._load_supplies(keys) and Progress.new().archive.stock["capsule/0"] == 4, "no overdraw %d" % rank)
+	check(not current_scene.player.build.progress.withdraw(keys,rank) and not current_scene._load_supplies(keys) and Progress.new().archive.stock["capsule/0"] == 5, "no overdraw %d" % rank)
 	keys.pop_back()
-	check(current_scene._load_supplies(keys) and Progress.new().archive.stock["capsule/0"] == 4-count,"exact capacity %d" % rank)
+	check(current_scene._load_supplies(keys) and Progress.new().archive.stock["capsule/0"] == 5-count,"exact capacity %d" % rank)
 	var save := State.capture(current_scene)
+	check(Slots._can_restore(save),"accept full save %d" % rank)
+	var broken := save.duplicate(true)
+	broken.items.pockets[-1] = broken.items.pockets[0]
+	check(not Slots._can_restore(broken),"reject duplicate pocket item %d" % rank)
+	broken.items.pockets[-1] = save.items.records.size()+1
+	check(not Slots._can_restore(broken),"reject unknown pocket item %d" % rank)
 	check(Slots.load_run(self,bytes_to_var(var_to_bytes(save))), "full save %d" % rank)
 	await scene_changed
 	await physics_frame
@@ -799,8 +855,41 @@ func check_capacity(rank: int) -> void:
 	check(bag.pockets.size() == count and bag.pockets.all(func(item):return item and item.supply_id == &"capsule"),"restored full bag %d" % rank)
 	current_scene.reset_after_custody()
 	check(not bag.pockets.has(null), "custody preserved full bag %d" % rank)
+	check(Progress.Cargo.new(bag,current_scene.exit_gate.access_code).supplies.get("capsule/0") == count,"settle all pockets %d" % rank)
+	await check_previous_bag(count)
 	unload_current_scene()
 	await process_frame
+
+func check_previous_bag(count: int) -> void:
+	var actor = current_scene.player
+	var bag = actor.inventory
+	var stock := ["knife/4","wire/1","capsule/0"].slice(0,count-1)
+	bag.pockets.fill(null)
+	for i in stock.size(): bag.pockets[i] = Loot.stocked(stock[i])
+	if count == 4:
+		for slot in actor.body._worn.keys(): actor.body.remove_binding(slot)
+		var hand := Progress.Inventory.Slot.LEFT_HAND
+		bag.select(hand)
+		var h: int = actor.held_height(hand)
+		check(bag.receive(Loot.garter(),hand,h,h) and actor.equip_garter(),"legacy: wear garter")
+		check(bag.receive(Loot.master_key(),hand,h,h) and actor.move_thigh(hand,Progress.Inventory.THIGH_START),"legacy: fill first thigh")
+		check(bag.receive(Loot.restraint_key(),hand,h,h) and actor.move_thigh(hand,Progress.Inventory.THIGH_START+1),"legacy: fill second thigh")
+	var old := State.capture(current_scene)
+	old.items.pockets.pop_back()
+	check(Slots._can_restore(old),"accept previous %d-pocket save" % stock.size())
+	check(Slots.load_run(self,bytes_to_var(var_to_bytes(old))),"load previous %d-pocket save" % stock.size())
+	await scene_changed
+	await physics_frame
+	bag = current_scene.player.inventory
+	check(bag.pockets.size() == count and not bag.pockets[-1],"legacy: append empty pocket %d" % count)
+	for i in stock.size():
+		var item = bag.pockets[i]
+		check(item and Pool.stock_key(item.supply_id,item.uses_spent) == stock[i],"legacy: pocket order and wear %d" % i)
+	if count == 4:
+		var first = bag.drag_item(Progress.Inventory.THIGH_START)
+		var second = bag.drag_item(Progress.Inventory.THIGH_START+1)
+		check(bag.garter and first and first.supply_id == &"master_key" and second and second.supply_id == &"binding_key","legacy: both thigh items stay separate from the fourth pocket")
+	check(Slots._can_restore(State.capture(current_scene)),"legacy: save expanded pockets %d" % count)
 
 func run() -> void:
 	var base := "user://archive_test_%d" % Time.get_ticks_usec()
@@ -823,7 +912,9 @@ func run() -> void:
 	Progress.storage_path = base+"_cards.cfg"
 	await keycards()
 	await pick_durability()
-	for rank in [0,10]: await check_capacity(rank)
+	await check_capacity(0,2)
+	await check_capacity(5,3)
+	await check_capacity(10,4)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(archive))
 	for file in [Progress.storage_path,Build.storage_path,preload("res://factory/terms_presets.gd").path()]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))

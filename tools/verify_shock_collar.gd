@@ -459,7 +459,7 @@ func check_live_balance(actor: Actor) -> void:
 
 func check_recapture(actor: Actor) -> void:
 	var patrol = current_scene.get_node("PatrolEncounter")
-	patrol.change_alert(80-patrol.alert.value,true)
+	patrol.change_alert(82-patrol.alert.value,true)
 	var carrier = patrol._nearest_box(actor.global_position)
 	check(carrier != null,"box available for ordinary escort")
 	if not carrier: return
@@ -467,14 +467,14 @@ func check_recapture(actor: Actor) -> void:
 	var bell := actor.body.binding_at(NECK)
 	bell.charm = B.Charm.TRACK
 	patrol._start_escort(carrier)
-	check(actor.body.binding_at(NECK)==bell and patrol.alert.value==80,"no premature swap on pickup")
+	check(actor.body.binding_at(NECK)==bell and patrol.alert.value==82,"no premature swap on pickup")
 	patrol._stage = patrol.Transfer.RETURN_PLAYER
 	carrier.global_position = patrol._return_point.move_toward(patrol.destination_door.global_position,17.0)
 	actor.global_position = patrol._return_point
 	patrol._trail = PackedVector2Array([actor.global_position,carrier.global_position])
 	patrol._route.assign([{"at":carrier.global_position}])
 	patrol._advance_escort(0.0)
-	check(patrol.alert.value==90 and NECK in patrol._fitting_slots,"ordinary escort 80 to 90")
+	check(patrol.alert.value==90 and NECK in patrol._fitting_slots,"ordinary escort 82 to 90")
 	while NECK in patrol._fitting_slots: patrol._advance_fitting()
 	var neck := actor.body.binding_at(NECK)
 	check(neck.shock and neck.level==4 and neck.has_lock and neck.shock.strength==3 and neck.shock.charge==720,"post-arrival loadout replaces enchanted bell")

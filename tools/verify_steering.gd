@@ -43,7 +43,25 @@ func check_keys(p: Actor) -> void:
 
 func check_gaits(p: Actor) -> void:
 	var start := p.position
+	var pace := p.base_move_speed()
+	check(is_equal_approx(p.movement_speed(true,pace),pace), "standing walk speed unchanged")
+	p.toggle_gait()
+	check(is_equal_approx(p.movement_speed(false,pace*p.SPRINT_MULTIPLIER),pace*1.2*1.5), "jump and sprint multipliers stack once")
+	var distance := p.hop_distance()
+	var stamina := p.stamina
+	p.marker.rotation = 0.0
+	press(KEY_W)
+	p.windup_elapsed = p.hop_windup_duration() - Tick
+	p._update_motion(Tick)
+	check(p.step.active and is_equal_approx(distance / (p.step.cooldown + Tick),pace * 1.2), "standing jump cadence increases by 20 percent")
+	for i in 5: p._update_motion(Tick)
+	press(KEY_W,false)
+	check(not p.step.active and absf(start.distance_to(p.position)-distance)<0.01, "standing jump covers the same distance in 0.10 seconds")
+	check(is_equal_approx(stamina-p.stamina,3.0), "standing jump pays once")
+	p._interrupt_movement()
+	p.toggle_gait()
 	p.apply_fitted_posture(Pose.CROUCHING,start)
+	check(is_equal_approx(p.movement_speed(false,pace*0.5),pace*0.5), "crouch scoot speed unchanged")
 	p.marker.rotation = 0.0
 	p.toggle_gait()
 	press(KEY_W)

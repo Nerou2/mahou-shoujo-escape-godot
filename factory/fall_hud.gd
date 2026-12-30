@@ -155,7 +155,7 @@ func _draw_risk() -> void:
 	box.position = box.position.round()
 	draw_rect(box, INK)
 	var at := box.position
-	draw_string(hud.ui_font, at + Vector2(5, 16), "摔倒", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
+	draw_string(hud.ui_font, at + Vector2(5, 16), tr("摔倒"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
 	var track := Rect2(at + Vector2(39, 7), Vector2(90, 8))
 	draw_rect(track, Color("#4d5673"))
 	draw_rect(Rect2(track.position, Vector2(90 * total, 8)), tint)
@@ -265,4 +265,4 @@ func _draw_result() -> void:
 		for y in [-8, 8]:
 			var offset := Vector2(8, y)
 			draw_line(at - offset, at + offset, tint, 3.5, true)
-	draw_string(hud.ui_font, at + Vector2(18, 7), "稳住了" if steadied else "摔倒了", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, tint)
+	draw_string(hud.ui_font, at + Vector2(18, 7), tr("稳住了") if steadied else tr("摔倒了"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, tint)

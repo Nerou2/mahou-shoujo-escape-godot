@@ -37,14 +37,13 @@ static func enemies() -> Array:
 	var turret := {"title":"拘束具炮台","group":"固定防御","keywords":"大炮 炮弹 哨塔",
 		"icon":Turret.Art,"facts":{"生命":str(Turret.HEALTH)},"bands":{},
 		"sections":{
-			"躲避":"黄线转红后横向移动。关门、躲到掩体后或隐身可打断瞄准。警戒达到 70 后，画面外的炮台也会开火。",
+			"躲避":"炮台在视野外也能锁定你。黄线转红后横向移动，关门、躲到掩体后或隐身可打断瞄准。",
 			"拦截":"红、黑、蓝弹分别对应 2、3、4 级拘束具。波动拳能抵消 1 发，强化后能抵消 2 发。",
-			"部署":String(TranslationServer.translate("初始 %d 座，警戒首次达到 20、40 时各增设 1 座。降档后保留。击毁后警戒 +5，本局不再维修。")) % Turret.BASE_COUNT}}
+			"部署":String(TranslationServer.translate("初始 %d 座，警戒首次达到 20、40 时各增设 1 座。降档后保留。击毁后警戒 +4，本局不再维修。")) % Turret.BASE_COUNT}}
 	for i in BANDS.size():
-		var tier := Alert.tier_for(BANDS[i])
 		var limits: Vector2i = Alert.TURRET_THRESHOLDS[i]
 		turret.bands[BANDS[i]] = {
-			"射程":"%s 米" % str(Turret.RANGE[tier]/Patrol.UNITS_PER_METRE),
+			"射程":String(TranslationServer.translate("%s 米")) % String.num(Turret.range_at(BANDS[i])/Patrol.UNITS_PER_METRE, 2),
 			"弹匣":String(TranslationServer.translate("%d 发 · 装填 %d 秒")) % [Turret.CAPACITY[i], Turret.RELOAD[i]],
 			"红 / 黑 / 蓝":"%d%%  /  %d%%  /  %d%%" % [limits.x,limits.y-limits.x,100-limits.y]}
 	entries.append(turret)
@@ -68,13 +67,13 @@ static func _patrol(kind: int, elite: bool) -> Dictionary:
 	var base := Patrol.DRONE_HEALTH if drone else Patrol.BOX_HEALTH
 	if elite: base = roundi(base * 1.5)
 	var entry := {"title":("精英" if elite else "") + name,"group":"精英巡卫" if elite else "巡逻单位",
-		"keywords":"俯冲突袭" if drone else "机械盒 牵引索 押送",
+		"keywords":"俯冲突袭 牵引索 圆凳 桌底" if drone else "机械盒 牵引索 押送 圆凳 桌底",
 		"icon":Patrol.portrait(kind),
 		"model":"res://pixel_top/models/patrol-drone.glb" if drone else "res://pixel_top/models/patrol-box.glb",
 		"facts":{"视野":"120° · 2.6 米" if drone else "150° · 2 米"},"bands":{},"sections":{}}
 	if elite:
 		entry.facts["密码卡"] = Vaults.ROOMS[kind]
-		entry.sections["识别"] = String(TranslationServer.translate("警戒首次达到 40 时出现，头顶有金色菱形。移速提高 25%%，携带%s密码卡。维修后不补发密码卡。")) % Vaults.ROOMS[kind]
+		entry.sections["识别"] = String(TranslationServer.translate("警戒首次达到 40 时出现，头顶有金色菱形。移速提高 25%%，携带%s密码卡。维修后不补发密码卡。")) % TranslationServer.translate(Vaults.ROOMS[kind])
 	for i in BANDS.size():
 		var points: int = BANDS[i]
 		var tier := Alert.tier_for(points)
@@ -84,10 +83,13 @@ static func _patrol(kind: int, elite: bool) -> Dictionary:
 	if drone:
 		entry.sections["攻击"] = String(TranslationServer.translate("每 %s 秒出手一次。体力至少剩一半时，撞击消耗 %d 点体力。低于一半时优先追加拘束具。")) % [str(Patrol.DRONE_INTERVAL*(0.75 if elite else 1.0)), Patrol.DRONE_HIT_DAMAGE]
 		entry.sections["俯冲突袭"] = "俯冲命中消耗 12 点体力。向红线两侧躲开，撞墙后无人机会停机 0.75 秒，趁机反击。"
+		entry.sections["圆凳堵路"] = "无人机会瞄准 0.6 秒，再发射牵引索，射程 2 米。与俯冲共用冷却。警戒不足 20 时也能牵引，冷却 12 秒。"
+		entry.sections["桌底"] = "仰躺藏进桌底，能避开中空和高空无人机的视线。"
 	else:
 		entry.sections["攻击"] = String(TranslationServer.translate("攻击距离 0.5 米，连续命中时平均每秒消耗 %.1f 点体力。拉开距离可躲开。击伤正在押送的拘束盒可以打断押送。")) % Patrol.BOX_DAMAGE_PER_SECOND
 		entry.sections["牵引索"] = "波动拳能拦住钩头。被拉住时仍可攻击和施法，闪现或击晕拘束盒可以脱身。"
-	entry.sections["就地处置"] = "先收紧牵扯型装备，给震动装备和电击项圈充满电并重新开启。" + ("再根据你的动作限制相应部位。追加装备会消耗库存。" if drone else "随后优先没收一件随身或附近的道具，再检查拘束具的锁和松紧。不会搜查空间背包。")
+		entry.sections["追击"] = "拘束盒会挪开挡路的圆凳，也能发现桌底的你，靠近桌沿后伸入夹臂。"
+	entry.sections["就地处置"] = String(TranslationServer.translate("先收紧牵扯型装备，给震动装备和电击项圈充满电并重新开启。")) + (String(TranslationServer.translate("再根据你的动作限制相应部位。追加装备会消耗库存。")) if drone else String(TranslationServer.translate("随后优先没收一件随身或附近的道具，再检查拘束具的锁和松紧。不会搜查空间背包。")))
 	entry.sections["遥控"] = "巡卫有时会调高震动装备的档位，代替本次攻击。"
 	entry.sections["停机掉落"] = String(TranslationServer.translate("每次掉落%s和随身物品。每轮首次停机另掉 1 把钥匙，普通拘束具钥匙占 80%%，万能钥匙占 20%%。")) % TranslationServer.translate("尖锐的铁片" if drone else "锋利的铁片")
 	entry.sections["维修"] = String(TranslationServer.translate("同一台每次重启后，下次维修多花 %d 分钟。收押后重置维修次数和钥匙掉落次数。")) % (Security.REPEAT_REPAIR_SECONDS/60)
@@ -102,7 +104,7 @@ static func traps() -> Array:
 			"替身探路":"「替身术增强」达到 3 级后，可以控制替身触发压板、绊线和红外线。替身随即消失，警报和封门照常生效。"}}
 	var entries := [floor_plate]
 	for tier in FloorTraps.COUNT.size():
-		floor_plate.bands[BANDS[tier]] = {"基础数量":"%d 块" % FloorTraps.COUNT[tier]}
+		floor_plate.bands[BANDS[tier]] = {"基础数量":String(TranslationServer.translate("%d 块")) % FloorTraps.COUNT[tier]}
 	var descriptions := {
 		Kind.BIND:[Gear.texture(Gear.Mark.CUFFS),"四肢 手腕 镣铐","优先补齐四肢空位，再重新施加已有拘束具。整套上身绳缚或双手包裹各算一次。"],
 		Kind.STIMULUS:[Gear.texture(Gear.Mark.HEART),"快感装备 乳环 贞操带","从可穿戴的装备中抽取，普通乳环也可能升级。最后会戴上贞操带并上锁，已有的会补锁。贞操带不计入追加上限。"],
@@ -120,7 +122,7 @@ static func traps() -> Array:
 			var rules: Dictionary = Alert.TRAPS[tier]
 			var facts := {}
 			match kind:
-				Kind.BIND: facts["施加上限"] = "%d 次" % rules.bindings
+				Kind.BIND: facts["施加上限"] = String(TranslationServer.translate("%d 次")) % rules.bindings
 				Kind.STIMULUS: facts["追加上限"] = String(TranslationServer.translate("%d 件")) % rules.devices
 				Kind.MARK: facts["持续时间"] = String(TranslationServer.translate("%d 分钟")) % (rules.mark/60)
 				Kind.ALARM: facts["警戒变化"] = "+%d" % rules.alarm
@@ -157,17 +159,17 @@ static func _devices() -> Array:
 		var band: int = [0,40,70][i]
 		wire.bands[band] = {"追加上限":String(TranslationServer.translate("%d 件")) % (i+1),"首件":"优先上锁" if i==2 else "视装备而定"}
 		laser.bands[band] = {"通电 / 断电":String(TranslationServer.translate("%d 秒 / %d 秒")) % [3+i,Lines.PERIOD-3-i],
-			"警戒变化":"+%d" % (4*(i+1)),"封门":String(TranslationServer.translate("%d 秒")) % (10+5*i)}
+			"警戒变化":"+%d" % Gate.ALARM_POINTS[i],"封门":String(TranslationServer.translate("%d 秒")) % (10+5*i)}
 		var security: int = [0,40,90][i]
 		arm.bands[security] = {"耐久":str(Arm.HP[i]),"瞄准":String(TranslationServer.translate("%s 秒")) % str(Arm.AIM[i]),"追加间隔":String(TranslationServer.translate("%d 秒")) % Arm.INTERVAL[i]}
-		gate.bands[security] = {"检查条件":"%d 项" % (i+1),"警戒变化":"+%d" % (4*(i+1))}
+		gate.bands[security] = {"检查条件":String(TranslationServer.translate("%d 项")) % (i+1),"警戒变化":"+%d" % Gate.ALARM_POINTS[i]}
 	var chest := {"title":Terms.RULES.chest[1],"group":"可选机关","keywords":"补给箱 开箱 拘束","icon":_icon(5),
 		"facts":{"启用条件":"开局选择「箱盖机关」","追加数量":"1 件"},
-		"sections":{"触发":Terms.description("chest") + "。","开箱":"触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。",
+		"sections":{"触发":Terms.description("chest") + String(TranslationServer.translate("。")),"开箱":"触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。",
 			"安全容器":"旧工具间内的容器、保险箱、密码箱和装有门钥匙的容器不会触发。"}}
 	var modifiers := {"title":Terms.GROUPS[6],"group":"可选规则","keywords":"开局 词条 危险值","icon":_icon(0),
 		"facts":{"启用条件":"开局选择对应词条"},"sections":{}}
 	for key in Terms.RULES:
 		var rule: Array = Terms.RULES[key]
-		if rule[0] == 6: modifiers.sections[rule[1]] = Terms.description(key) + "。"
+		if rule[0] == 6: modifiers.sections[rule[1]] = Terms.description(key) + String(TranslationServer.translate("。"))
 	return [wire,laser,arm,gate,chest,modifiers]

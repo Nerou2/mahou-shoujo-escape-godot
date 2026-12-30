@@ -10,6 +10,35 @@ const Feet := Actor.Inventory.Slot.FEET
 const Ankle := &"ankle"
 const Suit := Binding.SUIT_FRONT
 const Stocks := Kind.ANKLE_STOCKS
+const Portrait := preload("res://factory/portrait_panel.gd")
+
+# Exercise the renderer with a stale ankle lookup without installing incompatible gear.
+class StaleAnkle extends Rules.Body:
+	var previous: Binding
+
+	func binding_at(slot: StringName) -> Binding:
+		return previous if previous and slot == &"ankle" else super.binding_at(slot)
+
+func _check_portrait(panel: Portrait, body: Rules.Body) -> void:
+	var stale := StaleAnkle.new()
+	stale.previous = Binding.new(Stocks)
+	panel.show_equipment(stale)
+	check(panel.figure.texture == Portrait.UnboundArt and not panel.ankle_stocks.surface.texture, "unbound canvas rejects stale stocks")
+	body.equip_binding(Ankle,Stocks)
+	check(panel.figure.texture == Portrait.BaseArt and panel.ankle_stocks.surface.texture != null, "ordinary front shows stocks")
+	body.equip_binding(&"eyes",Kind.BLINDFOLD)
+	body.fit_iron_suit()
+	check(panel.figure.texture == Portrait.SuitIIArt and not panel.ankle_stocks.surface.texture, "forced type II fitting clears stocks")
+	check(panel.blindfold.visible and panel.blindfold.texture == preload("res://factory/art/suit_ii_blindfold.png"), "type II keeps its own blindfold")
+	stale.previous = null
+	stale.equip_binding(Suit,Kind.LATEX_SUIT_II)
+	stale.previous = Binding.new(Stocks)
+	panel.show_equipment(stale)
+	check(panel.figure.texture == Portrait.SuitIIArt and not panel.ankle_stocks.surface.texture, "type II canvas rejects stale stocks")
+	stale.free()
+	body.remove_binding(Suit)
+	body.remove_binding(&"eyes")
+	check(panel.figure.texture == Portrait.UnboundArt and not panel.ankle_stocks.surface.texture, "unbound after removing type II")
 
 func _rolls() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -73,6 +102,7 @@ func run() -> void:
 	await physics_frame
 	var p: Actor = current_scene.player
 	var b := p.body
+	_check_portrait(current_scene.get_node("Overlay/Location").console.portrait,b)
 	p.strength = 5
 	var leap := p.hop_distance()
 	b.equip_binding(Ankle,Kind.ANKLE_SHACKLES)

@@ -4,6 +4,7 @@ const Rules := preload("res://factory/gate_rules.gd")
 const AccessDoor := preload("res://factory/access_door.gd")
 const Actor := Rules.Actor
 const Readout := preload("res://factory/gate_readout.gd")
+const ALARM_POINTS := [3, 6, 10]
 const COOLDOWN := 30.0
 const NOTICE_RANGE := 58.0
 const SCAN_RANGE := 120.0
@@ -31,7 +32,7 @@ var _drawn_lamps := -1
 var count: int:
 	get: return 3 if encounter.alert.value >= 90 else (2 if encounter.alert.value >= 40 else 1)
 var penalty: int:
-	get: return count * 4
+	get: return ALARM_POINTS[count - 1]
 
 func install(stage, target: AccessDoor) -> void:
 	door = target
@@ -87,8 +88,8 @@ func _on_scan(_found: int) -> void:
 func _in_zone(at: Vector2) -> bool:
 	return absf(at.x) <= AccessDoor.HALF and absf(at.y) <= Rules.ZONE
 
-func _on_noise(_cue: Actor.NoiseCue, _origin: Vector2) -> void:
-	if _in_zone(to_local(actor.global_position)): rules.noisy = true
+func _on_noise(cue: Actor.NoiseCue, _origin: Vector2) -> void:
+	if _in_zone(to_local(actor.global_position)) and actor.noise_volume(cue) >= 0: rules.noisy = true
 
 func label(rule: int) -> String:
 	return rules.label(rule, encounter._last_count)

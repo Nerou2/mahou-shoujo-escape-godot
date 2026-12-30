@@ -382,7 +382,7 @@ func check_private_pockets() -> void:
 	var nearby = stage.Loot.master_key()
 	var ground = place(nearby,p.global_position)
 	encounter._inspection_result()
-	check(encounter.alert.value == 5 and not encounter._passed_last_check,"exposed items trigger one penalty and reset the streak")
+	check(encounter.alert.value == 4 and not encounter._passed_last_check,"exposed items trigger one penalty and reset the streak")
 	check(not bag.item_at(hand) and not ground.item and inspector.cargo.has(exposed) and inspector.cargo.has(nearby),"held and nearby items still seized")
 	check(bag.pockets[0] == papers and papers.quantity == 2 and bag.pockets[1] == card,"mixed inspection leaves both pockets intact")
 	encounter._visitor = null
@@ -402,6 +402,34 @@ func run() -> void:
 	await physics_frame
 	bind_stage()
 	check_private_pockets()
+	var survey = stage.perception
+	var drops := []
+	for i in survey.SHARD_SWEEP + 8:
+		drops.append(place(stage.Catalog.shard(2), stage.player.global_position))
+	await process_frame
+	await process_frame
+	var keep = drops[0].item
+	var gone = drops[1].item
+	var carried = drops[2].item
+	var stacked = drops[3].item
+	encounter.units[0].cargo.append(carried)
+	var bag = stage.player.inventory
+	bag.thighs[0] = drops[4].item
+	bag._merge_stack(bag.thighs[0],stacked)
+	check(survey.indices.has(gone), "shards visible before collection")
+	var before: int = survey.findings.size()
+	for i in range(1,drops.size()): drops[i].queue_free()
+	for i in 3: await process_frame
+	check(survey.indices.has(keep) and not survey.indices.has(gone) and not survey.known.has(gone), "discard stale shard observations only")
+	check(survey.indices.has(carried) and survey.indices.has(stacked), "retain cargo and inventory stack observations")
+	var fresh = stage.GroundPickup.new()
+	stage.get_node("GroundItems").add_child(fresh)
+	fresh.global_position = stage.player.global_position
+	fresh.stock(stage.Catalog.shard(2),stage.player.support_height_at)
+	stage._register_ground(fresh)
+	check(fresh.item.is_shard,"ground templates preserve shard identity")
+	for i in 2: await process_frame
+	check(survey.indices.has(fresh.item) and survey.findings.size()==before, "reuse shard observation slots")
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
 	await scene_changed
 	await physics_frame

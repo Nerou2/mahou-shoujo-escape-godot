@@ -276,6 +276,7 @@ func check_full_bar() -> void:
 	await touch_layout(panel)
 	check_bar_titles(magic)
 	await check_unlock_row(stage,panel)
+	await check_unlock_hud(stage,stage.get_node("Overlay/Location"))
 	actor.body.equip_binding(&"thigh_root")
 	await settle()
 	await check_loaded_inventory(stage,panel)
@@ -353,24 +354,95 @@ func check_spell_marks(actor, magic) -> void:
 	check(not info.low_mana and not magic.cast.disabled, "exact mana restores action")
 	actor.mana = original
 
-func check_field_actions(stage, hud) -> void:
+func check_unlock_hud(stage, hud) -> void:
 	var p = stage.player
 	var spell = p.unlock_spell()
+	var panel = hud.console
+	var sheet = panel.sheet
+	var magic = panel.spells
 	var prompt = hud.nudge_prompt
-	var readout = hud.console.spells.spell_readout(spell)
+	var readout = magic.spell_readout(spell)
+	var door = stage.cell_gate
+	# The debug map starts with ordinary doors unlocked.
+	var was_locked: bool = door.has_lock
+	door.has_lock = true
+	var home: Vector2 = p.global_position
+	var heading: float = p.marker.global_rotation
+	var pose: int = p.posture
+	var slot: int = p.inventory.selected
 	var mana: float = p.mana
+	p.inventory.select(p.Inventory.Slot.MOUTH)
+	p.apply_fitted_posture(p.Posture.STANDING, door.interaction_point() + door.face_normal() * 12)
+	p.marker.global_rotation = door.global_rotation
+	await physics_frame
+	stage.camera.reset_smoothing()
+	stage.camera.force_update_scroll()
 	p.mana = spell.mana_cost - 1
 	await settle()
-	hud._alternate_prompt(stage.cell_gate,-1,true)
+	check(hud.prompt_target == door and stage.spell_lock_in_reach(door), "lock prompt at reachable handle with mouth selected")
 	check(prompt.visible and prompt._unlock == readout and readout.low_mana and prompt._key.is_empty(), "lock prompt shares blocked mana state")
 	check(prompt.text == spell.resource_name and prompt._icon != null and readout.summary_text in prompt.accessibility_description, "lock prompt keeps cost and chance off the action name")
 	p.mana = spell.mana_cost
 	await settle()
-	hud._alternate_prompt(stage.cell_gate,-1,true)
 	check(not readout.low_mana and prompt.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "lock prompt restored at exact cost")
+	p.body.equip_binding(&"fingers", Binding.Kind.FINGER_CUFFS)
+	sheet._select(&"fingers")
+	await settle()
+	check(prompt.visible and prompt.mouse_default_cursor_shape == Control.CURSOR_ARROW and sheet.unlock_spell.disabled, "bound fingers cannot open either lock at base cost")
+	check(not readout.low_mana and readout.mouth.required and not readout.hands.required, "target price and touch restrictions do not change bar cost or chant")
+	if spell == p.Talents.REMOTE:
+		var scene_price: int = p.unlock_cost(spell, &"", door)
+		check(scene_price > 45 and prompt._unlock_cost == scene_price and str(scene_price) in prompt.tooltip_text, "visible door uses distance price")
+		check(not magic.unlock.disabled and sheet._unlock_cost == 45 and "45 魔力" in sheet.unlock_spell.accessibility_description, "aiming remains available while selected restraint costs more")
+		await check_hover(panel, sheet.unlock_spell)
+		check("45 魔力" in panel.preview.tag.text and panel.preview.reason.visible, "hover uses restraint price and mana warning")
+		await tap(sheet.unlock_spell)
+		check(not p.casting and hud.event_log.entries.back().brief == p.unlock_reason(45), "denied restraint tap reports its own price")
+		p.mana = 45
+		await settle()
+		check(not sheet.unlock_spell.disabled and prompt.mouse_default_cursor_shape == Control.CURSOR_ARROW, "exact restraint price leaves pricier door disabled")
+		await tap(prompt)
+		check(not p.casting and p.mana >= 45 and door.has_lock, "underfunded door tap does not cast on the cheaper restraint")
+		await tap(magic.unlock)
+		check(stage.aimed_spell == spell and not p.casting, "advanced bar enters aiming without casting at the selected restraint")
+		await tap(magic.unlock)
+		check(not stage.aimed_spell, "second tap cancels aiming")
+		await tap(sheet.unlock_spell)
+		check(p.casting_equipment_spell() and p._paid_mana == 45 and readout.cost.text == "45" and not readout.low_mana, "cast bar shows paid restraint cost")
+		p.cancel_cast()
+		p.mana = scene_price
+		await settle()
+		check(readout.cost.text == str(spell.mana_cost) and prompt.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "bar resets and door enables at exact distance price")
+		await tap(prompt)
+		check(p.casting_fixture() == door and p._paid_mana == scene_price and readout.cost.text == str(scene_price), "door shortcut pays its own price during the chant")
+		p.cancel_cast()
+		p.mana = scene_price
+		p.body.equip_binding(&"eyes", Binding.Kind.BLINDFOLD)
+		await settle()
+		check(magic.unlock.disabled and sheet.unlock_spell.disabled and prompt._unlock_cost == p.LockBlock.BLINDFOLD, "blindfold blocks all remote routes")
+		p.body.remove_binding(&"eyes")
+	else:
+		check(magic.unlock.disabled and prompt._unlock_cost == p.LockBlock.FINGERS, "basic bar and door reject bound fingers")
+		await check_hover(panel, sheet.unlock_spell)
+		check(panel.preview.reason.text == p.unlock_reason(p.LockBlock.FINGERS) and not "-" in panel.preview.tag.text, "unreachable lock hover explains restriction without a negative price")
+		await tap(magic.unlock)
+		check(not p.casting and hud.event_log.entries.back().brief == p.unlock_reason(p.LockBlock.FINGERS), "disabled basic slot reports touch restriction")
+	p.body.remove_binding(&"fingers")
+	await settle()
+	check(not magic.unlock.disabled and prompt._unlock_cost == spell.mana_cost and p.inventory.selected == p.Inventory.Slot.MOUTH, "touch price returns without changing inventory selection")
 	prompt.present(hud.input_device,"移到身侧",true)
 	check(prompt._hold and not prompt._unlock and prompt._detail.is_empty() and "长按" in prompt.accessibility_name, "hold hint replaces spell and clears cost")
+	if not was_locked: door.unlock()
 	p.mana = mana
+	p.inventory.select(slot)
+	p.apply_fitted_posture(pose, home)
+	p.marker.global_rotation = heading
+	await touch_layout(panel)
+
+func check_field_actions(stage, hud) -> void:
+	var p = stage.player
+	var spell = p.unlock_spell()
+	await check_unlock_hud(stage, hud)
 	var log = hud.event_log
 	log.spell_result(spell,spell.Result.SUCCESS,0)
 	var cast = log.entries.back()

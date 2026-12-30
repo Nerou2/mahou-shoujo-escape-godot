@@ -53,7 +53,7 @@ func refresh(selection: Dictionary, lucky: bool, alert: int, hardcore: bool) -> 
 	total = Terms.effective(raw,hardcore)
 	score.text = str(total)
 	var extra := Terms.bonus(total)
-	next_step.text = "下一阶  %d" % (total-total%Terms.STEP+Terms.STEP)
+	next_step.text = tr("下一阶  %d") % (total-total%Terms.STEP+Terms.STEP)
 	for i in 2:
 		gains[i].text = "+%.1f%%" % (extra[i]*.01)
 	if extra.y>Terms.bonus(previous).y:

@@ -103,7 +103,7 @@ const RIM := Color("93d6bf")
 
 func _draw() -> void:
 	var width := strip.size.x
-	draw_set_transform(strip.position, 0.0, Vector2(1, normal))
+	draw_set_transform(strip.position, 0.0, Vector2(1, normal if normal else 1))
 	if kind == WATER:
 		_draw_water(width)
 	elif strip.size.y > 0:

@@ -157,6 +157,10 @@ func mouse_swivel(motion: Vector2) -> float:
 	var local := motion.rotated(-global_rotation)
 	return local.dot(_arm(_start_angle)) / maxf(8.0, _holder.global_position.distance_to(handle_toward(_holder.global_position)))
 
+func opening_motion(fraction: float) -> Vector2:
+	var radius := _holder.global_position - to_global(hinge)
+	return radius.rotated(-MAX_ANGLE * fraction) - radius
+
 func _pull(motion: Vector2) -> void:
 	var radius := to_local(_holder.global_position) - hinge
 	var intent := to_local(_holder.global_position + motion) - hinge

@@ -87,6 +87,7 @@ var motor: Binding.Motor:
 
 # One action emits one noise at the loudest equipped bell's level.
 func loudest_bell() -> Binding:
+	if miracle_rank: return null
 	var ring := bell_ring()
 	var neck := binding_at(&"neck")
 	if neck and neck.kind == Binding.Kind.BELL_COLLAR and (not ring or neck.level > ring.level):
@@ -169,7 +170,7 @@ func _bead_feedback(item: Binding, count: int, tension := 0.0) -> void:
 		bead_pulses.emit(count, weight * count * (Binding.BEAD_SIZES[item.level].gain + sensitivity(&"anus")) + tension)
 
 func refill_beads() -> void:
-	var item := binding_at(Binding.BEADS)
+	var item := effective_binding_at(Binding.BEADS)
 	if not item or item.durability >= 100.0: return
 	var missing := 0 if item.kind == Binding.Kind.ANAL_HOOK else 10 - item.bead_count()
 	item.durability = 100.0
@@ -200,6 +201,7 @@ func equip_insert(alert_tier := -1, controlled := false) -> bool:
 	return commit_binding(Binding.INSERT,device)
 
 func equip_wand(alert_tier := -1, level := 0, controlled := false) -> bool:
+	if miracle_rank >= 2: return false
 	if not controlled and blocked_by_chastity(Binding.WAND): return false
 	if is_worn(Binding.WAND) or covered_for_tools(&"thigh_root"): return false
 	var tier := motor_tier(alert_tier)
@@ -217,7 +219,7 @@ func egg_blocked(slot: StringName) -> bool:
 	return slot in Binding.EGG_SLOTS and inner_cover() != null
 
 func decay_factor() -> float:
-	return maxf(0.0,1.0 - 0.1 * sensitivity(&"nipples")) if nipple_rings else 1.0
+	return maxf(0.0,1.0 - 0.1 * sensitivity(&"nipples")) if not miracle_rank and nipple_rings else 1.0
 
 func chest_belt_slot() -> StringName:
 	return &"nipples_outer" if nipple_rings else &"nipples"
@@ -240,12 +242,17 @@ func wears_garter() -> bool:
 	return root != null and root.kind == Binding.Kind.GARTER
 
 func thigh_storage_site() -> StringName:
+	if miracle_rank: return &"thigh_root" if wears_garter() else &""
 	for site in THIGH_SITES:
 		if is_worn(site) and not covered_for_tools(site): return site
 	return &""
 
+func can_wear_garter() -> bool:
+	# A hidden binding still owns its slot when the transformation ends.
+	return not is_worn(&"thigh_root") and (miracle_rank > 0 or not covered_for_tools(&"thigh_root"))
+
 func wear_garter(alert_tier := -1) -> bool:
-	if is_worn(&"thigh_root") or covered_for_tools(&"thigh_root"): return false
+	if not can_wear_garter(): return false
 	return commit_binding(&"thigh_root", Binding.new(Binding.Kind.GARTER,clampi(motor_tier(alert_tier)+1,2,4)))
 
 func set_thigh_load(count: int) -> void:
@@ -315,6 +322,7 @@ func _sync_local_belt(site: StringName, item: Binding) -> void:
 		_set_active_gear(item, effect)
 
 func wears_tight_contact_belt() -> bool:
+	if miracle_rank: return false
 	var belt := binding_at(&"vagina_outer")
 	if belt and belt.trait_of("crotch") and belt.state() == Binding.State.TIGHT:
 		return true
@@ -345,7 +353,7 @@ func _pulse_damage(item: Binding) -> float:
 	return amount * multiplier
 
 func _moving_sole() -> Binding:
-	if wearing_heels:
+	if miracle_rank or wearing_heels:
 		return null
 	var sole := binding_at(&"sole")
 	return sole if sole and active_gear.has(sole) else null
@@ -356,6 +364,7 @@ func landing_stimulus() -> float:
 	return _pulse_damage(sole) if sole else 0.0
 
 func stimulate(seconds: float, stamina_cost: float, receive: Callable, ground_move := false, posture_or_hop := false) -> void:
+	if miracle_rank: return
 	var sole := _moving_sole() if ground_move else null
 	var sources := active_gear if stamina_cost > 0.0 else _timed_gear
 	for item in sources:
@@ -368,6 +377,7 @@ func stimulate(seconds: float, stamina_cost: float, receive: Callable, ground_mo
 				receive.call(damage)
 
 func fall_stimulus() -> float:
+	if miracle_rank: return 0.0
 	var total := 0.0
 	for item in active_gear:
 		var gear := active_gear[item]
@@ -379,7 +389,7 @@ func has_wet_ropes() -> bool:
 	return _has_wet_ropes
 
 func update_wet_ropes(delta: float, touches_water: Callable) -> void:
-	var near_water := touches_water.is_valid()
+	var near_water := not miracle_rank and touches_water.is_valid()
 	if _rope_sites.is_empty() or (not near_water and not _has_wet_ropes): return
 	var changed := false
 	_has_wet_ropes = false
@@ -398,7 +408,7 @@ func update_wet_ropes(delta: float, touches_water: Callable) -> void:
 
 var collar_charm: Binding.Charm:
 	get:
-		var neck := binding_at(&"neck")
+		var neck := effective_binding_at(&"neck")
 		return neck.charm if neck else Binding.Charm.NONE
 
 func tighten_collar() -> void:
@@ -413,7 +423,7 @@ var miracle_rank := 0
 var blindfold_level := 0
 var stamina_cost_factor: float:
 	get:
-		var neck := binding_at(&"neck")
+		var neck := effective_binding_at(&"neck")
 		return Binding.COLLAR_STAMINA_FACTORS[neck.state()] if neck and neck.family == Binding.Family.COLLAR else 1.0
 var action_time_factor: float:
 	get: return 1.0 + 0.4 * blindfold_level
@@ -460,6 +470,7 @@ var can_hold_with_toes: bool:
 var active_effects: Array[int] = []
 var breathless: bool:
 	get:
+		if miracle_rank: return false
 		var gag := binding_at(&"mouth")
 		return sealed_suit or muzzle_state() < Binding.State.LOOSE or (gag != null and (gag.trait_of("deep_gag") > 0 or gag.kind == Binding.Kind.CLOTH_WAD))
 var restraint_count := 0
@@ -496,14 +507,17 @@ func _init() -> void:
 	slot_names[&"armbinder"] = "双臂"
 	slot_names[Binding.SUIT_BACK] = "背部"
 
-func has_bindings() -> bool:
-	return not _worn.is_empty()
+func has_bindings(except_garter := false) -> bool:
+	if except_garter:
+		return not miracle_rank and (_worn.size() > 1 or (_worn.size() == 1 and not wears_garter()))
+	return wears_garter() if miracle_rank else not _worn.is_empty()
 
 func is_worn(slot: StringName) -> bool:
 	if slot == Binding.SUIT_BACK and sealed_suit: return false
 	return _worn.has(Binding.SUIT_FRONT if slot == Binding.SUIT_BACK else slot)
 
 func covered_by_suit(slot: StringName) -> bool:
+	if miracle_rank and slot == &"thigh_root" and wears_garter(): return false
 	if sealed_suit: return slot not in [&"", &"eyes", Binding.SUIT_FRONT, Binding.SUIT_BACK]
 	return is_worn(Binding.SUIT_FRONT) and slot not in [&"", Binding.SUIT_FRONT, Binding.SUIT_BACK,
 		&"eyes", &"mouth", Binding.PLUG_CORE, Binding.MUZZLE, &"sole", &"toes", &"footwear"]
@@ -687,10 +701,16 @@ func binding_at(slot: StringName) -> Binding:
 	if slot == Binding.SUIT_BACK and sealed_suit: return null
 	return _worn.get(Binding.SUIT_FRONT if slot == Binding.SUIT_BACK else slot)
 
+# Saves, fitting and the finale use the physical binding. Gameplay reads its active effect.
+func effective_binding_at(slot: StringName) -> Binding:
+	var item := binding_at(slot)
+	if miracle_rank and item and item.kind != Binding.Kind.GARTER: return null
+	return item
+
 func shackle_strength_penalty() -> int:
 	var penalty := 0
 	for slot in [&"wrist", &"ankle"]:
-		var piece := binding_at(slot)
+		var piece := effective_binding_at(slot)
 		if piece and piece.trait_of("weakens"): penalty += 1
 	return penalty
 
@@ -868,13 +888,15 @@ static func inspection_total(slots: Dictionary) -> int:
 	return total
 
 func restraint_total() -> int:
+	if miracle_rank: return int(wears_garter())
 	return inspection_total(_worn)
 
 # Track locked sites separately from the item count, including lockable footwear.
 func inspection_locks() -> Dictionary[StringName, bool]:
 	var locks: Dictionary[StringName, bool] = {}
 	for point in _worn:
-		var item := _worn[point]
+		var item := effective_binding_at(point)
+		if not item: continue
 		if not item.gear or point == item.gear.covered[0]:
 			locks[point] = item.locked_at(point)
 			if point == Binding.SUIT_FRONT and not sealed_suit: locks[Binding.SUIT_BACK] = item.locked_at(Binding.SUIT_BACK)
@@ -894,8 +916,8 @@ func inspection_snapshot() -> Dictionary[StringName, Binding]:
 	var snapshot: Dictionary[StringName, Binding] = {}
 	var saved_rope := Upper.new(upper_rope.front, upper_rope.back, upper_rope.grade) if upper_rope else null
 	for point in _worn:
-		var item := _worn[point]
-		if point == &"footwear" or (item.gear and point != item.gear.covered[0]):
+		var item := effective_binding_at(point)
+		if not item or point == &"footwear" or (item.gear and point != item.gear.covered[0]):
 			continue
 		var saved:= Binding.new(item.kind, item._practice_level, item.advanced, item.k9_spec)
 		saved.is_chest_rope = item.is_chest_rope
@@ -1051,6 +1073,7 @@ func upgrade_site(slot: StringName, ceiling: int) -> bool:
 	return true
 
 func retighten_tension() -> int:
+	if miracle_rank: return 0
 	var changed := 0
 	for item: Binding in active_gear:
 		if item.trait_of("accessory") or not active_gear[item].has_tension: continue
@@ -1059,6 +1082,7 @@ func retighten_tension() -> int:
 	return changed
 
 func reinforce_all() -> void:
+	if miracle_rank: return
 	var seen := {}
 	for item in _worn.values():
 		if seen.has(item) or item.trait_of("accessory"): continue
@@ -1351,7 +1375,7 @@ func commit_binding(slot: StringName, item: Binding) -> bool:
 # Place a piece without settling, for loads and whole sets: call settle_equipment() afterwards.
 func install_binding(slot: StringName, item: Binding, restoring := false) -> bool:
 	if not K9.accepts(self, slot, item, restoring): return false
-	if miracle_rank >= 2: return false
+	if miracle_rank >= 2 and item.kind != Binding.Kind.GARTER and not restoring: return false
 	if item.kind == Binding.Kind.ANKLE_STOCKS and (slot != &"ankle" or is_worn(Binding.SUIT_FRONT)): return false
 	if slot == Binding.SUIT_FRONT and wearing_stocks: return false
 	if (slot in Binding.ChastityGear.covered) != (item.kind == Binding.Kind.CHASTITY_BELT): return false
@@ -1872,6 +1896,8 @@ func _recompute_equipment() -> void:
 	fully_bound = feet_bound and thigh and calf
 	# Keep the worn items and durability intact. Recompute the same projection at expiry.
 	if miracle_rank:
+		restraint_count = 0
+		worn_restraints = 0
 		blindfold_level = 0
 		upper_back_method = -1
 		arm_grade = 0
@@ -1906,6 +1932,7 @@ func movement_penalty(walking: bool) -> int:
 
 func _rebuild_effects() -> void:
 	active_effects.clear()
+	if miracle_rank: return
 	if stamina_cost_factor > 1.0: active_effects.append(Status.Id.NECK_PRESSURE)
 	if nipple_rings: active_effects.append(Status.Id.TINGLE)
 	if blindfold_level > 0:

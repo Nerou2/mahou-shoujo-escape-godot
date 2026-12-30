@@ -1,5 +1,6 @@
 extends "res://tools/verify_touch.gd"
 
+const Playfield := preload("res://factory/playfield.gd")
 const Turret := preload("res://factory/restraint_turret.gd")
 const Alert := preload("res://factory/alert_rules.gd")
 
@@ -37,39 +38,39 @@ func _frame(gun: Turret, at: Vector2) -> void:
 	transform.origin += at - transform * gun.global_position
 	root.canvas_transform = transform
 
-func _screen_limit(stage, e, live: int, heading: Vector2) -> void:
+func _independent_range(stage, e, live: int, heading: Vector2) -> void:
 	var gun: Turret = e.turrets[live]
-	var field := Turret.Playfield.rect(root.get_visible_rect().size)
-	var center := field.get_center()
-	var outside := Vector2(field.end.x + 1, center.y)
+	var field := Playfield.rect(root.get_visible_rect().size)
+	var outside := Vector2(field.end.x + 1, field.get_center().y)
 	var previous := root.canvas_transform
-	stage.player.global_position = gun.global_position + heading * 32
-	e.change_alert(69 - e.alert.value)
 	_frame(gun, outside)
+	stage.player.global_position = gun.global_position + heading * 144.3
 	gun._physics_process(0.6)
+	check(gun.has_line_to(stage.player.global_position) and not gun.sees_actor() and gun.spotted_for == 0, "turret: outside radius at 40")
+	e.change_alert(1)
 	gun._physics_process(0.6)
-	check(gun.sees_actor() and not gun.visible and gun.spotted_for == 0 and gun.stock == 6, "turret: no offscreen acquisition at 69")
-	_frame(gun, center)
+	check(not gun.visible and gun.warning_left > 0 and is_equal_approx(gun.view_distance,144.6), "turret: offscreen target enters range at 41")
+	e.change_alert(-1)
 	gun._physics_process(0.6)
-	check(gun.warning_left > 0, "turret: visible mount warns")
-	_frame(gun, Vector2(center.x, Turret.Playfield.HEADER - 1))
+	check(not gun.is_locked() and gun.stock == 6, "turret: shrinking radius drops lock before firing")
+	e.change_alert(69 - e.alert.value)
 	gun._physics_process(0.6)
-	check(not gun.firing and gun.warning_left == 0 and gun.stock == 6, "turret: header cancels warning before shot")
-	_frame(gun, center)
+	check(not gun.visible and gun.warning_left == gun.WARNING, "turret: hidden mount warns before firing")
+	_frame(gun, Vector2(field.get_center().x, Playfield.HEADER - 1))
 	gun._physics_process(0.6)
-	check(gun.warning_left == gun.WARNING and gun.rounds.is_empty(), "turret: reentry requires full warning")
-	gun._physics_process(0.6)
+	check(gun.firing and gun.stock == 5 and gun.rounds.size() == 1, "turret: header cannot cancel a shot")
 	_frame(gun, outside)
 	gun._physics_process(0.01)
-	check(not gun.firing and gun.spotted_for == 0 and gun.rounds.size() == 1 and gun.rounds[0].travel > 0, "turret: leaving view stops burst but not launched round")
+	check(gun.firing and gun.rounds.size() == 1 and gun.rounds[0].travel > 0, "turret: leaving view keeps the burst active")
+	e.change_alert(-1)
+	check(gun.rounds.size() == 1 and is_equal_approx(gun.rounds[0].reach,161.4) and is_equal_approx(gun.view_distance,160.8), "turret: launched shot retains its range")
 	stage.player.invisible_left = 1.0
 	gun._physics_process(0.6)
 	stage.player.invisible_left = 0.0
-	gun._physics_process(0.6)
-	check(gun.stock == 5 and gun.rounds.is_empty() and gun.spotted_for == 0, "turret: no offscreen follow-up")
+	check(not gun.firing and gun.rounds.is_empty() and gun.spotted_for == 0, "turret: invisibility still cancels offscreen fire")
 	gun.stock = gun.stock_limit
-	e.change_alert(1)
-	check(gun.stock == 8 and gun.view_distance == 180, "turret: full magazine scales at 70")
+	e.change_alert(2)
+	check(gun.stock == 8 and gun.view_distance == 162, "turret: magazine scales at 70 while range stays linear")
 	gun._physics_process(0.6)
 	gun._physics_process(0.6)
 	check(not gun.visible and gun.firing and gun.rounds.size() == 1, "turret: offscreen fire at 70")
@@ -91,7 +92,7 @@ func _shoot(stage, e, live: int, heading: Vector2) -> void:
 	p.global_position = inside
 	p.spend_stamina(p.stamina_limit*2.)
 	check(p.exhausted and not e._recovering,"turret: voluntary exhaustion outside combat")
-	_frame(gun, Turret.Playfield.rect(root.get_visible_rect().size).get_center())
+	_frame(gun, Playfield.rect(root.get_visible_rect().size).get_center())
 	gun._physics_process(1.0)
 	check(gun.spotted_for == 0 and not gun.has_line_to(inside), "turret: closed door blocks acquisition")
 	door.slide = door.TRAVEL
@@ -163,15 +164,15 @@ func _shoot(stage, e, live: int, heading: Vector2) -> void:
 	check(bolt._hit_patrol, "turret: player bolt hits recessed mount")
 	check(gun.health == 5 and gun.collision_layer != 0, "turret: survives 18 cumulative damage")
 	gun.take_hit(5,false)
-	check(gun.health == 0 and gun.collision_layer == 0 and e.alert.value == 5, "turret: permanent shutdown")
-	for row in [[20,5,140],[40,6,160],[70,8,180],[90,9,180],[100,10,180]]:
-		if row[0] == 70: _screen_limit(stage, e, live, heading)
+	check(gun.health == 0 and gun.collision_layer == 0 and e.alert.value == 4, "turret: permanent shutdown")
+	for row in [[20,5,132],[40,6,144],[70,8,162],[90,9,174],[100,10,180]]:
+		if row[0] == 70: _independent_range(stage, e, live, heading)
 		e.change_alert(row[0]-e.alert.value)
 		check(gun.health == 0 and e.turrets[live].stock == row[1] and e.turrets[live].view_distance == row[2], "turret: scale live stations only")
 
 func _check_redraw(stage, gun: Turret, heading: Vector2) -> void:
 	stage.process_mode = Node.PROCESS_MODE_DISABLED
-	_frame(gun, Turret.Playfield.rect(root.get_visible_rect().size).get_center())
+	_frame(gun, Playfield.rect(root.get_visible_rect().size).get_center())
 	stage.player.global_position = gun.global_position + heading * 32
 	stage.player.invisible_left = 1.0
 	gun._physics_process(0.01)
@@ -213,14 +214,17 @@ func run() -> void:
 	var first: Turret = e.iron_mounts.front()
 	check(first.health==12 and first.max_health==12 and e.turrets[0].health==23, "only Iron mounts have half health rounded up")
 	check(first.stock == 4 and first.view_distance == 120 and first in e.enemies, "counter uses current alert")
-	for level in [19,20,39,40,20,40,69,70,90,100]:
+	for level in [1,19,20,39,40,20,40,69,70,89,90,99,100]:
 		e.change_alert(level - e.alert.value)
+		var reach: float = 120.0 + 0.6 * level
+		check(is_equal_approx(first.attack_radius, reach) and is_equal_approx(e.turrets[0].attack_radius, reach), "turret: fixed and deployed range at %d" % level)
+		check(is_equal_approx(first._sector[0].length(), reach), "turret: sector follows current range at %d" % level)
 		var expected := mini(6, 4 + Alert.tier_for(level))
 		if level == 20 and positions.size() == 6: expected = 6
 		check(e.turrets.size() == expected+1 and e.turrets.back() == first, "turret: reinforcement threshold %d" % level)
 		while positions.size() < expected:
 			var point: Vector2 = e.turrets[positions.size()].global_position
-			check(point.distance_to(spare) > Turret.RANGE.back(), "turret: no deployment on player")
+			check(point.distance_to(spare) > Turret.MAX_RANGE, "turret: no deployment on player")
 			positions.append(point)
 	check(first.stock == 10 and first.view_distance == 180, "counter follows alert increases")
 	for index in [8,7,6]: e.deploy_iron_turret(e._mount_sites[index])

@@ -9,6 +9,16 @@ func reachable_grip_slot(actor:Actor)->int:
 	var slot:=super(actor)
 	return slot if slot>=0 and get_parent().clear_to(actor,interaction_point()) else -1
 
+func _move_holder(target:Vector2,rotation_delta:=0.0)->bool:
+	if _assisted_pull:
+		# Step toward the hinge as the arm extends, staying on the pull side of the leaf.
+		var next:=angle-rotation_delta
+		var local:=(to_local(target)-hinge).rotated(next)
+		var beside:=Vector2(-Actor.RIM_RADIUS,Actor.RIM_RADIUS+leaf_size.y*.5+1.0)
+		local=local.move_toward(beside,absf(rotation_delta)*HAND_REACH)
+		target=to_global(hinge+local.rotated(-next))
+	return super(target,rotation_delta)
+
 
 func _draw()->void:
 	# The pivot sits ahead of the case so the physical leaf clears its rim.

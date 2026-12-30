@@ -219,7 +219,9 @@ func release() -> void:
 
 func take_hit(amount: float) -> void:
 	if phase==Phase.BROKEN:return
+	var before := hp
 	hp = maxf(0,hp-amount)
+	actor.reveal_on_damage(before - hp)
 	flash = .19
 	if hp<=.0001:
 		hp = 0

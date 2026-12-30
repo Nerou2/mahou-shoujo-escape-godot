@@ -264,6 +264,158 @@ func check_bolts(p: Actor, magic) -> void:
 		check(fired.size() == 3 and fired[2].is_equal_approx(Vector2.UP), "bolt resets after aiming at rank %d" % rank)
 	p.build.skills = saved_skills
 
+func bolt_mouse(at: Vector2, button := MOUSE_BUTTON_NONE, down := false) -> void:
+	var event: InputEventMouse = InputEventMouseMotion.new() if button == MOUSE_BUTTON_NONE else InputEventMouseButton.new()
+	event.position = root.get_final_transform() * at
+	if event is InputEventMouseButton:
+		event.button_index = button
+		event.pressed = down
+	else:
+		event.relative = Vector2(12, 1)
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func check_mouse_bolts(stage, p: Actor, magic) -> void:
+	var scale_before := root.content_scale_factor
+	root.content_scale_factor = 1.1
+	await refresh()
+	p.magic_proficiency = 10
+	p.mana = 80
+	p.marker.global_rotation = 0
+	p._advance_cooldowns(1.0)
+	var saved_skills := p.build.skills
+	p.build.skills = {}
+	var shots := []
+	p.bolt_fired.connect(func(dir,_target,_charge,_damage): shots.append(dir))
+	var center := p.marker.get_global_transform_with_canvas().origin
+	var offset := Vector2(105,-74)
+	var at := center + offset
+	bolt_mouse(at)
+	press(KEY_L)
+	p._advance_cast(Tick)
+	check(p.bolt_aim.is_equal_approx(offset.normalized()), "bolt: keyboard follows the scaled field cursor")
+	stage.camera.offset += Vector2(8,3)
+	stage.camera.force_update_scroll()
+	p._advance_cast(Tick)
+	center = p.marker.get_global_transform_with_canvas().origin
+	var expected := center.direction_to(at)
+	check(p.bolt_aim.is_equal_approx(expected) and not expected.is_equal_approx(offset.normalized()), "bolt: reproject a stationary cursor after camera motion")
+	var slot: Vector2 = magic.bolt.get_global_rect().get_center()
+	bolt_mouse(slot)
+	press(KEY_L,false)
+	check(shots.size()==1 and shots.back().is_equal_approx(expected), "bolt: moving onto the HUD keeps the last field aim")
+	p._advance_cooldowns(1.0)
+	magic._process(Tick)
+	bolt_mouse(slot,MOUSE_BUTTON_LEFT,true)
+	magic.bolt._process(0.25)
+	p._advance_cast(Tick)
+	check(p.casting==p.BOLT and p.bolt_aim.is_zero_approx(), "bolt: holding the slot never aims at the HUD")
+	bolt_mouse(center + Vector2(-95,-40))
+	p._advance_cast(Tick)
+	bolt_mouse(center + Vector2(-95,-40),MOUSE_BUTTON_LEFT,false)
+	check(shots.size()==2 and shots.back().is_equal_approx(Vector2(-95,-40).normalized()), "bolt: drag from the slot into the field")
+	p._advance_cooldowns(1.0)
+	var behind := center + Vector2(85,85)
+	bolt_mouse(at,MOUSE_BUTTON_RIGHT,true)
+	p._advance_cast(Tick)
+	bolt_mouse(behind,MOUSE_BUTTON_RIGHT,false)
+	check(shots.size()==3 and shots.back().is_equal_approx(Vector2.RIGHT), "bolt: sample the release between ticks and clamp to the starting arc")
+	p.build.skills = {&"bolt_mastery":3}
+	p._start_cooldown(p.BOLT.id,0.10)
+	bolt_mouse(behind,MOUSE_BUTTON_RIGHT,true)
+	bolt_mouse(behind,MOUSE_BUTTON_RIGHT,false)
+	bolt_mouse(at)
+	p.advance_condition(0.12,true)
+	check(shots.size()==4 and shots.back().is_equal_approx(Vector2.ONE.normalized()), "bolt: queued tap retains release aim and full mastery arc")
+	p.build.skills = {}
+	p._advance_cooldowns(1.0)
+	p.magic_proficiency = 0
+	magic._process(Tick)
+	var digit: Key = magic.Keys.spell_codes[magic.bolt.get_index()]
+	press(digit)
+	p._advance_cast(Tick)
+	var preview := p.bolt_aim
+	press(digit,false)
+	bolt_mouse(behind)
+	p.advance_condition(p.cast_seconds(p.BOLT)+0.1,true)
+	check(shots.size()==5 and preview.is_equal_approx(expected) and shots.back().is_equal_approx(preview), "bolt: moving after digit release cannot bend a chanting shot")
+	p._advance_cooldowns(1.0)
+	p.magic_proficiency = 10
+	press(KEY_L)
+	press(KEY_A)
+	p._advance_cast(Tick)
+	press(KEY_A,false)
+	bolt_mouse(behind + Vector2(1,1))
+	press(KEY_L,false)
+	check(shots.size()==6 and shots.back().is_equal_approx(Vector2.LEFT), "bolt: keyboard steering takes over and retains aim")
+	p._advance_cooldowns(1.0)
+	bolt_mouse(center + Vector2(1,1))
+	key_tap(KEY_L)
+	check(shots.size()==7 and shots.back().is_equal_approx(Vector2.UP), "bolt: no drift near the actor center")
+	p._advance_cooldowns(1.0)
+	bolt_mouse(at)
+	for down in [true,false]:
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_BACK
+		pad.pressed = down
+		root.push_input(pad,true)
+	check(shots.size()==8 and shots.back().is_equal_approx(Vector2.UP), "bolt: gamepad ignores an idle desktop pointer")
+	p._advance_cooldowns(1.0)
+	var enemy = stage.Patrol.new()
+	enemy.position = p.global_position + Vector2(-25,-15)
+	stage.get_node("Patrols").add_child(enemy)
+	enemy.set_physics_process(false)
+	var survey = stage.perception
+	survey._fixture(enemy,stage.get_node("Sight").view())
+	var hit: int = survey.scene_at(enemy.global_position)
+	check(survey.enemy_at(hit)==enemy, "bolt: direct right-click fixture is visible")
+	var target: Vector2 = stage.get_canvas_transform() * enemy.global_position
+	var launched := []
+	stage.child_entered_tree.connect(func(child):
+		if child is State.Bolt: launched.append(child))
+	bolt_mouse(target,MOUSE_BUTTON_RIGHT,true)
+	p._advance_cast(Tick)
+	bolt_mouse(target + Vector2(3,2),MOUSE_BUTTON_RIGHT,false)
+	check(launched.size()==1 and launched.back().target==enemy, "bolt: a small mouse jitter keeps direct enemy tracking")
+	p._advance_cooldowns(1.0)
+	survey.selected = hit
+	bolt_mouse(target,MOUSE_BUTTON_RIGHT,true)
+	bolt_mouse(at)
+	p._advance_cast(Tick)
+	preview = p.bolt_aim
+	bolt_mouse(at,MOUSE_BUTTON_RIGHT,false)
+	check(launched.size()==2 and not launched.back().target and preview.is_equal_approx(expected) and launched.back().direction.is_equal_approx(preview), "bolt: manual drag overrides both direct and selected targets on the actual projectile")
+	for key in [KEY_L,digit]:
+		p._advance_cooldowns(1.0)
+		magic._process(Tick)
+		launched.clear()
+		press(key)
+		p._advance_cast(0.08)
+		press(key,false)
+		check(launched.size()==1 and launched.back().target==enemy, "bolt: a quick hotkey tap keeps the selected enemy under a stationary mouse")
+	p._advance_cooldowns(1.0)
+	press(KEY_L)
+	p._advance_cast(0.25)
+	preview = p.bolt_aim
+	press(KEY_L,false)
+	check(launched.size()==2 and not launched.back().target and preview.is_equal_approx(expected) and launched.back().direction.is_equal_approx(preview), "bolt: holding the key resumes cursor aim even with a selection")
+	p._advance_cooldowns(1.0)
+	magic._process(Tick)
+	press(digit)
+	bolt_mouse(behind)
+	press(digit,false)
+	check(launched.size()==3 and not launched.back().target and launched.back().direction.is_equal_approx(Vector2.RIGHT), "bolt: mouse motion overrides a selected enemy even before a tap ends")
+	p._advance_cooldowns(1.0)
+	press(KEY_L)
+	press(KEY_A)
+	p._advance_cast(Tick)
+	press(KEY_A,false)
+	press(KEY_L,false)
+	check(launched.size()==4 and not launched.back().target and launched.back().direction.is_equal_approx(Vector2.LEFT), "bolt: movement keys override a selected enemy on a tap")
+	survey.close_detail()
+	p.build.skills = saved_skills
+	root.content_scale_factor = scale_before
+
 func run() -> void:
 	root.size = Vector2i(1280,800)
 	await process_frame
@@ -280,6 +432,7 @@ func run() -> void:
 	check_approach(stage,p)
 	check_strikes(p,hud.get_node("TechniqueBar"))
 	check_bolts(p,hud.get_node("MagicHUD"))
+	await check_mouse_bolts(stage,p,hud.get_node("MagicHUD"))
 	unload_current_scene()
 	await create_timer(0.5).timeout
 	print("ACTION TIMING ", checks, " checks ", errors, " errors")

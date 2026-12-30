@@ -24,7 +24,7 @@ const Survey := preload("res://factory/save_survey.gd")
 
 const VITALS := ["starlight","miracle_time","finale_time","finale_axis","focus_active","dodge_ready","sage_ready","orb_ready","orb_clock","mana","mana_stored","mana_refill_limit","mana_clock","stamina","exhausted",
 	"muscle_uses","invisible_left","invisible_cooldown","spell_cooldowns","jump_preparation","reverse_mode","_prefer_hop","_free_hop","_prefer_scoot","bounce_left","vibration_pause_left","qte_interrupt_left","qte_input_left"]
-const MOTION := ["posture_target","posture_progress","_pending_posture","_hop_supported","_hop_sprinting","_travel_reported",
+const MOTION := ["posture_target","posture_progress","_quick_rise","_pending_posture","_hop_supported","_hop_sprinting","_travel_reported",
 	"windup_elapsed","_hop_chain_started","_stick_grace_left"]
 const BALANCE := ["added","idle","extra_letters","sequence","cursor","remaining"]
 const HOLD := ["_hold_source","_hold_slot","_held_seconds","_nudging","_hold_relocates","_mouse_drag"]
@@ -32,7 +32,7 @@ const STEP := ["active","cooldown","phase","_direction","_distance","_travelled"
 const BED_MOVE := ["transferring","elapsed","retreat","travel_direction"]
 const TRANSFER := ["_transfer_source","transfer_destination","transfer_progress"]
 const FIELD_ACTION := ["slot","method","progress","_base_duration","_tool_source","_channel_oiled","_channel_started","_muscle_used"]
-const CAST := ["_paid_mana","_arm_method","_arm_chance","cast_progress","_cast_location","_cast_slot","bolt_charge","bolt_front","bolt_aim"]
+const CAST := ["_paid_mana","_cast_remote_unlock","_arm_method","_arm_chance","cast_progress","_cast_location","_cast_slot","bolt_charge","bolt_front","bolt_aim"]
 const TECHNIQUES := ["rounds","reloading","burst_index","reset_left","ranged","empowered","swing_ranged","swing_strong","wave_left","punch_left","kick_left","kick_duration","swing","swing_left","swing_angle","swing_reach","hand_side"]
 const EFFECTS := ["value","_decay_wait","mark_left","lock_left","lock_duration","climax_count","voice","voice_masked","voice_window","voice_stop","after_left","_next_after","calm_left","calm_rate"]
 const WEAR := ["worn_fit","navy","dildo_gag","has_lock","max_durability","durability","slip_max_durability","slip_durability","oiled_slips"]
@@ -40,7 +40,7 @@ const UNIT := ["repair_count","repair_left","boot_left","bonus_claimed","reinfor
 	"spotted_for","memory_left","last_seen","noise_epoch","sound_origin","_look_time","_blocked_time","hunt_route","hunt_stop","hunt_lap","hunt_anchor","attack_wait","_box_remote",
 	"down_left","down_duration","_tilt","_distance","flight_height","retaliate_left","decoy_checked"] + preload("res://factory/patrol.gd").DAZZLE_FIELDS
 const SHIFT := ["special_wait","_quiet_seconds","_noise_cooldown","_noise_epoch","_passed_last_check","_cards_issued","_dispatch_origin","_summon_left","_inspection_left","_hunt_active","_visit","_visit_time","_scan_decoy","_handover_left",
-	"_last_count","_last_locks","_recovering","_summon_for_custody","_missing_reported"]
+	"_last_count","_last_locks","_recovering","_summon_for_custody","_missing_reported","_watch_available"]
 
 static func _take(obj, names: Array) -> Dictionary:
 	var result := {}
@@ -74,7 +74,10 @@ static func capture(stage) -> Dictionary:
 		"terms":Terms.active,"term_progress":Terms.counters,"initial_alert":stage.initial_alert,"run_seconds":stage.run_seconds,"primary_family":p.body.primary_family,"binding_revision":Slots.BINDING_REVISION,
 		"room":stage.get_node("Floor").location_at(p.position),"seed":stage.run_seed,"scene_seed":stage.scene_seed,"vault_seed":stage.vault_seed,"layout_revision":stage.layout_revision,
 		"build":{"skill_revision":Slots.SKILL_REVISION,"extra_slots":p.build.extra_slots,"extra_spell_slots":p.build.extra_spell_slots,"skills":p.build.skills.duplicate(),"points":p.build.points,"exchanged":p.build.exchanged,"sensitivity":p.build.sensitivity,"spells":[]}}
-	if p.build.progress.preset: data.preset = true
+	var profile_slot: int = p.build.progress.slot
+	if profile_slot != 0: data.slot = profile_slot
+	if profile_slot == 1: data.preset = true
+	if not p.build.progress.profile_id.is_empty(): data.profile_id = p.build.progress.profile_id
 	if Terms.rank(K9Save.K.KEY):
 		data.k9 = {"version": K9Save.VERSION, "prone": p.get_meta(&"k9_prone", false), "ack": p.get_meta(&"k9_ack", false)}
 	# Keep the active rank with the run so a saved finale can resume independently.
@@ -97,6 +100,9 @@ static func capture(stage) -> Dictionary:
 			data.crouch_pickup = {"item":book.ids[pending.item], "slot":pending.slot}
 		elif is_instance_valid(pending.target) and pending.target is Track:
 			data.crouch_pickup = {"door":stage.openables.find(pending.target), "slot":pending.slot, "drag":pending.source == &"move_to_pointer"}
+			if stage.quick_open.tapped(pending.target): data.crouch_pickup.quick = true
+	if is_instance_valid(stage.quick_open.browsing):
+		data.quick_browsing = stage.containers.find(stage.quick_open.browsing)
 	var feedback = stage.get_node("Overlay/Location").feedback
 	if feedback and feedback.pending_delay() >= 0.0: data.splash_delay = feedback.pending_delay()
 	data.survey = Survey.capture(stage,book)
@@ -128,9 +134,17 @@ static func capture(stage) -> Dictionary:
 	if p.inventory.handle_slot >= 0:
 		data.grip = {"door":stage.openables.find(stage._gripped_fixture()),"slot":p.inventory.handle_slot,
 			"offset":p._contact_offset,"aim":p._grip_aim_rotation,"drag":p._drag_goal.is_valid()}
+		if stage.quick_open.tapped(stage._gripped_fixture()):
+			data.grip.quick_lowered = stage.quick_open.crouched
 	if is_instance_valid(stage.hold_target) and not stage.hold_target.is_queued_for_deletion():
 		data.hold = _take(stage,HOLD)
-		if stage.hold_target is Openable:
+		if stage.hold_target == stage.supplies:
+			# A transfer can invalidate a use between input and the next hold tick.
+			if book.ids.has(stage.supplies.item) and stage.supplies.valid_slot() == stage._hold_slot:
+				data.hold.supply = stage.supplies.save_contact(book)
+			else:
+				data.erase("hold")
+		elif stage.hold_target is Openable:
 			data.hold.door = stage.openables.find(stage.hold_target)
 		elif stage.hold_target is Pickup:
 			data.hold.pickup = stage.pickups.find(stage.hold_target)
@@ -159,6 +173,8 @@ static func prepare(stage) -> void:
 		tree.remove_meta(Terms.PENDING)
 	if not tree.has_meta(Slots.PENDING):
 		actor.build.progress.run_id = Crypto.new().generate_random_bytes(16).hex_encode()
+		# Snapshot the override even when the selected alert is already 100.
+		stage._fixed_opening = actor.build.progress.opening_locked()
 		stage.initial_alert = Alert.initial
 		stage.hardcore = Alert.hardcore_requested and not stage.debug_factory and Alert.tier_for(stage.initial_alert) >= 2
 		var opening:=Alert.new()
@@ -174,8 +190,9 @@ static func prepare(stage) -> void:
 	var data: Dictionary = tree.get_meta(Slots.PENDING)
 	tree.remove_meta(Slots.PENDING)
 	# Resumed runs always credit the profile that created them.
-	Slots.Progress.active_preset = data.get("preset",false)
-	if actor.build.progress.preset != Slots.Progress.active_preset: actor.build = actor.Talents.new()
+	var want := Slots.Progress.run_slot(data)
+	Slots.Progress.active_slot = want
+	if actor.build.progress.slot != want or actor.build.progress.profile_id != data.get("profile_id",""): actor.build = actor.Talents.new()
 	stage.layout_revision = data.layout_revision
 	stage.resume_data = data
 	Terms.install(data.get("terms",{}),data.get("term_progress",{}))
@@ -250,6 +267,10 @@ static func restore(stage) -> void:
 	stage.camera.reset_smoothing()
 	stage.camera.force_update_scroll()
 	Survey.restore(stage,book,data.survey)
+	# Legacy casts are prepaid. Contact can only be inferred after restoring the view.
+	var caster = stage.player
+	if caster.casting == caster.Talents.REMOTE and not data.cast.has("_cast_remote_unlock"):
+		caster._cast_remote_unlock = caster.unlock_cost(caster.UNLOCK, caster._cast_slot, caster._cast_target) < 0
 	stage.perception.directions.restore(stage,data.get("directions",{}))
 	# Legacy saves can still target deployed turrets. Resolve indices before retiring them.
 	var encounter = stage.get_node("PatrolEncounter")
@@ -303,10 +324,11 @@ static func _restore_actions(stage, data: Dictionary, book: Items) -> void:
 		var id: int = request.get("item",0)
 		if request.has("door"):
 			var drawer = stage.openables[request.door]
-			if drawer is Track and drawer.needs_crouch(p) and request.slot == p.inventory.selected:
-				p.crouch_pickup = {"target":drawer, "item":null, "slot":request.slot, "selected":request.slot,
+			if drawer is Track and drawer.needs_crouch(p) and (request.slot == p.inventory.selected or drawer.grip_slot(p) == request.slot):
+				p.crouch_pickup = {"target":drawer, "item":null, "slot":request.slot, "selected":p.inventory.selected,
 					"source":&"move_to_pointer" if request.drag else &"interact"}
-		elif id > 0 and id < book.pool.size() and p.inventory.is_hand(p.inventory.selected):
+				if is_same(request.get("quick"),true): stage.quick_open.begin(drawer,&"",-1,true)
+		elif id > 0 and id < book.pool.size() and p.inventory.is_hand(request.slot):
 			var item := book.pool[id]
 			for box in stage.containers:
 				if box.loot.has(item):
@@ -331,10 +353,15 @@ static func _restore_actions(stage, data: Dictionary, book: Items) -> void:
 		p.marker.global_rotation = actor.heading
 		p._contact_offset = grip.offset
 		p._grip_aim_rotation = grip.aim
+		if grip.get("quick_lowered") is bool:
+			stage.quick_open.begin(door,&"",-1,grip.quick_lowered)
 		if grip.drag:
 			p.begin_handle_drag(door.pointer_destination,Vector2.ZERO,door.mouse_swivel)
 			p._drag_needs_origin = true
 	# Never synthesize a held key when loading from the title screen.
+	var browsing = data.get("quick_browsing",-1)
+	if browsing is int and browsing >= 0 and browsing < stage.containers.size():
+		stage.quick_open.browsing = stage.containers[browsing]
 	if data.has("hold"):
 		_restore_hold(stage,book,data.hold)
 	p.bells.restore(actor.get("bell_hand", -1))
@@ -402,18 +429,19 @@ static func _matches(stage,data: Dictionary,book: Items) -> bool:
 	var w: Dictionary = data.world
 	if data.shift.turrets.size() != stage.get_node("PatrolEncounter").turrets.size(): return false
 	if w.has("hooks"):
-		if not w.hooks is Array or w.hooks.size() != stage.player.hook_sources.size(): return false
+		if not w.hooks is Array or w.hooks.size() != stage.deployments.fixed_hooks: return false
 		for i in w.hooks.size():
 			var hook = stage.player.hook_sources[i]
 			var value = w.hooks[i]
 			if not value is float or not is_finite(value) or value < 0 or value > hook.CAPACITY[hook.quality]: return false
-	if w.has("stools") and w.stools.size() != stage.stools.size(): return false
+	if w.has("stools") and w.stools.size() != stage.stools.filter(func(stool): return not stage.deployments.placed.has(stool)).size(): return false
 	if w.boxes.size() != stage.containers.size() or w.doors.size() != stage.openables.size() or w.springs.size() != stage.mana_springs.size():
 		return false
 	for index in w.get("lines",{}).get("seals",{}):
 		var door=stage.openables[index]
 		if door is ReaderDoor or door==stage.cell_gate or not stage.new_doors.has(door):return false
 	var memory = stage.get_node("RoomSight").memory
+	if not stage.deployments.matches(w,memory.bounds): return false
 	if not memory.bounds.has_point(data.actor.position) or data.survey.rows.size() != memory.image.get_height():
 		return false
 	for at in w.get("stools", []):
@@ -504,7 +532,7 @@ static func _binding(row: Dictionary, rope: Upper = null) -> Binding:
 
 static func _actor(p) -> Dictionary:
 	var data := {"position":p.global_position,"heading":p.marker.global_rotation,"posture":p.posture,
-		"bed":p.bed.on_surface,"overdrive_left":p.overdrive_left,"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
+		"bed":p.bed.on_surface,"overdrive_left":p.overdrive_left,"energy_left":p.energy_left,"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
 		"balance":_take(p.balance,BALANCE),
 		"cooldowns":_take(p.techniques,TECHNIQUES),"step":_take(p.step,STEP),"motion":_take(p,MOTION),
 		"rng":[p.spell_rng.state,p.pleasure.rng.state,p.balance.rng.state]}
@@ -562,8 +590,9 @@ static func _restore_actor(p, data: Dictionary) -> void:
 		body.motor.start_interrupt_cd = data.vibration_cd[0]
 		body.motor.pulse_interrupt_cd = data.vibration_cd[1]
 	p.miracle_time = data.values.get("miracle_time",0.0)
-	if p.miracle_time > 0: body.miracle_rank = maxi(1,p.build.skill(&"miracle"))
+	body.miracle_rank = maxi(1,p.build.skill(&"miracle")) if p.miracle_time > 0 else 0
 	p.overdrive_left = data.get("overdrive_left", 0.0)
+	p.energy_left = data.get("energy_left", 0.0)
 	body.settle_equipment()
 	p.marker.global_rotation = data.heading
 	p.bed.on_surface = data.bed
@@ -604,21 +633,28 @@ static func _restore_actor(p, data: Dictionary) -> void:
 	p.gait_changed.emit()
 
 static func _restore_hold(stage,book: Items,hold: Dictionary) -> void:
-	if hold._hold_source != &"" and not Input.is_action_pressed(hold._hold_source): return
 	var target
-	if hold.has("box"):
+	if hold.has("supply"):
+		target = stage.supplies
+		if not hold.supply is Dictionary or not hold.get("_hold_slot") is int: return
+		if not target.restore_contact(hold.supply, book, hold._hold_slot): return
+	elif hold.has("box"):
 		if hold.box < 0 or hold.box >= stage.containers.size() or hold.item <= 0 or hold.item >= book.pool.size(): return
 		target = stage.containers[hold.box]
 		if not target.loot.has(book.pool[hold.item]): return
-		target.selected_contact = hold.contact
-		stage._chosen_loot = book.pool[hold.item]
 	elif hold.has("door"):
 		target = stage.openables[hold.door]
 	else:
 		# Older saves used -1 for a box that had no ground pickup index.
 		if hold.pickup < 0: return
 		target = stage.pickups[hold.pickup]
+	var requires_press: bool = hold._nudging or stage.needs_hold(target,hold._hold_slot)
+	if requires_press and hold._hold_source != &"" and not Input.is_action_pressed(hold._hold_source): return
+	if hold.has("box"):
+		target.selected_contact = hold.contact
+		stage._chosen_loot = book.pool[hold.item]
 	_put(stage,HOLD,hold)
+	stage._hold_requires_press = requires_press
 	stage.hold_target = target
 	stage._hold_item = stage._interaction_item(target,stage._hold_slot)
 	var cue = stage._interaction_cue(target,stage._hold_slot,stage._nudging)
@@ -633,7 +669,8 @@ static func _world(stage,book: Items) -> Dictionary:
 		"traps":stage.traps.plates,"spent":stage.traps.spent,"rearm":stage.traps.rearm,"revealed":stage.traps.revealed,"previous":stage.traps._previous,"closing":[],"gates":{}}
 	# Placement and finish derive from the layout seed, in stable hook order.
 	w.hooks = []
-	for hook in stage.player.hook_sources: w.hooks.append(hook.remaining)
+	for i in stage.deployments.fixed_hooks: w.hooks.append(stage.player.hook_sources[i].remaining)
+	stage.deployments.capture(w,book)
 	w.lines = stage.lines.snapshot() if stage.lines else stage.line_memory
 	w.arms = stage.arm_memory.duplicate(true)
 	for arm in stage.capture_arms:
@@ -643,7 +680,7 @@ static func _world(stage,book: Items) -> Dictionary:
 	for box in stage.containers:
 		w.boxes.append({"at":box.position,"kind":box.kind,"loot":book.list(box.loot),"searched":box.searched,"contents_seen":box.contents_seen,"opened_once":box.opened_once,
 			"seen_loot":book.list(box.loot.filter(box.has_seen))})
-	w.stools = stage.stools.map(func(stool): return stool.position)
+	w.stools = stage.stools.filter(func(stool): return not stage.deployments.placed.has(stool)).map(func(stool): return stool.position)
 	for door in stage.openables:
 		var row := {"breached":door.breached,"lock":door.has_lock,"open":door.opened,"offset":_door_offset(door)}
 		if door is ReaderDoor:
@@ -660,6 +697,7 @@ static func _world(stage,book: Items) -> Dictionary:
 	return w
 
 static func _restore_world(stage,book: Items,w: Dictionary) -> void:
+	stage.deployments.restore(w,book)
 	for i in w.get("hooks", []).size():
 		var hook = stage.player.hook_sources[i]
 		hook.remaining = w.hooks[i]

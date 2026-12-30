@@ -197,6 +197,15 @@ func check_inspection(enc, unit: Patrol) -> void:
 	door.release_grip()
 	enc._visitor = null
 
+	door._slide_by(door.TRAVEL, actor)
+	enc._scheduled_patrols = true
+	enc._visitor = unit
+	enc._visit_phase(enc.Visit.LEAVING)
+	for tick in 30:
+		enc._physics_process(1.0 / 60)
+	check(not enc._visitor and door.is_closed(), "inspection closes the player-opened cell after leaving")
+	door.close_for_enemy(actor)
+
 	actor.global_position = door.to_global(Vector2(2, -12))
 	unit.global_position = door.to_global(Vector2(6, -36))
 	await physics_frame
@@ -265,6 +274,53 @@ func check_circuit_yield(enc) -> void:
 			break
 	check(cleared and entered, "regular room circuit yields to outbound traffic")
 
+func check_manual_passages(enc, drone: Patrol, box: Patrol, hinge: HingedDoor, slide) -> void:
+	var actor = enc.actor
+	for door in [hinge, slide]:
+		var label := "hinge" if door == hinge else "slide"
+		# Stay 52 units past the leaf. A scrap stack can occupy the centre
+		# of the exit lane. Neither hull may overlap the other or a fixture.
+		var grid = enc.grid_for(drone)
+		var goal := Vector2.INF
+		for x: float in [-3.0,-8.0,2.0,-13.0,7.0]:
+			var at: Vector2 = door.to_global(Vector2(x,72))
+			var end: Vector2 = door.to_global(Vector2(x,52))
+			if not grid.can_stand(end) or not grid.can_stand(at): continue
+			goal = end
+			actor.apply_fitted_posture(actor.Posture.STANDING,at)
+			break
+		check(goal.is_finite(), "clear exit lane " + label)
+		if not goal.is_finite(): continue
+		check(actor.global_position.distance_to(goal) > drone.hull_radius + actor.RIM_RADIUS + 3.0, "unobstructed passage goal " + label)
+		drone.global_position = door.to_global(Vector2(-3,-35))
+		box.global_position = door.to_global(Vector2(-3,-56))
+		await physics_frame
+		check(enc._open_passage(door,drone), "patrol opens unlocked " + label)
+		enc._close_passages()
+		check(enc._open_passage(door,box), "second patrol shares " + label)
+		enc._close_passages()
+		enc._close_passages()
+		check(door.is_closed(), "last patrol closes its own " + label)
+
+		if door == hinge:
+			hinge._turn_to(hinge.OPEN_ANGLE)
+		else:
+			slide._slide_by(slide.OPEN_TRAVEL, actor)
+		enc._close_passages()
+		check(door.opened, "player opening stays open before patrol crosses " + label)
+		await physics_frame
+		for tick in 160:
+			drone.move_toward_point(enc.door_waypoint(drone,goal),1.0/60)
+			enc._close_passages()
+			await physics_frame
+			if drone.global_position.distance_to(goal) < 3.0: break
+		enc._close_passages()
+		enc._close_passages()
+		check(drone.global_position.distance_to(goal) < 3.0, "drone crosses player-opened " + label)
+		check(door.is_closed() and not door.has_lock, "patrol closes player-opened door without relocking " + label)
+		check(door.secure_after_escort(actor) and door.has_lock, "custody secures " + label)
+		door.unlock()
+
 func check_repeated_closing(enc) -> void:
 	var actor = enc.actor
 	actor.set_physics_process(false)
@@ -277,6 +333,7 @@ func check_repeated_closing(enc) -> void:
 	var slide = enc._doors_by_room["机体装配间"][0]
 	hinge.unlock()
 	slide.unlock()
+	await check_manual_passages(enc,drone,box,hinge,slide)
 	const Dt := 1.0 / 60.0
 	# Run actual physics steps so the door sweep sees the moving hulls.
 	for direction in [1, -1]:

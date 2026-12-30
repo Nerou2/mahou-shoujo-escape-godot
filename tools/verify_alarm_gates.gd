@@ -60,7 +60,7 @@ func test_rules() -> void:
 	r.conditions.assign(initial)
 	for row in [[0,1],[39,1],[40,2],[69,2],[70,2],[89,2],[90,3],[100,3]]:
 		e.change_alert(row[0]-e.alert.value)
-		check(gate.count == row[1] and gate.penalty == row[1]*4 and initial == r.conditions, "live threshold %d" % row[0])
+		check(gate.count == row[1] and gate.penalty == [3,6,10][row[1]-1] and initial == r.conditions, "live threshold %d" % row[0])
 	r.sample(1.99,false)
 	check(r.status(Rule.WAIT,p,e,&"",true) == Status.FAIL, "before dwell")
 	r.sample(0.02,false)
@@ -114,9 +114,9 @@ func test_crossing() -> void:
 	check(not p.step.active, "land before walking back")
 	check(gate._side == -1 and gate._success > 0 and gate.cooldown == 0, "real airborne crossing")
 	walk(1,25)
-	check(gate._side == 1 and gate.cooldown > 29.0 and e.alert.value == 4, "return on foot alarms once")
+	check(gate._side == 1 and gate.cooldown > 29.0 and e.alert.value == 3, "return on foot alarms once")
 	walk(-1,24)
-	check(e.alert.value == 4, "cooldown allows passage")
+	check(e.alert.value == 3, "cooldown allows passage")
 	gate._physics_process(30.0)
 	r.conditions.assign([Rule.HANDS,Rule.QUIET,Rule.NO_CUFFS])
 	var boxes: Array = e.units.filter(func(u): return u.kind == Patrol.Kind.BOX)
@@ -132,7 +132,7 @@ func test_crossing() -> void:
 	engaged.mode = Patrol.Mode.CHASE
 	p.invisible_left = 10
 	walk(-1,26)
-	check(e.alert.value == 8 and gate.cooldown > 29 and gate.failed_check == "禁止隐身", "invisible always alarms")
+	check(e.alert.value == 6 and gate.cooldown > 29 and gate.failed_check == "禁止隐身", "invisible always alarms")
 	check(close.mode == Patrol.Mode.INVESTIGATE and close.sound_origin == gate.global_position, "radio across doorway")
 	check(far.mode == Patrol.Mode.PATROL and engaged.mode == Patrol.Mode.CHASE, "far patrol and chase unchanged")
 	p.invisible_left = 0
@@ -148,7 +148,7 @@ func test_crossing() -> void:
 	e.change_alert(39-e.alert.value)
 	approach(1)
 	walk(-1,29)
-	check(e.alert.value == 43 and gate.count == 2, "penalty sampled before crossing threshold")
+	check(e.alert.value == 42 and gate.count == 2, "penalty sampled before crossing threshold")
 	check(gate.screen.visible and gate.screen._cooling, "cooldown UI")
 
 func test_details() -> void:

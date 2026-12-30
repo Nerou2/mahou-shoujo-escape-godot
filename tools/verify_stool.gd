@@ -120,6 +120,10 @@ func run() -> void:
 	check(stool in stage._nearby().scenery,"stool indexed at new position")
 	var revision = sight.cover_revision
 	var approach := Vector2.DOWN.rotated(gate.global_rotation) * inward
+	# A live patrol can consume the dirty area during the push. Test the vacated lane.
+	grid.sync()
+	var behind := Vector2i(((stool.position - approach * box.hull_radius) / grid.cell_size).round())
+	check(grid.is_point_solid(behind) and not grid.can_stand(grid.get_point_position(behind)), "stool blocks patrol before push")
 	p.marker.global_rotation = approach.angle() + PI / 2
 	var action := "move_south" if approach.y > 0 else "move_north"
 	if absf(approach.x) > 0.5: action = "move_east" if approach.x > 0 else "move_west"
@@ -128,7 +132,9 @@ func run() -> void:
 	Input.action_release(action)
 	check(gate.is_closed() and gate.to_local(stool.position).y * inward < -7,"cannot push through secured reader")
 	check(gate.to_local(stool.position).y * inward > -15,"player moves stool")
-	check(sight.cover_revision>revision and not grid.dirty.is_empty(),"sight and routes updated")
+	grid.sync()
+	check(sight.cover_revision > revision, "sight updated after push")
+	check(not grid.is_point_solid(behind) and grid.can_stand(grid.get_point_position(behind)), "patrol lane clears after push")
 	gate._begin_opening(-inward)
 	for tick in 60: gate.advance(1.0/60,p)
 	shove(gate,9,inward)

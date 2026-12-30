@@ -106,12 +106,12 @@ func run():
 	door.unlock()
 	beam.clock=.5
 	cross_line(beam)
-	check(beam.cooldown==30 and rules.value==4 and door.has_lock,"alarm and lock")
+	check(beam.cooldown==30 and rules.value==3 and door.has_lock,"alarm and lock")
 	check(lines.inspect_at(lines.get_global_transform_with_canvas()*beam.strip.get_center()) and card.power.text=="冷却","cooldown indicator")
 	stage.perception.close_detail()
 	check(not card.panel.visible and not lines.focus,"shared close clears line")
 	cross_line(beam)
-	check(rules.value==4,"no duplicate alarm")
+	check(rules.value==3,"no duplicate alarm")
 	lines.destroy(wires[0],wires[0].strip.position)
 	var saved=State.capture(stage)
 	check(Slots._can_restore(saved),"valid snapshot")
@@ -156,7 +156,7 @@ func run():
 		beam=beams[1 if level==40 else 2]
 		beam.clock=.2
 		cross_line(beam)
-		check(rules.value==level+(8 if level==40 else 12),"alarm tier")
+		check(rules.value==level+(6 if level==40 else 10),"alarm tier")
 		lines._advance_locks(14 if level==40 else 19)
 		check(not lines.locks.is_empty(),"seal still active")
 		lines._advance_locks(1)

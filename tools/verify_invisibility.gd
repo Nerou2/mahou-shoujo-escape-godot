@@ -99,6 +99,52 @@ func crossing(pair: Array, center: Vector2) -> void:
 	lead.position -= Vector2(4000,4000)
 	p.advance_condition(30.0)
 
+func damage_reveal() -> void:
+	var e = current_scene.get_node("PatrolEncounter")
+	var target = e.units[0]
+	var other = e.units[1]
+	# Isolate the shot from scenery and the map's other targets before reloading.
+	p.apply_fitted_posture(p.Posture.STANDING, Vector2(-4000,-4000))
+	var origin: Vector2 = p.marker.global_position
+	target.global_position = origin + Vector2.RIGHT * 48
+	other.global_position = origin + Vector2.RIGHT * 72
+	await physics_frame
+	p.mana = p.mana_limit
+	check(p.cast_spell(Cloak) == Spell.Result.STARTED, "cloak before attacking")
+	p._advance_cast(10)
+	var before: int = target.health
+	var moves = p.techniques
+	moves.punch_held = true
+	moves.advance(0.1, true)
+	moves.punch_held = false
+	check(moves.swing_left > 0 and not moves.contact_point.is_finite() and p.invisible_left > 0, "missed punch keeps cloak")
+	current_scene._resolve_capsule(target.global_position)
+	check(target.down_left > 0 and target.health == before and p.invisible_left > 0, "stun without damage keeps cloak")
+	var shot = current_scene.MagicBolt.new()
+	current_scene.add_child(shot)
+	shot.direction = Vector2.RIGHT
+	shot.launch(p, current_scene.get_node("Sight"), origin + Vector2.RIGHT * 12)
+	check(target in p.get_collision_exceptions() and p.invisible_left > 0 and p.invisible_cooldown == 0, "in-flight bolt keeps cloak")
+	shot._physics_process(0.4)
+	check(target.health == before - shot.damage and p.invisible_left == 0 and p.invisible_cooldown == p.spell_duration(Cloak), "impact starts full cooldown")
+	check(target.direct_chase and target.mode == target.Mode.CHASE, "target can retaliate on the revealing hit")
+	check(p.modulate.a == 1 and target not in p.get_collision_exceptions() and p not in target.get_collision_exceptions() and other not in p.get_collision_exceptions(), "damage restores visibility and collisions")
+	shot.free()
+	blocked("damage reveal")
+	p.advance_condition(1)
+	target.take_hit(1,false)
+	check(p.invisible_cooldown == p.spell_duration(Cloak)-1, "further damage does not restart cooldown")
+	p.advance_condition(p.invisible_cooldown)
+	p.mana = p.mana_limit
+	check(p.cast_spell(Cloak) == Spell.Result.STARTED, "cloak before burst")
+	if p.casting: p._advance_cast(10)
+	var revealed := []
+	p.visibility_spell_changed.connect(func(active): revealed.append(active))
+	before = target.health
+	var second: int = other.health
+	current_scene._burst(target.global_position)
+	check(target.health < before and other.health < second and revealed == [false] and p.invisible_left == 0, "multi-target burst reveals once")
+
 func delayed_backup(e) -> void:
 	var report: Vector2 = p.global_position
 	for unit in e.units:
@@ -303,6 +349,8 @@ func run() -> void:
 	p._advance_cast(10)
 	p.advance_condition(15.25)
 	check(p.invisible_cooldown == 29.75, "split a tick across expiration")
+	p.advance_condition(p.invisible_cooldown)
+	await damage_reveal()
 	active.actor.values.erase("invisible_cooldown")
 	active.actor.values.invisible_left = 39.0
 	await reload_run(active)

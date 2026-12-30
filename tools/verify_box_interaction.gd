@@ -26,6 +26,8 @@ func open_box(overlap:=false):
 	var spring=stage.mana_springs.front()
 	var initial:Vector2=spring.global_position
 	if overlap:
+		# This suite exercises release-to-cancel while restrained. Free taps have their own timed tests.
+		actor.body.equip_binding(&"neck",actor.Body.Binding.Kind.COLLAR)
 		spring.global_position=door.interaction_point()+Vector2(10,1)
 		stage._item_area=Rect2()
 		stage.perception.fixture_moved(spring,spring.survey_bounds())
@@ -318,6 +320,15 @@ func run()->void:
 	var second=box.loot[1]
 	var last=box.loot[2]
 	var hand=actor.Inventory.Slot.LEFT_HAND
+	var mouth=actor.Inventory.Slot.MOUTH
+	var original=actor.inventory.remove_at(mouth)
+	actor.inventory.select(mouth)
+	var facing=actor.marker.global_rotation
+	actor.marker.global_rotation=(box.interaction_point()-actor.global_position).angle()+PI/2
+	check(actor.reaches_height(mouth,box.contact_height(),box.interaction_point()) and stage._listed_slot(box,first)==hand,"box: prefer hand even when the selected mouth can reach")
+	actor.marker.global_rotation=facing
+	if original:actor.inventory.receive(original,mouth,actor.held_height(mouth),actor.held_height(mouth))
+	actor.inventory.select(hand)
 	check(stage.interaction_target(box.door.handle_toward(actor.global_position),true)==box.door,"explicit handle click keeps priority")
 	check(panel.selected==first and panel.shortcut.visible,"default search target")
 	check(not hud.door_prompt.get_global_rect().intersects(panel.get_global_rect()),"search prompt clears list")

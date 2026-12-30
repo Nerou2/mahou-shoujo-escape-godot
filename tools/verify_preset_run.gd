@@ -43,6 +43,17 @@ func _check_portable() -> void:
 	DirAccess.remove_absolute(folder)
 	DirAccess.remove_absolute(home)
 
+func _pick_profile(id: int) -> void:
+	var button: Button = current_scene.get_node("Menu/Profile")
+	tap(button)
+	var choices: PopupMenu = button.get_node("Profiles")
+	var index: int = choices.get_item_index(id)
+	check(index >= 0 and not choices.is_item_disabled(index),"target profile in menu")
+	var active: int = choices.get_item_index(Progress.active_slot)
+	check(active >= 0 and choices.is_item_checked(active),"current profile checked")
+	choices.hide()
+	choices.id_pressed.emit(id)
+
 func run() -> void:
 	_check_portable()
 	check(Progress.select_prefix(["g2_run_24.sav","v0.03_talents.cfg"]) == "user://g2_", "prefer published saves")
@@ -138,26 +149,29 @@ func run() -> void:
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	await create_timer(.4).timeout
-	tap(current_scene.get_node("Menu/Profile"))
+	_pick_profile(1)
 	await scene_changed
 	await create_timer(.4).timeout
-	check(Progress.active_preset and current_scene.get_node("Menu/Profile").text.contains("18"),"switch to preset from title")
-	current_scene._start([],scene)
+	check(Progress.active_slot == 1 and current_scene.get_node("Menu/Profile").text.contains("18"),"switch to preset from title")
+	tap(current_scene.start_button)
+	await scene_changed
+	current_scene.hub.depart()
+	current_scene.hub.get_node("TermsMenu").accept()
 	await scene_changed
 	await physics_frame
 	var actor = current_scene.player
 	var progress = actor.build.progress
-	check(progress.preset and progress.level==18 and actor.build.remaining()==0 and actor.build.sensitivity_remaining()==0,"18-level ready build")
-	check(not current_scene.debug_factory and not current_scene.hardcore and Progress.active_preset,"isolated normal run")
+	check(progress.slot == 1 and progress.level==18 and actor.build.remaining()==0 and actor.build.sensitivity_remaining()==0,"18-level ready build")
+	check(not current_scene.debug_factory and not current_scene.hardcore and Progress.active_slot == 1,"isolated normal run")
 	actor.build.points = Vector3i(9,10,10)
 	check(actor.build.save() and Build.new().points == actor.build.points,"preset talent changes persist")
 	check(progress.defeat_iron()>0,"isolated boss reward")
 	var snapshot := Menu.State.capture(current_scene)
-	check(Slots.write(1,snapshot) and Slots.read(1).data.preset,"save as player-chosen slot")
+	check(Slots.write(1,snapshot) and Slots.read(1).data.slot == 1 and Slots.read(1).data.preset,"save as player-chosen slot")
 	check(Slots.load_run(self,Slots.read(1).data),"reload preset run")
 	await scene_changed
 	await physics_frame
-	check(current_scene.player.build.progress.preset and current_scene.player.build.progress.level==18,"preset stays isolated")
+	check(current_scene.player.build.progress.slot == 1 and current_scene.player.build.progress.level==18,"preset stays isolated")
 	progress = current_scene.player.build.progress
 	check(progress.defeat_iron()==0,"boss already rewarded")
 	var run_id: String = progress.run_id
@@ -179,36 +193,45 @@ func run() -> void:
 	report.present(earned,cargo,100,12,false)
 	check(report.saved and earned.credit==17200 and earned.archive==progress.archive and earned.tapes==progress.tapes,"no repeat payout on replay")
 	report._leave(true)
-	var packing = report.get_child(-1)
-	check(packing.profile.preset and packing.profile.archive.stock==cargo.supplies,"restart opens preset warehouse")
-	packing._send()
+	await scene_changed
+	var replay = current_scene.hub.get_node("TermsMenu")
+	check(replay.build.progress.slot == 1 and replay.build.progress.archive.stock==cargo.supplies and replay.cargo.is_empty(),"restart uses preset profile without automatic packing")
+	replay.accept()
 	await scene_changed
 	await physics_frame
 	progress = current_scene.player.build.progress
-	check(progress.preset and progress.credit==17200 and progress.run_id!=run_id,"restart carries preset progress")
+	check(progress.slot == 1 and progress.credit==17200 and progress.run_id!=run_id,"restart carries preset progress")
 	check(progress.bank(18000),"advance preset to level 19")
 	var rules_path := Rules.path()
 	check(FileAccess.file_exists(rules_path),"independent preset opening rules")
 	check(files.map(func(f): return FileAccess.get_sha256(f)) == hashes,"profile files unchanged")
 	check(FileAccess.get_sha256(Slots.path(24))==digest,"preset leaves manual save alone")
-	report = Report.new()
-	current_scene.add_child(report)
-	report._depart([],false)
+	current_scene._finish_escape()
+	check(current_scene.report.saved,"preset second run saved")
+	current_scene.report._leave(false)
+	await scene_changed
+	check(Progress.active_slot==1 and not current_scene.hub.visible,"return home on preset profile")
+	current_scene.back.pressed.emit()
 	await scene_changed
 	await create_timer(.4).timeout
 	check(current_scene.get_node("Menu/Profile").text.contains("19"),"title shows current profile level")
-	tap(current_scene.get_node("Menu/StarPool"))
-	var archive = current_scene.get_child(-1)
+	tap(current_scene.start_button)
+	await scene_changed
+	current_scene.hub.pool()
+	var archive = current_scene.hub.get_child(-1)
 	archive._pull(1)
-	check(archive.profile.preset and Progress.new().archive.draws==1,"title draw uses preset currency")
+	check(archive.profile.slot == 1 and Progress.new().archive.draws==1,"title draw uses preset currency")
 	archive.stage.end()
 	archive._back()
 	archive._back()
 	await process_frame
-	tap(current_scene.get_node("Menu/Profile"))
+	current_scene.back.pressed.emit()
 	await scene_changed
 	await create_timer(.4).timeout
-	check(not Progress.active_preset and Build.new().points==personal.points and Progress.new().archive.draws==0,"switch back to personal")
+	_pick_profile(0)
+	await scene_changed
+	await create_timer(.4).timeout
+	check(Progress.active_slot == 0 and Build.new().points==personal.points and Progress.new().archive.draws==0,"switch back to personal")
 	check(Rules.path()!=rules_path and not FileAccess.file_exists(Rules.path()),"personal rules unaffected")
 	current_scene._open_saves()
 	menu = current_scene.get_node("SaveMenu")
@@ -219,15 +242,15 @@ func run() -> void:
 	tap(menu.rows[0])
 	await scene_changed
 	await physics_frame
-	check(current_scene.player.build.progress.preset and FileAccess.get_sha256(Slots.path(24))==digest,"load preset run without changing slot 24")
+	check(current_scene.player.build.progress.slot == 1 and FileAccess.get_sha256(Slots.path(24))==digest,"load preset run without changing slot 24")
 	check(current_scene.player.build.progress.level==19 and current_scene.player.build.points==Vector3i(9,10,10),"preset continues after leaving")
 	check(files.map(func(f): return FileAccess.get_sha256(f)) == hashes,"personal profile still unchanged")
 	check(Slots.load_run(self,Slots.read(24).data),"read manual slot 24")
 	await scene_changed
 	await physics_frame
-	check(not current_scene.player.build.progress.preset and current_scene.player.build.progress.level==4,"return to personal growth")
+	check(current_scene.player.build.progress.slot == 0 and current_scene.player.build.progress.level==4,"return to personal growth")
 	unload_current_scene()
-	for file in files + [Slots.path(1),Slots.path(24),rules_path,Progress.profile_path(Progress.storage_path,true),Progress.profile_path(Build.storage_path,true)]:
+	for file in files + [Slots.path(1),Slots.path(24),rules_path,Progress.profile_path(Progress.storage_path,1),Progress.profile_path(Build.storage_path,1)]:
 		if FileAccess.file_exists(file): DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	await create_timer(.4).timeout
 	print("PRESET RUN ",failures," errors")

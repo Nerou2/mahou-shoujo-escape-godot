@@ -104,6 +104,10 @@ func restore(rect: Rect2) -> bool:
 func can_see(point: Vector2, ignore_blindfold := false, current_only := false) -> bool:
 	var viewport := view()
 	sync_exploration(viewport)
+	return can_see_in_view(point, viewport, ignore_blindfold, current_only)
+
+# For batches after sync_exploration(), share one viewport and room snapshot.
+func can_see_in_view(point: Vector2, viewport: Rect2, ignore_blindfold := false, current_only := false) -> bool:
 	return viewport.has_point(point) and _visible_in_view(point, viewport, ignore_blindfold, current_only)
 
 func _visible_in_view(point: Vector2, viewport: Rect2, ignore_blindfold: bool, current_only: bool) -> bool:

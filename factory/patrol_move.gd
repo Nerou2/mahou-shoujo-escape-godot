@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Saves persist phase indices. Append new phases after PULL.
-enum Phase { IDLE, AIM, DASH, HOOK, PULL, MELEE, RECOVER }
+enum Phase { IDLE, AIM, DASH, HOOK, PULL, MELEE, RECOVER, TOW_AIM }
 const DRONE_WINDUP := 0.32
 const DRONE_RECOVERY := 0.24
 # Box timing scales with its attack interval, including elite variants.
@@ -12,12 +12,16 @@ const DIVE_RECOVERY := 0.30
 const HOOK_RECOVERY := 0.32
 const FIELDS := ["phase", "cooldown", "left", "duration", "axis", "travel"]
 const RATE := [1.0,1.0,0.85,0.75]
+const DRONE_COOLDOWN := 12.0
 const DASH_RANGE := 100.0
 const IRON_RANGE := 160.0
 const IRON_PULL := 1.8
 const HOOK_RANGE := 80.0
 const PULL_RANGE := 48.0
 const PULL_TIME := 0.8
+const TOW_WINDUP := 0.6
+const SIGHT_DELAY := 0.6
+const TOW_CLEARANCE := 40.0
 var phase := Phase.IDLE
 var cooldown := 0.0
 var left := 0.0
@@ -32,11 +36,12 @@ static func valid(data: Variant, drone: bool, iron := false) -> bool:
 	for field in ["left","duration","travel","cooldown"]:
 		if not data[field] is float or not is_finite(data[field]) or data[field] < 0: return false
 	if data.cooldown > 18 or data.duration > 1 or data.left > (IRON_PULL if iron and data.phase == Phase.PULL else 1.0): return false
-	if data.phase in [Phase.AIM,Phase.MELEE,Phase.RECOVER] and (data.duration <= 0 or data.left > data.duration): return false
+	if data.phase in [Phase.AIM,Phase.MELEE,Phase.RECOVER,Phase.TOW_AIM] and (data.duration <= 0 or data.left > data.duration): return false
+	if data.phase == Phase.TOW_AIM: return drone and not iron and data.travel == 0.0 and data.duration == TOW_WINDUP
 	if data.phase in [Phase.MELEE,Phase.RECOVER]: return not iron and data.travel == 0.0
 	if iron: return data.phase != Phase.DASH and data.travel <= IRON_RANGE
-	if data.phase == Phase.PULL and (data.left > PULL_TIME or data.travel > PULL_RANGE): return false
-	if drone: return data.phase not in [Phase.PULL,Phase.HOOK] and data.travel <= DASH_RANGE
+	if data.phase == Phase.PULL: return data.left <= PULL_TIME and data.travel <= (HOOK_RANGE if drone else PULL_RANGE)
+	if drone: return data.travel <= (HOOK_RANGE if data.phase==Phase.HOOK else DASH_RANGE)
 	return data.phase != Phase.DASH and data.travel <= HOOK_RANGE
 
 func cancel(unit) -> void:
@@ -89,6 +94,25 @@ func _recover(unit, seconds: float) -> void:
 	duration = seconds
 	left = seconds
 
+# Towing replaces the dive, including at low alert. Sharing the cooldown
+# gives the drone time to go around the displaced stool after a pull.
+func begin_tow(unit, offset: Vector2) -> bool:
+	var e = unit.encounter
+	if cooldown > SIGHT_DELAY or not unit.actor_exposed() or unit.actor.capture_arm or unit.actor.zipper_hook or e.support.hold_special(unit): return false
+	unit.rotation = offset.angle()
+	# Hold the sightline during the short first-sighting delay. A full
+	# cooldown instead lets normal navigation seek an alternative approach.
+	if cooldown > 0 or unit.attack_wait > 0 or e.special_wait > 0: return true
+	axis = offset.normalized()
+	duration = TOW_WINDUP
+	left = duration
+	travel = 0.0
+	phase = Phase.TOW_AIM
+	cooldown = DRONE_COOLDOWN * RATE[e.alert.tier]
+	unit.attack_wait = unit.attack_interval
+	e.special_wait = 2.0
+	return true
+
 func begin(unit, offset: Vector2) -> bool:
 	if unit.iron:
 		if cooldown > 0 or is_instance_valid(unit.actor.tow_source) or offset.length() > IRON_RANGE: return false
@@ -112,14 +136,14 @@ func begin(unit, offset: Vector2) -> bool:
 	duration = (0.8 if drone else 1.0) - (0.15 if tier == 3 else 0.0)
 	left = duration
 	travel = 0.0
-	cooldown = (12.0 if drone else 18.0) * RATE[tier]
+	cooldown = (DRONE_COOLDOWN if drone else 18.0) * RATE[tier]
 	e.special_wait = 2.0
 	phase = Phase.AIM
 	return true
 
 func advance(unit, delta: float) -> void:
 	var p = unit.actor
-	if unit.mode != unit.Mode.CHASE or not unit.encounter.can_engage() or unit.encounter.on_assignment(unit) or p.invisible_left > 0:
+	if unit.mode != unit.Mode.CHASE or not unit.encounter.can_engage() or unit.encounter.on_assignment(unit) or not unit.actor_exposed():
 		cancel(unit)
 		return
 	if phase in [Phase.RECOVER,Phase.MELEE] and unit.kind == unit.Kind.DRONE:
@@ -138,13 +162,19 @@ func advance(unit, delta: float) -> void:
 		if phase == Phase.AIM: cooldown = 0.0
 		cancel(unit)
 		return
+	if unit.kind == unit.Kind.DRONE and phase in [Phase.TOW_AIM,Phase.HOOK,Phase.PULL]:
+		var offset: Vector2 = p.global_position-unit.global_position
+		if offset.length_squared()>HOOK_RANGE*HOOK_RANGE or not unit.has_line_to(p.global_position) \
+				or (phase!=Phase.PULL and (unit.sees_preferred_decoy() or not unit.blocking_stool(offset))):
+			finish_hook(unit)
+			return
 	# Iron tracks actual sightings throughout its attacks, including the anchor.
 	if not unit.iron: unit.memory_left = unit.tracking_seconds()
 	match phase:
-		Phase.AIM:
+		Phase.AIM,Phase.TOW_AIM:
 			left = maxf(0.0,left-delta)
 			if left <= 0.00001:
-				phase = Phase.DASH if unit.kind == unit.Kind.DRONE else Phase.HOOK
+				phase = Phase.DASH if unit.kind == unit.Kind.DRONE and phase==Phase.AIM else Phase.HOOK
 		Phase.DASH: _dash(unit,p,delta)
 		Phase.HOOK: _hook(unit,p,delta)
 		Phase.PULL: _pull(unit,p,delta)
@@ -198,7 +228,8 @@ func _hook(unit,p,delta: float) -> void:
 			return
 		phase = Phase.PULL
 		left = IRON_PULL if unit.iron else PULL_TIME
-		travel = minf(IRON_RANGE if unit.iron else PULL_RANGE,maxf(0,unit.global_position.distance_to(p.global_position)-17.5))
+		var gap: float = unit.global_position.distance_to(p.global_position)
+		travel = gap if unit.kind==unit.Kind.DRONE else minf(IRON_RANGE if unit.iron else PULL_RANGE,maxf(0,gap-17.5))
 		p.tow_source = unit
 		p.velocity = Vector2.ZERO
 		p.step.active = false
@@ -212,7 +243,13 @@ func _pull(unit,p,delta: float) -> void:
 		finish_hook(unit)
 		return
 	var offset: Vector2 = unit.global_position-p.global_position
-	var step := minf(maxf(0,offset.length()-17.5),travel*minf(delta,left)/(IRON_PULL if unit.iron else PULL_TIME))
+	var step := travel*minf(delta,left)/(IRON_PULL if unit.iron else PULL_TIME)
+	if unit.kind == unit.Kind.DRONE:
+		# Reverse with the cable under tension. The normal player sweep pushes
+		# the seat out along the same lane, without ignoring any colliders.
+		var reverse := clampf(TOW_CLEARANCE+step-offset.length(),0,step)
+		if reverse>0: unit.move_and_collide(offset.normalized()*reverse)
+	step = minf(maxf(0,unit.global_position.distance_to(p.global_position)-17.5),step)
 	if step > 0.0 and p.perform_motion(offset.normalized()*step):
 		finish_hook(unit)
 		return
@@ -231,14 +268,21 @@ func draw(unit) -> void:
 	var drone: bool = unit.kind == unit.Kind.DRONE
 	var tint := Color("#ff535e") if drone else Color("#ffbd54")
 	var at := Vector2.RIGHT*10.0
+	if drone and phase in [Phase.HOOK,Phase.PULL]:
+		_draw_winch(unit,at,tint)
+		return
 	var charge := windup(drone)
 	if not drone and not unit.iron:
 		var open := 1.0-left/duration if phase == Phase.AIM else 1.0
 		if phase == Phase.MELEE: open = charge if duration-left < duration*BOX_WINDUP else minf(1.0,left/(duration*BOX_RECOVERY))
 		if phase == Phase.RECOVER: open = left/duration
 		var thrust: float = unit._strike_left / unit.STRIKE_FX if phase == Phase.MELEE else 0.
+		var extension := 0.0
+		if phase == Phase.MELEE and unit.actor and unit.actor.under_table():
+			var gap: float = unit.global_position.distance_to(unit.actor.global_position)
+			extension = clampf(minf(gap,unit.attack_radius) - unit.BOX_REACH,0.0,20.0) * open
 		for side in [-1,1]:
-			var wrist := Vector2(10+4*open+3*thrust,side*(5.-2.*thrust))
+			var wrist := Vector2(10+4*open+3*thrust+extension,side*(5.-2.*thrust))
 			var arm := PackedVector2Array([Vector2(4,side*6),Vector2(7,side*(6+4*open)),wrist])
 			unit.draw_polyline(arm,Color("#222634"),4.2,true)
 			unit.draw_polyline(arm,Color("#b3caca"),2.4,true)
@@ -266,10 +310,11 @@ func draw(unit) -> void:
 			unit.draw_circle(at,2.0+charge*3.0,Color(tint,0.28))
 			unit.draw_circle(at,1.0+charge*1.2,tint)
 		return
-	if phase == Phase.AIM:
-		var tip := Vector2.RIGHT*(_dash_remaining(unit) if drone else IRON_RANGE if unit.iron else HOOK_RANGE)
+	if phase in [Phase.AIM,Phase.TOW_AIM]:
+		var dive := drone and phase == Phase.AIM
+		var tip := Vector2.RIGHT*(_dash_remaining(unit) if dive else IRON_RANGE if unit.iron else HOOK_RANGE)
 		var progress := 1.0-left/duration
-		var w := 8.0 if drone else 4.0
+		var w := 8.0 if dive else 4.0
 		unit.draw_line(at,tip,Color(tint,0.12+0.14*progress),2*w)
 		for side in [-1,1]:
 			var shift := Vector2(0,side*w)

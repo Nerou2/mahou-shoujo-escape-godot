@@ -30,10 +30,20 @@ func check_routes() -> void:
 	var divider := wall(Vector2(100, 90), Vector2(10, 80))
 	var panel := wall(Vector2(60, 175), Vector2(10, 10))
 	await physics_frame
-	var grid := Paths.Grid.new(root.world_2d, Rect2i(0, 0, 200, 200), 4.0, 1)
+	var grid := Paths.Grid.new(root.world_2d, Rect2i(0, 0, 200, 200))
+	grid.configure_hull(4.0, 1)
 	var agent := Paths.new()
 	var start := Vector2(10, 80)
 	var goal := Vector2(190, 80)
+	var listener := Paths.new()
+	var second := Paths.new()
+	check(listener.waypoint(start, goal, grid, DT, true, true) == Vector2.INF and grid.next_row == 0, "alarm waits for incremental grid build")
+	grid.sync()
+	check(listener.waypoint(start, goal, grid, DT, true, true).is_finite(), "first listener finds a route")
+	check(second.waypoint(start, goal, grid, DT, true, true) == Vector2.INF, "defer simultaneous alarm search")
+	check(listener.waypoint(start, goal, grid, DT, true, true).is_finite(), "existing route stays usable")
+	await physics_frame
+	check(second.waypoint(start, goal, grid, DT, true, true).is_finite(), "next listener resumes next tick")
 	var first := agent.waypoint(start, goal, grid, DT)
 	check(first != goal and first != start and grid.clear_between(start, first), "detour around divider")
 	var retry := agent.retry

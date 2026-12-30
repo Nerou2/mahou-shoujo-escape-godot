@@ -38,7 +38,7 @@ func transfer_item(_actor: Actor, _slot: int) -> Item:
 	return item
 
 func relocates(actor: Actor, slot: int) -> bool:
-	return slot >= 0 and not actor.inventory.can_receive(slot,item) and actor.inventory.moves_to_side(slot)
+	return slot >= 0 and not actor.can_take_item(slot,item) and actor.inventory.moves_to_side(slot)
 
 func _within_reach(_actor: Actor) -> bool:
 	return false
@@ -65,7 +65,7 @@ func take(actor: Actor, nudge := false) -> bool:
 	item = null
 	if move_to_ground:
 		_nudge_to_ground(actor, taken)
-	elif not actor.inventory.receive(taken, slot, actor.held_height(slot)):
+	elif not actor.receive_pickup(taken, slot):
 		item = taken
 		return false
 	_after_take()

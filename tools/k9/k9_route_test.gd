@@ -17,7 +17,7 @@ const A = preload("res://mods/k9/actions.gd")
 const DT = 1.0/60
 
 func run():
-	for sample in [[10,false,3],[90,false,3],[90,true,1],[90,true,2],[90,true,3]]:
+	for sample in [[10,false,3],[92,false,3],[92,true,1],[92,true,2],[92,true,3]]:
 		await check_route(sample[0],sample[1],sample[2])
 	print("K9 ESCORT PASS 5")
 	await finish_suite()
@@ -41,13 +41,13 @@ func check_route(level:int,boss:bool,mode:int):
 		var gag = b.binding_at(&"mouth").dildo_gag
 		assert(b.remove_binding(F) and b.remove_binding(&"mouth"))
 		p._inspection_result()
-		assert(p.alert.value == 13 and b.binding_at(F).k9_spec == Gear.C.LIGHT)
+		assert(p.alert.value == 12 and b.binding_at(F).k9_spec == Gear.C.LIGHT)
 		assert(hind == b.binding_at(H) and hind.has_lock)
 		assert(is_equal_approx(hind.durability,durability + hind.initial_for(B.Method.STRUGGLE)*0.2))
 		assert(b.binding_at(&"mouth").kind == B.Kind.HARNESS_GAG and b.binding_at(&"mouth").dildo_gag == gag)
 		assert(b.remove_binding(F) and b.remove_binding(H))
 		p._inspection_result()
-		assert(p.alert.value < 13 and not A.front(b) and not A.hind(b) and A.present(b))
+		assert(p.alert.value < 12 and not A.front(b) and not A.hind(b) and A.present(b))
 		print("K9 INSPECTION PASS")
 	var door = p.destination_door
 	# Start in a clear aisle outside the tool room. Drive the real escort states.
@@ -85,7 +85,7 @@ func check_route(level:int,boss:bool,mode:int):
 		else: break
 	assert(phases == [p.Transfer.COLLECT,p.Transfer.RETURN_PLAYER,p.Transfer.FITTING,p.Transfer.LEAVE_CELL])
 	assert(towed and not a.being_escorted and not p._carrier and door.is_closed())
-	assert(a.global_position.is_equal_approx(p._return_point) and p.alert.value == mini(prior + 10,100))
+	assert(a.global_position.is_equal_approx(p._return_point) and p.alert.value == mini(prior + 8,100))
 	if level == 10:
 		assert(not A.front(b) and not A.hind(b))
 	elif boss and mode == 3:
@@ -102,9 +102,9 @@ func check_route(level:int,boss:bool,mode:int):
 # Each approach starts in the cart aisle, outside the interaction radius.
 func walk_to_hooks(stage,a,b):
 	for i in 900:
-		if not a.locked: break
+		if not a.locked and a.recovery_stage() >= a.Recovery.CRAWL: break
 		a._physics_process(DT)
-	assert(not a.locked)
+	assert(not a.locked and a.recovery_stage() >= a.Recovery.CRAWL)
 	var count := 0
 	for slot in [F,H]:
 		b.binding_at(slot).receive_escape_damage(3000,B.Method.STRUGGLE,false)

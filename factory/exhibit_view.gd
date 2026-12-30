@@ -14,6 +14,7 @@ var field := ShaderMaterial.new()
 var yaw := 0.0
 var pitch := 0.80
 var dragging := false
+var _drag_pointer := -1
 var _home := Vector2.ZERO
 const ZoomKeys := {KEY_EQUAL:1, KEY_KP_ADD:1, KEY_MINUS:-1, KEY_KP_SUBTRACT:-1, KEY_0:0, KEY_KP_0:0}
 const ZoomLevels := [0.76,1.0,1.35,1.8,2.4]
@@ -265,6 +266,12 @@ const FRONT_VIEW := {Binding.Kind.BALL_GAG: true, Binding.Kind.HARNESS_GAG: true
 func show_equipment(asset: PackedScene, kind: Binding.Kind, level: int, dildo_gag := false, rear := false) -> void:
 	var same := source == asset
 	show_model(asset, FRONT_VIEW.get(kind, false), false, true)
+	if kind == Binding.Kind.INSERT_WAND and not same:
+		# Show the raised tip and the pearlescent underside in one view.
+		yaw = 0.40
+		pitch = -0.37
+		_remember_home()
+		_render()
 	if kind == Binding.Kind.LATEX_SUIT and (not same or (_home.x > 0) != rear):
 		yaw = PI - 0.18 if rear else -0.18
 		pitch = 0.08
@@ -368,13 +375,23 @@ func _draw_frame() -> void:
 	if has_focus():
 		ruler.draw_rect(Rect2(Vector2.ONE,size-Vector2(2,2)),Color("#b2b9fa"),false,1)
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_SIZE_CHANGED]:
+		dragging = false
+
 func _gui_input(event: InputEvent) -> void:
 	if not model: return
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION: return
 	var limit := PI/2 if pixel_inspection else 1.4
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		dragging = event.pressed and not event.double_click
-		if event.pressed: grab_focus()
-		if event.pressed and event.double_click:
+	if event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		var pointer: int = event.index if event is InputEventScreenTouch else -1
+		if dragging and pointer != _drag_pointer: return
+		var reset: bool = event.double_tap if event is InputEventScreenTouch else event.double_click
+		dragging = event.pressed and not reset
+		if event.pressed:
+			_drag_pointer = pointer
+			grab_focus()
+		if event.pressed and reset:
 			_adjust_view(0)
 			accept_event()
 			return
@@ -382,7 +399,8 @@ func _gui_input(event: InputEvent) -> void:
 		_adjust_view(ZoomKeys[event.keycode])
 		accept_event()
 		return
-	elif event is InputEventScreenDrag or (event is InputEventMouseMotion and dragging and event.device != InputEvent.DEVICE_ID_EMULATION):
+	elif event is InputEventScreenDrag or event is InputEventMouseMotion:
+		if not dragging or _drag_pointer != (event.index if event is InputEventScreenDrag else -1): return
 		yaw -= event.relative.x * 0.010
 		pitch = clampf(pitch + event.relative.y * 0.009, -limit, limit)
 	elif event.is_action_pressed("ui_left",true) or event.is_action_pressed("ui_right",true):

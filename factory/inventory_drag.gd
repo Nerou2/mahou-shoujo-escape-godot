@@ -2,6 +2,7 @@ extends Control
 
 const Actor := preload("res://player/player.gd")
 const WallCrevice := preload("res://factory/wall_crevice.gd")
+const Ground := preload("res://factory/ground_pickup.gd")
 const INVALID := -1
 const GROUND := -2
 const Style := preload("res://factory/interface_finish.gd")
@@ -23,6 +24,8 @@ var hover_valid := false
 var drop_label := Label.new()
 var touch := false
 var touch_at := Vector2.INF
+var pressed_at := Vector2.INF
+var _landing := Vector2.INF
 var icon: TextureRect
 var _preview_slot := INVALID
 
@@ -84,7 +87,7 @@ func _slot_at(point: Vector2) -> int:
 	for i in range(SLOTS.size(), Actor.Inventory.THIGH_START):
 		if not slots[i].is_visible_in_tree(): continue
 		var area := slots[i].get_global_rect().intersection(preview).get_area()
-		if area > best_area and actor.can_move_pocket(source, i):
+		if area > best_area and actor.can_move_pocket(source, i, false):
 			slot = i
 			best_area = area
 	return slot
@@ -149,13 +152,15 @@ func _action(slot: int, target: int) -> String:
 		if target == INVALID:
 			var reason := actor.thigh_move_block(source, slot)
 			return reason if not reason.is_empty() else "暂时无法存取"
+		if actor.inventory.drag_item(slot):
+			return "合并到大腿根" if Actor.Inventory.is_thigh(slot) else "合并到" + actor.inventory.slot_label(slot)
 		return "放入大腿根" if Actor.Inventory.is_thigh(slot) else "取到" + actor.inventory.slot_label(slot)
 	if target == INVALID:
 		if maxi(source, slot) >= SLOTS.size() and actor.mana < Actor.POCKET_COST: return "魔力不足"
 		return "无法放入"
-	if slot >= SLOTS.size(): return "存入背包 · %d 魔力" % Actor.POCKET_COST
+	if maxi(source,slot) >= SLOTS.size():
+		return "%s · %d 魔力" % [actor.inventory.pocket_action(source,slot),Actor.POCKET_COST]
 	var place := actor.inventory.slot_label(slot)
-	if source >= SLOTS.size(): return "取到%s · %d 魔力" % [place, Actor.POCKET_COST]
 	var other := actor.inventory.item_at(slot)
 	if not other: return "移到" + place
 	if Actor.Inventory.can_stack(other, item): return "合并到" + place
@@ -192,6 +197,11 @@ func _magic_destination(at: Vector2) -> Variant:
 			if site.contains_pointer(world):
 				hover_rect = hud.factory.get_canvas_transform() * site.survey_bounds()
 				return site
+	elif is_instance_valid(source) and source is Ground and _on_ground(screen):
+		# World icons and their floating tags start a forced drag on press.
+		if pressed_at.is_finite() and screen.distance_to(pressed_at) < (10.0 if touch else 5.0):
+			return null
+		return hud.factory.get_canvas_transform().affine_inverse() * screen
 	return null
 
 func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
@@ -204,7 +214,11 @@ func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
 		var offer: Dictionary = actor.escape.telekinesis.offer(source, item, destination) if destination != null else {}
 		var valid: bool = not offer.is_empty() and offer.reason.is_empty()
 		if not valid: hover_rect = Rect2()
-		if previous != hover_rect: queue_redraw()
+		var landing := at_position if destination is Vector2 and not offer.is_empty() else Vector2.INF
+		# The camera may move the start of the trail under a stationary pointer.
+		if previous != hover_rect or _landing != landing or landing.is_finite(): queue_redraw()
+		_landing = landing
+		hover_valid = valid
 		_hint(at_position, offer.label if valid else offer.get("reason", item.inventory_label()), Style.Highlight if valid or offer.is_empty() else WARNING)
 		return valid
 	var point := get_global_transform() * at_position
@@ -238,7 +252,19 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 		actor.transfer_item(source, target)
 
 func _draw() -> void:
-	if magic and hover_rect.has_area():
+	if magic and _landing.is_finite() and is_instance_valid(source):
+		var tint := TARGET_COLOR if hover_valid else WARNING
+		var start := get_global_transform().affine_inverse() * (source as Ground).get_global_transform_with_canvas().origin
+		draw_dashed_line(start, _landing, Color(tint, 0.65), 1.5, 6.0, true, true)
+		draw_circle(_landing, 11, Style.Midnight)
+		draw_arc(_landing, 11, 0.0, TAU, 30, tint, 2.0, true)
+		if hover_valid:
+			draw_circle(_landing, 3.5, tint)
+		else:
+			for side in [-1, 1]:
+				var delta := Vector2(4, 4 * side)
+				draw_line(_landing - delta, _landing + delta, tint, 2.0, true)
+	elif magic and hover_rect.has_area():
 		draw_rect(get_global_transform().affine_inverse() * hover_rect.grow(-2), Color("#c8bbff"), false, 2)
 	elif not magic:
 		var inverse := get_global_transform().affine_inverse()
@@ -266,5 +292,3 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END:
 		hide()
 		queue_free()
-	elif what == NOTIFICATION_PAUSED:
-		_cancel()

@@ -228,6 +228,9 @@ func attack_reach(move: Move) -> float:
 	var posture_factor := 0.5 if actor.posture == actor.Posture.SITTING else 1.0
 	return KICK_REACH * REACH_BY_GRADE[grade] * posture_factor
 
+func seated_kick_damage() -> int:
+	return 1 if actor.body.leg_grade() > 0 else 0
+
 func _strike(move: Move) -> void:
 	swing = move
 	contact_point = Vector2.INF
@@ -238,14 +241,14 @@ func _strike(move: Move) -> void:
 	swing_left = swing_seconds()
 	swing_angle = actor.marker.global_rotation
 	swing_reach = attack_reach(move)
-	var damage := PUNCH_DAMAGE
-	if move == Move.KICK:
-		damage = 0 if actor.posture == actor.Posture.SITTING else KICK_DAMAGE
-	if damage > 0:
+	var damage := PUNCH_DAMAGE if move == Move.PUNCH else KICK_DAMAGE
+	if move == Move.KICK and actor.posture == actor.Posture.SITTING:
+		damage = seated_kick_damage()
+	else:
 		damage += floori(float(actor.strength) / STRENGTH_PER_DAMAGE)
-	if swing_strong: damage = roundi(damage * 1.5)
-	if actor.pleasure.after_left > 0.0:
-		damage = roundi(damage * 0.5)
+		if swing_strong: damage = roundi(damage * 1.5)
+		if actor.pleasure.after_left > 0.0:
+			damage = roundi(damage * 0.5)
 	var heights: int = actor.supported_heights(Height.LOW | Height.MEDIUM)
 	strike.emit(move, Vector2.UP.rotated(swing_angle), swing_reach, heights, damage)
 	actor.marker.queue_redraw()

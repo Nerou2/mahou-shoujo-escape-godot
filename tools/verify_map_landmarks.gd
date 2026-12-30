@@ -35,12 +35,29 @@ func map_key(code: Key) -> void:
 		event.pressed = down
 		root.push_input(event,true)
 
+func check_wheel(map) -> void:
+	var center: Vector2 = map.size * .5
+	var anchor := center + Vector2(144,-89)
+	var point: Vector2 = map._geometry.transform.affine_inverse() * anchor
+	var wheel := InputEventMouseButton.new()
+	wheel.position = anchor
+	for direction in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		wheel.button_index = direction
+		for down in [true,false]:
+			wheel.pressed = down
+			root.push_input(wheel,true)
+		check(map._zoom == (1 if direction == MOUSE_BUTTON_WHEEL_UP else 0), "map: wheel changes zoom by one step")
+		var under_cursor: Vector2 = map._geometry.transform * point
+		check(under_cursor.distance_to(anchor) < .01, "map: wheel preserves the plan point under the cursor")
+
 func check_tracking(stage) -> void:
 	var map = stage.overview
 	var marks = stage.landmarks
 	var mini = stage.minimap
 	var edge: Vector2 = mini._bearing_point(Rect2(Vector2.ZERO, mini.size), Vector2(1,0.7).normalized())
 	check(edge.x < mini.size.x - 28 or edge.y < mini.size.y - 26, "direction avoids expand button")
+	edge = mini._bearing_point(Rect2(Vector2.ZERO,mini.size),Vector2(90,-56).normalized())
+	check(edge.x < mini.size.x - 28 or edge.y > 26, "direction avoids resize grip")
 	await process_frame
 	await process_frame
 	check(map._spots.size() >= 2, "known icons displayed")
@@ -60,6 +77,7 @@ func check_tracking(stage) -> void:
 	check(marks.tracked == second, "select another icon")
 	tap(pos)
 	check(marks.tracked == site, "switch destination directly")
+	var fit: Transform2D = map._geometry.transform
 	touch(pos,true)
 	var drag := InputEventScreenDrag.new()
 	var finish := pos + Vector2(24,18)
@@ -68,6 +86,16 @@ func check_tracking(stage) -> void:
 	Input.flush_buffered_events()
 	touch(finish,false)
 	check(marks.tracked == site and paused and map.visible, "drag from icon keeps destination")
+	check(map._zoom == 0 and map._pan.is_equal_approx(finish-pos), "map: drag moves both axes at fit scale")
+	check(map._zoom_buttons[0].disabled and not map._zoom_buttons[1].disabled, "map: panned fit allows reset but no further zoom out")
+	check_wheel(map)
+	check(map._pan.is_equal_approx(finish-pos), "map: wheel round trip keeps the dragged position")
+	tap(map._zoom_buttons[1].get_global_rect().get_center())
+	check(map._geometry.transform.is_equal_approx(fit) and map._zoom_buttons[1].disabled, "map: reset at fit scale restores centering")
+	touch(pos,true)
+	touch(finish,false)
+	check(map.visible and map._pan.is_equal_approx(finish-pos) and marks.tracked == site,"map: release moves without a motion event")
+	tap(map._zoom_buttons[1].get_global_rect().get_center())
 	tap(map._target.get_global_rect().get_center())
 	await process_frame
 	check(map._zoom == 1 and map._spots.has(site), "focus selected landmark")
@@ -75,6 +103,7 @@ func check_tracking(stage) -> void:
 	await process_frame
 	var player: Vector2 = map._geometry.transform * map.player_point
 	check(map._zoom == 1 and Rect2(Vector2.ZERO,map.size).grow(-map.BarHeight).has_point(player), "locate player keeps zoom")
+	check(player.distance_to(map.size*.5) < .01, "map: locate centers both axes even when one fits")
 	map._zoom_button(1)
 	map._zoom_button(1)
 	var direction: Vector2 = (map._centered+map._geometry.scale*marks.sites[site]-map.size*.5).sign()
@@ -121,14 +150,18 @@ func check_tracking(stage) -> void:
 	check(map._pan.dot(axis) < 0, "map: keyboard pans toward arrow")
 	map_key(KEY_0)
 	check(map._zoom == 0 and map._pan == Vector2.ZERO, "map: keyboard reset")
+	var pinch_point: Vector2 = map._geometry.transform.affine_inverse() * start
 	touch(start-Vector2(80,0),true)
 	touch(start+Vector2(80,0),true,1)
 	drag.index = 1
-	for span in [150,75]:
+	for span in [150,145,75]:
 		drag.position = root.get_final_transform() * (start+Vector2(span,0))
 		Input.parse_input_event(drag.duplicate())
 		Input.flush_buffered_events()
-		check(map._zoom == (1 if span == 150 else 0), "map: pinch zoom %d" % span)
+		check(map._zoom == (1 if span >= 145 else 0), "map: pinch zoom %d" % span)
+		var midpoint := start + Vector2((span-80)*.5,0)
+		var under_fingers: Vector2 = map._geometry.transform * pinch_point
+		check(under_fingers.distance_to(midpoint) < .01, "map: pinch follows the moving midpoint")
 	touch(start+Vector2(75,0),false,1)
 	touch(start-Vector2(80,0),false)
 	check(map.visible and paused and marks.tracked == site, "map: pinch release does not click")

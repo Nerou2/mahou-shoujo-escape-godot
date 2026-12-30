@@ -1,6 +1,7 @@
 extends "res://tools/verify_touch.gd"
 
 const Portrait := preload("res://factory/portrait_panel.gd")
+const Options := Portrait.StandingLayer.Options
 const Cuffs := State.Binding.Kind.LEATHER_ANKLE_CUFFS
 
 func _count_dye(frame: Image, area: Rect2i, navy := false) -> int:
@@ -91,9 +92,9 @@ func _check_flat_atlases() -> void:
 		body.free()
 	view.free()
 
-func _check_spread_strips() -> void:
-	var previous := Portrait.StandingLayer.Options.pearl
-	Portrait.StandingLayer.Options.pearl = true
+func _check_spread_strips(style: int) -> void:
+	var previous := Options.fabric_style
+	Options.fabric_style = style
 	var view := SubViewport.new()
 	view.size = Vector2i(670, 2422)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -103,15 +104,18 @@ func _check_spread_strips() -> void:
 	panel.set_process(false)
 	panel.size = view.size
 	var mat := panel.leg_material
-	for rope in [true, false]:
+	for kind: int in [State.Binding.Kind.ROPE, State.Binding.Kind.BELT, -1]:
+		var rope := kind == State.Binding.Kind.ROPE
 		var legs := Portrait.Body.new()
 		legs.primary_family = State.Binding.Family.ROPE if rope else State.Binding.Family.LEATHER
-		for slot in [&"above_knee", &"below_knee"]:
-			legs.equip_binding(slot, State.Binding.Kind.ROPE if rope else State.Binding.Kind.BELT, false, false, rope, not rope)
+		if kind != -1:
+			for slot in [&"above_knee", &"below_knee"]:
+				legs.equip_binding(slot, kind, false, false, rope, not rope)
 		legs.equip_binding(&"ankle", State.Binding.Kind.SHORT_ANKLE_SHACKLES)
 		panel.show_equipment(legs)
-		check(mat.get_shader_parameter("cuff_pose") == 5 and mat.get_shader_parameter("worn_slots") & 4,
-				"spread knee seam fixture " + str(rope))
+		var label := "%s/%s" % [style, kind]
+		check(mat.get_shader_parameter("cuff_pose") == 5 and bool(mat.get_shader_parameter("worn_slots") & 4) == (kind != -1),
+				"spread knee seam fixture " + label)
 		await RenderingServer.frame_post_draw
 		var image := view.get_texture().get_image()
 		var origin := Vector2i(panel.figure.surface.get_global_transform_with_canvas().origin)
@@ -120,7 +124,11 @@ func _check_spread_strips() -> void:
 			var top := origin + Vector2i(x, 1468)
 			var level := image.get_pixelv(top).g8
 			check(level > 170 and absi(level - image.get_pixelv(top + Vector2i.UP).g8) < 5,
-					"continuous pearl thigh at spread knee " + str(x))
+					"continuous thigh at spread knee " + label + " " + str(x))
+			# A smooth but over-bright band passes the one-pixel seam test.
+			var lower := image.get_pixelv(top + Vector2i(0, 30))
+			check(lower.g8 <= level + 8 and lower.b8 <= image.get_pixelv(top).b8 + 8,
+					"thigh does not bleach before knee trim " + label + " " + str(x))
 		legs.free()
 	# Keep the atlas corner intact and corrupt only the spread strip, at HUD size.
 	view.size = Vector2i(142, 466)
@@ -149,10 +157,12 @@ func _check_spread_strips() -> void:
 				"partial atlas fallback preserves open stance " + str(point))
 	body.free()
 	view.free()
-	Portrait.StandingLayer.Options.pearl = previous
+	Options.fabric_style = previous
 
 func run() -> void:
-	if DisplayServer.get_name() != "headless": await _check_spread_strips()
+	if DisplayServer.get_name() != "headless":
+		for style in [Options.Fabric.PEARL, Options.Fabric.SKIN]:
+			await _check_spread_strips(style)
 	if DisplayServer.get_name() != "headless": await _check_flat_atlases()
 	# The original crop started below the triangular tip of the right cuff.
 	var tip := Rect2i(527, 485, 31, 20)

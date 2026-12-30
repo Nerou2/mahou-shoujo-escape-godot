@@ -115,7 +115,7 @@
 | 震动乳环 | 唯一带电机的乳环 |
 | 跳蛋 | 同时最多三枚，要指定塞在哪 |
 | 震动棒 | 腿根有拘束具才能戴，随它取下；没有时先配腿环 |
-| 插入式震动棒 | 拉力按档位走 |
+| 啵啵贝（`INSERT_WAND`） | 拉力按档位走 |
 | 高跟鞋 | 上锁后不能滑脱；穿上时挤掉脚趾的拘束具 |
 | 全身衣Ⅰ型 | 前后两条拉链各有一把锁 |
 | 全身衣Ⅱ型 | 刺破才能挣扎；封住口部；不能上锁 |
@@ -143,6 +143,8 @@
 | 开局整套穿戴 | `dress()` |
 
 `install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。直接改了在身实物的字段也一样：穿脱、锁、款式调 `settle_equipment()`；只动耐久一类调 `settle_equipment(false)`，缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种，听众重画整页要几毫秒，所以不能一律发 `equipment_changed`。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
+
+变身的进出不改任何在身件，但会改变 `effective_binding_at()` 和汇总值：改了 `miracle_rank` 之后照样调 `settle_equipment()`。玩法读生效值用 `effective_binding_at()`，存档、穿脱和终幕读实物用 `binding_at()`。
 
 批量穿戴只能压住信号，不能推迟重算：抓捕与开局逐件挑选时要读前一件留下的绳缚、覆盖和受限状态，推迟会改变发到身上的装备。重算缓存新值时同批写进 `_summary()`。
 

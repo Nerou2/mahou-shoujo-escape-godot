@@ -51,9 +51,12 @@ func check_menu() -> void:
 	title._open_saves()
 	await back()
 	check(title.get_node("Menu").visible, "back from saves")
-	title._open_abilities()
+	tap(title.back_button)
+	tap(title.start_button)
+	await scene_changed
+	current_scene.hub.book()
 	await back()
-	check(title.get_node("Menu").visible, "back from abilities")
+	check(not current_scene.hub.visible and current_scene.player.can_process(), "back from abilities")
 
 func check_navigation(stage, hud) -> void:
 	var pause = hud.get_node("PauseMenu")

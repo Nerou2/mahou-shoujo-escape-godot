@@ -17,9 +17,15 @@ func check(ok: bool, label: String) -> void:
 		errors += 1
 		push_error("Sage: " + label)
 
+func recover(p, seconds: float) -> void:
+	# Rest starts on a fresh tick after movement unlocks.
+	var locked: float = p.pleasure.lock_left
+	p._physics_process(locked)
+	p._physics_process(seconds - locked)
+
 func trigger(p) -> void:
 	p.pleasure.gain(p.pleasure.maximum)
-	p.pleasure.advance(40.0)
+	recover(p, 40.0)
 
 func ranks(p, hud) -> void:
 	for rank in 4:
@@ -35,7 +41,7 @@ func ranks(p, hud) -> void:
 		p.pleasure.gain(60)
 		check(is_equal_approx(p.mana,p.mana_limit * (0.875 if rank>=2 else 0.75)),"scaled mana loss")
 		check(p.sage_ready == (rank==3),"grant rank %d" % rank)
-		p.pleasure.advance(60.0)
+		recover(p, 60.0)
 	p.pleasure.maximum = 100.0
 
 func verify_charge(stage) -> void:
@@ -45,11 +51,19 @@ func verify_charge(stage) -> void:
 	var strip = sheet.effects
 	var sage = strip.Id.SAGE
 	var cloak = Build.INVISIBLE
+	check(not p.busy_for_spell(), "recovered after rank samples")
 	p.body.equip_binding(&"palm")
 	p.body.equip_binding(&"mouth",p.body.Binding.Kind.BALL_GAG,true)
 	check(cloak.best_method(p.body) == Spell.Method.NONE,"both parts blocked")
 	check(p.body.add_lock(&"mouth"),"lock for inspector")
 	sheet._select(&"mouth")
+	sheet._refresh_spells()
+	check(sheet.unlock_spell.visible and sheet.unlock_spell.disabled and p.unlock_cost(p.UNLOCK,&"mouth")==p.LockBlock.CONTACT, "free chant still requires lock contact")
+	var before: float = p.mana
+	check(p.cast_spell(p.UNLOCK,&"mouth")==Spell.Result.NO_TARGET and p.mana==before and p.sage_ready, "unreachable lock keeps mana and charge")
+	# Cuffs supply a reachable lock in both rope and leather runs.
+	p.body.equip_binding(&"wrist",p.body.Binding.Kind.HANDCUFFS)
+	sheet._select(&"wrist")
 	sheet._refresh_spells()
 	check(sheet.unlock_spell.visible and not sheet.unlock_spell.disabled, "inspector override")
 	strip._refresh()
@@ -71,11 +85,11 @@ func verify_charge(stage) -> void:
 	p.invisible_cooldown = 0
 	check(p.cast_spell(p.UNLOCK)==Spell.Result.NO_TARGET and p.sage_ready,"missing target")
 	check(p.cast_spell(Build.CALM)==Spell.Result.INTERRUPTED and p.sage_ready,"spell not equipped")
-	check(p.cast_spell(p.UNLOCK,&"mouth")==Spell.Result.STARTED,"start unlock")
-	p.body.unlock(&"mouth")
-	p._advance_cast(10)
+	check(p.cast_spell(p.UNLOCK,&"wrist")==Spell.Result.STARTED,"start unlock")
+	check(p.body.unlock(&"wrist"),"remove target during chant")
+	if p.casting: p._advance_cast(10)
 	check(p.sage_ready and not p.casting, "lock gone during windup")
-	p.body.add_lock(&"mouth")
+	p.body.equip_binding(&"wrist",p.body.Binding.Kind.HANDCUFFS)
 	check(p.cast_spell(cloak)==Spell.Result.STARTED and p.casting==cloak and p.sage_ready, "windup still required")
 	p.cancel_cast()
 	check(p.sage_ready,"cancelled chant")
@@ -93,22 +107,22 @@ func verify_charge(stage) -> void:
 	stage = current_scene
 	p = stage.player
 	check(not has_meta(&"load_error") and p.sage_ready and p.casting==cloak, "save and resume with charge")
-	p._advance_cast(10)
+	if p.casting: p._advance_cast(10)
 	check(p.invisible_left>0 and not p.sage_ready,"successful cast spends exactly one")
 	hud = stage.get_node("Overlay/Location/MagicHUD")
 	hud._process(0)
 	sheet = stage.get_node("Overlay/Location/BodyInspector")
-	sheet._select(&"mouth")
+	sheet._select(&"wrist")
 	sheet._refresh_spells()
 	sheet.effects._refresh()
-	check(sheet.unlock_spell.disabled and not sheet.effects.buttons[sage].visible, "inspector and buff reset")
+	check(sheet.unlock_spell.visible and sheet.unlock_spell.disabled and not sheet.effects.buttons[sage].visible, "inspector and buff reset")
 	check(hud.buttons[p.PERCEPTION].disabled and p.cast_spell(p.PERCEPTION)==Spell.Result.NO_METHOD,"no second charge")
 	p.advance_condition(15.5,true)
 	check(p.invisible_cooldown > 29.0,"normal cooldown after effect")
 	trigger(p)
 	p.mana = 100
 	check(p.cast_spell(p.PERCEPTION)==Spell.Result.STARTED, "new charge")
-	p._advance_cast(10)
+	if p.casting: p._advance_cast(10)
 	check(not p.sage_ready and p.cooldown_left(p.PERCEPTION)==3.0,"regular cooldown")
 
 func run() -> void:
@@ -130,7 +144,14 @@ func run() -> void:
 	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	ranks(p,stage.get_node("Overlay/Location/MagicHUD"))
 	await verify_charge(stage)
+	# The audio mixer releases voices in real time even with fixed FPS.
+	for channel in current_scene.find_children("*","AudioStreamPlayer",true,false):
+		channel.stop()
 	unload_current_scene()
-	await create_timer(.3).timeout
+	await process_frame
+	var deadline := Time.get_ticks_msec() + 250
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(5)
+		await process_frame
 	print("SAGE ",checks," checks ",errors," errors")
 	quit(int(errors>0))

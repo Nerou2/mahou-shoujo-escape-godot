@@ -32,7 +32,7 @@ var panel := Panel.new()
 var list := preload("res://factory/touch_scroll.gd").new()
 var rows := Control.new()
 var summary := preload("res://factory/terms_rewards.gd").new()
-var pack: Button
+var pack: Label
 var cargo := []
 var start: Button
 var hard: Button
@@ -98,9 +98,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	color = Color("#070b1af5")
 	theme = Style.make_theme(preload("res://factory/art/fonts/body.otf"),19)
-	add_child(panel)
-	panel.size = Vector2(1360,850)
-	panel.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
+	preload("res://factory/modal_fit.gd").center(self, panel, Vector2(1360,850))
 	panel.add_theme_stylebox_override("panel",Style.box(Color("#11192e"),Night.Rim,0,0,11))
 	panel.draw.connect(_frame)
 	place(Style.label("特别收押条例",34,Night.Gold,true),Rect2(96,15,350,62))
@@ -147,19 +145,18 @@ func _ready() -> void:
 	rows.size_flags_horizontal = SIZE_EXPAND_FILL
 	place(summary,Rect2(968,92,364,658))
 	if not viewing:
-		Night.action(button("返回天赋",Rect2(28,772,164,56),cancel))
+		Night.action(button("返回家中",Rect2(28,772,164,56),cancel))
 		preset_button = button("条例预设",Rect2(210,772,232,56),func(): page(last_group if group==PRESET_PAGE else PRESET_PAGE))
 		_choice(preset_button,Night.Violet,20,false)
 		clear = button("清空条例",Rect2(782,772,162,56),_clear)
 		Night.action(clear)
-		pack = button("",Rect2(460,772,304,56),_open_pack)
-		pack.icon = preload("res://factory/art/warehouse.svg")
-		pack.add_theme_constant_override("icon_max_width",28)
-		pack.add_theme_constant_override("h_separation",10)
-		Night.action(pack)
+		pack = Style.label("",19,Style.Print)
+		pack.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pack.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		place(pack,Rect2(460,772,304,56))
 	else:
 		place(Style.label("本局条例",21,Active),Rect2(30,772,400,56))
-	start = button("返回暂停菜单" if viewing else "开始白给",Rect2(968,772,364,56),cancel if viewing else accept)
+	start = button("返回暂停菜单" if viewing else "开始游戏",Rect2(968,772,364,56),cancel if viewing else accept)
 	start.add_theme_font_size_override("font_size",23)
 	Night.action(start,true)
 	rules.value=alert
@@ -248,11 +245,11 @@ func page(index: int) -> void:
 func _describe_preset(row: Dictionary, data: Dictionary) -> String:
 	var danger := Terms.effective(Terms.points(data.selected)+Terms.alert_points(data.alert),data.hardcore)
 	row.stats.text = tr("警戒 %d%s　　危险值 %d　　%d 条")%[data.alert,tr(" · 硬核") if data.hardcore else "",danger,data.selected.size()]
-	var titles: Array = data.selected.keys().map(func(key): return Terms.RULES[key][1])
-	row.names.text = "、".join(titles)
+	var titles: Array = data.selected.keys().map(func(key): return tr(Terms.RULES[key][1]))
+	row.names.text = tr("、").join(titles)
 	var lines := PackedStringArray()
 	for n in range(0,titles.size(),4):
-		lines.append("、".join(titles.slice(n,n+4)))
+		lines.append(tr("、").join(titles.slice(n,n+4)))
 	row.names.tooltip_text = "\n".join(lines)
 	if data.selected.has("shock_detection") and not Options.shock_collar_enabled: return "需启用电击项圈"
 	return "需启用 K9" if data.selected.has(Terms.K9Terms.KEY) and not Options.k9_enabled else ""
@@ -365,34 +362,22 @@ func set_alert(value: int) -> void:
 		return
 	update()
 
-func _open_pack() -> void:
-	panel.hide()
-	preload("res://factory/archive_menu.gd").prepare(self,build,_close_pack,_close_pack,cargo)
-
-func _close_pack(keys := cargo) -> void:
-	cargo = keys
-	panel.show()
-	_update_pack()
-	pack.grab_focus()
-
 func _update_pack() -> void:
-	pack.disabled = selected.has("no_cargo")
-	pack.tooltip_text = Terms.description("no_cargo",1) if pack.disabled else ""
 	var capacity := preload("res://player/inventory.gd").pocket_capacity(build.points.z)
-	pack.text = tr("背包与仓库") + "   %d / %d" % [0 if pack.disabled else cargo.size(),capacity]
+	pack.text = "禁止携带" if selected.has("no_cargo") else tr("空间背包") + "   %d / %d" % [cargo.size(),capacity]
 
 func update() -> void:
 	if pack: _update_pack()
 	if preset_button: preset_button.set_pressed_no_signal(group==PRESET_PAGE)
 	if preset_list: preset_list.refresh({"selected":selected,"alert":alert,"hardcore":hardcore})
-	security_score.text="警戒加分  +%d"%Terms.alert_points(alert)
+	security_score.text=tr("警戒加分  +%d")%Terms.alert_points(alert)
 	if preview: preview.set_pressed_no_signal(group==-2)
 	if preview_area: preview_area.present(rules,selected,opening_seed)
 	for i in levels.size():
 		levels[i].set_pressed_no_signal(alert==10*i)
 	panel.queue_redraw()
 	hard.disabled = alert<40
-	hard.text = tr("   硬核　") + tr("警戒 40 解锁" if alert<40 else ("危险值 +40 · 无法存档" if hardcore else "已关闭"))
+	hard.text = tr("   硬核　") + tr("警戒 40 解锁" if alert<40 else (tr("危险值 +40 · 无法存档") if hardcore else tr("已关闭")))
 	hard.set_pressed_no_signal(hardcore)
 	hard.queue_redraw()
 	review.disabled = selected.is_empty()

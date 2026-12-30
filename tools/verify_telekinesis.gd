@@ -51,6 +51,76 @@ func mouse_drag(start: Vector2, end: Vector2) -> void:
 	Input.flush_buffered_events()
 	await refresh()
 
+func check_ground_move(stage, drop) -> void:
+	var actor = stage.player
+	var control = actor.escape.telekinesis
+	var item = drop.item
+	var wear: int = item.uses_spent
+	var mana: float = actor.mana
+	var start: Vector2 = drop.global_position
+	var near := start + Vector2(16, 0)
+	var far := start + Vector2(46, 0)
+	var at: Vector2 = stage.get_canvas_transform() * (start + Vector2(2, 0))
+	finger(0, at, true)
+	finger(0, at, false)
+	await refresh()
+	check(drop.global_position == start and actor.mana == mana and actor.control_left() == 0, "tapping off-center does not move a drop")
+	await mouse_drag(at, at + Vector2(4, 0))
+	await swipe(at, at + Vector2(8, 0))
+	check(drop.global_position == start and actor.mana == mana and actor.control_left() == 0, "minor mouse and finger drift does not move a drop")
+	check(not control.use(drop, item, start), "zero-distance ground move rejected")
+	check(control.offer(drop, item, start + Vector2(24, 0)).get("cost") == 1 and control.offer(drop, item, start + Vector2(25, 0)).get("cost") == 2,
+		"ground move rounds up at 24 units from the item")
+	actor.mana = 1
+	check(not control.use(drop, item, far) and actor.mana == 1, "ground move rejects insufficient mana")
+	actor.mana = mana
+	# Keep the item visible and pan just the valid landing point out of view.
+	var sight = stage.perception.sight
+	var view := root.canvas_transform
+	var shifted := view
+	shifted.origin.x += (sight.view().end.x - near.x) * view.x.x
+	root.canvas_transform = shifted
+	check(sight.can_see(start, false, true) and not sight.can_see(far, false, true) and not control.use(drop, item, far), "ground move rejects an unseen destination")
+	root.canvas_transform = view
+	check(control.offer(drop, item, far).get("reason") == "", "same destination is valid when visible again")
+	var target: Vector2 = stage.get_canvas_transform() * far
+	finger(0, at, true)
+	move_finger(at, target)
+	await process_frame
+	check(root.gui_is_dragging(), "touch has a pending drop")
+	finger(0, target, false, true)
+	await refresh()
+	check(not root.gui_is_dragging() and drop.global_position == start and actor.mana == mana and actor.control_left() == 0, "canceling a touch drag never commits the move")
+	# Both ends remain in sight. Only the sweep between them meets this wall.
+	var wall := StaticBody2D.new()
+	var hitbox := CollisionShape2D.new()
+	hitbox.shape = RectangleShape2D.new()
+	hitbox.shape.size = Vector2(4, 20)
+	wall.add_child(hitbox)
+	stage.add_child(wall)
+	wall.global_position = start.lerp(far, 0.5)
+	await refresh()
+	check(not control.offer(drop, item, wall.global_position).get("reason", "").is_empty(), "no landing inside an obstacle")
+	check(sight.can_see(far, false, true) and not control.use(drop, item, far), "ground move cannot cross a wall to a visible destination")
+	await mouse_drag(drop.get_global_transform_with_canvas().origin, stage.get_canvas_transform() * far)
+	check(drop.global_position == start and actor.mana == mana and actor.control_left() == 0, "blocked ground drag leaves position, mana and cooldown intact")
+	# A sliding door may already overlap the edge of the item before a drag starts.
+	wall.global_position = start + Vector2(6, 0)
+	await refresh()
+	check(not control.offer(drop, item, far).get("reason", "").is_empty(), "overlapping door still blocks a move through its leaf")
+	# The practice post stands just behind the drop. Five units clear the door on this side.
+	check(control.offer(drop, item, start - Vector2(5, 0)).get("reason") == "", "move away from a door touching the drop")
+	wall.queue_free()
+	await refresh()
+	await mouse_drag(drop.get_global_transform_with_canvas().origin, stage.get_canvas_transform() * near)
+	check(drop.global_position.is_equal_approx(near) and actor.mana == mana - 1 and actor.control_left() > 0, "mouse moves a ground item for one mana")
+	check(not control.use(drop, item, far) and drop.global_position.is_equal_approx(near) and actor.mana == mana - 1, "ground move respects control cooldown")
+	actor._advance_cooldowns(actor.CONTROL_COOLDOWN)
+	await swipe(drop.get_global_transform_with_canvas().origin, stage.get_canvas_transform() * far)
+	check(drop.global_position.is_equal_approx(far) and actor.mana == mana - 3 and actor.control_left() > 0, "touch moves a ground item 30 units for two mana")
+	check(drop.settled and drop.item == item and item.uses_spent == wear and stage.pickups.count(drop) == 1, "ground moves preserve the worn tool and its registration")
+	actor._advance_cooldowns(actor.CONTROL_COOLDOWN)
+
 func run() -> void:
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	root.content_scale_size = Vector2i(1440,900)
@@ -110,6 +180,7 @@ func run() -> void:
 	check(world_tool.uses_spent == previous + 1 and actor.mana == before - 2, "world tool spends distance cost")
 	actor._advance_cooldowns(actor.CONTROL_COOLDOWN)
 	await refresh()
+	await check_ground_move(stage, drop)
 	await swipe(drop.get_global_transform_with_canvas().origin, bar.buttons[right].get_global_rect().get_center())
 	check(bag.item_at(right) == world_tool, "world pickup into explicit slot")
 	actor._advance_cooldowns(actor.CONTROL_COOLDOWN)
@@ -210,16 +281,21 @@ func run() -> void:
 	var original
 	for box in stage.containers:
 		for item in box.loot:
-			if item.use_method == Method.CUT and item.can_use_on(actor.body.binding_at(&"ankle")):
+			if item.use_method == Method.CUT and item.remaining_uses > 1 and item.can_use_on(actor.body.binding_at(&"ankle")):
 				original = item
 				box.loot.erase(item)
 				break
 		if original: break
 	check(original != null, "stock cutter")
 	if original:
+		original.use_once()
+		var wear: int = original.uses_spent
 		actor.item_to_ground.emit(original, true)
 		var ground = stage.get_node("GroundItems").get_child(-1)
 		await refresh()
+		var landing: Vector2 = actor.global_position + Vector2(44, 0)
+		check(actor.escape.telekinesis.use(ground, original, landing), "move the stock cutter before saving")
+		actor._advance_cooldowns(actor.CONTROL_COOLDOWN)
 		var cost = actor.escape.telekinesis.offer(ground, original, &"ankle").get("cost", 0)
 		check(actor.escape.telekinesis.use(ground, original, &"ankle"), "start a saved tool action")
 		actor.escape.advance(0.2)
@@ -230,9 +306,11 @@ func run() -> void:
 		actor = current_scene.player
 		var restored = actor.escape._tool
 		check(restored and actor.escape.telekinesis.origin.item == restored and actor.escape.progress > 0, "restore original source and progress")
+		var source = actor.escape.telekinesis.origin
+		check(source and source.settled and source.global_position.is_equal_approx(landing) and restored.uses_spent == wear, "restore moved tool at its new location with its wear")
 		var before_load_finish = actor.mana
 		actor.escape.advance(20.0)
-		check(restored and restored.uses_spent == 1 and actor.mana == before_load_finish - cost, "restored tool pays once")
+		check(restored and restored.uses_spent == wear + 1 and actor.mana == before_load_finish - cost, "restored tool pays once")
 	hud.get_node("PauseMenu")._return_to_title()
 	await scene_changed
 	await create_timer(0.4).timeout

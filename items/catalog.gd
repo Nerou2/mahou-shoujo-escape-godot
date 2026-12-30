@@ -16,7 +16,9 @@ const Tapes := [preload("res://items/tape_silver.svg"), preload("res://items/tap
 const CARDS := [&"access_档案室", &"access_监控室"]
 const LEGACY_RECORDINGS := {&"punch":"近身打", &"kick":"飞踢"}
 # Behaviour stays in code; the table only describes these.
-const RELICS := {&"orb":Item.Relic.ORB, &"dagger":Item.Relic.DAGGER}
+const RELICS := {&"orb":Item.Relic.ORB, &"dagger":Item.Relic.DAGGER,
+	&"silence":Item.Relic.SILENCE, &"watch":Item.Relic.WATCH, &"stone":Item.Relic.STONE}
+const FIELD_ITEMS := [&"energy_pouch", &"screwdriver", &"door_wedge", &"grip_mat", &"magnet_hook"]
 const SHARDS := [&"pointed_shard", &"sharp_shard"]
 # The table counts in hundredths of a percent; every draw still rolls whole percents.
 const PERCENT := 100
@@ -134,7 +136,13 @@ static func make(id: StringName) -> Item:
 			item.installable = false
 		"general":
 			if not once(id): item.supply_id = id
+	if id in FIELD_ITEMS:
+		item.supply_id = id
+		item.installable = false
+		item.reusable = id != &"energy_pouch"
+		item.pixel_inspection = true
 	if RELICS.has(id):
+		item.pixel_inspection = id in [&"silence", &"watch", &"stone"]
 		item.relic = RELICS[id]
 		item.reusable = true
 		item.installable = false

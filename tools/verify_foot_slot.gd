@@ -44,6 +44,11 @@ func run() -> void:
 	check(p.move_pocket(Hand,Pocket), "store rare in pocket")
 	mana = p.mana
 	check(not p.move_pocket(Pocket,Feet) and p.mana == mana, "reject rare pocket withdrawal before payment")
+	var ordinary = Loot.tool(1)
+	check(bag.receive(ordinary,Feet,1,1), "ordinary foot item before exchange")
+	check(not p.move_pocket(Feet,Pocket) and not p.move_pocket(Pocket,Feet), "reject exchanging rare consumable into limited feet from either side")
+	check(p.mana == mana and bag.item_at(Feet)==ordinary and bag.pockets[0]==rare, "failed foot exchange is atomic")
+	bag.remove_at(Feet)
 	check(p.move_pocket(Pocket,Hand), "withdraw to hand")
 	var tape = Loot.recording(&"toes",3)
 	check(bag.receive(tape,Feet,1,1), "rare recording is not consumed")

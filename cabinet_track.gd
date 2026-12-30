@@ -57,11 +57,15 @@ func grip_slot(actor:Actor)->int:
 	if not passcode.is_empty():return -1
 	if needs_crouch(actor):
 		var hand:=actor.inventory.selected
+		if not opened and actor.free_to_open() and not Actor.Inventory.is_hand(hand):
+			hand=Actor.Inventory.Slot.LEFT_HAND
 		if actor.zipper_hook or not actor.can_crouch_pickup(hand,height):return -1
 		return hand if actor.inventory.can_hold_handle(hand) and actor.in_operation_area(hand,interaction_point(),false) else -1
-	return actor.grip_slot(interaction_point(),false,height)
+	var prefer_hand:=height==Actor.Item.Height.LOW and not opened and actor.free_to_open()
+	return actor.grip_slot(interaction_point(),false,height,prefer_hand)
 
 func interaction_label(actor:Actor,slot:int=lock_tool_slot(actor) if has_lock else grip_slot(actor))->String:
+	if needs_crouch(actor) and can_quick_open(actor,slot):return "蹲下打开"
 	if needs_crouch(actor) and slot>=0:return "蹲下抓把手"
 	return super(actor,slot)
 
@@ -75,13 +79,26 @@ func _reverse_axis() -> Vector2:
 func _start_pull()->void:
 	start_progress=progress
 
+func opening_motion(fraction:float)->Vector2:
+	return axis()*travel()*fraction
+
 func drag_destination(displacement:Vector2)->Vector2:
 	var goal:=clampf(start_progress+displacement.dot(axis()),0,travel())
 	return _holder.global_position+axis()*(goal-progress)
 
 func _pull(motion:Vector2)->void:
 	var goal:=clampf(progress+motion.dot(axis()),0,travel())
-	if is_equal_approx(goal,progress) or not _move_holder(_holder.global_position+axis()*(goal-progress)):return
+	if is_equal_approx(goal,progress):return
+	var target:=_holder.global_position+axis()*(goal-progress)
+	if _assisted_pull:
+		# Bend the arm while opening the drawer instead of backing out of search range.
+		var local:=to_local(target)
+		var front_limit:=size.y*.5+14.5
+		var step:=goal-progress
+		if local.y>front_limit:local.y=move_toward(local.y,front_limit,step*1.8)
+		if drawer:local.x=move_toward(local.x,0.0,step)
+		target=to_global(local)
+	if not _move_holder(target):return
 	var previous:=progress
 	progress=goal
 	opened=progress>=travel()*.72

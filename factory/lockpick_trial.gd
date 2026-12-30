@@ -222,7 +222,7 @@ func _input(event: InputEvent) -> void:
 		end(Result.CANCEL)
 		return
 	if touch:
-		if not _actor or _actor.qte_input_left <= 0.0: stick.touch(event)
+		if ready_in <= 0.0 and (not _actor or _actor.qte_input_left <= 0.0): stick.touch(event)
 		return
 	var key: bool = event is InputEventKey and event.pressed and not event.echo and (Keys.matches(event,&"pick_hit") or Keys.code_of(event) in [KEY_ENTER,KEY_KP_ENTER])
 	if click or key or (pad and event.button_index == JOY_BUTTON_A):

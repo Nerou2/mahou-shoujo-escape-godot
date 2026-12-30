@@ -111,7 +111,7 @@ group('警戒与资料',{alert:['警戒值',0,0,100],change:['警戒变化',-5,-
 const c=(label,v,hi=10,step=.01,lo=0)=>[label,v,lo,hi,step]
 const series=(prefix,names,vals,hi=3,step=.01,lo=0)=>Object.fromEntries(names.map((n,i)=>[prefix+i,c(n,vals[i],hi,step,lo)]))
 group('体力与行动',{hpBase:c('基础体力',100,500,1,1),hpAdd:c('每点力量增加体力',5,50,.5),rest:c('静止基础回复',3,20,.1),restAdd:c('每点力量回复加成',.1,2),boost:c('活动肌肉加值',2,8,1),time:c('每点属性动作速率',.04,.19),eye:c('每级眼罩耗时加成',.4,2),fade:c('快感基础衰减',2,20,.1),slow:c('每件衰减分母增量',.2,3),weakHP:c('余韵体力倍率',.5,1,.05,.05)},true)
-group('移动速度',{speed:c('基础移速',64,300,1,1),steady:c('稳步倍率',1.2,3,.05,.1),rush:c('冲刺倍率',1.5,4,.05,.1),weakMove:c('余韵移速倍率',.5,1,.05,.05),chant:c('咏唱移速倍率',.6,1,.05,.05),turn:c('基础转速',300,720,5,30),...series('pm',poses.map(n=>n+'速度倍率'),[1,.5,.5,.25],3,.01,.01),...series('pen',[0,1,2,3,4].map(n=>'受限 '+n+' 档倍率'),[1,.85,.35,.18,.09],2,.01,.01)},true)
+group('移动速度',{speed:c('基础移速',64,300,1,1),hopSpeed:c('跳跃速度倍率',1.2,4,.05,.1),steady:c('稳步倍率',1.2,3,.05,.1),rush:c('冲刺倍率',1.5,4,.05,.1),weakMove:c('余韵移速倍率',.5,1,.05,.05),chant:c('咏唱移速倍率',.6,1,.05,.05),turn:c('基础转速',300,720,5,30),...series('pm',poses.map(n=>n+'速度倍率'),[1,.5,.5,.25],3,.01,.01),...series('pen',[0,1,2,3,4].map(n=>'受限 '+n+' 档倍率'),[1,.85,.35,.18,.09],2,.01,.01)},true)
 group('移动消耗与姿势',{...series('dr',poses.map(n=>n+'基础耗体'),[0,4,4,8],40,.5),rushCost:c('冲刺额外耗体',8,40,.5),hop:c('基础跳距',12,60,.5,1),hopAdd:c('每点力量跳距加成',.06,.19),wind:c('首跳准备时间',2,10,.1),hopCost:c('普通跳跃耗体',3,30,.5),hopRush:c('冲刺跳跃耗体',4.5,30,.5),poseGrade:c('每档换姿耗时加成',.4,2),poseDex:c('换姿灵巧系数',.006,.04,.001),wall:c('靠墙换姿倍率',.7,1,.05,.05)},true)
 group('近战与平衡',{punch:c('近身打基础伤害',6,100,1,1),kick:c('飞踢基础伤害',8,100,1,1),perHit:c('每加 1 伤害所需力量',4,15,1,1),punchCD:c('近身打间隔',.4,5,.05,.05),kickCD:c('飞踢间隔',1.8,8,.05,.05),gain:c('基础摔倒累计',7.2,40,.1),fallDex:c('每点灵巧累计倍率',.87,1.5,.01,.1),fallMax:c('稳步摔倒上限',200,600,1,1),fallEye:c('每级眼罩负荷加成',.5,3),legLoad:c('腿部负荷系数',.16,1),legGain:c('腿部束缚 1、2 级摔倒负荷倍率',.9,2),srcLoad:c('每处受限负荷系数',.12,1),footLoad:c('足部负荷系数',.35,1)},true)
 group('挣扎与滑脱',{sharp:c('尖锐角落力量',2,15,1),bolt:c('凸出螺丝力量',3,15,1),pull:c('力量奖励分母系数',4,20,1,1),strengthGain:c('每点力量挣扎增幅',.05,1),progressGain:c('满进度滑脱增幅',1,3),power:c('强力挣脱倍率',1.5,5,.1),help:c('手部协助倍率',2,5,.1),leather:c('上锁皮革伤害倍率',.5,2),lockForce:c('突破锁定所需力量',10,30,1,1),block:c('每个阻塞部位减伤',.2,1),reinforce:c('加固带部位伤害倍率',.5,1),slide:c('滑脱基础门槛',.5,2),perDex:c('每点灵巧门槛增量',.04,.5),effort:c('每点属性基础效力',2,15,.1),diff:c('每级难度分母增量',.35,2)},true)
@@ -125,7 +125,7 @@ const mult=(...vs)=>vs.map(fmt).join(' × ')
 
 
 // The first six modules predate equipment. Old local profiles inherit only added fields.
-const legacyFields=new Set(Object.keys(defaults).filter(k=>!['strengthGain','progressGain','prayer','legGain'].includes(k)))
+const legacyFields=new Set(Object.keys(defaults).filter(k=>!['strengthGain','progressGain','prayer','legGain','hopSpeed'].includes(k)))
 const sites=['股间皮带','胸部皮带','腿根皮带','足底细带'],parts=['小穴','乳头','腿根','足底']
 const arrange=a=>a.length?a.flatMap(i=>arrange(a.filter(j=>i!==j)).map(rest=>[i,...rest])):[[]]
 const orders=arrange([0,1,2,3])
@@ -178,20 +178,20 @@ function calculate(p){
  section=1
  const feet=p.feet>0||[1,3].includes(p.ankle),leg=p.calf||p.ankle>=2?2:p.thigh,full=!!(feet&&p.calf&&p.thigh),lg=full?3:leg
  const arm=p.hand?(p.fore?3:2):p.fore?2:p.upper, sources=p.upper+p.fore+p.thigh+Number(!!p.calf||p.ankle>=2)
- const hop=!j&&(p.feet>0||p.prefer&&(feet||p.carry)),scoot=j>=2||j===1&&(p.prefer||p.feet>0),walk=!hop&&!scoot
+ const hop=!j&&(p.feet>0||p.prefer&&(feet||p.carry||!leg)),scoot=j>=2||j===1&&(p.prefer||p.feet>0),walk=!hop&&!scoot
  const grade=max(leg,feet?(walk?3:2):0)+Number(full),g=walk&&p.carry?4:grade
- const steadyF=steady?p.steady:1,speed=p.speed*steadyF, rush=p.sprint?p.rush:1,post=speed*p['pm'+j]*rush,weak=A?p.weakMove:1,pace=post*p['pen'+g]*weak
+ const steadyF=steady?p.steady:1,speed=p.speed*steadyF, rush=p.sprint?p.rush:1,post=speed*p['pm'+j]*rush,weak=A?p.weakMove:1,gaitFactor=hop?p.hopSpeed:1,pace=post*gaitFactor*p['pen'+g]*weak
  const chant=p.cast?p.chant:1,align=p.angle>=90?0:cos(p.angle*PI/180),input=p.stick/100,door=p.door/100
  const jump=p.hop*(1+p.hopAdd*(s-5))*(H?.5:1),step=hop?jump:6
- const interval=max(hop?.12:.075,step/pace),actual=(walk?pace*align:align>=.985?step/interval:0)*chant*input*door
+ const duration=hop?.12/gaitFactor:.075,interval=max(duration,step/pace),actual=(walk?pace*align:align>=.985?step/interval:0)*chant*input*door
  const drain=p['dr'+j]+p.rushCost*p.sprint,cost=hop?(p.sprint?p.hopRush:p.hopCost)+[0,0,1,2][arm]:6*input*drain/post
- const gait=walk?'步行':hop?'跳跃':'挪动',speedKeys='speed steady pm'+j+' rush pen'+g+' weakMove chant'
+ const gait=walk?'步行':hop?'跳跃':'挪动',speedKeys='speed steady pm'+j+' rush pen'+g+' weakMove chant'+(hop?' hopSpeed':'')
  src='player/player.gd · _update_motion / player/movement_step.gd · advance'
- row('speed','实际移速',actual,'单位/秒',walk?mult(p.speed,steadyF,p['pm'+j],rush,p['pen'+g],weak,chant,input,align,door):'步幅 ÷ 步周期 × 咏唱 × 输入 × 通行倍率',speedKeys,(walk?'行走速度 = 基础速度 × 稳步 × 姿势 × 冲刺 × 受限 × 余韵 × 咏唱 × 输入 × max(0, cos 偏角) × 门口倍率。':gait+'速度 = 步幅 ÷ max(动作时长, 步幅 ÷ 受限后移速) × 咏唱 × 输入 × 通行倍率。步幅 '+fmt(step)+' 单位，动作时长 '+(hop?.12:.075)+' 秒。转向余弦须 ≥ 0.985。')+'按体力充足、无障碍时的持续均速计算，不计首跳准备。')
+ row('speed','实际移速',actual,'单位/秒',walk?mult(p.speed,steadyF,p['pm'+j],rush,p['pen'+g],weak,chant,input,align,door):'步幅 ÷ 步周期 × 咏唱 × 输入 × 通行倍率',speedKeys,(walk?'行走速度 = 基础速度 × 稳步 × 姿势 × 冲刺 × 受限 × 余韵 × 咏唱 × 输入 × max(0, cos 偏角) × 门口倍率。':gait+'速度 = 步幅 ÷ max(动作时长, 步幅 ÷ 受限后移速) × 咏唱 × 输入 × 通行倍率。步幅 '+fmt(step)+' 单位，动作时长 '+fmt(duration)+' 秒。转向余弦须 ≥ 0.985。')+'按体力充足、无障碍时的持续均速计算，不计首跳准备。')
  row('meters','换算移速',actual/40,'米/秒','实际移速 ÷ 40',speedKeys,'按巡逻界面的距离换算，40 个地图单位为 1 米。','factory/patrol.gd · UNITS_PER_METRE')
  row('travel','行程用时',actual?p.distance*40/actual+(hop?p.wind*time:0):'无法移动','秒',p.distance+' 米 ÷ 换算移速'+(hop?' + 首跳准备':''),speedKeys,'假设可连续移动、没有障碍。步进动作按平均周期估算。')
  row('base','基础移速',speed,'单位/秒',mult(p.speed,steadyF),'speed steady','仅基础灵巧满 10 点激活稳步。','player/player.gd · base_move_speed')
- row('pace','受限后移速',pace,'单位/秒','基础移速 × '+mult(p['pm'+j],rush,p['pen'+g],weak),speedKeys,'姿势、冲刺、受限档位、余韵依次相乘。')
+ row('pace','受限后移速',pace,'单位/秒','基础移速 × '+mult(p['pm'+j],rush,gaitFactor,p['pen'+g],weak),speedKeys,'姿势、冲刺、跳跃、受限档位、余韵依次相乘。')
  row('grade','移动受限',g,'档','max(腿部受限, 足部惩罚) + 完全受限','pen0 pen1 pen2 pen3 pen4','大腿 1 档，小腿或踝铐 2 档。双脚受限时步行至少 3 档，跳跃或挪动至少 2 档。大腿、小腿和足部同时受限再加 1 档。脚持物步行固定 4 档。','player/body_parts.gd · movement_penalty')
  row('turn','转向速度',p.turn*[1,.85,.75,.6][j],'°/秒',mult(p.turn,[1,.85,.75,.6][j]),'turn','站、蹲、坐、躺分别乘 1、0.85、0.75、0.6。')
  row('drain','移动体力消耗',walk?drain*actual/pace:actual?cost*actual/(step*input):0,'点/秒',walk?'('+p['dr'+j]+' + '+p.sprint*p.rushCost+') × 实际移速 ÷ 受限后移速':'每步耗体 × 每秒实际步数','dr'+j+' rushCost hopCost hopRush','挪动每步按实际距离 × 基础耗体率 ÷ 姿势冲刺速度计。跳跃按次。')

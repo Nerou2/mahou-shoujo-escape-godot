@@ -68,8 +68,8 @@ func _ready() -> void:
 			button.add_theme_font_size_override("font_size", 19)
 			CommandFace.skin(button)
 			switches.add_child(button)
-		mode.tooltip_text = "远程冷却 %s 秒" % str(actor.skill_cooldown(Actor.Techniques.WAVE_COOLDOWN))
-		boost.tooltip_text = "每拳 %d 魔力 · 伤害 +50%% · 击退增强" % Actor.Techniques.WAVE_MANA
+		mode.tooltip_text = tr("远程冷却 %s 秒") % str(actor.skill_cooldown(Actor.Techniques.WAVE_COOLDOWN))
+		boost.tooltip_text = tr("每拳 %d 魔力 · 伤害 +50%% · 击退增强") % Actor.Techniques.WAVE_MANA
 		boost.visible = actor.techniques.wave_rank >= 3
 		mode.toggled.connect(func(on):
 			actor.techniques.cancel_input()
@@ -101,8 +101,8 @@ func _labels() -> void:
 	if rank: title = Firearm.NAMES[rank]
 	punch.accessibility_name = title
 	kick.accessibility_name = "飞踢"
-	punch.text = title if device.using_touch else "%s  %s" % ["LT" if device.using_gamepad else Keys.label(&"punch"),title]
-	kick.text = "飞踢" if device.using_touch else "%s  飞踢" % ("RT" if device.using_gamepad else Keys.label(&"kick"))
+	punch.text = title if device.using_touch else "%s  %s" % ["LT" if device.using_gamepad else Keys.label(&"punch"),tr(title)]
+	kick.text = tr("飞踢") if device.using_touch else tr("%s  飞踢") % ("RT" if device.using_gamepad else Keys.label(&"kick"))
 	punch.accessibility_description = "按住连打，近战自动瞄准，远程向前发射。" if actor.techniques.wave_rank else "按住连打 · 自动瞄准"
 	if rank:
 		punch.accessibility_description = ("按住连射" if rank == Firearm.RIFLE else "点按射击") + "，空弹时再按一次装填。"
@@ -125,7 +125,9 @@ func describe_move(preview: Control) -> void:
 	if fist and moves.strong_wave: badge += "　%d 魔力" % moves.WAVE_MANA
 	if fist and moves.ranged_wave: interval = maxf(interval,actor.skill_cooldown(moves.WAVE_COOLDOWN))
 	var effect := button.accessibility_description
-	if not fist and actor.posture == Actor.Posture.SITTING: effect = "坐姿踢击不造成伤害。"
+	if not fist and actor.posture == Actor.Posture.SITTING:
+		var damage := moves.seated_kick_damage()
+		effect = "坐姿踢击造成 %d 点伤害。" % damage if damage else "坐姿踢击不造成伤害。"
 	preview.present(CommandFace.symbol_texture(&"punch" if fist else &"kick"), button.accessibility_name,
 			badge, effect, "间隔 %s 秒" % String.num(snappedf(interval,.01)).trim_suffix(".0"), _blocked_reason(move) if button.disabled else "")
 
@@ -180,6 +182,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_labels()
 	if what in [NOTIFICATION_PAUSED, NOTIFICATION_DISABLED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		_key_punch = false
 		_pointer_punch = false

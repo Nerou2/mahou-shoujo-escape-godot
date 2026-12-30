@@ -31,14 +31,14 @@ func _details() -> String:
 	if collar.switched_off: mode = "已关闭"
 	elif not collar.ready: mode = "电量不足"
 	var charge := String.num(collar.charge, 1).trim_suffix(".0")
-	return "%s %d档  %s/%d" % [mode, collar.strength, charge, int(collar.capacity)]
+	return tr("%s %d档  %s/%d") % [tr(mode), collar.strength, charge, int(collar.capacity)]
 
 func _progress() -> String:
-	return "动作累计 %.2f / %d 秒" % [collar.activity, Collar.ACTION_PERIOD]
+	return tr("动作累计 %.2f / %d 秒") % [collar.activity, Collar.ACTION_PERIOD]
 
 func _get_tooltip(_at: Vector2) -> String:
 	if not collar: return ""
-	return "电击强度与电量　%s\n%s" % [_details(), _progress()]
+	return tr("电击强度与电量　%s\n%s") % [_details(), _progress()]
 
 func _draw() -> void:
 	if not collar: return

@@ -42,6 +42,32 @@ func check_bed(p, belt: Binding) -> void:
 				if not loose: trial._close()
 				p.escape.cancel()
 
+func check_slip_transition(belt: Binding) -> void:
+	var slip := Slip.new(belt,5,42)
+	var scores := []
+	slip.stroke_resolved.connect(func(grade): scores.append(grade))
+	var previous := slip.lead
+	slip.press(previous,true)
+	slip.pose = slip.green.x
+	slip.dwell = slip.hold_seconds - 0.005
+	slip.advance(0.01,60)
+	check(scores == [Slip.Grade.CLEAN] and slip.lead != previous,"slip advances on clean hit")
+	var pose := slip.pose
+	slip.press(previous,false)
+	for i in 4:
+		slip.press(previous,true)
+		slip.press(previous,false)
+		check(slip.advance(0.1,60)==0.0,"extra taps cost no stamina")
+	slip.press(slip.lead,true)
+	check(slip.advance(0.12,60)==0.0 and slip.pose==pose and scores.size()==1,"held key never carries into next stroke")
+	slip.press(slip.lead,false)
+	slip.press(slip.lead,true)
+	check(slip.advance(0.05,60)>0 and slip.pose!=pose,"fresh input starts next stroke")
+	slip.clear_input()
+	slip.advance(1.0,60)
+	slip.press(1-slip.lead,true)
+	check(scores == [Slip.Grade.CLEAN,Slip.Grade.TIGHTEN],"wrong direction still fails outside grace period")
+
 func run() -> void:
 	var belt := Binding.new(Binding.Kind.BELT)
 	var game := Balance.new(belt, 0, 42)
@@ -54,6 +80,7 @@ func run() -> void:
 	check(game.zone_damage() == 11.2, "final pair scales once")
 	belt.set_fit(0.65)
 	check(Balance.new(belt, 10, 42).zone_damage() == 7.5, "fitted zone")
+	check_slip_transition(belt)
 	var stroke := 14.0 / 1.35 * 0.65 / 3.0
 	check(is_equal_approx(Slip.damage_for(Slip.Grade.CLEAN, belt, 5), stroke * 1.35), "clean stroke scales")
 	check(is_equal_approx(Slip.damage_for(Slip.Grade.TIGHTEN, belt, 5), -stroke * 0.5), "miss penalty unchanged")

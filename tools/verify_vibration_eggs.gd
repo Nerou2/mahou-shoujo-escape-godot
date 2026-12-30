@@ -217,7 +217,7 @@ func _enemy_actions() -> void:
 	encounter._remember_loadout()
 	body.remove_binding(&"above_knee")
 	encounter._inspection_result()
-	check(rules.value == 43 and body.is_worn(&"above_knee") and body.egg_slots().size() == 2,
+	check(rules.value == 42 and body.is_worn(&"above_knee") and body.egg_slots().size() == 2,
 			"inspection restores missing gear then adds an egg")
 	check(body.motor == motor and motor.charge == motor.capacity,"penalty inspection recharges existing ring")
 	check(body.binding_at(Eggs[0]).motor == remaining_egg and remaining_egg.charge == remaining_egg.capacity,"penalty inspection recharges depleted egg")

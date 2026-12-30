@@ -24,7 +24,7 @@ const Line := Color("#595e89")
 const Dark := Color("#151b38ed")
 const Purple := Color("#c9a7ff")
 const Tabs := ["仓库","星轨抽取","录像带兑换"]
-enum View { DEPOT, BANNER, EXCHANGE, ODDS, HISTORY, REVEAL, RESULT, PACK }
+enum View { DEPOT, BANNER, EXCHANGE, ODDS, HISTORY, REVEAL, RESULT, PACK, UNKNOWN }
 
 var profile := Profile.new()
 var view := View.DEPOT
@@ -49,6 +49,8 @@ var log_number: Label
 var log_rows: Control
 var notice: Label
 var sheet: Control
+var wallet: Label
+var shown_coins := -1
 var sending := false
 
 const TileSize := Vector2(244,164)
@@ -69,6 +71,10 @@ var total_stock := 0
 var stock_page := 0
 var flight: Tween
 var token: TextureRect
+var unknown_card: Button
+var unknown_keys: Array[String] = []
+var unknown_skills: Array[String] = []
+var unknown_return := View.DEPOT
 
 static func prepare(parent: Control, build, cancel: Callable, confirm: Callable, keys = null) -> bool:
 	# Restart launches directly after packing. Setup edits a draft even with empty stock.
@@ -94,6 +100,19 @@ func _ready() -> void:
 	resized.connect(_center)
 	_center()
 	_open(view)
+
+func _process(_delta: float) -> void:
+	profile.check_balance()
+	if wallet and shown_coins != profile.archive.coins: _refresh_wallet()
+
+func _refresh_wallet() -> void:
+	shown_coins = profile.archive.coins
+	var amount := str(shown_coins)
+	wallet.add_theme_font_size_override("font_size",25 if amount.length() <= 4 else 21)
+	wallet.text = tr("魔法币  ") + amount
+
+func _exit_tree() -> void:
+	profile.check_balance()
 
 func _center() -> void:
 	page.position = ((size-page.size)*.5).round()
@@ -121,6 +140,9 @@ func _input(event: InputEvent) -> void:
 		_back()
 
 func _back() -> void:
+	if view == View.UNKNOWN:
+		_open(unknown_return)
+		return
 	if view == View.PACK and proposed:
 		_cancel_swap()
 		return
@@ -188,8 +210,10 @@ func _open(next: int) -> void:
 	selected = &""
 	filters.clear()
 	pockets.clear()
+	unknown_card = null
 	view = next
 	stage.banner = view == View.BANNER
+	wallet = null
 	if sheet:
 		page.remove_child(sheet)
 		sheet.queue_free()
@@ -206,14 +230,15 @@ func _open(next: int) -> void:
 	if view == View.PACK:
 		_label(sheet,Rect2(75,36,560,60),"背包与仓库",35,Gold,true)
 	else:
-		for i in Tabs.size():
-			var active := (view==i or (view>View.EXCHANGE and i==View.BANNER))
-			var tab := _btn(sheet,Rect2(65+i*200,37,184,56),Tabs[i],_open.bind(i),active)
+		var first := 0 if view == View.DEPOT else 1
+		for i in range(first,Tabs.size()):
+			var active := (view==i or (i==View.BANNER and view in [View.ODDS,View.HISTORY,View.REVEAL,View.RESULT]) or (i==View.DEPOT and view==View.UNKNOWN))
+			var tab := _btn(sheet,Rect2(65+(i-first)*200,37,184,56),Tabs[i],_open.bind(i),active)
 			if active: tab.grab_focus()
-		var amount := str(profile.archive.coins)
-		var points := 25 if amount.length() <= 4 else 21
-		var wallet := _label(sheet,Rect2(1038,34,176,62),"魔法币  " + amount,points,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		wallet = _label(sheet,Rect2(1038,34,176,62),"",21,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		_refresh_wallet()
 		wallet.draw.connect(func():
+			var points := wallet.get_theme_font_size("font_size")
 			var x := wallet.size.x-Body.get_string_size(wallet.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x-30
 			_coin(wallet,Vector2(x,31),15,Gold)
 		)
@@ -227,6 +252,7 @@ func _open(next: int) -> void:
 		View.HISTORY: _history()
 		View.EXCHANGE: _exchange()
 		View.PACK, View.DEPOT: _depot()
+		View.UNKNOWN: _unknown_page()
 
 func _coin(c: Control, at: Vector2, r: float, ink: Color) -> void:
 	c.draw_circle(at,r,ink,false,2,true)
@@ -308,6 +334,7 @@ func _draw_controls() -> void:
 
 func _pull(count: int) -> void:
 	if view not in [View.RESULT,View.BANNER]: return
+	profile.check_balance()
 	if profile.archive.coins < count:
 		notice.text = "魔法币不足"
 		return
@@ -339,6 +366,8 @@ func _award(prize: Dictionary) -> Dictionary:
 		label = Skills.NAMES[prize.id]
 	else:
 		var item := Catalog.supply(prize.id)
+		if item == null:
+			return {"stars":prize.stars, "icon":preload("res://factory/art/warehouse.svg"), "label":"未知内容", "category":"其 他 版 本 内 容", "card":false}
 		if ToolFrames.has(prize.id):
 			var art := AtlasTexture.new()
 			art.atlas = ProjectorArt
@@ -361,7 +390,8 @@ func _star(c: Control, at: Vector2, r: float, color: Color) -> void:
 func _name(prize: Dictionary) -> String:
 	if prize.id in Pool.CHOICE_GROUPS: return Loot.Item.RARITY_NAMES[Pool.CHOICE_GROUPS[prize.id]+1]+"录像带自选"
 	if Skills.NAMES.has(prize.id): return Skills.NAMES[prize.id]
-	return Catalog.supply(prize.id).display_name
+	var item := Catalog.supply(prize.id)
+	return item.display_name if item else "未知内容（%s）" % String(prize.id)
 
 func _icon(c: Control, tex: Texture2D, area: Rect2) -> TextureRect:
 	var pic := TextureRect.new()
@@ -605,7 +635,7 @@ func _exchange() -> void:
 	tape_confirm = _btn(sheet,Rect2(1076,711,256,70),"确认兑换",_redeem,true)
 	tape_confirm.disabled = true
 	tape_affordable = balance >= due
-	if balance < due: notice.text = "还差 %d %s" % [due-balance,"张"+grade+"自选券" if voucher else "枚"+grade+"映片"]
+	if balance < due: notice.text = tr("还差 %d %s") % [due-balance,tr("张")+grade+tr("自选券") if voucher else tr("枚")+grade+"映片"]
 
 func _select_tape(id: StringName) -> void:
 	if selected: tape_cards[selected].queue_redraw()
@@ -629,7 +659,7 @@ func _redeem() -> void:
 		return
 	_open(View.EXCHANGE)
 	notice.add_theme_color_override("font_color",Style.Mint)
-	notice.text = "%s录像带 +1" % Skills.NAMES[id]
+	notice.text = tr("%s录像带 +1") % tr(Skills.NAMES[id])
 	var card: Button = tape_cards[id]
 	if not card.disabled: card.grab_focus()
 	_arrive(notice)
@@ -639,7 +669,19 @@ func _depot() -> void:
 	var packing := view == View.PACK
 	var stock: Dictionary = profile.archive.stock
 	total_stock = 0
-	for n in stock.values(): total_stock += n
+	unknown_keys.clear()
+	var keys: Array = []
+	for key in stock:
+		if Profile.is_known_stock_key(key):
+			total_stock += stock[key]
+			keys.append(key)
+		elif key is String:
+			unknown_keys.append(key)
+	unknown_skills.clear()
+	for id in profile.tapes:
+		if (id is StringName or id is String) and not Skills.NAMES.has(StringName(String(id))):
+			var amount = profile.tapes[id]
+			if amount is int and amount > 0: unknown_skills.append(String(id))
 	inventory_title = _label(sheet,Rect2(83,143,300,68),"库存　%d 件" % total_stock,31,Gold,true)
 	_panel(Rect2(78,233,816,583))
 	stock_grid = _grid(Rect2(100,253,787,545),3)
@@ -650,7 +692,6 @@ func _depot() -> void:
 		tab.add_theme_color_override("font_pressed_color",Gold)
 		tab.disabled = true
 		filters.append(tab)
-	var keys := stock.keys()
 	keys.sort_custom(func(a: String,b: String):
 		var id := a.get_slice("/",0)
 		var other := b.get_slice("/",0)
@@ -680,6 +721,9 @@ func _depot() -> void:
 		cards[key] = {"item":item,"button":card,"count":count,"category":category}
 		card.tooltip_text = item.inspection_note
 		card.draw.connect(_draw_stock.bind(key))
+	if not unknown_keys.is_empty() or not unknown_skills.is_empty():
+		_unknown_card()
+		filters[0].disabled = false
 	_filter_stock(stock_page if not filters[stock_page].disabled else 0)
 	if stock.is_empty():
 		var depot := Control.new()
@@ -696,15 +740,17 @@ func _depot() -> void:
 	if packing:
 		pack_title = _label(sheet,Rect2(954,248,380,59),"",29,White,true)
 		undo = _btn(sheet,Rect2(1150,254,88,48),"撤销",_undo_pack,false,18)
-		undo.tooltip_text = "撤销　Ctrl+Z"
+		undo.tooltip_text = tr("撤销　Ctrl+Z")
 		clear = _btn(sheet,Rect2(1245,254,86,48),"清空",_clear_pack,false,18)
 		hint = _label(sheet,Rect2(955,310,385,60),"",18,Fog)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var step := mini(105,floori(324.0/capacity))
+		var half := (step-11)*.5
 		for i in capacity:
-			var slot := _btn(sheet,Rect2(955,376+i*105,377,94),"",_toggle_item.bind("",i))
-			var icon := _icon(slot,null,Rect2(16,14,78,67))
-			var title := _label(slot,Rect2(110,4,250,48),"",22,White)
-			var wear := _label(slot,Rect2(110,48,250,39),"",19,Fog)
+			var slot := _btn(sheet,Rect2(955,376+i*step,377,half*2),"",_toggle_item.bind("",i))
+			var icon := _icon(slot,null,Rect2(16,half-32,78,64))
+			var title := _label(slot,Rect2(110,0,250,half),"",22,White)
+			var wear := _label(slot,Rect2(110,half,250,half),"",19,Fog)
 			pockets.append({"button":slot,"icon":icon,"title":title,"wear":wear})
 			slot.draw.connect(_draw_pocket.bind(i))
 		launch = _btn(sheet,Rect2(955,703,377,73),"确认携带",_send,true,26)
@@ -719,7 +765,8 @@ func _depot() -> void:
 		launch.grab_focus()
 	else:
 		_label(sheet,Rect2(959,258,388,70),"空间背包",32,Gold,true)
-		_label(sheet,Rect2(959,331,369,80),"法力　0／5／10\n可带　1／2／3 件",22,White)
+		var counts := [0,5,10].map(Profile.Inventory.pocket_capacity)
+		_label(sheet,Rect2(959,331,369,80),tr("法力　0／5／10\n可带　%d／%d／%d 件") % counts,22,White)
 		if stock.keys().any(Pool.is_card_key):
 			_label(sheet,Rect2(959,414,388,43),"钥匙卡每种限带 1 张，本局可反复刷卡",19,Fog)
 		_label(sheet,Rect2(959,466,380,55),"满级资料兑换",26,White,true)
@@ -728,11 +775,84 @@ func _depot() -> void:
 			_label(sheet,Rect2(960+i*126,607,105,41),"%d 币" % Pool.RATES[i],20,Style.QualityInk[i+1])
 		_btn(sheet,Rect2(960,703,365,73),"星轨抽取",_open.bind(View.BANNER),true,26)
 
+func _unknown_count() -> int:
+	var total := 0
+	for key in unknown_keys:
+		var count = profile.archive.stock.get(key,0)
+		if count is int: total += count
+	return total
+
+func _unknown_card() -> void:
+	var count := _unknown_count()
+	var card := _btn(stock_grid,Rect2(),"",_open_unknown,false,20)
+	card.custom_minimum_size = TileSize
+	_icon(card,preload("res://factory/art/warehouse.svg"),Rect2(16,16,110,78))
+	var top := ("× %d" % count) if count > 0 else ("技能 %d 种" % unknown_skills.size())
+	_label(card,Rect2(121,11,104,44),top,23 if count > 0 else 19,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	if count > 0 and not unknown_skills.is_empty():
+		_label(card,Rect2(121,52,104,34),"技能 %d 种" % unknown_skills.size(),18,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(card,Rect2(16,99,225,49),"未知物品包",22,Fog,true)
+	card.tooltip_text = "本版本无法识别，名称按存档原始代码显示，点击查看"
+	var summary := "%d 件" % count
+	if not unknown_skills.is_empty(): summary += "、技能 %d 种" % unknown_skills.size()
+	card.accessibility_name = "未知物品包　" + summary
+	unknown_card = card
+
+func _open_unknown() -> void:
+	unknown_return = view
+	_open(View.UNKNOWN)
+
+func _unknown_page() -> void:
+	var stock: Dictionary = profile.archive.stock
+	var keys: Array[String] = []
+	for key in stock:
+		if key is String and not Profile.is_known_stock_key(key):
+			keys.append(key)
+	keys.sort()
+	var skills: Array = []
+	for id in profile.tapes:
+		if (id is StringName or id is String) and not Skills.NAMES.has(StringName(String(id))):
+			var amount = profile.tapes[id]
+			if amount is int and amount > 0: skills.append([String(id), amount])
+	skills.sort_custom(func(a, b): return a[0] < b[0])
+	_label(sheet,Rect2(83,143,640,68),"未知物品包",31,Gold,true)
+	_label(sheet,Rect2(700,143,680,68),"来自其他版本 · 本版本不可用",22,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_panel(Rect2(78,233,1296,583))
+	var scroll := preload("res://factory/touch_scroll.gd").new()
+	scroll.position = Vector2(100,253)
+	scroll.size = Vector2(1252,545)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sheet.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation",10)
+	scroll.add_child(rows)
+	for key in keys:
+		_unknown_row(rows,key,"× %d" % stock[key])
+	if not skills.is_empty():
+		_label(rows,Rect2(0,0,1240,40),"未知技能录像带",22,Gold,true)
+		for entry in skills:
+			_unknown_row(rows,entry[0],"× %d 盘" % entry[1])
+	notice.text = "本版本没有这些物品的资料，因此显示存档中的代码名称。数据仍保留在存档中；回到原版本后可以继续使用。"
+	if keys.is_empty() and skills.is_empty():
+		_label(sheet,Rect2(102,525,1248,54),"没有未知物品或技能",30,White,true,HORIZONTAL_ALIGNMENT_CENTER)
+
+func _unknown_row(rows: VBoxContainer, id: String, amount: String) -> void:
+	var row := Panel.new()
+	row.custom_minimum_size = Vector2(0,70)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_stylebox_override("panel",Style.box(Dark,Color(Fog,.4),0,0,7))
+	rows.add_child(row)
+	_label(row,Rect2(22,0,700,70),id,23,White,true)
+	_label(row,Rect2(730,0,180,70),amount,23,Fog)
+	_label(row,Rect2(920,0,300,70),"本版本不可用",21,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+
 func _filter_stock(index: int) -> void:
 	stock_page = index
 	for i in filters.size(): filters[i].set_pressed_no_signal(i == index)
 	for entry in cards.values():
 		entry.button.visible = index == 0 or entry.category == index
+	if unknown_card: unknown_card.visible = index == 0
 	var scroll := stock_grid.get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 	Style.reveal(stock_grid)
@@ -785,10 +905,11 @@ func _draw_pocket(index: int) -> void:
 		var active := slot.is_hovered() or slot.has_focus()
 		slot.draw_rect(Rect2(Vector2.ZERO,slot.size).grow(-4),Gold if active else Color(Gold,.48),false,2)
 		if active:
-			_swap_mark(slot,Vector2(286,64),Gold)
-			slot.draw_texture_rect(cards[proposed].item.icon,Rect2(309,41,50,42),false)
+			var y := slot.size.y*.65
+			_swap_mark(slot,Vector2(286,y),Gold)
+			slot.draw_texture_rect(cards[proposed].item.icon,Rect2(309,y-21,50,42),false)
 	else:
-		slot.draw_rect(Rect2(6,14,3,66),Style.Mint)
+		slot.draw_rect(Rect2(6,14,3,slot.size.y-28),Style.Mint)
 
 func _can_add(key: String) -> bool:
 	return selection.count(key) < mini(capacity,Pool.pack_limit(profile.archive.stock,key))
@@ -804,14 +925,14 @@ func _refresh_card(key: String) -> void:
 	card.queue_redraw()
 
 func _refresh_pack(prior: Array) -> void:
-	inventory_title.text = "库存　%d 件" % (total_stock-selection.size())
-	pack_title.text = "背包　%d / %d" % [selection.size(),capacity]
+	inventory_title.text = tr("库存　%d 件") % (total_stock-selection.size())
+	pack_title.text = tr("背包　%d / %d") % [selection.size(),capacity]
 	undo.disabled = undo_stack.is_empty() and proposed.is_empty()
 	clear.disabled = selection.is_empty()
 	launch.disabled = not proposed.is_empty()
 	hint.text = ""
 	if proposed:
-		hint.text = "用「%s」替换哪一件？" % cards[proposed].item.display_name
+		hint.text = tr("用「%s」替换哪一件？") % tr(cards[proposed].item.display_name)
 	elif selection.any(Pool.is_card_key):
 		hint.text = "每种钥匙卡消耗 1 张"
 	elif selection.size() == capacity:
@@ -830,7 +951,7 @@ func _refresh_pack(prior: Array) -> void:
 			slot.icon.texture = item.icon
 			slot.title.text = item.display_name
 			slot.wear.text = "本局可反复刷卡" if Pool.is_card_key(selection[i]) else (item.wear_label() if item.maximum_uses>1 else "")
-			slot.title.position.y = 23 if not slot.wear.text else 4
+			slot.title.position.y = slot.button.size.y*.25 if not slot.wear.text else 0
 			slot.button.accessibility_name = ("替换" if proposed else "取下") + item.display_name
 		else:
 			slot.icon.texture = null
@@ -881,7 +1002,7 @@ func _fly(key: String, index: int) -> void:
 	token.modulate.a = .88
 	token.show()
 	flight = token.create_tween().set_parallel()
-	flight.tween_property(token,"position",slot.position+Vector2(25,17),.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	flight.tween_property(token,"position",slot.position+Vector2(25,(slot.size.y-token.size.y)*.5),.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	flight.tween_property(token,"modulate:a",0.0,.1).set_delay(.14)
 
 func _toggle_item(key: String, slot: int) -> void:

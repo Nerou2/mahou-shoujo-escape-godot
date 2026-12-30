@@ -89,5 +89,5 @@ func _draw() -> void:
 		Night.wash(self,Rect2(2,37,size.x-2,34),Color(tone,0),Color(tone,.24*_cargo_flash))
 		draw_string(font,Vector2(81,56+6*_cargo_flash),"%+d" % _delta_count,HORIZONTAL_ALIGNMENT_RIGHT,65,17,Color(tone,_cargo_flash))
 	draw_texture_rect(Paper,Rect2(10,43,22,22),false)
-	draw_string(font,Vector2(36,60),"资料",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Print)
+	draw_string(font,Vector2(36,60),tr("资料"),HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Print)
 	draw_string(font,Vector2(110,60),str(cargo.count),HORIZONTAL_ALIGNMENT_RIGHT,size.x-122,18,Style.Mint)

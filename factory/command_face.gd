@@ -340,10 +340,14 @@ func _draw() -> void:
 		edge = 34 if size.x >= 120 else 0
 		var width := BodyFont.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var key_space := 0.0 if key.is_empty() else BodyFont.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 7
+		var font_size := 20
+		while width + edge + key_space > size.x - 4 and font_size > 13:
+			font_size -= 1
+			width = BodyFont.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var left := roundf((size.x - edge - width - key_space) * 0.5)
 		key_pos = Vector2(left, center.y + 6)
 		center.x = left + key_space + edge * 0.5
-		draw_string(BodyFont, Vector2(center.x + edge * 0.5, center.y + 7), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, text_ink)
+		draw_string(BodyFont, Vector2(center.x + edge * 0.5, center.y + roundf(font_size * .35)), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, text_ink)
 	elif posture:
 		if key.is_empty():
 			center.x -= 22

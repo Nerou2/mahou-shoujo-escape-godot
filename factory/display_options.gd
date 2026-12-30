@@ -5,10 +5,12 @@ static var settings_path := "user://display.cfg":
 	set(path):
 		settings_path = path
 		_pending.clear()
-		pearl = _saved_fabric()
+		fabric_style = _saved_fabric()
 		suit_black = _saved_suit_black()
 		marker_style = _saved_marker()
 		scene_quality = _saved_quality()
+		ui_percent = _saved_percent()
+		minimap_layout = _saved_minimap()
 		imbalance_fx = _community("imbalance_fx",2)
 		k9_enabled = _community("k9",1) == 1
 		shock_collar_enabled = _community("shock_collar",1) == 1
@@ -17,30 +19,67 @@ static var settings_path := "user://display.cfg":
 const BORDERLESS := Vector2i.ZERO
 const EXCLUSIVE := Vector2i(-1, -1)
 
+const UI_SIZES := [80, 90, 100, 110, 120]
+# Position is a fraction of the available travel, so edges survive resizing.
+const DEFAULT_MAP := Vector3(0, 1, 1)
+const MAP_MIN := 0.7
+const MAP_MAX := 2.0
+static var ui_percent := _saved_percent()
+static var minimap_layout := _saved_minimap()
+
+static func _saved_percent() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK: return 100
+	var percent: Variant = cfg.get_value("interface","percent",100)
+	return percent if percent is int and percent in UI_SIZES else 100
+
+static func _saved_minimap() -> Vector3:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK: return DEFAULT_MAP
+	var layout: Variant = cfg.get_value("interface","minimap",DEFAULT_MAP)
+	if not layout is Vector3 or not layout.is_finite(): return DEFAULT_MAP
+	return layout.clamp(Vector3(0,0,MAP_MIN),Vector3(1,1,MAP_MAX))
+
 static var portrait_compat := _portrait_default()
 static var suit_black := _saved_suit_black()
-static var pearl := _saved_fabric()
-const PEARL_DIR := "res://factory/art/pearl/"
+
+enum Fabric { BLACK, PEARL, SKIN }
+# Existing profiles store a bool under portrait/pearl.
+const FABRIC_VALUES := [false, true, "skin"]
+const ART_DIR := "res://factory/art/"
+const FABRIC_DIRS := ["", "pearl/", "skin/"]
+const PEARL_DIR := ART_DIR + FABRIC_DIRS[Fabric.PEARL]
+const SKIN_DIR := ART_DIR + FABRIC_DIRS[Fabric.SKIN]
 static var _fabric_paths: Dictionary[String, String] = {}
+static var fabric_style := _saved_fabric():
+	set(style):
+		if style != fabric_style: _fabric_paths.clear()
+		fabric_style = style
+
+# Legacy art tools still toggle the two original fabrics.
+static var pearl: bool:
+	get: return fabric_style == Fabric.PEARL
+	set(white): fabric_style = Fabric.PEARL if white else Fabric.BLACK
 
 static func _saved_suit_black() -> bool:
 	var cfg := ConfigFile.new()
 	return cfg.load(settings_path) == OK and cfg.get_value("portrait", "suit_black", false) == true
 
-static func _saved_fabric() -> bool:
+static func _saved_fabric() -> int:
 	var cfg := ConfigFile.new()
-	return cfg.load(settings_path) == OK and cfg.get_value("portrait", "pearl", false) == true
+	if cfg.load(settings_path) != OK: return Fabric.BLACK
+	return maxi(Fabric.BLACK, FABRIC_VALUES.find(cfg.get_value("portrait", "pearl", false)))
 
 # Only paths are cached. A new menu selection applies to the next scene,
 # and inactive motion sheets can be unloaded with their mesh.
 static func fabric_path(source: String) -> String:
 	if suit_black and source in ["res://factory/art/hero_latex_suit.png", "res://factory/art/hero_latex_suit_back.png"]:
 		source = source.get_basename() + "_black.png"
-	if not pearl: return source
+	if fabric_style == Fabric.BLACK: return source
 	if not _fabric_paths.has(source):
 		# Keep staged costumes with their originals, outside shipping exports.
-		var dir := source.get_base_dir() + "/pearl/" if source.begins_with("res://factory/art/reserve/") else PEARL_DIR
-		var alt := dir + source.get_file().get_basename() + ".png"
+		var dir := source.get_base_dir() + "/" if source.begins_with(ART_DIR + "reserve/") else ART_DIR
+		var alt: String = dir + FABRIC_DIRS[fabric_style] + source.get_file().get_basename() + ".png"
 		_fabric_paths[source] = alt if ResourceLoader.exists(alt) else source
 	return _fabric_paths[source]
 
@@ -100,6 +139,10 @@ static func store_option(section: String, key: String, value: Variant) -> bool:
 		marker_style = maxi(0, MARKER_VALUES.find(value))
 	elif section == "map" and key == "lighting":
 		scene_quality = value
+	elif section == "interface" and key == "percent":
+		ui_percent = value
+	elif section == "interface" and key == "minimap":
+		minimap_layout = value
 	elif section == "community" and key == "imbalance_fx":
 		imbalance_fx = value
 	elif section == "community" and key == "k9":
@@ -110,6 +153,8 @@ static func store_option(section: String, key: String, value: Variant) -> bool:
 		moonlight_enabled = value == 1
 	elif section == "portrait" and key == "suit_black":
 		suit_black = value
+	elif section == "portrait" and key == "pearl":
+		fabric_style = maxi(Fabric.BLACK, FABRIC_VALUES.find(value))
 	_pending.set_value(section, key, value)
 	var cfg := ConfigFile.new()
 	var result := cfg.load(settings_path)

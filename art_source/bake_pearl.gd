@@ -82,6 +82,8 @@ func run():
 		var file:String=item[0]+(".webp" if item[1] in [20,21,22,23,25] else ".png")
 		if not want(file): continue
 		if item[1] in [11,15]: footwear_mask(item[1])
+		if item[1]==11:
+			mat.set_shader_parameter("spread_reference",ImageTexture.create_from_image(source("portrait_ankle_cuffs.png")))
 		if item[1]==17: mat.set_shader_parameter("garment",ImageTexture.create_from_image(cover_mask()))
 		if item[1] in [18,20,21,22,23,24,25,26,27,31]: motion_mask(item[2] if item[1]==18 else item[1])
 		write(file,await render(source(file),item[1],Vector2.ZERO,null,null,item[2] if item.size()>2 else 0.0))

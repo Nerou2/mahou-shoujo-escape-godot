@@ -1,5 +1,4 @@
 shader_type canvas_item;
-uniform bool pearl;
 uniform sampler2D outfit : source_color, filter_linear_mipmap, repeat_disable;
 
 float density(vec3 ink) {
@@ -28,7 +27,8 @@ void fragment() {
 		float local = max(0.18, inner * 0.86);
 		coverage = smoothstep(0.035, 0.13, amount) * mix(1.0, min(1.0, amount / local), edge);
 	}
-	if (pearl) ink = texture(outfit, UV).rgb;
+	// All outfits share the coverage computed from the original dark silhouette.
+	ink = texture(outfit, UV).rgb;
 	vec3 color = 1.0 - (1.0 - ink) / max(coverage, 0.035);
 	COLOR = vec4(clamp(color, vec3(0.0), vec3(1.0)), coverage);
 }

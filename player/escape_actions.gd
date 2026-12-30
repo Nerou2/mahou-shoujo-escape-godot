@@ -84,9 +84,9 @@ func can_untie(point: StringName) -> bool:
 	return item != null and item.allows(Binding.Method.UNTIE)
 
 func reachable_fastening(point: StringName) -> Binding:
-	var item := body.binding_at(point)
+	var item := body.effective_binding_at(point)
 	if item and item.kind == Binding.Kind.K9_TAIL and body.hand_capacity == 0: return null
-	if body.miracle_rank or body.arm_grade > 1 or not item or not item.trait_of("hand_fastening") or not hand_reaches(point):
+	if body.arm_grade > 1 or not item or not item.trait_of("hand_fastening") or not hand_reaches(point):
 		return null
 	return item
 
@@ -100,7 +100,7 @@ func foot_in_reach(point: StringName) -> bool:
 
 func hand_reaches(point: StringName) -> bool:
 	if Body.K9.no_hands(body): return false
-	if point == body.Binding.WAND or not body.is_worn(point) or body.egg_blocked(point) or body.covered_for_tools(point):
+	if point == body.Binding.WAND or not body.effective_binding_at(point) or body.egg_blocked(point) or body.covered_for_tools(point):
 		return false
 	if body.arm_grade <= 1:
 		return true
@@ -114,7 +114,7 @@ func hand_reaches(point: StringName) -> bool:
 	return point == &"thigh_root" or (point == &"footwear" and actor.posture == actor.Posture.SITTING)
 
 func toes_reach(point: StringName) -> bool:
-	return (body.toe_rank > 0 and body.hand_point(point) and body.is_worn(point)
+	return (body.toe_rank > 0 and body.hand_point(point) and body.effective_binding_at(point) != null
 		and not body.covered_for_tools(point) and actor.inventory.can_use_slot(Inventory.Slot.FEET, true)
 		and not body.covered_by_suit(&"toes") and foot_in_reach(&"toes"))
 
@@ -131,7 +131,7 @@ func has_reach_hint(point: StringName) -> bool:
 func tool_at(point: StringName, source: int) -> Item:
 	if actor.locked or target or actor.recovery_stage() < actor.Recovery.ACTION:
 		return null
-	var binding := body.binding_at(Binding.SUIT_FRONT if body.suit_hand(point) else point)
+	var binding := body.effective_binding_at(Binding.SUIT_FRONT if body.suit_hand(point) else point)
 	return _reachable_tool(point, source, binding) if binding else null
 
 func _reachable_tool(point: StringName, source: int, binding: Binding) -> Item:
@@ -196,12 +196,12 @@ func _tool_for(point: StringName, source: int, way: Binding.Method) -> Item:
 
 func can_choose_qte_method(point: StringName, way: Binding.Method) -> bool:
 	if actor.recovery_stage() < actor.Recovery.ACTION: return false
-	return _body_action(point, body.binding_at(point), way, balance != null or slip_round != null) != Action.UNAVAILABLE
+	return _body_action(point, body.effective_binding_at(point), way, balance != null or slip_round != null) != Action.UNAVAILABLE
 
 func can_start(point: StringName, way: Binding.Method, source := -1) -> bool:
 	if way in TOOL_METHODS:
 		return _tool_for(point, source, way) != null
-	return _body_action(point, body.binding_at(point), way) != Action.UNAVAILABLE
+	return _body_action(point, body.effective_binding_at(point), way) != Action.UNAVAILABLE
 
 func start_remote(point: StringName, tool: Item) -> bool:
 	if target or actor.locked or not telekinesis.available(tool, point):
@@ -213,7 +213,7 @@ func start_remote(point: StringName, tool: Item) -> bool:
 	return false
 
 func start(point: StringName, way: Binding.Method, source := -1) -> bool:
-	var item := body.binding_at(point)
+	var item := body.effective_binding_at(point)
 	var action: Action
 	if way in TOOL_METHODS:
 		var tool := _tool_for(point, source, way)

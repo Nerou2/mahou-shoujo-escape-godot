@@ -214,6 +214,7 @@ static func _valid_stock(data: Dictionary) -> bool:
 
 static func _can_restore(data: Dictionary) -> bool:
 	if not data.get("preset",false) is bool: return false
+	if Progress.run_slot(data) < 0 or not data.get("profile_id","") is String: return false
 	if data.has("vault_seed") and (not data.vault_seed is int or data.vault_seed < 0): return false
 	if not is_same(data.get("binding_revision"),BINDING_REVISION): return false
 	var primary: Variant = data.get("primary_family", Binding.Family.LEATHER)
@@ -308,6 +309,8 @@ static func _can_restore(data: Dictionary) -> bool:
 	if not a.cooldowns is Dictionary: return false
 	const Miracle := preload("res://factory/miracle.gd")
 	if not a.values is Dictionary: return false
+	var energy = a.get("energy_left", 0.0)
+	if not energy is float or not is_finite(energy) or energy < 0.0 or energy > 40.0: return false
 	var light = a.values.get("starlight",0)
 	var duration = a.values.get("miracle_time",0.0)
 	var beam = a.values.get("finale_time",0.0)
@@ -375,8 +378,8 @@ static func _can_restore(data: Dictionary) -> bool:
 	if not items.held is Array or items.held.size() != 4 or not items.pockets is Array:
 		return false
 	var pocket_count := Inventory.pocket_capacity(data.build.points.z)
-	# Older runs always serialized two slots, including unused ones below rank 5.
-	if items.pockets.size() != pocket_count and (items.pockets.size() != 2 or (pocket_count == 1 and items.pockets[1] != 0)):
+	# The previous bag had one fewer slot per tier. Earlier runs always saved two.
+	if items.pockets.size() not in [pocket_count, pocket_count - 1, 2]:
 		return false
 	var paper_ids: Array = [null, &""] + Items.Catalog.ids("paper")
 	for row in items.records:
@@ -392,7 +395,15 @@ static func _can_restore(data: Dictionary) -> bool:
 			for id in row[3]:
 				var member = items.records[id-1]
 				if not member is Array or member.size() <= 10 or not member[10] is Dictionary or member[10].get("shard") != row[10].shard or member[1] != 1: return false
-		if row[10].has("relic") and row[10].relic not in [Items.Item.Relic.ORB, Items.Item.Relic.DAGGER]: return false
+		var flags: Dictionary = row[10]
+		if flags.has("handover"):
+			if row[8] != &"shift" or not flags.handover is String or not Items.Catalog.Rooms.info(flags.handover).has("stock"): return false
+		if flags.has("relic") and flags.relic not in Items.Catalog.RELICS.values(): return false
+		if flags.has("field") and (flags.field not in Items.Catalog.FIELD_ITEMS or flags.has("relic")): return false
+		if flags.has("opened") and (flags.get("field") != &"energy_pouch" or not flags.opened is bool): return false
+		if flags.has("stored_mana"):
+			if flags.get("relic") != Items.Item.Relic.STONE or not flags.stored_mana is float: return false
+			if not is_finite(flags.stored_mana) or flags.stored_mana < 0 or flags.stored_mana > 15: return false
 		if row[10].has("tool") and row[10].tool not in Items.Catalog.ids("tool"): return false
 	if not items.ground is Array or not items.sites is Array: return false
 	for spot in items.ground + items.sites:
@@ -417,14 +428,15 @@ static func _can_restore(data: Dictionary) -> bool:
 	if not gains is Array or gains.size() != (0 if garter or root.is_empty() else load_count): return false
 	for gain in gains:
 		if not gain is Vector4 or not gain.is_finite(): return false
-	for id in thighs + [garter]:
+	for id in items.pockets + thighs + [garter]:
 		if not id: continue
 		if carried.count(id) != 1: return false
 		for drop in items.ground + items.sites:
 			if id == drop[0]: return false
 		for box in w.boxes:
 			if id in box.loot: return false
-	if Binding.has_separate_tape(a.wear) or a.wear.has(Binding.TAPE_OUTER):
+	# Transformation preserves the wraps but frees both hands until the effect expires.
+	if duration == 0.0 and (Binding.has_separate_tape(a.wear) or a.wear.has(Binding.TAPE_OUTER)):
 		var capacity := Binding.hand_capacity(a.wear)
 		if items.held[Inventory.Slot.RIGHT_HAND] or (capacity == 0 and items.held[Inventory.Slot.LEFT_HAND]): return false
 	if items.has("knife_limit") and (not items.knife_limit is int or items.knife_limit < 1): return false
@@ -444,6 +456,7 @@ static func _can_restore(data: Dictionary) -> bool:
 	if not preload("res://factory/field_inspection.gd").valid(data.shift): return false
 	if data.shift.has("iron_support") and not preload("res://factory/iron_support.gd").valid(data.shift.iron_support,data.shift.units): return false
 	var wait = data.shift.timers.get("special_wait",0.0)
+	if not data.shift.timers.get("_watch_available", false) is bool: return false
 	if not wait is float or not is_finite(wait) or wait < 0.0 or wait > 2.0: return false
 	for unit in data.shift.units:
 		if not unit is Dictionary or not Turret.valid_dazzle(unit) or not unit.get("cargo",[]) is Array: return false
@@ -488,6 +501,16 @@ static func _can_restore(data: Dictionary) -> bool:
 		for id in unit.get("cargo",[]):
 			if not id is int or id < 1 or id > items.records.size() or cargo.has(id): return false
 			cargo[id] = true
+	var placements = w.get("deployments", [])
+	if not placements is Array: return false
+	for placed in placements:
+		if not placed is Array or placed.size() != 2 or not placed[1] is Vector2 or not placed[1].is_finite(): return false
+		var number = placed[0]
+		if not number is int or number <= 0 or number > items.records.size() or cargo.has(number): return false
+		var record: Array = items.records[number-1]
+		if record.size() <= 10 or record[10].get("field") not in [&"grip_mat", &"door_wedge"]: return false
+		if record[2] != Items.Item.Height.LOW: return false
+		cargo[number] = true
 	if not cargo.is_empty():
 		for id in carried:
 			if cargo.has(id): return false
@@ -694,6 +717,7 @@ static func _replace(file: String, temp: String, current: Dictionary) -> bool:
 
 static func load_run(tree: SceneTree, data: Dictionary) -> bool:
 	if data.debug and not BuildMode.allows_tools(): return false
+	if not Progress.owns_run(data): return false
 	tree.set_meta(PENDING, data)
 	var scene: String = DEBUG_MAP if data.debug else ProjectSettings.get_setting_with_override("application/run/play_scene")
 	if tree.change_scene_to_file(scene) != OK:

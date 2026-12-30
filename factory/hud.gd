@@ -16,6 +16,7 @@ const ArtSize := Vector2i(480, 240)
 @onready var factory: Factory = $"../.."
 @onready var floor_plan = $"../../Floor"
 @onready var player: Actor = $"../../Player"
+var _drag_interrupted := false
 @onready var input_device = $"../../InputDevice"
 var console := preload("res://factory/command_panel.gd").new()
 var room := ""
@@ -596,10 +597,28 @@ func _can_interrupt() -> bool:
 
 func _interrupt_action() -> void:
 	if not _can_interrupt(): return
-	player.cancel_current_action()
+	player.cancel_current_action(false, true)
 	_sync_interrupt()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END:
+		_drag_interrupted = false
+	elif what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_SIZE_CHANGED]:
+		if is_inside_tree() and get_viewport().gui_is_dragging():
+			# Removing the preview during notification traversal can invalidate the scene tree.
+			_drag_interrupted = true
+			_cancel_interrupted_drag.call_deferred()
+
+func _cancel_interrupted_drag() -> void:
+	if _drag_interrupted:
+		_drag_interrupted = false
+		if get_viewport().gui_is_dragging(): get_viewport().gui_cancel_drag()
+
 func _input(event: InputEvent) -> void:
+	# A release may arrive before the deferred cleanup, especially after an app switch.
+	if _drag_interrupted or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.canceled):
+		_drag_interrupted = true
+		_cancel_interrupted_drag()
 	if event is InputEventKey and event.pressed and not event.echo and Keys.matches(event, &"interrupt") and _can_interrupt():
 		_interrupt_action()
 		get_viewport().set_input_as_handled()
@@ -700,7 +719,7 @@ func _alternate_prompt(target: Node2D, slot: int, locked: bool) -> void:
 	elif locked and target.allows_magic and not factory.hold_target:
 		var spell := player.unlock_spell()
 		var readout: SpellReadout = $MagicHUD.spell_readout(spell)
-		nudge_prompt.present_unlock(input_device,spell,readout,player.mana,player.cooldown_left(spell))
+		nudge_prompt.present_unlock(input_device,spell,readout,player,target)
 		nudge_prompt.show()
 		return
 	nudge_prompt.hide()
@@ -730,7 +749,7 @@ func _update_prompt(target: Node2D, in_detail: bool) -> void:
 				var inspectable: bool = target is Factory.GroundPickup and not target.concealed()
 				var detail := ""
 				var pocket := false
-				var stack := player.inventory.stack_slot(target.item) if inspectable and slot >= 0 else -1
+				var stack := player.pickup_stack(target.item, slot) if inspectable and slot >= 0 else -1
 				if stack >= 0 and not target.relocates(player, slot):
 					pocket = stack >= Actor.Inventory.Slot.size()
 					detail = Prompt.Style.merge_hint(player.inventory.drag_item(stack), target.item, Actor.POCKET_COST if pocket else 0)

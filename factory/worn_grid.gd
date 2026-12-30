@@ -207,7 +207,7 @@ func _draw() -> void:
 		var center := (size * .5).round()
 		draw_arc(center-Vector2(0,15),42,0,TAU,48,Style.Edge,1,true)
 		draw_texture_rect(Gear.texture(Gear.Mark.BODY),Rect2(center-Vector2(28,43),Vector2(56,56)),false,Style.Quiet)
-		draw_string(font,Vector2(0,center.y+58),"未穿戴装备",HORIZONTAL_ALIGNMENT_CENTER,size.x,17,Style.Quiet)
+		draw_string(font,Vector2(0,center.y+58),tr("未穿戴装备"),HORIZONTAL_ALIGNMENT_CENTER,size.x,17,Style.Quiet)
 		return
 	if diagram_bounds.has_area():
 		_draw_diagram()

@@ -443,7 +443,7 @@ func _build_equipment_list() -> void:
 	portrait.tooltip_text = "查看部位和装备" if OS.has_feature("mobile") else "点击查看部位，滚轮切换装备"
 
 func _inspect_hint() -> void:
-	sheet.launcher.tooltip_text = "查看部位、属性和装备" if OS.has_feature("mobile") else "查看部位、属性和装备（%s）" % Keys.label(&"inspect_body")
+	sheet.launcher.tooltip_text = tr("查看部位、属性和装备") if OS.has_feature("mobile") else tr("查看部位、属性和装备（%s）") % Keys.label(&"inspect_body")
 
 func _portrait_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or get_tree().paused: return
@@ -506,14 +506,14 @@ func _equipment_changed() -> void:
 	worn_count.text = str(worn_grid.worn_count)
 	var was_suited := first_worn == Binding.SUIT_FRONT
 	first_worn = &""
-	var suited: bool = actor.body.is_worn(Binding.SUIT_FRONT)
+	var suited: bool = actor.body.effective_binding_at(Binding.SUIT_FRONT) != null
 	var just_suited := suited and not was_suited
 	if just_suited: _before_suit = sheet.selected
 	if suited:
 		first_worn = Binding.SUIT_FRONT
 	else:
 		for point in sheet.points:
-			if actor.body.is_worn(point) and not actor.body.covered_by_tape(point):
+			if actor.body.effective_binding_at(point) and not actor.body.covered_by_tape(point):
 				first_worn = point
 				break
 	portrait.show_equipment(actor.body, sheet.rope_preview)
@@ -609,18 +609,18 @@ func _sync_equipment_label() -> void:
 			selected_heading.text = selected_item.display_name
 		equipment_meta.text = "小穴外部 · 固定在大腿根" if sheet.selected == Binding.WAND else part
 		if sheet.body.suit_hand(sheet.selected):
-			equipment_meta.text = part + (" · 可切割" if selected_item.leaking else " · 针或锋利的铁片")
+			equipment_meta.text = part + (tr(" · 可切割") if selected_item.leaking else tr(" · 针或锋利的铁片"))
 		elif selected_item.trait_of("jacket"):
 			var belt := "手腕皮带" if selected_item.kind == Binding.Kind.JACKET else "加固皮带"
 			var both: bool = actor.body.jacket_upper() and actor.body.jacket_wrist()
-			equipment_meta.text = belt + (" · 挣扎减半" if both else "") + (" · 借力 ×2" if selected_item.hook_assisted else "")
+			equipment_meta.text = belt + (tr(" · 挣扎减半") if both else "") + (tr(" · 借力 ×2") if selected_item.hook_assisted else "")
 		elif selected_item.kind == Binding.Kind.CHASTITY_BELT:
 			if actor.body.miracle_rank:
 				equipment_meta.text = "变身中无法徒手解开"
 			else:
 				equipment_meta.text = "开锁后徒手解开" if selected_item.has_lock else ("可徒手解开" if actor.escape.can_untie(sheet.selected) else "行动不便需降至低")
 		elif selected_item.trait_of("inserted") and not selected_item.trait_of("k9") and actor.body.inner_cover():
-			equipment_meta.text = "先解开" + actor.body.inner_cover().display_name
+			equipment_meta.text = tr("先解开") + tr(actor.body.inner_cover().display_name)
 		elif sheet.selected == Binding.WAND and actor.body.is_worn(Binding.CHASTITY):
 			equipment_meta.text = "贞操带 · 快感减半"
 		elif sheet.selected == Binding.PLUG_CORE:
@@ -760,24 +760,30 @@ func _layout() -> void:
 	var gap := roundf(lerpf(8,14,space))
 	var magic_x := 12.0 + motion_w + gap
 	var tech_w := maxf(moves.get_combined_minimum_size().x,roundf(lerpf(144,172,space)))
-	var room_for_bag: float = size.x - magic_x - tech_w - spells.minimum_row_width() - gap*2 - 12
 	var bag_min: Vector2 = bag.get_combined_minimum_size()
-	var bag_w := maxf(bag_min.x,minf(clampf(size.x * .36,520,612),room_for_bag))
-	var bag_x := size.x - bag_w - 12
+	# Fit just the command row when the selected UI scale leaves too little room.
+	var fixed_w := magic_x + tech_w + gap*2 + 12
+	var row_width := maxf(size.x, fixed_w + bag_min.x + spells.minimum_row_width(56))
+	var fit := size.x / row_width
+	var room_for_bag: float = row_width - fixed_w - spells.minimum_row_width()
+	var bag_w := maxf(bag_min.x,minf(clampf(row_width * .36,520,612),room_for_bag))
+	var bag_x := row_width - bag_w - 12
 	var tech_x := bag_x - gap - tech_w
 	var available := tech_x - gap - magic_x
 	var magic_size: Vector2 = spells.fit_row(available)
 	magic_x += floorf((available - magic_size.x) * .5)
-	var y := rail_top + 6
+	for block: Control in [poses,moves,spell_dock,spells.actions,inventory_area,bag]:
+		block.scale = Vector2.ONE * fit
+	var y := size.y - (Playfield.COMMAND_HEIGHT + 6) * fit
 	var pose_h := poses.get_combined_minimum_size().y
-	_place(poses,12,size.y - pose_h - 6,motion_w,pose_h)
-	_place(moves,tech_x,y,tech_w,Playfield.COMMAND_HEIGHT)
-	var magic_y := size.y - magic_size.y - 6
-	_place(spell_dock,magic_x-5,magic_y-6,magic_size.x+10,magic_size.y+12)
-	_place(spells.actions,magic_x,magic_y,magic_size.x,magic_size.y)
-	var bag_top := size.y - 6 - bag_min.y
-	_place(inventory_area,bag_x - 6,bag_top - 6,bag_w + 12,bag_min.y + 12)
-	_place(bag,bag_x,bag_top,bag_w,bag_min.y)
+	_place(poses,12*fit,size.y - (pose_h + 6)*fit,motion_w,pose_h)
+	_place(moves,tech_x*fit,y,tech_w,Playfield.COMMAND_HEIGHT)
+	var magic_y := size.y - (magic_size.y + 6)*fit
+	_place(spell_dock,(magic_x-5)*fit,magic_y-6*fit,magic_size.x+10,magic_size.y+12)
+	_place(spells.actions,magic_x*fit,magic_y,magic_size.x,magic_size.y)
+	var bag_top := size.y - (6 + bag_min.y)*fit
+	_place(inventory_area,(bag_x-6)*fit,bag_top-6*fit,bag_w + 12,bag_min.y + 12)
+	_place(bag,bag_x*fit,bag_top,bag_w,bag_min.y)
 	# The contextual actions stay over the field, clear of the portrait and gear.
 	var tray_min: Vector2 = bag.item_row.get_combined_minimum_size()
 	var tray_y := magic_y - 18 - tray_min.y if tray_min.y > 0 else magic_y - 6
@@ -830,7 +836,7 @@ func _process(_delta: float) -> void:
 	# Temporary dexterity changes can move the limit even with no new jumps.
 	_sync_fall()
 	var dexterity: int = actor.dexterity_at(sheet.selected)
-	var binding: Binding = actor.body.binding_at(sheet.selected)
+	var binding: Binding = actor.body.effective_binding_at(sheet.selected)
 	var bonus: Vector2i = actor.environment_at(sheet.selected) if binding else Vector2i.ZERO
 	var contact := Vector3i(bonus.x, bonus.y, int(binding != null and binding.wet_left > 0.0))
 	if contact != _shown_contact or sheet.selected != _shown_slot:

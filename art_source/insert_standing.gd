@@ -2,13 +2,11 @@ extends SceneTree
 const Options=preload("res://factory/display_options.gd")
 const Upper=preload("res://factory/upper_rope.gd")
 const Layers=preload("res://factory/art/portrait_layers.tres")
-const Insert=preload("res://factory/art/reserve/插入式震动棒.tres")
+const Face="res://art_source/pearl_insert_face.png"
 const Base="res://factory/art/hero_base.png"
 func _initialize():
 	run.call_deferred()
-# Export a 208px overlay at the reserve plate's original offset, above the matching waist layer.
-const SLOT := &"vagina_inner"
-
+# Export the 208 px overlay at the portrait layer's original offset.
 func run():
 	var args=OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -33,6 +31,15 @@ func run():
 	bg.size=screen.size
 	bg.color=Color("171b29")
 	screen.add_child(bg)
+	# The source render lives outside the exported game.
+	var face=Image.load_from_file(ProjectSettings.globalize_path(Face))
+	if not face or face.get_size()!=Vector2i(512,512):
+		push_error("Render the Pearl face with build_pearl_insert.py first.")
+		quit(1)
+		return
+	face.fix_alpha_edges()
+	face.generate_mipmaps()
+	var face_texture=ImageTexture.create_from_image(face)
 	var shader=Shader.new()
 	shader.code=CODE
 	for i in 6:
@@ -43,7 +50,7 @@ func run():
 		var mat=ShaderMaterial.new()
 		mat.shader=shader
 		mat.set_shader_parameter("base_tex",Options.fabric(Base))
-		mat.set_shader_parameter("insert_tex",Options.fabric(Insert.atlas.resource_path))
+		mat.set_shader_parameter("insert_tex",face_texture)
 		mat.set_shader_parameter("strap",Options.fabric(gear.atlas.resource_path))
 		mat.set_shader_parameter("at",gear.region.position-gear.margin.position)
 		mat.set_shader_parameter("mode",mode)
@@ -87,7 +94,7 @@ const CODE="""shader_type canvas_item;
 render_mode blend_disabled;
 uniform sampler2D base_tex : source_color, filter_linear;
 uniform sampler2D strap : source_color, filter_linear;
-uniform sampler2D insert_tex : source_color, filter_linear;
+uniform sampler2D insert_tex : source_color, filter_linear_mipmap, repeat_disable;
 #include "res://factory/motor_light.gdshaderinc"
 uniform bool paired=false;
 uniform bool plain=false;
@@ -104,25 +111,45 @@ float bell(float x){
 vec4 paint(vec2 p){
 	vec4 c=texture(base_tex,p/vec2(662.,2410.));
 	vec2 q=p-vec2(226.,1080.);
-	vec4 a=texture(insert_tex,clamp(q/208.,vec2(0.015),vec2(0.985)));
-	float mask=1.-smoothstep(0.6,1.,length((q-vec2(104.,100.))/vec2(100.,98.)));
-	c.rgb=mix(c.rgb,a.rgb,a.a*mask);
+	// Continue the fabric fold beneath the shorter rim, over the base art's hair gap.
+	float seam=abs(q.x-105.5);
+	float fill=(1.-smoothstep(7.,17.,seam-.24*max(128.-q.y,0.)))*smoothstep(78.,85.,q.y)*(1.-smoothstep(140.,156.,q.y));
+	vec3 fabric=texture(base_tex,vec2(p.x,1226.+.20*(q.y-109.))/vec2(662.,2410.)).rgb;
+	c.rgb=mix(c.rgb,fabric*(1.-.35*bell(seam/4.)*(1.-smoothstep(109.,148.,q.y))),fill);
+	vec3 cloth=c.rgb;
+	// The face is seen from the raised end. Keep the mark on the motor light.
+	const float shell_scale=1.15;
+	vec2 r=(q-vec2(104.5,97.))/shell_scale;
+	vec2 uv=vec2(r.x/86.,r.y/73.)+vec2(.5,358./512.);
+	float depth=r.y+30.-.018*r.x*r.x;
+	vec4 face=textureLod(insert_tex,uv,1.65);
+	float rim=textureLod(insert_tex,(uv-vec2(.5,.60))*.951+vec2(.5,.60),1.9).a;
+	float contact=textureLod(insert_tex,uv-vec2(.006,.024),4.6).a;
+	float ambient=textureLod(insert_tex,uv-vec2(.006,.03),5.2).a;
+	c.rgb*=1.-.25*ambient*smoothstep(-10.,3.,depth)-.53*contact*smoothstep(-4.,1.,depth);
+	c.rgb=mix(c.rgb,vec3(.08,.058,.092),rim*.92*smoothstep(-1.6,.1,depth));
+	// Retain the pale double leaf against the studio highlight at sprite size.
+	float enamel=1.-smoothstep(.91,.986,face.r);
+	face.rgb*=1.-vec3(.26,.16,.04)*enamel*bell((r.y+3.)/11.);
+	face.rgb*=.84+.14*bell((r.x+6.)/14.)-.16*smoothstep(2.,11.,r.y);
+	face.rgb*=.55+.45*smoothstep(0.,9.,depth);
+	c.rgb=mix(c.rgb,face.rgb,face.a*smoothstep(0.,1.8,depth));
 	if(mode>0){
 		bool rope=mode==1;
 		float y=p.y;
 		// Project both edges along the straight run between the anchors.
-		float t=clamp((y-1072.)/150.,0.,1.);
+		float t=clamp((y-1072.)/116.,0.,1.);
 		float x=mix(335.,330.,t);
 		float w=mix(rope?.97:1.12,rope?.47:.54,t);
 		float u=(p.x-x)/w;
 		float h=abs(u);
 		// Only the last few texels roll under the cap. The projected edges stay straight.
 		float arc=y+.015*u*u;
-		float wrap=smoothstep(1217.,1227.,arc);
-		float rim=bell((arc-1218.8)/2.1);
-		float fade=1.-smoothstep(1225.,1227.,arc);
+		float wrap=smoothstep(1181.,1191.,arc);
+		float rim=bell((arc-1182.8)/2.1);
+		float fade=1.-smoothstep(1189.,1191.,arc);
 		float f=smoothstep(1073.,1083.,y);
-		float shade=.29*smoothstep(1185.,1215.,y)+.71*wrap;
+		float shade=.29*smoothstep(1160.,1185.,y)+.71*wrap;
 		vec4 b=gear(vec2(p.x,min(y,1102.)));
 		if(y>1073.){
 			float travel=y-1082.+wrap*(6.+.013*u*u);
@@ -150,11 +177,7 @@ vec4 paint(vec2 p){
 			}
 			b=mix(b,strip,f);
 			float d=max(0.,abs(p.x-x-.75)-w*11.55);
-			// The narrow opening falls into shadow where the strap disappears behind the shell.
-			float gap=paired?0.:1.-smoothstep(1.2,3.9,abs(p.x-330.)-.29*max(1240.-y,0.));
-			float contact=gap*smoothstep(1216.,1225.,y)*(1.-smoothstep(1241.,1250.,y));
-			c.rgb=mix(c.rgb,texture(base_tex,vec2(330.,1252.)/vec2(662.,2410.)).rgb*.55,contact);
-			float under=bell((arc-1226.)/3.6)*(1.-smoothstep(10.,18.,h));
+			float under=bell((arc-1190.)/3.6)*(1.-smoothstep(10.,18.,h));
 			c.rgb*=1.-.54*under;
 			float occlusion=.34*exp(-d*.69)+.12*exp(-d*.19);
 			c.rgb*=1.-f*fade*occlusion;
@@ -162,6 +185,18 @@ vec4 paint(vec2 p){
 		}
 		c.rgb=mix(c.rgb,b.rgb,b.a);
 	}
+	// The front folds obscure the rear of the shell, including any strap.
+	float rise=max(19.-r.y,0.);
+	float opening=(.0185*rise*rise-.65)*shell_scale;
+	float axis=104.5+smoothstep(96.,126.,q.y);
+	float slope=.037*rise;
+	float inset=(opening-abs(q.x-axis))*inversesqrt(1.+slope*slope);
+	float fold=smoothstep(-24.,-16.,r.y);
+	float shade=.32*(1.-smoothstep(0.,4.5,inset))+.51*smoothstep(96.,108.,q.y);
+	c.rgb*=1.-fold*shade*smoothstep(-2.,0.,inset);
+	float lip=.26*bell((inset+.2)/1.1)+.20*bell(inset/3.5);
+	cloth*=1.-fold*lip*(1.-smoothstep(106.,123.,q.y));
+	c.rgb=mix(c.rgb,cloth,fold*(1.-smoothstep(-.45,.85,inset)));
 	if(paired){
 		vec2 pos=p-vec2(plain?66.:74.,1112.);
 		vec4 tool=texture(wand,pos/vec2(344.,448.));

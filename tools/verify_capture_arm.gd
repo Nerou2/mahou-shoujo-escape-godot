@@ -60,6 +60,22 @@ func check_touch_controls(ui):
 	if not ui.game:return
 	var center: Vector2 = ui.board.get_global_rect().get_center()
 	var right: Vector2 = ui.board.global_position+ui.board.key_origin(1)
+	var edge: Vector2 = ui.board.get_global_rect().end - Vector2(8,110)
+	check(area.end.x-edge.x >= 80,"thumb room before portrait")
+	finger(0,edge,true)
+	drag(0,edge+Vector2(21,4))
+	check(ui.sticks.held(1),"short swipe right near portrait")
+	var across := Vector2(area.end.x+40,edge.y)
+	drag(0,across)
+	check(ui.sticks.held(1),"cross portrait without losing drag")
+	finger(0,across,false)
+	check(ui.sticks.contacts.is_empty(),"release over portrait")
+	var gap := Vector2(center.x-10,right.y)
+	finger(0,gap,true)
+	drag(0,gap+Vector2(60,4))
+	check(ui.sticks.held(1) and not ui.sticks.held(-1),"gap between keys is a swipe area")
+	finger(0,gap,false,true)
+	check(ui.sticks.contacts.is_empty(),"cancel in key gap")
 	finger(0,center,true)
 	drag(0,center+Vector2.LEFT*60)
 	finger(1,right,true)
@@ -260,9 +276,14 @@ func run():
 	if a.controls.game:a.controls.button.pressed.emit()
 	p.mana=80
 	p.marker.rotation=PI/2
+	p.invisible_left=5.0
+	p.visibility_spell_changed.emit(true)
+	a.take_hit(0.0)
+	check(p.invisible_left==5.0,"zero arm damage keeps cloak")
 	check(p.cast_spell(p.BOLT)==p.Spell.Result.STARTED,"cast while held")
 	await tick(65)
 	check(is_equal_approx(a.hp,hp-p.BOLT.damage) and p.mana<80,"auto-lock backwards shot")
+	check(p.invisible_left==0 and p.invisible_cooldown>0,"damaging the arm reveals the attacker")
 	var total=p.body.restraint_total()
 	a.left=.01
 	await tick(2)

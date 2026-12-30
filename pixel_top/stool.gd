@@ -44,6 +44,21 @@ func travel(motion: Vector2, offset := Vector2.ZERO) -> Vector2:
 func push(motion: Vector2) -> void:
 	relocate(position + travel(motion))
 
+# Pull out of a recess before moving sideways. Sweep both legs separately so
+# the stool can round the corner without cutting through the end of a shelf.
+func clear_lane(origin: Vector2, axis: Vector2, hull: float) -> bool:
+	var side := axis.orthogonal()
+	var offset := side.dot(global_position-origin)
+	if offset < 0: side = -side
+	for depth in [0.0, radius, radius*2.0]:
+		var lead := travel(-axis * float(depth))
+		for lateral in [side,-side]:
+			var shift := lead + travel(lateral*(radius+hull+absf(offset)+3.0),lead)
+			if absf(offset+axis.orthogonal().dot(shift)) < radius+hull+0.5: continue
+			_slide(shift,lead)
+			return true
+	return false
+
 func kick(direction: Vector2, outward := Vector2.ZERO, pass_radius := 0.0) -> void:
 	var forward := direction.normalized()
 	if forward.is_zero_approx(): return
@@ -58,6 +73,9 @@ func kick(direction: Vector2, outward := Vector2.ZERO, pass_radius := 0.0) -> vo
 		if step.length_squared() > best.length_squared(): best = step
 		if best.length() >= 26.0: break
 	if best.length() < 0.05: return
+	_slide(best,lead)
+
+func _slide(best: Vector2, lead: Vector2) -> void:
 	relocate(position + best)
 	if _kick_tween: _kick_tween.kill()
 	sprite.position -= best

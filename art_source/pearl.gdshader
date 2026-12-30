@@ -146,6 +146,7 @@ float occlusion(vec2 p,float d) {
 
 uniform vec2 origin;
 uniform sampler2D standing_white : source_color, filter_nearest, repeat_disable;
+uniform sampler2D spread_reference : source_color, filter_nearest, repeat_disable;
 uniform int kind;
 uniform float head;
 uniform vec2 dims;
@@ -160,6 +161,30 @@ vec3 silk(vec3 c,float foot){
 	tint+=vec3(.059,-.044,-.063)*smoothstep(.014,.128,c.r-c.g)*(1.-smoothstep(.71,.9,v));
 	tint+=vec3(.069,.006,-.018)*foot*smoothstep(.12,.34,v);
 	return mix(vec3(.45,.36,.504)+vec3(.33,.321,.27)*smoothstep(.025,.231,v),tint,smoothstep(.032,.19,v));
+}
+// Spread knees are packed at several offsets. Use portrait height for the
+// thigh-to-calf ramp, and only borrow standing highlights on registered cloth.
+vec3 spread_silk(vec2 p,vec3 c){
+	float calf=smoothstep(1580.,1768.,p.y);
+	vec3 tone=silk(c-vec3(.015*(1.-calf)),calf);
+	if(p.y>=1550.) return tone;
+	vec4 original=fabric_sample(p);
+	float match_weight=original.a*(1.-smoothstep(1508.,1550.,p.y))
+		*(1.-smoothstep(.006,.077,length(c-original.rgb)));
+	vec3 registered=texture(standing_white,p/canvas).rgb+.72*(c-original.rgb);
+	return mix(tone,registered,match_weight);
+}
+// On pale cloth the painted black shadow under the knot ends in a straight
+// line. Follow the dyed strands instead, with a slightly wider shadow below.
+float knee_contact(vec2 at, bool below){
+	float shade=0.;
+	for(int i=1;i<=15;i++){
+		vec2 q=at+vec2(0.,below ? -float(i) : float(i));
+		vec3 a=texture(red,q/dims).rgb;
+		vec3 b=texture(red,(q+vec2(1324.,0.))/dims).rgb;
+		shade+=smoothstep(.01,.08,distance(a,b))*exp(-float(i)*.22);
+	}
+	return shade*(below ? .037 : .023);
 }
 float cloth_tone(vec3 c){
 	float warm=c.r-c.g;
@@ -329,9 +354,20 @@ void fragment(){
 			if(length(c-original)<.003) w=1.;
 			if(xy.y<19. || (xy.y>=160. && xy.y<166.)) {result=white; w=1.;}
 		}
-		if(kind==11 && xy.y>=1456. && xy.y<1664.) {
-			result=silk(c,1.);
-			w=cloth_tone(c)*(1.-strap);
+		if(kind==11 && xy.y>=1280. && xy.y<1664.) {
+			bool below=xy.y>=1456.;
+			p.y=below ? xy.y-1456.+1560. : xy.y-1280.+1456.;
+			result=spread_silk(p,c);
+			if(below) w=cloth_tone(c)*(1.-strap);
+		}
+		if(kind==11 && p.y>1468. && p.y<1584. && strap<1.){
+			bool spread=xy.y>=1280.;
+			vec4 ref=spread ? texture(spread_reference,vec2(p.x,p.y-1456.)/vec2(662.,2400.)) : fabric_sample(p);
+			vec3 clean=spread ? spread_silk(p,ref.rgb) : texture(standing_white,p/canvas).rgb;
+			float mask=smoothstep(1468.,1490.,p.y)*(1.-smoothstep(1570.,1584.,p.y));
+			mask*=smoothstep(184.,221.,p.x)*(1.-smoothstep(453.,497.,p.x))*ref.a;
+			float contact=knee_contact(at,p.y>1530.);
+			result=mix(result,clean-contact*vec3(.88,1.,.9),mask);
 		}
 		if(kind==11 && xy.y>=1672.){
 			// The three rope grades use the same closed shoe at rows 768..887.
@@ -346,6 +382,12 @@ void fragment(){
 		w=(1.-smoothstep(.013,.08,distance(r,b)))*cloth_tone(r)*(1.-texture(garment,UV).r);
 		if(kind==14) w*=1.-red_dye(r);
 		result=silk(c,1.);
+		if(kind==13){
+			float row=xy.y;
+			if(row<312.) result=spread_silk(vec2(xy.x,1456.+row),c);
+			else if(row>=992. && row<1472.) result=spread_silk(vec2(xy.x,1560.+mod(row-992.,240.)),c);
+			else if(row>=1744. && row<2128.) result=spread_silk(vec2(xy.x,1456.+mod(row-1744.,192.)),c);
+		}
 	}else if(kind==15){
 		w=cloth_tone(c)*(1.-texture(garment,UV).r);
 		if(xy.y>=320. && xy.y<640.) w*=1.-red_dye(c);

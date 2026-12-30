@@ -319,6 +319,12 @@ func _unlock_spells(p, kind: Binding.Kind, point: StringName) -> void:
 		var item := body.binding_at(point)
 		p.mana = 100.0
 		var mana: float = p.mana
+		if kind == Cuff and spell == p.UNLOCK:
+			check(p.cast_spell(spell,point) == Spell.Result.NO_TARGET and p.mana == mana and item.has_lock, "finger cuffs block contact without spending mana")
+			check(body.unlock(point), "remove finger cuffs before next spell")
+			continue
+		var price: int = 45 if kind == Cuff else 30
+		check(p.unlock_cost(spell,point) == price, "quote contact or ranged cuff cost")
 		body.equip_binding(&"mouth", Kind.BALL_GAG, true)
 		check(p.cast_spell(spell, point) == Spell.Result.NO_METHOD and p.mana == mana, "blocked mouth cannot chant")
 		body.equip_binding(&"mouth", Kind.BALL_GAG)
@@ -326,15 +332,15 @@ func _unlock_spells(p, kind: Binding.Kind, point: StringName) -> void:
 		p.spell_rng.seed = 1012
 		check(p.cast_spell(spell, point) == Spell.Result.STARTED and p.casting == spell, "begin fallible unlock")
 		if p.casting: p._advance_cast(20.0)
-		check(body.binding_at(point) == item and item.has_lock and p.mana == mana - spell.mana_cost, "failed unlock still costs mana")
+		check(body.binding_at(point) == item and item.has_lock and p.mana == mana - price, "failed unlock still costs mana")
 		body.take_off(&"mouth")
-		p.mana = spell.mana_cost - 1
-		check(p.cast_spell(spell, point) == Spell.Result.NO_MANA and p.mana == spell.mana_cost - 1, "insufficient mana")
-		p.mana = 30.0
+		p.mana = price - 1
+		check(p.cast_spell(spell, point) == Spell.Result.NO_MANA and p.mana == price - 1, "insufficient mana")
+		p.mana = price
 		mana = p.mana
-		check(spell.mana_cost == mana and spell.best_method(body) == Spell.Method.MOUTH and p.cast_spell(spell, point) == Spell.Result.STARTED, "chant with exactly the listed unlock cost")
+		check(spell.mana_cost == 30 and spell.best_method(body) == Spell.Method.MOUTH and p.cast_spell(spell, point) == Spell.Result.STARTED, "chant with exactly the quoted unlock cost")
 		if p.casting: p._advance_cast(20.0)
-		check(not body.is_worn(point) and not item.has_lock and p.mana == mana - spell.mana_cost, "successful spell removes cuff")
+		check(not body.is_worn(point) and not item.has_lock and p.mana == mana - price, "successful spell removes cuff")
 	p.mana = 100.0
 
 func _picks(p, kind: Binding.Kind, point: StringName) -> void:

@@ -82,7 +82,7 @@ func _section(column: Control, key: String, title: String, author: String, tint:
 		var button := Button.new()
 		button.name = key + str(i)
 		button.text = levels[i]
-		button.accessibility_name = title + " · " + levels[i]
+		button.accessibility_name = tr(title) + " · " + tr(levels[i])
 		button.position = Vector2(941-109*(levels.size()-i),17)
 		button.size = Vector2(101,55)
 		button.toggle_mode = true
