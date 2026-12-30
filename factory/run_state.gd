@@ -564,7 +564,7 @@ static func _restore_actor(p, data: Dictionary) -> void:
 	p.miracle_time = data.values.get("miracle_time",0.0)
 	if p.miracle_time > 0: body.miracle_rank = maxi(1,p.build.skill(&"miracle"))
 	p.overdrive_left = data.get("overdrive_left", 0.0)
-	body._refresh_equipment()
+	body.settle_equipment()
 	p.marker.global_rotation = data.heading
 	p.bed.on_surface = data.bed
 	p.apply_fitted_posture(data.posture,data.position)

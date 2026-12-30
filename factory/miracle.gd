@@ -99,7 +99,7 @@ func transform_now(first: bool) -> void:
 	p.starlight = 0
 	p.body.miracle_rank = 1 if first else p.build.skill(&"miracle")
 	p.miracle_time = duration
-	p.body._refresh_equipment()
+	p.body.settle_equipment()
 	p.stamina = p.stamina_limit
 	p.mana = p.mana_limit
 	p.exhausted = false
@@ -127,7 +127,7 @@ func finish(custody := false, natural := false) -> void:
 		p.miracle_time = 0
 		p.finale_time = 0
 		p.body.miracle_rank = 0
-		p.body._refresh_equipment()
+		p.body.settle_equipment()
 		if not custody:
 			var restored := false
 			for item in p.body._worn.values():

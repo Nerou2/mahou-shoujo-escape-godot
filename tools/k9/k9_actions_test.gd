@@ -23,7 +23,7 @@ func clear_body(body: Body):
 
 func fitting():
 	var body := Body.new()
-	body._refresh_equipment()
+	body.settle_equipment()
 	Terms.install({"k9_mode":3})
 	var old: Dictionary[StringName, B] = {}
 	old[FRONT] = B.new(B.Kind.PRAYER_ARMBINDER)
@@ -207,14 +207,14 @@ func run():
 	p._land_fall(P.SITTING,false)
 	assert(p.k9_prone)
 	b.miracle_rank = 2
-	b._refresh_equipment()
+	b.settle_equipment()
 	assert(not p.k9_prone and p.inventory.feet_enabled and p.inventory.hand_capacity == 2)
 	assert(Gear.add_tail(b,2) == &"")
 	p.apply_fitted_posture(P.STANDING,p.global_position)
 	assert(p.techniques.allowed(p.Techniques.Move.KICK))
 	assert(p.movement_speed(true,120) == 120)
 	b.miracle_rank = 0
-	b._refresh_equipment()
+	b.settle_equipment()
 	assert(p.posture == P.SITTING and b.is_worn(FRONT) and b.is_worn(HIND))
 	var tail := Gear.add_tail(b,2)
 	assert(tail != &"" and not p.escape.can_untie(tail))

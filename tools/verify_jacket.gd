@@ -201,7 +201,7 @@ func run() -> void:
 	body.miracle_rank = 3
 	body._remove_binding(Sleeve)
 	body.miracle_rank = 0
-	body._refresh_equipment()
+	body.settle_equipment()
 	check(body.is_worn(Left) and body.binding_at(Sleeve).durability==inner_wear,"transformation reveals the worn liner")
 	body.apply_tool(Sleeve,Method.CUT,0.25)
 	check(bag_snapshot[Sleeve].liner.durability==inner_wear,"inspection remains independent")
@@ -210,7 +210,7 @@ func run() -> void:
 	body.miracle_rank = 2
 	body.apply_tool(Sleeve,Method.CUT,1.0)
 	body.miracle_rank = 0
-	body._refresh_equipment()
+	body.settle_equipment()
 	check(body.binding_at(Sleeve).kind==Binding.Kind.ARMBINDER and not body.is_worn(Upper) and not body.is_worn(Wrist),"cut full bag removes both outer bands")
 	body._remove_binding(Sleeve)
 	rules.value = 75

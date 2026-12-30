@@ -80,7 +80,7 @@ static func _fit_paw(body, front: bool, alert: int, full: bool, plus: bool) -> S
 		_clear_front(body,full)
 	else:
 		for point in A.LEGS: body._erase_equipment(point)
-	body._refresh_equipment()
+	body.settle_equipment()
 	return slot if Gear.add_paw(body,C.FRONT if front else C.HIND,alert,plus,locked) else &""
 
 # A single remaining paw keeps the set eligible for repair even below 50.
@@ -112,7 +112,7 @@ static func _remove_k9(body) -> void:
 	for slot in [FRONT,HIND] + B.EGG_SLOTS:
 		var item = body.binding_at(slot)
 		if item and item.trait_of("k9"): body._erase_equipment(slot)
-	body._refresh_equipment()
+	body.settle_equipment()
 
 # Called after the custody alert increase, before constructing the fitting queue.
 static func prepare_custody(body, rules, rng: RandomNumberGenerator, iron: bool) -> void:
@@ -124,7 +124,7 @@ static func prepare_custody(body, rules, rng: RandomNumberGenerator, iron: bool)
 			if body.wearing_stocks: body._remove_binding(&"ankle")
 			if not body.can_wear_suit() and body.upper_rope:
 				body.upper_rope.back = B.Upper.Back.STRAIGHT
-				body._refresh_equipment()
+				body.settle_equipment()
 	elif mode == 3 and rules.value >= 50:
 		if body.is_worn(B.SUIT_FRONT): body._remove_binding(B.SUIT_FRONT)
 		fit(body,rules,rng,true,iron)

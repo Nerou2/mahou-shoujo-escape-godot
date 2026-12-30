@@ -71,7 +71,7 @@ func run() -> void:
 	trial._close()
 	p.marker.global_rotation = 0
 	foot.set_fit(.4)
-	b._finish_durability_change()
+	b.settle_equipment(false)
 	var worn := foot.slip_durability
 	check(p.escape.start(point,Method.SLIP), "loose channel")
 	p.escape.advance(.1)

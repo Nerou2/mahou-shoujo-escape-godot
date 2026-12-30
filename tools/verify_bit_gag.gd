@@ -145,7 +145,7 @@ func _muzzle(p, panel, sheet) -> void:
 		check(body.active_effects.count(Effect) == 1 and body.breathless, "single breathing penalty")
 		check(body.allows_active(cover,Method.CUT) and not body.allows_active(cover,Method.STRUGGLE), "tight muzzle allows cutting only vs struggle")
 		cover.slip_durability = cover.initial_for(Method.SLIP)*0.5
-		body._finish_durability_change()
+		body.settle_equipment(false)
 		check(body.muzzle_factor() == 0.5 and body.breathless == variant and (Effect in body.active_effects) == variant, "slip loosens muzzle independently")
 		for i in 4:
 			body.set_sample_fit(Cover, 100 - i*25)
@@ -197,7 +197,7 @@ func _plug(p, panel, sheet) -> void:
 	check(body.add_lock(Mouth) and not p.escape.can_start(Core,Method.STRUGGLE) and sheet.struggle.disabled, "lock blocks core")
 	check(body.unlock(Mouth) and p.escape.can_start(Core,Method.STRUGGLE), "unlock restores core")
 	core.receive_escape_damage(28.8, Method.STRUGGLE, true)
-	body._finish_durability_change()
+	body.settle_equipment(false)
 	check(body.add_lock(Mouth), "lock loose core")
 	var data := Run._actor(p)
 	check(Slots._valid_bindings(data,data.wear), "plug save")

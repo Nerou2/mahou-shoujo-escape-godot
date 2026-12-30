@@ -43,7 +43,7 @@ static func wear_mouth(body, label: String) -> void:
 	if label == "open plug": body._remove_binding(Binding.PLUG_CORE)
 	if label.begins_with("transformed"):
 		body.miracle_rank = 1
-		body._refresh_equipment()
+		body.settle_equipment()
 
 func check_noise(fall: bool, loud: bool, label: String, simultaneous := false) -> void:
 	var p: Actor = current_scene.player
