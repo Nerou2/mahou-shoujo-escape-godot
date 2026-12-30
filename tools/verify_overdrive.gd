@@ -93,7 +93,7 @@ func _plate_effects() -> void:
 	check(body.binding_at(&"mouth") == gag and gag.has_lock and gag.durability == 40.5 and body.binding_at(&"eyes") == mask, "trap: relock without refitting")
 	body.equip_binding(&"mouth", Binding.Kind.BALL_GAG, true)
 	body.equip_egg(&"vagina_inner")
-	for row in [[0,600,60,8],[20,600,60,8],[40,720,75,12],[70,900,90,16]]:
+	for row in [[0,600,60,6],[20,600,60,6],[40,720,75,10],[70,900,90,14]]:
 		e.change_alert(row[0] - e.alert.value)
 		_step(stage, t.Kind.MARK)
 		_step(stage, t.Kind.VIBRATION)
@@ -111,6 +111,7 @@ func _plate_effects() -> void:
 			_step(stage, t.Kind.VIBRATION)
 			check(body.binding_at(&"mouth") == gag and body.binding_at(&"eyes") == mask, "trap: retain stronger pieces")
 			check(p.pleasure.mark_left == 720 and p.overdrive_left == 75, "trap: lower tier cannot shorten active effects")
+	e.change_alert(87 - e.alert.value)
 	_step(stage, t.Kind.ALARM)
 	check(e.alert.value == 100, "trap: capped high alarm")
 	var save := State.capture(stage)
@@ -208,7 +209,7 @@ func _combat(stage) -> void:
 	e._route.clear()
 	e._route.append({"at":box.global_position})
 	e._advance_escort(0.0)
-	check(e._stage == e.Transfer.FITTING and e.alert.value == 57 and is_equal_approx(egg.charge, egg.capacity * 0.57), "arrival uses alert after capture")
+	check(e._stage == e.Transfer.FITTING and e.alert.value == 55 and is_equal_approx(egg.charge, egg.capacity * 0.55), "arrival uses alert after capture")
 	check(not p.body.sealed_suit, "ordinary box arrival does not issue type II")
 	check(egg.switched_off and ring.charge == ring.capacity * 0.85, "custody preserves switches and higher charge")
 	for level in [0, 49, 50, 51, 90, 100]:

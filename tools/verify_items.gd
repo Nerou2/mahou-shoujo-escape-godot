@@ -134,6 +134,10 @@ func problems(table, rooms) -> Array[String]:
 	var homes := {}
 	for room: String in rooms:
 		var info: Dictionary = rooms[room]
+		if info.has("residence"):
+			if info.residence == "bedroom" and rows.get(info.get("desk_tool",""),{}).get("kind") != "tool":
+				found.append(room + " 书桌缺少有效工具")
+			continue
 		for list: String in LISTS:
 			var ids = info.get(list, [])
 			var where := room + "." + list

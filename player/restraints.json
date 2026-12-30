@@ -41,7 +41,7 @@
   "PLUG_CORE": {"name": "口栓内件", "grade": 3, "durability": 24, "durability_percent": 90, "family": "other", "traits": {"special_lock": 1}},
   "BELL_RING": {"name": "铃铛乳环", "grade": 3, "durability": 1, "durability_percent": 100, "family": "other", "traits": {"special_lock": 1}},
   "LATEX_SUIT_II": {"name": "乳胶全身拘束衣Ⅱ型", "grade": 5, "durability": 999, "durability_percent": 100, "family": "other", "traits": {"special_lock": 1}},
-  "INSERT_WAND": {"name": "插入式震动棒", "grade": 4, "durability": 1, "durability_percent": 100, "family": "other", "traits": {"special_lock": 1}},
+  "INSERT_WAND": {"name": "啵啵贝", "grade": 4, "durability": 1, "durability_percent": 100, "family": "other", "traits": {"special_lock": 1}},
   "JACKET": {"name": "拘束衣", "grade": 4, "durability": 240, "durability_percent": 90, "family": "leather", "traits": {"lockable": 1}},
   "JACKET_BAND": {"name": "加固皮带", "grade": 4, "durability": 180, "durability_percent": 90, "family": "leather", "traits": {"lockable": 1}},
   "BELL_COLLAR": {"name": "铃铛项圈", "grade": 2, "durability": 60, "durability_percent": 90, "family": "collar", "traits": {"lockable": 1}},

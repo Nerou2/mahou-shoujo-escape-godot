@@ -426,8 +426,8 @@ func _enable_rows() -> int:
 				tabs[index / PAGE_SIZE].queue_redraw()
 	recent.visible = _latest >= 0
 	vacant.visible = saving and _empty >= 0 and blocked.is_empty()
-	if recent.visible: recent.text = "最新　%02d" % (_latest+1)
-	if vacant.visible: vacant.text = "空档　%02d" % (_empty+1)
+	if recent.visible: recent.text = tr("最新　%02d") % (_latest+1)
+	if vacant.visible: vacant.text = tr("空档　%02d") % (_empty+1)
 	delete_mode.visible = used > 0
 	if delete_mode.button_pressed: vacant.hide()
 	occupancy.text = "%d / %d" % [used, Slots.COUNT]
@@ -461,10 +461,10 @@ func _choose(slot: int) -> void:
 		if row.visible and row != rows[slot-1]: row.modulate.a = .5
 	message.text = "覆盖当前存档？" if saving else "读取后，未保存的进度会丢失。"
 	back.text = "取消"
-	confirm.text = ("覆盖 " if saving else "读取 ") + "%02d" % slot
+	confirm.text = (tr("覆盖 ") if saving else tr("读取 ")) + "%02d" % slot
 	if delete_mode.button_pressed:
-		message.text = "删除 %02d 号存档及其备份？此操作无法撤销。" % slot
-		confirm.text = "删除 %02d" % slot
+		message.text = tr("删除 %02d 号存档及其备份？此操作无法撤销。") % slot
+		confirm.text = tr("删除 %02d") % slot
 	confirm.show()
 	Style.reveal(confirm)
 	back.grab_focus()

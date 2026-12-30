@@ -51,6 +51,8 @@ func advance(actor: CharacterBody2D, delta: float) -> float:
 	if not active:
 		return 0.0
 	var next_phase := minf(1.0, phase + elapsed / _duration)
+	# Six 60 Hz ticks can leave a 0.1 s hop one rounding unit short of landing.
+	if is_equal_approx(next_phase, 1.0): next_phase = 1.0
 	var motion := _direction * (_distance * (next_phase - phase))
 	var start := actor.position
 	var blocked: bool = actor.perform_motion(motion)

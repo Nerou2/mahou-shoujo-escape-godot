@@ -128,6 +128,15 @@ func run() -> void:
 				var bit: int = {"Shoulders":1,"UpperBand":2,"WristBand":4,"Sleeve":8}.get(part,0)
 				check(bit!=0 and node.visible==bool((mask|8)&bit),"fitting "+part)
 			check(seen.size()==4,"all sleeve groups")
+	var insert := Inspector.equipment_model(Kind.INSERT_WAND, null)
+	view.show_equipment(insert, Kind.INSERT_WAND, 4)
+	var home := Vector2(view.yaw, view.pitch)
+	check(home.y < 0. and view.exhibit_bounds.size.x > view.exhibit_bounds.size.z, "insert raised base and underside in inspection")
+	view.yaw = 1.0
+	view.show_equipment(insert, Kind.INSERT_WAND, 4)
+	check(view.yaw == 1.0, "insert refresh preserves rotation")
+	view._adjust_view(0)
+	check(Vector2(view.yaw, view.pitch) == home, "insert reset restores underside view")
 	for strapped in [false,true]:
 		view.show_equipment(Inspector.equipment_model(Kind.WAND,null,strapped),Kind.WAND,3)
 		check(view.source.resource_path.get_file()==("wand_strapped.glb" if strapped else "wand.glb"),"garter selection")

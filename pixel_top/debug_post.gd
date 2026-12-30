@@ -31,6 +31,7 @@ func _ready() -> void:
 func take_hit(damage: int, _knock_down: bool) -> void:
 	hits += 1
 	total_damage += damage
+	get_parent().player.reveal_on_damage(damage)
 	_damage = damage
 	_flash = FLASH_SECONDS
 	get_parent().player.action_reported.emit("木柱 · 伤害 %d　累计 %d" % [damage, total_damage], &"info")

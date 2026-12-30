@@ -11,6 +11,10 @@ var multiplier := 1.0
 var hardcore := false
 var gross := 0.0
 var coins := 0
+var _quote := ~0
+
+func expected_coins() -> int:
+	return ~_quote
 
 static func factor(alert: int) -> float:
 	if alert >= 100: return 2.0
@@ -34,6 +38,8 @@ static func weight(item: Binding) -> float:
 func _init(actor, alert: int, hard: bool, names: Dictionary = {}) -> void:
 	hardcore = hard
 	multiplier = factor(alert)
+	# The garter is the only active piece during transformation and never scores.
+	if actor.body.miracle_rank: return
 	var groups := {}
 	for point in actor.body._worn:
 		var item: Binding = actor.body.binding_at(point)
@@ -62,3 +68,4 @@ func _init(actor, alert: int, hard: bool, names: Dictionary = {}) -> void:
 		subtotal += amount
 	gross = subtotal * multiplier * (1.5 if hard else 1.0)
 	coins = payout(gross)
+	_quote = ~coins

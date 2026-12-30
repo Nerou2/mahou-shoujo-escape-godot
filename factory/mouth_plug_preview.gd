@@ -2,6 +2,7 @@ extends Control
 
 # The comparison control only changes preview zoom, never the equipped plug.
 const Style := preload("res://factory/interface_finish.gd")
+const Options := preload("res://factory/display_options.gd")
 const Face := preload("res://factory/art/hero_base.png")
 const Plugs := preload("res://factory/art/portrait_mouth_plug.tres")
 
@@ -45,6 +46,6 @@ func _draw() -> void:
 	var extent := area.size * ((212.0 if zoomed else 336.0) / area.size.x)
 	var crop := Rect2(center - extent * 0.5, extent)
 	draw_rect(Rect2(0, 5, size.x, size.y - 5), Style.Plate)
-	draw_texture_rect_region(Face, area, crop)
+	draw_texture_rect_region(Options.fabric(Face.resource_path), area, crop)
 	draw_texture_rect_region(plate, area, crop)
 	draw_rect(Rect2(0, 5, size.x, size.y - 5), Style.Edge, false, 1.0)

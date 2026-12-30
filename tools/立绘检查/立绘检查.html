@@ -29,11 +29,15 @@
     <div class="actions row"><button id="mark" data-icon="flag" title="标记待修 (F)">待修</button><button id="pass" title="通过 (V)" data-icon="check">通过</button></div>
   </header>
   <section class="toolbar">
+    <div class="row" id="fabric" role="group" aria-label="对照衣装">
+      <button data-fabric="b" class="selected" aria-pressed="true">白衣</button>
+      <button data-fabric="skin" aria-pressed="false">肉丝</button>
+    </div>
     <div class="modes row" id="modes">
       <button data-mode="side" data-icon="pair" title="并排对比 (1)">并排</button>
       <button data-mode="split" data-icon="split" title="拖动分割线 (2)">滑动</button>
       <button data-mode="a" data-icon="moon" title="只看原图 (3)">原图</button>
-      <button data-mode="b" data-icon="sun" title="只看白衣 (4)">白衣</button>
+      <button data-mode="b" data-icon="sun" title="只看对照图 (4)">对照图</button>
       <button data-mode="diff" data-icon="diff" title="颜色变化，未变区域为黑色 (5)">差值</button>
     </div>
     <button id="base" data-icon="layers" title="叠到站姿底图上" hidden>叠底图</button>
@@ -72,7 +76,7 @@
 <dialog id="keys">
   <div class="row"><h3>操作说明</h3><button data-dismiss class="icon" data-icon="x" title="关闭"></button></div>
   <dl><dt>切换差分</dt><dd>←　→</dd><dt>切换对比模式</dt><dd>1 — 5</dd><dt>按住查看原图</dt><dd>空格</dd><dt>同步缩放和移动</dt><dd>滚轮、双指或拖动</dd><dt>适应窗口 / 原始大小</dt><dd>0　/　双击</dd><dt>待修 / 通过</dt><dd>F　/　V</dd><dt>专注模式</dt><dd>Z</dd></dl>
-  <p>单击画面定位问题，再写备注。每张保留一条记录，再次标记会更新位置。记录保存在当前浏览器，可导出为文本。</p>
+  <p>单击画面定位问题，再写备注。白衣和肉丝的检查记录分别保存在当前浏览器，每张保留一条。导出时只包含当前衣装。</p>
   <p>叠底图按素材坐标合成静态预览。动作图集显示原始贴图。共用素材在两侧显示同一张图。</p>
 </dialog>
 <div id="toast" role="status" hidden></div>

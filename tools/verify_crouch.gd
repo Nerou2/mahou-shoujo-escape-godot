@@ -133,7 +133,7 @@ func check_low_drawer() -> void:
 	p.stamina=p.stamina_limit*0.35
 	check(p.can_crouch_pickup(hand,Height.LOW),"recovery: auto crouch returns at 35%")
 	p.stamina=p.stamina_limit
-	check(s.interaction_target()==door and door.interaction_label(p)=="蹲下抓把手", "standing low drawer prompt")
+	check(s.interaction_target()==door and door.interaction_label(p)=="蹲下打开", "standing low drawer prompt")
 	check(s.interaction_target(box.global_position,true)==door, "closed toolbox body reaches pull")
 	check(not door.grab(p), "no direct grip before crouching")
 	p.body.equip_binding(&"wrist")
@@ -170,6 +170,8 @@ func check_low_drawer() -> void:
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	root.push_input(click,true)
+	# Long press keeps manual drag control across the save.
+	s.quick_open.advance(p,0.25)
 	click.pressed = false
 	root.push_input(click,true)
 	check(p.posture_target==Pose.CROUCHING and not door.is_gripped(),"toolbox click starts crouch")
@@ -355,6 +357,7 @@ func run() -> void:
 	var item = drop.item
 	p.inventory.select(Slots.FEET)
 	check(not p.can_crouch_pickup(Slots.FEET, Height.LOW), "feet do not trigger")
+	check(drop.pickup_slot(p) == hand, "pickup: free hands crouch even with feet selected")
 	p.inventory.select(hand)
 	p.body.equip_binding(&"wrist")
 	check(drop.pickup_slot(p)!=hand, "restricted hand cannot auto crouch")
@@ -393,6 +396,7 @@ func run() -> void:
 	check(p.posture_target<0 and drop.item,"manual crouch never takes stale item")
 	duration(p,Pose.STANDING)
 	p.balance.clear()
+	p.inventory.select(Slots.FEET)
 	await refresh()
 	s.try_interact(drop,&"interact")
 	var data := State.capture(s)
@@ -408,6 +412,8 @@ func run() -> void:
 	p = s.player
 	if p.posture_target==Pose.CROUCHING: p._advance_posture(10)
 	check(p.inventory.item_at(hand)!=null and p.posture_target==Pose.STANDING, "restored item identity")
+	check(p.inventory.selected == Slots.FEET, "pickup: restoring a hand pickup keeps the selected slot")
+	p.inventory.select(hand)
 	if p.posture_target>=0: p._advance_posture(10)
 	var spare_drop = place(s,s.Loot.tool(1))
 	var spare_item = spare_drop.item

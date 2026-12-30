@@ -20,6 +20,7 @@ enum Kind { CLOSED, OPEN, LOCKED, EMPTY, MANA, HOOK, VENT, CRACK, NONE, PIN }
 const Titles := ["关闭", "打开", "上锁", "搜空", "魔力漩涡", "挂钩", "通风口", "墙缝"]
 
 signal changed
+signal site_removed(subject: Node2D)
 # Both maps share the same discovered stationary fixtures. Only positions are cached.
 var sites: Dictionary[Node2D, Vector2] = {}
 # Temporary navigation choice shared by both views, never a source of discovery.
@@ -74,6 +75,7 @@ func _forget(subject: Node2D) -> void:
 		route_by_vent.erase(subject.other)
 		route_by_vent.erase(subject)
 	sites.erase(subject)
+	site_removed.emit(subject)
 	changed.emit()
 
 static func kind(subject: Node2D) -> Kind:

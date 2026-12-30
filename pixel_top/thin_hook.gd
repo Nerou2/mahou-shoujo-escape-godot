@@ -16,9 +16,10 @@ const ART_RECT := Rect2(-5.5, -3, 11, 11)
 const RELEASE_SLOT := 1
 const BEAD_LENGTH := 18.0
 signal broken
-const CAPACITY := [80,130,200]
-const FINISH := ["生锈","普通","加固"]
-const METAL := [Color("#db936b"),Color("#b6cbe3"),Color("#87dbce")]
+const MAGNETIC := 3
+const CAPACITY := [80,130,200,2]
+const FINISH := ["生锈挂钩","普通挂钩","加固挂钩","磁力钩"]
+const METAL := [Color("#db936b"),Color("#b6cbe3"),Color("#87dbce"),Color("#ffc4df")]
 var quality := 1
 var remaining := 130.0
 
@@ -26,15 +27,27 @@ func configure_quality(roll: int) -> void:
 	quality = 1 if mount_height == Height.LOW else (0 if roll < 25 else (1 if roll < 80 else 2))
 	remaining = CAPACITY[quality]
 
+func hook_title() -> String:
+	return tr(FINISH[quality])
+
 func condition() -> String:
-	return "%s挂钩 · %d / %d" % [FINISH[quality], ceili(remaining), CAPACITY[quality]]
+	return "%s · %d / %d" % [hook_title(), ceili(remaining), CAPACITY[quality]]
 
 func wear_color() -> Color:
 	var ratio: float = remaining / CAPACITY[quality]
 	return Color("#ff8679") if ratio <= 0.25 else (Color("#ffd086") if ratio <= 0.5 else METAL[quality])
 
-func spend(actor, cost: float, falling := false) -> bool:
+func spend(actor, cost: float, falling := false, unzip := false) -> bool:
 	if cost <= 0.0 or remaining <= 0.0: return false
+	if quality == MAGNETIC:
+		if falling: return false
+		remaining = 0.0 if unzip else remaining - 1.0
+		queue_redraw()
+		if remaining <= 0:
+			release()
+			actor.action_reported.emit("磁力钩脱落", &"info")
+			broken.emit()
+		return false
 	remaining = maxf(0.0, snappedf(remaining - cost, 0.0000001))
 	queue_redraw()
 	if remaining > 0.0: return false
@@ -46,7 +59,7 @@ func spend(actor, cost: float, falling := false) -> bool:
 		if actor.posture == actor.Posture.STANDING:
 			actor._lose_balance(true)
 		else:
-			actor.noise_made.emit(actor.NoiseCue.HOOK_BREAK,actor.global_position)
+			actor.emit_noise(actor.NoiseCue.HOOK_BREAK,actor.global_position)
 	return true
 
 var bead_start := 0.0
@@ -88,7 +101,7 @@ func can_use(actor) -> bool:
 	return first_available(actor) != &""
 
 func attached_to(actor) -> bool:
-	return _attached != null and _actor == actor and actor.body.binding_at(_slot) == _attached \
+	return _attached != null and _actor == actor and actor.body.effective_binding_at(_slot) == _attached \
 		and (actor.zipper_hook == self or _attached.assist_hook == self)
 
 func _busy(actor) -> bool:
@@ -125,9 +138,9 @@ func in_contact_range(actor) -> bool:
 	return actor.global_position.distance_squared_to(interaction_point()) <= actor.Footprint.CONTACT_REACH ** 2
 
 func reaches(actor, slot: StringName, allow_alignment := false) -> bool:
-	if Plus.is_plus(actor.body.binding_at(slot)): return Plus.can_finish(self,actor,slot)
+	var item = actor.body.effective_binding_at(slot)
+	if Plus.is_plus(item): return Plus.can_finish(self,actor,slot)
 	if not in_contact_range(actor): return false
-	var item = actor.body.binding_at(slot)
 	if not item or actor.body.covered_for_tools(slot):
 		return false
 	var point := interaction_point()
@@ -160,10 +173,9 @@ func reaches(actor, slot: StringName, allow_alignment := false) -> bool:
 	return not target.is_empty() and actor._profile_contacts(target.profile, point, mount_height, false)
 
 func available(actor, slot: StringName) -> bool:
-	if Plus.is_plus(actor.body.binding_at(slot)): return Plus.can_finish(self,actor,slot)
-	if not reaches(actor, slot, true):
-		return false
-	var item = actor.body.binding_at(slot)
+	if not reaches(actor, slot, true): return false
+	var item = actor.body.effective_binding_at(slot)
+	if Plus.is_plus(item): return true
 	if slot == Binding.BEADS: return true
 	if item.kind in Binding.PRAYER_BAGS: return actor.body.can_unhook_bag()
 	if item.ZIPPERS.has(item.kind):
@@ -173,15 +185,18 @@ func available(actor, slot: StringName) -> bool:
 		actor.body.allows_active(item, item.Method.STRUGGLE) and item.struggle_damage_limit(actor.struggle_strength_at(slot)) > 0.0)
 
 func attach(actor, slot: StringName, restoring := false) -> bool:
-	if Plus.is_plus(actor.body.binding_at(slot)):
+	var item = actor.body.effective_binding_at(slot)
+	if Plus.is_plus(item):
 		return not restoring and Plus.finish(self,actor,slot)
 	if remaining <= 0.0 or actor.zipper_hook: return false
-	var item = actor.body.binding_at(slot)
 	if not item or actor.body.covered_by_suit(slot): return false
 	if item.kind in Binding.PRAYER_BAGS:
-		if restoring or not available(actor,slot) or spend(actor,2.0): return false
+		if restoring or not available(actor,slot): return false
+		if quality != MAGNETIC and spend(actor,2.0): return false
 		_show_feedback(Feedback.Cue.CATCH,actor.global_position)
-		return actor.body.take_off(slot)
+		var success: bool = actor.body.take_off(slot)
+		if success and quality == MAGNETIC: spend(actor,2.0)
+		return success
 	var zipper: bool = item.ZIPPERS.has(item.kind)
 	if restoring and slot == Binding.BEADS:
 		if not actor.body.beads_accessible() or not _bead_in_range(actor): return false
@@ -211,7 +226,7 @@ func attach(actor, slot: StringName, restoring := false) -> bool:
 		item.assist_hook = self
 	set_physics_process(true)
 	if not restoring:
-		if spend(actor,2.0): return false
+		if quality != MAGNETIC and spend(actor,2.0): return false
 		_show_feedback(Feedback.Cue.CATCH, actor.global_position)
 	actor.body.durability_changed.emit()
 	return true
@@ -234,7 +249,7 @@ func release() -> void:
 		actor.body.durability_changed.emit()
 
 func _valid_zipper() -> bool:
-	return is_instance_valid(_actor) and not _actor.being_escorted and _actor.body.binding_at(_slot) == _attached \
+	return is_instance_valid(_actor) and not _actor.being_escorted and _actor.body.effective_binding_at(_slot) == _attached \
 		and not _actor.body.covered_by_suit(_slot) and _attached.can_unzip(_slot) and _actor.global_position.distance_to(pull_origin) <= PULL_DISTANCE + 0.05
 
 func _above_latch(pose: int) -> bool:
@@ -267,7 +282,7 @@ func _bead_in_range(actor) -> bool:
 	return actor.global_position.distance_to(interaction_point()) <= actor.Footprint.CONTACT_REACH + BEAD_LENGTH
 
 func _bead_valid() -> bool:
-	return is_instance_valid(_actor) and not _actor.being_escorted and _actor.body.binding_at(_slot) == _attached and _actor.body.beads_accessible() and _bead_in_range(_actor)
+	return is_instance_valid(_actor) and not _actor.being_escorted and _actor.body.effective_binding_at(_slot) == _attached and _actor.body.beads_accessible() and _bead_in_range(_actor)
 
 func _pull_beads(input: Vector2, delta: float) -> void:
 	if not _bead_valid():
@@ -289,7 +304,10 @@ func _pull_beads(input: Vector2, delta: float) -> void:
 	var steps := clampi(floori((distance + .001) * 10.0 / BEAD_LENGTH),0,10)
 	var remaining := 0.0 if distance >= limit-start-.001 else bead_start - steps * 10
 	if remaining < _attached.durability:
+		var previous: float = _attached.durability
+		var pulled = _attached
 		actor.body.pull_beads(_attached.durability - remaining)
+		if quality == MAGNETIC and pulled.durability < previous: spend(actor,1.0)
 
 func pull(input: Vector2, delta: float) -> void:
 	if _slot == Binding.BEADS:
@@ -340,7 +358,7 @@ func _unzip(forced: bool) -> void:
 		outcome += "，%s脱落" % item.display_name
 	var brief: String = "还需卸下大臂加固带" if retained else item.display_name + "脱落"
 	actor.report_action(outcome, &"open", item, brief)
-	if spend(actor,50.0 if forced else 25.0): return
+	if spend(actor,50.0 if forced else 25.0,false,true): return
 	if forced and actor.posture == actor.Posture.STANDING:
 		actor._lose_balance()
 
@@ -353,11 +371,12 @@ func _check_attachment() -> void:
 		return
 	if is_instance_valid(_actor) and _actor.zipper_hook == self:
 		if not _valid_zipper(): release()
-	elif not is_instance_valid(_actor) or _actor.body.binding_at(_slot) != _attached or not reaches(_actor, _slot, true):
+	elif not is_instance_valid(_actor) or _actor.body.effective_binding_at(_slot) != _attached or not reaches(_actor, _slot, true):
 		release()
 
 func detail() -> Array:
 	var description := "推车边缘" if mount_height == Height.LOW else "墙面"
+	if quality == MAGNETIC: description = "借力剩余 %d 次，拉开拉链后脱落。" % int(remaining)
 	return ["断裂的挂钩" if remaining <= 0.0 else condition(), "无法借力" if remaining <= 0.0 else description, Icon, "", "res://pixel_top/models/thin-hook.tscn", {"height": mount_height}]
 
 # Sample the room side of solid wall runs. Reserve enough floor at the mount for

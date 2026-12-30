@@ -220,7 +220,7 @@ func _layers() -> void:
 	const Mouth := Slots.Inventory.Slot.MOUTH
 	check(p.inventory.receive(knife, Mouth, p.held_height(Mouth), p.held_height(Mouth)) and
 			control.offer(Mouth, knife, &"palm").reason.is_empty(), "tape: remote cut available on exposed palm")
-	check(p._valid_cast_lock(p.UNLOCK, &"fingers", cuffs), "tape: uncovered cuffs are valid")
+	check(not p._valid_cast_lock(p.UNLOCK, &"fingers", cuffs) and p._valid_cast_lock(p.Talents.REMOTE, &"fingers", cuffs), "tape: exposed finger cuffs require ranged magic")
 	body.equip_binding(Left)
 	check(not body.is_worn(Left) and not body.is_worn(Right), "tape: cannot wrap separately over occupied sites")
 	body.equip_binding(Outer)
@@ -233,7 +233,7 @@ func _layers() -> void:
 	check(is_equal_approx(wrap.max_durability,34.8) and wrap.durability==wrap.max_durability and
 			knife.uses_spent==1 and p.mana<mana, "tape: remote knife cuts the outer cap and spends once")
 	body.apply_tool(&"palm", Method.CUT, 1.0, true)
-	check(not p._valid_cast_lock(p.UNLOCK, &"fingers", cuffs) and not body.unlock(&"fingers") and
+	check(not p._valid_cast_lock(p.UNLOCK, &"fingers", cuffs) and not p._valid_cast_lock(p.Talents.REMOTE, &"fingers", cuffs) and not body.unlock(&"fingers") and
 			not body.take_off(&"palm") and not p.escape.start(&"palm", Pull), "tape: covered gear rejects magic, tools and manual actions")
 	body.equip_binding(&"armbinder")
 	var choices: Dictionary = body.arm_struggle_choices(p.struggle_strength_at)

@@ -13,6 +13,27 @@ func choose(picker: OptionButton, index: int) -> void:
 	await process_frame
 	check(picker.selected == index and TranslationServer.get_locale() == Language.Codes[index], "select " + Language.Names[index])
 
+func check_guide_text(value: Variant, han: RegEx, missing: Dictionary) -> void:
+	if value is Dictionary:
+		for key in value:
+			check_guide_text(key, han, missing)
+			check_guide_text(value[key], han, missing)
+	elif value is Array or value is PackedStringArray:
+		for part in value:
+			check_guide_text(part, han, missing)
+	elif value is String or value is StringName:
+		if han.search(tr(value)): missing[value] = true
+
+func check_english_guide() -> void:
+	var han := RegEx.create_from_string("[一-鿿]")
+	var missing := {}
+	for page in Guide.Page.size():
+		for touch in [false, true]:
+			for row in Guide.entries(page, touch):
+				for key in ["title", "group", "sections", "facts", "bands"]:
+					check_guide_text(row.get(key), han, missing)
+	check(missing.is_empty(), "untranslated English guide entries: " + str(missing.keys().slice(0, 5)))
+
 func run() -> void:
 	var file := "user://test_language_%d.cfg" % OS.get_process_id()
 	Settings.settings_path = file
@@ -25,13 +46,14 @@ func run() -> void:
 	var title := current_scene
 	var picker := title.get_node("Menu/Language") as OptionButton
 	check(picker.selected == 0 and picker.item_count == 3, "three native labels")
-	check(not picker.get_global_rect().intersects(title.get_node("Menu/StarPool").get_global_rect()), "language clear of star draw")
+	check(not picker.get_global_rect().intersects(title.more.get_global_rect()), "language clear of menu")
 	await choose(picker, 1)
 	check(title.get_node("Menu/Profile").text.begins_with("Personal") and tr("收押徽章")=="Detention medals", "English profile and medals")
 	check(tr("开始白给") == "Start" and tr("读档") == "Load" and tr("魔力") == "Mana", "English menu, messages and glossary")
-	check(title.start_button.text == "开始白给", "keep Chinese source intact")
-	check(title.get_node("Menu/MediaBonus").text.begins_with("Files and tapes"), "refresh live bonus caption")
+	check(title.start_button.text == "开始游戏", "keep Chinese source intact")
+	check(not title.has_node("Menu/MediaBonus"), "departure bonus stays off title")
 	check(str(Guide.entries(Guide.Page.SPELLS)).contains("pts"), "formatted spell facts")
+	check_english_guide()
 	check(not Settings.pixel_enabled(), "preserve other settings")
 	Language.apply("zh_CN")
 	Language.restore()
@@ -39,6 +61,8 @@ func run() -> void:
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
 	await scene_changed
 	await physics_frame
+	var controls = current_scene.get_node("Overlay/Location/PostureControls")
+	check(controls.mode_button.tr(controls.mode_button.text).ends_with("Jump"), "English action label with shortcut")
 	var pause = current_scene.get_node("Overlay/Location/PauseMenu")
 	check(pause.open_menu(), "open pause")
 	await process_frame
@@ -51,6 +75,7 @@ func run() -> void:
 	TranslationServer.add_translation(english_only)
 	check(tr("只在英文词表中") == "English only", "English-only sample installed")
 	await choose(menu, 2)
+	check(controls.mode_button.tr(controls.mode_button.text).ends_with("ジャンプ"), "refresh the action label while paused: " + controls.mode_button.text)
 	check(tr("预设档")=="プリセット" and tr("收押徽章")=="収容勲章","Japanese profile and medals")
 	check(paused and pause.visible and tr("读档") == "ロード" and tr("魔力") == "マナ", "change to Japanese without resuming")
 	check(tr("只在英文词表中") == "只在英文词表中", "missing Japanese stays Chinese")

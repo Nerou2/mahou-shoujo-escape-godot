@@ -84,6 +84,72 @@ func _check_uniform(body: Body, rules: Alert, start: bool) -> void:
 			var item := body.binding_at(point)
 			check(item != null and item.upper_rope == body.upper_rope and is_equal_approx(item.durability, 108.0 * rules.fit), "uniform set piece " + point)
 
+func _custody_variants(family: Binding.Family) -> void:
+	var rules := Alert.new()
+	var rng := RandomNumberGenerator.new()
+	var legs := Body.THIGH_SITES + Alert.CALF_SITES
+	var arms := [&"mid_upper_arm", &"above_elbow", &"below_elbow", &"mid_forearm"]
+	for band in 3:
+		var variants := {}
+		var mouths := {}
+		var rings := {}
+		var light := 0
+		for sample in 192:
+			rules.value = [[0,19],[20,39],[40,69]][band][sample % 2]
+			var body := _body(family)
+			rng.seed = sample
+			var plan := rules.uniform_slots(body,rng,true)
+			rng.seed = sample
+			check(plan == rules.uniform_slots(body,rng,true),"custody: seeded fitting plan")
+			if sample % 2:
+				for point in plan: rules.fit_uniform_piece(body,point,rng,true)
+			else:
+				rng.seed = sample
+				rules.apply_uniform(body,rng,true)
+			var mouth := body.binding_at(&"mouth")
+			mouths[mouth.kind] = true
+			if mouth.kind in Binding.LIGHT_GAGS: light += 1
+			check(body.is_worn(Binding.PLUG_CORE) == (mouth.kind == Kind.MOUTH_PLUG),"custody: plug core belongs to plug only")
+			if body.nipple_rings: rings[body.binding_at(Chest).kind] = true
+			var fitted := legs.filter(body.is_worn)
+			check(fitted.size() == (3 if band == 2 else 1),"custody: stable leg count")
+			if band == 0: check(Alert.CALF_SITES.any(body.is_worn),"custody: calf only")
+			if band == 2:
+				check(body.is_worn(&"thigh_root") and not body.wears_garter() and Alert.CALF_SITES.any(body.is_worn),"custody: thigh anchor and calf")
+				if family == Family.LEATHER:
+					check(arms.slice(0,2).filter(body.is_worn).size() == 1 and arms.slice(2).filter(body.is_worn).size() == 1,"custody: one site per arm group")
+					fitted.append_array(arms.filter(body.is_worn))
+				else:
+					check(body.upper_rope != null and plan.count(Upper.WRIST_SLOT) == 1 and body.is_worn(Outer),"custody: one supported upper set")
+			variants[str(fitted)] = true
+			var next := rules.uniform_slots(body,rng,true)
+			check(fitted.all(next.has),"custody: refit existing sites before filling vacancies")
+			body.free()
+		var expected: int = [2,5,20 if family == Family.LEATHER else 5][band]
+		check(variants.size() == expected,"custody: all limb layouts at tier %d" % band)
+		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else Binding.LIGHT_GAGS + [Kind.BALL_GAG,Kind.CLOTH_WAD]
+		check(mouths.size() == pool.size() and pool.all(mouths.keys().has),"custody: mouthpiece pool by alert")
+		if band < 2: check((light > 96) == (band == 0),"custody: light items favored only below 20")
+		var ring_pool: Array = [[],[Kind.TENSION_RING],[Kind.BELL_RING,Kind.VIBRATION_RING]][band]
+		check(rings.size() == ring_pool.size() and ring_pool.all(rings.keys().has),"custody: ring pool by alert")
+		print("CUSTODY ",family," tier ",band," layouts ",variants.size()," mouths ",mouths.size()," light ",light," rings ",rings.size())
+	for points in [0,20,40,69,70,100]:
+		rules.value = points
+		var body := _body(family)
+		body.equip_binding(&"mouth",Kind.BALL_GAG,false,true)
+		rules.fit_uniform_piece(body,&"mouth",rng,true)
+		var gag := body.binding_at(&"mouth")
+		check(gag.has_lock and gag.kind not in Binding.LIGHT_GAGS,"custody: no downgrade of locked ball gag")
+		if points >= 70:
+			check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag,"custody: high alert preset")
+		body.free()
+		body = _body(family)
+		rules.order = {"repeat":1,"harness":1}
+		rules.fit_uniform_piece(body,&"mouth",rng,true)
+		check(body.binding_at(&"mouth").kind == Kind.HARNESS_GAG,"custody: mandatory harness precedes random mouthpieces")
+		rules.order = {}
+		body.free()
+
 func _generation(family: Binding.Family) -> void:
 	var rope := family == Family.ROPE
 	var rules := Alert.new()
@@ -94,6 +160,8 @@ func _generation(family: Binding.Family) -> void:
 		rules.value = points
 		rules.apply_uniform(body, rng)
 		_check_uniform(body, rules, true)
+		check(body.binding_at(&"mouth").kind == (Kind.BALL_GAG if points < 40 else Kind.HARNESS_GAG),"opening: fixed mouthpiece")
+		if points >= 40: check(body.binding_at(Chest).kind == Kind.VIBRATION_RING,"opening: fixed ring")
 		_check_worn(body)
 		var level := [2, 2, 3, 4][rules.tier] as int
 		var ankle := body.binding_at(&"ankle")
@@ -380,7 +448,7 @@ func _inspection_saves() -> void:
 	patrol._inspection_result(true)
 	check(patrol.alert.value == 25 and body.restraint_total() == 4, "inspection: decoy passes by coverage without changing the actor")
 	patrol._inspection_result()
-	check(patrol.alert.value == 28 and body._worn.has_all(Binding.TAPE_HANDS) and patrol._last_count == body.restraint_total(), "inspection: equal item count with less coverage restores both wraps and updates baseline")
+	check(patrol.alert.value == 27 and body._worn.has_all(Binding.TAPE_HANDS) and patrol._last_count == body.restraint_total(), "inspection: equal item count with less coverage restores both wraps and updates baseline")
 	unload_current_scene()
 	await create_timer(0.3).timeout
 
@@ -568,7 +636,7 @@ func _custody_layers() -> void:
 	patrol.alert.value = 40
 	check(patrol._last_count == patrol._decoy_count and not patrol._last_locks[&"sole"],"custody: equal counts with an unlocked sole rope")
 	patrol._inspection_result(true)
-	check(patrol.alert.value == 43 and not body.is_worn(&"sole"),"custody: missing layer on decoy detected without changing actor")
+	check(patrol.alert.value == 42 and not body.is_worn(&"sole"),"custody: missing layer on decoy detected without changing actor")
 	body._remove_binding(&"eyes")
 	body.equip_binding(&"mouth",Kind.HARNESS_GAG)
 	body.equip_binding(Binding.MUZZLE)
@@ -614,6 +682,7 @@ func run() -> void:
 	await _chest_saves()
 	await _inspection_saves()
 	for family in [Family.LEATHER,Family.ROPE]:
+		_custody_variants(family)
 		_generation(family)
 		var stage = load(ProjectSettings.get_setting("application/run/play_scene")).instantiate()
 		# Choose a seed before _enter_tree so the real new-run path selects the material.

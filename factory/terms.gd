@@ -78,8 +78,8 @@ static func description(key: String, level := 0) -> String:
 	var rule: Array=RULES[key]
 	var amounts := PackedStringArray()
 	for i in rule[3].size():
-		if level==0 or level==i+1: amounts.append(rule[3][i][0])
-	return rule[2].replace("%s"," / ".join(amounts))
+		if level==0 or level==i+1: amounts.append(TranslationServer.translate(rule[3][i][0]))
+	return String(TranslationServer.translate(rule[2])).replace("%s"," / ".join(amounts))
 
 static func points(selection: Dictionary) -> int:
 	var total := 0

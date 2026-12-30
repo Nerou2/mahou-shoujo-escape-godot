@@ -20,6 +20,7 @@ var _hot := false
 var _hold := false
 var _pocket := false
 var _unlock: SpellReadout
+var _unlock_cost := 0
 var _mana := 0
 var progress := -1.0:
 	set(next):
@@ -48,14 +49,18 @@ func _highlight(active: bool) -> void:
 	var holding := _hold and progress >= 0.0
 	_panel.border_color = _tint if holding or (active and mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND) else Style.Edge
 
-func present_unlock(device: Device, spell: SpellReadout.Spell, readout: SpellReadout, mana: float, left: float) -> void:
-	var status := readout.parts_hint(spell) + "\n" + readout.summary_text
+func present_unlock(device: Device, spell: SpellReadout.Spell, readout: SpellReadout, actor: SpellReadout.Actor, target: Node2D) -> void:
+	_unlock_cost = actor.unlock_cost(spell, &"", target)
+	_mana = floori(actor.mana)
+	var left := actor.cooldown_left(spell)
+	var reason := actor.unlock_reason(_unlock_cost)
+	var status := readout.parts_hint(spell) + "\n" + readout.summary_for(_unlock_cost)
 	if left > 0: status += "\n冷却 " + SpellReadout.seconds_label(ceili(left * 10) * .1)
-	_mana = floori(mana) if readout.low_mana else 0
-	if readout.low_mana: status += "\n魔力 %d" % _mana
+	elif _unlock_cost < 0: status += "\n" + reason
+	elif _mana < _unlock_cost: status += "\n魔力 %d" % _mana
 	tooltip_text = status
 	var span := 174 if readout.has_state else 124
-	var ready := left <= 0 and not readout.low_mana and readout.method != SpellReadout.Spell.Method.NONE
+	var ready := left <= 0 and reason.is_empty() and readout.method != SpellReadout.Spell.Method.NONE and not actor.busy_for_spell()
 	present(device,spell.resource_name,false,ready,SpellReadout.Face.spell_texture(spell),status,Style.Highlight,span,false,false,readout)
 
 func present(device: Device, action: String, hold := false, enabled := true,
@@ -136,7 +141,7 @@ func _draw() -> void:
 		var width := size.x - start - 22
 		if lens and lens.visible: width -= lens.custom_minimum_size.x
 		if _unlock:
-			_unlock.draw_requirements(self,Vector2(start+42,mid),_mana,true)
+			_unlock.draw_requirements(self,Vector2(start+42,mid),_mana,true,_unlock_cost)
 		else:
 			if _pocket:
 				SpellReadout.Vital.mana_symbol(self,Vector2(start+19,mid),17,_tint)

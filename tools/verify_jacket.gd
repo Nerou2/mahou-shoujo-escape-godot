@@ -116,6 +116,17 @@ func run() -> void:
 		var rear: Rect2 = panel.prayer_back.get_rect()
 		check(is_equal_approx(rear.end.y,panel.size.y) and is_equal_approx(rear.get_center().x,panel.size.x*0.5),"prayer rear bottom center")
 		check(is_equal_approx(rear.size.aspect(),panel.prayer_back.texture.get_size().aspect()),"prayer rear keeps source aspect")
+		var original_size: Vector2 = panel.size
+		for frame in [Vector2(188,630), Vector2(212,689), Vector2(254,462)]:
+			panel.size = frame
+			var view: Rect2 = panel.prayer_back.get_rect()
+			var sleeve_height := minf((frame.x - 6.0) * 2274.0 / 640.0, frame.y - 10.0)
+			check(view.size.y >= sleeve_height * 0.90 and view.position.y >= 0.0,"prayer rear matches sleeve height without clipping crown")
+			var scale_x: float = view.size.x / panel.prayer_back.texture.get_width()
+			for anchor in Trial.PrayerAnchors.values():
+				check(Rect2(Vector2.ZERO,frame).has_point(view.position + anchor * scale_x),"prayer rear keeps fastenings in view")
+		panel.size = original_size
+		check(panel.prayer_back.get_rect().is_equal_approx(rear),"prayer rear restores framing on resize")
 		var full := State.capture(current_scene)
 		check(State.Slots._can_restore(full),"prayer save")
 		State._restore_actor(p,full.actor)
@@ -161,6 +172,8 @@ func run() -> void:
 			check(false,"prayer hook available")
 			continue
 		check(rear.points.size()==5 and not rear.points[Sleeve].enabled and not rear.points[Sleeve].zipper and rear.points[Upper].anchor.y > rear.points[Wrist].anchor.y,"bands and straps without zipper")
+		var art: TextureRect = rear.portrait.prayer_back
+		check(rear.points[buckle].anchor.is_equal_approx(art.position + Trial.PrayerAnchors[buckle] * art.size / art.texture.get_size()),"prayer hook target matches drawn strap")
 		var pin_target = rear.points[buckle]
 		var piece = body.binding_at(buckle)
 		var before: float = body._direct_slip_factor(piece) if buckle==Left else body._struggle_factor(piece)

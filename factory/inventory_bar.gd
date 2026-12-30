@@ -42,11 +42,13 @@ var counts: Array[Label] = []
 var _short_mana := false
 var throw_button := Button.new()
 var remote_button := Button.new()
-var _shown_remote: Remote
+var _shown_remote: Actor.Item
+var _use_label := ""
 var _remote_seconds := -1
 var _remote_touch := false
 var _orb_slot := -1
 var _orb_step := -1
+var _stone_slot := -1
 var transfer := MenuButton.new()
 var cancel_transfer := Button.new()
 var transfer_bar := Face.ActionProgress.new()
@@ -111,7 +113,7 @@ func _ready() -> void:
 		Face.skin(button)
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 19)
-	manipulate.custom_minimum_size = Vector2(88,Face.CommandHeight)
+	manipulate.custom_minimum_size = Vector2(80,Face.CommandHeight)
 	manipulate.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	manipulate.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	manipulate.expand_icon = true
@@ -176,9 +178,9 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 2)
 	row.add_child(manipulate)
-	shortcut.custom_minimum_size.x = 52
+	shortcut.custom_minimum_size.x = 46
 	for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 		shortcut.get_theme_stylebox(state).content_margin_top = 48
 	shortcut.accessibility_name = "切换道具栏"
@@ -232,7 +234,7 @@ func _ready() -> void:
 	# Reserve stable drag targets for every tier, hiding unavailable pockets.
 	for slot in range(Inventory.Slot.size(), Inventory.THIGH_START + inventory.thighs.size()):
 		var pocket := Button.new()
-		pocket.custom_minimum_size = Vector2(56,(Face.CommandHeight - StorageGap)*.5)
+		pocket.custom_minimum_size = Vector2(48,(Face.CommandHeight - StorageGap)*.5)
 		Face.skin(pocket, 2)
 		pocket.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pocket.expand_icon = true
@@ -261,6 +263,7 @@ func _ready() -> void:
 		count.offset_top = 3
 		counts.append(count)
 	player.mana_changed.connect(_sync_pocket_cost.unbind(1))
+	player.spell_cast.connect(_refresh_stone.unbind(3))
 	_sync_pocket_cost()
 	inventory.changed.connect(_refresh)
 	inventory.swapped.connect(_animate_swap)
@@ -381,11 +384,12 @@ func _sync_control() -> void:
 	manipulate.icon = Face.symbol_texture(&"eyes_blocked" if blind else &"telekinesis")
 	manipulate.tooltip_text = "眼部受限，无法控物" if blind else "魔力控物"
 
-func _magic_drag(source: Variant, item: Actor.Item, origin: Control) -> Variant:
+func _magic_drag(source: Variant, item: Actor.Item, origin: Control, pressed_at := Vector2.INF) -> Variant:
 	if not manipulate.button_pressed or not item or player.locked or player.restraint_controls or get_tree().paused:
 		return null
 	var drag := ItemDrag.new(player, source, panel_bounds, buttons, item)
 	drag.touch = device.using_touch
+	drag.pressed_at = pressed_at
 	hud.add_child(drag)
 	if origin:
 		origin.set_drag_preview(drag.make_preview())
@@ -417,7 +421,7 @@ func drag_world_item(screen: Vector2) -> bool:
 	if index < 0:
 		pickup = stage.nearest_pickup(world, false, true)
 	if not pickup or not survey.sight.can_see(pickup.interaction_point(), false, true): return false
-	return _magic_drag(pickup, pickup.item, null) != null
+	return _magic_drag(pickup, pickup.item, null, screen) != null
 
 func _pocket_pressed(slot: int) -> void:
 	if inventory.drag_item(slot):
@@ -426,11 +430,16 @@ func _pocket_pressed(slot: int) -> void:
 		if not player.move_pocket(inventory.selected, slot) and player.mana < Actor.POCKET_COST:
 			player.action_reported.emit("魔力不足", &"blocked")
 
+func _merge_into_thigh(slot: int) -> bool:
+	# A full stack must not reverse a deposit into a withdrawal.
+	var hand := inventory.selected
+	return Inventory.is_hand(hand) and Inventory.same_stack_type(inventory.drag_item(slot), inventory.item_at(hand))
+
 func _thigh_pressed(slot: int) -> void:
-	if inventory.drag_item(slot):
+	if inventory.drag_item(slot) and not _merge_into_thigh(slot):
 		player.take_from_thigh(slot)
-	else:
-		player.move_thigh(inventory.selected,slot)
+	elif not player.move_thigh(inventory.selected, slot):
+		player.action_reported.emit(player.thigh_move_block(inventory.selected, slot), &"blocked")
 
 func _inspect(slot: int, launcher: Button) -> void:
 	var item := inventory.drag_item(slot)
@@ -491,7 +500,9 @@ func _draw_storage_slot(control: Button, slot: int) -> void:
 		control.draw_line(center-Vector2(6,0),center+Vector2(6,0),ink,2)
 		control.draw_line(center-Vector2(0,6),center+Vector2(0,6),ink,2)
 	elif item.relic == Actor.Item.Relic.ORB and Inventory.is_thigh(slot):
-		_draw_orb_charge(control,control.size.y-5)
+		_draw_charge(control,control.size.y-5,player.orb_clock/12.0,player.orb_ready)
+	elif item.relic == Actor.Item.Relic.STONE:
+		_draw_charge(control,control.size.y-5,item.stored_mana/Actor.STONE_CAPACITY,false,Inventory.is_thigh(slot))
 	elif Style.shows_wear(item):
 		var area := Rect2(5, control.size.y - 5, control.size.x - 10, 3)
 		Style.wear_marks(control,area,item,1.0)
@@ -531,7 +542,9 @@ func _draw_socket(cell: Button, slot: int) -> void:
 		_draw_location(cell,slot,point,false,ink)
 	var tint := Face.Disabled if cell.disabled else ink
 	if item and item.relic == Actor.Item.Relic.ORB:
-		_draw_orb_charge(cell,63)
+		_draw_charge(cell,63,player.orb_clock/12.0,player.orb_ready)
+	elif item and item.relic == Actor.Item.Relic.STONE:
+		_draw_charge(cell,63,item.stored_mana/Actor.STONE_CAPACITY)
 	elif Style.shows_wear(item):
 		Style.wear_marks(cell,Rect2(8,61,cell.size.x-16,4),item,1)
 	else:
@@ -552,6 +565,7 @@ func _draw_socket(cell: Button, slot: int) -> void:
 func _count(slot: int, item: Actor.Item) -> void:
 	if item and item.relic == Actor.Item.Relic.ORB and (slot < Inventory.Slot.size() or Inventory.is_thigh(slot)):
 		_orb_slot = slot
+	if item and item.relic == Actor.Item.Relic.STONE: _stone_slot = slot
 	var count := counts[slot]
 	count.visible = item != null and item.stackable() and item.quantity > 1
 	if count.visible:
@@ -594,6 +608,7 @@ func _refresh() -> void:
 	storage_key.tooltip_text = "\n".join(labels)
 	storage_key.queue_redraw()
 	_orb_slot = -1
+	_stone_slot = -1
 	var held_item := inventory.item_at(inventory.selected)
 	equip.visible = held_item != null and held_item.is_garter
 	for i in range(Inventory.Slot.size(), buttons.size()):
@@ -608,10 +623,13 @@ func _refresh() -> void:
 		buttons[i].mouse_default_cursor_shape = Control.CURSOR_DRAG if item else Control.CURSOR_ARROW
 		buttons[i].queue_redraw()
 		var summary := item.stack_summary() if item else ""
-		buttons[i].tooltip_text = "空间背包 · %s · 存取 %d 魔力" % [item.inventory_label() if item else "空栏", Actor.POCKET_COST]
+		buttons[i].tooltip_text = tr("空间背包 · %s · 存取 %d 魔力") % [item.inventory_label() if item else tr("空栏"), Actor.POCKET_COST]
 		if Inventory.is_thigh(i):
 			buttons[i].modulate = Color.WHITE if player.body.arm_grade <= 1 else Color("#888ca0")
-			buttons[i].tooltip_text = "大腿根 · " + (item.inventory_label() + " · 取出" if item else "从手中放入")
+			var action := "取出"
+			if _merge_into_thigh(i):
+				action = "合并到此栏" if Inventory.can_stack(item, held_item) else "超出堆叠上限"
+			buttons[i].tooltip_text = tr("大腿根 · ") + (item.inventory_label() + " · " + action if item else tr("从手中放入"))
 			if player.body.arm_grade > 1: buttons[i].tooltip_text = "双手受限"
 		buttons[i].accessibility_name = buttons[i].tooltip_text
 		if summary:
@@ -644,7 +662,7 @@ func _refresh() -> void:
 				Inventory.FootMode.SOLE_BOUND: location += tr(" · 限 1 件，可装入墙缝")
 				Inventory.FootMode.TOES_BOUND: location += tr(" · 限 1 件，仅可携带")
 		buttons[slot].accessibility_name = location + (" " + item.inventory_label() if item else "")
-		buttons[slot].tooltip_text = location + (" · " + line if line else (" · 空栏" if enabled else " · 不可用"))
+		buttons[slot].tooltip_text = location + (" · " + line if line else (tr(" · 空栏") if enabled else tr(" · 不可用")))
 		if slot == inventory.selected:
 			active_line.follow(buttons[slot])
 			active_line.visible = selected
@@ -673,15 +691,18 @@ func _refresh() -> void:
 
 var _control_clock := 0.0
 
-func _draw_orb_charge(cell: Button, y: float) -> void:
+func _refresh_stone() -> void:
+	if _stone_slot >= 0: buttons[_stone_slot].queue_redraw()
+
+func _draw_charge(cell: Button, y: float, fraction: float, ready := false, active := true) -> void:
 	var from := Vector2(8,y)
 	var end := Vector2(cell.size.x-8,y)
 	cell.draw_line(from,end,Color(Face.Muted,.28),3)
-	if player.orb_ready:
+	if ready:
 		cell.draw_line(from,end,Style.Gold,3)
 		Style.spark(cell,end,5,Style.Gold)
-	elif player.orb_clock > 0:
-		cell.draw_line(from,from.lerp(end,player.orb_clock/12.0),Style.Mint,3)
+	elif fraction > 0:
+		cell.draw_line(from,from.lerp(end,fraction),Style.Mint if active else Face.Muted,3)
 
 func _process(_delta: float) -> void:
 	if _orb_slot >= 0:
@@ -697,10 +718,11 @@ func _process(_delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	_sync_transfer()
 
-func show_remote(remote: Remote, now: float) -> void:
-	var seconds := remote.cooldown_left(now) if remote else 0
-	if remote == _shown_remote and seconds == _remote_seconds and device.using_touch == _remote_touch: return
+func show_use(remote: Actor.Item, now: float, action: String) -> void:
+	var seconds: int = remote.cooldown_left(now) if remote is Remote else 0
+	if remote == _shown_remote and action == _use_label and seconds == _remote_seconds and device.using_touch == _remote_touch: return
 	_shown_remote = remote
+	_use_label = action
 	_remote_seconds = seconds
 	_remote_touch = device.using_touch
 	remote_button.visible = remote != null
@@ -708,8 +730,9 @@ func show_remote(remote: Remote, now: float) -> void:
 	remote_button.disabled = seconds > 0
 	remote_button.icon = remote.icon
 	remote_button.add_theme_color_override("font_color",Style.QualityInk[remote.rarity])
-	_action_hint(remote_button,"使用%s · %s" % [remote.display_name,remote.rarity_label()])
-	remote_button.text = "%ds" % seconds if seconds else ("" if _remote_touch else Keys.label(&"use_remote"))
+	var key := "" if _remote_touch else Keys.label(&"use_remote")
+	_action_hint(remote_button,"%s%s · %s" % [action if action else "使用",remote.display_name,remote.rarity_label()])
+	remote_button.text = "%ds" % seconds if seconds else ((tr(action) + " " + key).strip_edges() if action else key)
 	remote_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if remote_button.text.is_empty() else HORIZONTAL_ALIGNMENT_LEFT
 
 func _sync_transfer(refresh_targets := false) -> void:
@@ -815,8 +838,8 @@ func _show_shortcut() -> void:
 	shortcut.tooltip_text = "切换道具栏"
 	if not device.using_gamepad and not device.using_touch:
 		var modifier := "Ctrl" if Keys.bindings[&"cycle_item_slot"] == KEY_SHIFT else "Shift"
-		shortcut.tooltip_text = "{key} 下一个 · {mod} + {key} 上一个\n滚轮切换 · 右键查看道具".format({"key":Keys.label(&"cycle_item_slot"), "mod":modifier})
-		shortcut.tooltip_text += "\nCtrl + 单击存取背包 · %d 魔力" % Actor.POCKET_COST
+		shortcut.tooltip_text = tr("{key} 下一个 · {mod} + {key} 上一个\n滚轮切换 · 右键查看道具").format({"key":Keys.label(&"cycle_item_slot"), "mod":modifier})
+		shortcut.tooltip_text += tr("\nCtrl + 单击存取背包 · %d 魔力") % Actor.POCKET_COST
 	shortcut.text = "" if device.using_touch else ("LB" if device.using_gamepad else Keys.label(&"cycle_item_slot"))
 	var transfer_key := "" if device.using_touch else ("A" if device.using_gamepad else Keys.label(&"transfer_item"))
 	_action_key(transfer,transfer_key)
@@ -852,7 +875,8 @@ func _quick_pocket(source: int) -> void:
 	var targets := range(Inventory.Slot.size(), Inventory.Slot.size() + inventory.pockets.size()) if storing else [inventory.selected] + Actor.PICKUP_ORDER
 	var destination := -1
 	for slot: int in targets:
-		if not player.can_move_pocket(source, slot): continue
+		# A shortcut has no explicit destination. Never replace an unrelated item.
+		if not player.can_move_pocket(source, slot, false): continue
 		# Prefer merging a stack over occupying a second slot.
 		if inventory.drag_item(slot):
 			destination = slot

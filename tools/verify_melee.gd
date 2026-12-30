@@ -37,6 +37,25 @@ func _target(stage, at: Vector2) -> Patrol:
 	unit.set_physics_process(false)
 	return unit
 
+func _seated_kick(s, target: Patrol, points: Array, grade: int) -> void:
+	var p = s.player
+	var tech = p.techniques
+	for point in points: p.body.equip_binding(point)
+	check(p.body.leg_grade()==grade, "seated kick fixture %s" % str(points))
+	var damage := 1 if grade > 0 else 0
+	var panel = s.get_node("Overlay/Location").console
+	panel.preview.source = panel.moves.kick
+	panel.moves.describe_move(panel.preview)
+	check(panel.preview.effect.text.contains("1 点伤害" if damage else "不造成伤害"), "seated kick preview %s" % str(points))
+	panel.preview.dismiss()
+	var before := target.health
+	target.down_left = 0.0
+	tech.kick_requested = true
+	tech.advance(tech.kick_left,true)
+	check(target.health==before-damage and target.down_left==2.5, "seated kick damage and stun %s" % str(points))
+	check(p.posture==(p.Posture.SUPINE if grade==3 else p.Posture.SITTING), "only full binding tips the kicker over %s" % str(points))
+	for point in points: p.body.take_off(point)
+
 func _crawl(s, vent) -> void:
 	s.player.perform_motion(-vent.normal * 1.0)
 	s._advance_duct()
@@ -133,11 +152,14 @@ func run() -> void:
 	check(s.get_node("Patrols").get_children().all(func(unit):return unit==roster.iron_unit),"no scheduled patrols in debug")
 	p.marker.rotation = PI
 	await _capture("start")
+	p.invisible_left = 5.0
+	p.visibility_spell_changed.emit(true)
 	_action(&"punch",true)
 	await physics_frame
 	await physics_frame
 	_action(&"punch",false)
 	check(post.hits==1 and post.total_damage>=tech.PUNCH_DAMAGE,"input punches post from spawn")
+	check(p.invisible_left==0 and p.invisible_cooldown>0, "damaging the practice post breaks cloak")
 	check(Vector2.UP.rotated(tech.swing_angle).is_equal_approx(origin.direction_to(post.position)), "aim follows hit")
 	check(is_equal_approx(p.marker.rotation,PI), "punch preserves heading")
 	await _capture("hit")
@@ -190,10 +212,21 @@ func run() -> void:
 	check(left.health==after and up.health<before and up.down_left==1.0,"wall blocks nearer hit; standing kick stuns for one second")
 	p.apply_fitted_posture(p.Posture.SITTING,origin)
 	up.position = origin + Vector2.UP * 13
-	before = up.health
-	tech.kick_requested = true
-	tech.advance(3.0,true)
-	check(up.health==before and up.down_left==2.5,"seated kick retains full stun without damage")
+	var base_strength: int = p.build.points.x
+	p.strength = 8
+	p.stamina = p.stamina_limit
+	p.invisible_cooldown = 0.0
+	p.invisible_left = 5.0
+	p.visibility_spell_changed.emit(true)
+	_seated_kick(s,up,[],0)
+	_seated_kick(s,up,[&"sole"],0)
+	check(p.invisible_left==5.0 and p.invisible_cooldown==0, "stun-only seated kicks keep cloak")
+	_seated_kick(s,up,[&"mid_thigh"],1)
+	check(p.invisible_left==0 and p.invisible_cooldown>0, "one point of seated kick damage breaks cloak")
+	_seated_kick(s,up,[&"mid_calf"],2)
+	_seated_kick(s,up,[&"mid_thigh",&"mid_calf",&"sole"],3)
+	p.strength = base_strength
+	tech.advance(tech.kick_left,true)
 	p.apply_fitted_posture(p.Posture.STANDING,origin)
 	up.position = origin + Vector2.UP * 25
 	wall.free()

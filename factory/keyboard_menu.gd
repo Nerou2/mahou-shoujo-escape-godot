@@ -69,7 +69,7 @@ func _ready() -> void:
 		var restore := Button.new()
 		_button(row,restore,"",_restore_one.bind(action))
 		restore.custom_minimum_size.x = 46
-		restore.tooltip_text = "恢复「%s」 · %s" % [Keys.labels[action],Keys.key_name(Keys.defaults[action])]
+		restore.tooltip_text = tr("恢复「%s」 · %s") % [Keys.labels[action],Keys.key_name(Keys.defaults[action])]
 		restore.accessibility_name = restore.tooltip_text
 		restore.draw.connect(_draw_restore.bind(restore))
 		restores[action] = restore
@@ -99,9 +99,9 @@ func _ready() -> void:
 	_button(foot,confirm,"交换",_accept)
 	_button(foot,cancel,"取消",stop)
 	_button(foot,undo,"撤销",_undo)
-	undo.tooltip_text = "撤销上次改键 · Ctrl+Z"
+	undo.tooltip_text = tr("撤销上次改键 · Ctrl+Z")
 	_button(foot,redo,"重做",_redo)
-	redo.tooltip_text = "重做改键 · Ctrl+Y"
+	redo.tooltip_text = tr("重做改键 · Ctrl+Y")
 	_button(foot,reset,"恢复默认",_reset)
 	select_page(page)
 
@@ -128,7 +128,7 @@ func _refresh(message: String = "") -> void:
 		var cap: Label = caps[action]
 		cap.text = label
 		if waiting:
-			cap.text = "请按键" if pending.is_empty() else label + " → " + Keys.key_name(pending[action])
+			cap.text = tr("请按键") if pending.is_empty() else label + " → " + Keys.key_name(pending[action])
 			if cap.get_theme_font("font").get_string_size(cap.text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x > 94: cap.text = Keys.key_name(pending[action])
 		cap.add_theme_color_override("font_color",Style.Ink if waiting else (Night.Gold if Keys.bindings[action] == Keys.defaults[action] else Style.Mint))
 		cap.add_theme_stylebox_override("normal",Style.box(Night.Gold if waiting else Night.Ink,Night.Gold if waiting else Night.Rim,4,0,5))
@@ -161,7 +161,7 @@ func _find_binding(code: int) -> void:
 	for action in Keys.bindings:
 		if Keys.bindings[action] == code: matches.append(action)
 	if not matches:
-		status.text = Keys.key_name(code) + "　未分配"
+		status.text = Keys.key_name(code) + tr("　未分配")
 		return
 	_match = (_match+1)%matches.size() if code==_query else 0
 	_query = code
@@ -299,7 +299,7 @@ func _propose(code: int) -> void:
 	var other := Keys.conflict(Keys.bindings, listening, code)
 	if other != &"" and Keys.bindings[listening] in Keys.MarkerButtons:
 		_flash(listening,Color("#ff817d"))
-		status.text = "该键已用于「%s」" % Keys.labels[other]
+		status.text = tr("该键已用于「%s」") % tr(Keys.labels[other])
 		return
 	var proposal := Keys.bindings.duplicate()
 	proposal[listening] = code

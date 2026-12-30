@@ -59,10 +59,10 @@ func run() -> void:
 	p.global_position = vent.landing(p)
 	crawl(vent)
 	visit()
-	check(not e._hunt_active and e.alert.value == 10 and e._missing_reported, "first absence is reported without starting combat")
+	check(not e._hunt_active and e.alert.value == 8 and e._missing_reported, "first absence is reported without starting combat")
 	check(e._inspection_left == 240.0, "ordinary inspection interval after first absence")
 	visit()
-	check(e.alert.value == 10 and not e._hunt_active, "one report per absence")
+	check(e.alert.value == 8 and not e._hunt_active, "one report per absence")
 	e.field.alarm(p.global_position)
 	e._schedule_inspection()
 	check(e._inspection_left >= 144 and e._inspection_left <= 192, "open grille shortens interval")
@@ -103,7 +103,7 @@ func run() -> void:
 	e._visibility_changed(true)
 	e._radio.line = ""
 	visit()
-	check(e._radio.line.is_empty() and e._hunt_active and e.alert.value == 10, "silent miss while cloaked")
+	check(e._radio.line.is_empty() and e._hunt_active and e.alert.value == 8, "silent miss while cloaked")
 	check(e._inspection_left >= 144 and e._inspection_left <= 192, "repeat visit scheduled")
 	p.invisible_left = 0.0
 	e._visibility_changed(false)
@@ -121,7 +121,7 @@ func run() -> void:
 	e._place_decoy()
 	p.global_position = stage._tool_duct[1].landing(p)
 	visit()
-	check(e._hunt_active and e.alert.value == before + 3, "failed inspection maintains hunt")
+	check(e._hunt_active and e.alert.value == before + 2, "failed inspection maintains hunt")
 	p.body.restore_missing(worn)
 	p.global_position = at
 	e._place_decoy()

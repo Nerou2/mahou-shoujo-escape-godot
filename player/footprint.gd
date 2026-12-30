@@ -16,6 +16,14 @@ var _shapes: Array[Shape2D] = []
 @onready var _exclude: Array[RID] = [_actor.get_rid()]
 var _query := PhysicsShapeQueryParameters2D.new()
 var _support_circle := CircleShape2D.new()
+var table_bounds: Dictionary[StaticBody2D, Rect2] = {}
+var _tops: Dictionary[PhysicsBody2D, bool] = {}
+var _prone_pose := -1
+var _passing := false
+var _sampled_at := Vector2.INF
+var _overhead: StaticBody2D
+var _faded: StaticBody2D
+var _original_alpha := 1.0
 static var _unit_outline := PackedVector2Array()
 
 static func unit_outline() -> PackedVector2Array:
@@ -54,7 +62,48 @@ func _ready() -> void:
 		_shapes.append(hull)
 	shape = circle
 
+# Only the player's prone hull passes below a tabletop. Its solid still blocks
+# stools, enemies and projectiles, including the panel of a mounted drawer.
+func register_table(table: StaticBody2D, bounds: Rect2, panel: PhysicsBody2D = null) -> void:
+	table_bounds[table] = bounds
+	_tops[table] = true
+	if panel: _tops[panel] = true
+
+func enable_tables(prone_pose: int, pose: int) -> void:
+	_prone_pose = prone_pose
+	_sync_passage(pose)
+
+func _sync_passage(pose: int) -> void:
+	if _passing == (pose == _prone_pose): return
+	_passing = pose == _prone_pose
+	_sampled_at = Vector2.INF
+	for top in _tops:
+		if _passing: _actor.add_collision_exception_with(top)
+		else: _actor.remove_collision_exception_with(top)
+
+func overhead_table() -> StaticBody2D:
+	if not _passing: return null
+	if global_position == _sampled_at: return _overhead
+	_sampled_at = global_position
+	_overhead = null
+	for table in table_bounds:
+		if table_bounds[table].has_point(_sampled_at):
+			_overhead = table
+			break
+	return _overhead
+
+func sync_table_visual() -> void:
+	var table := overhead_table()
+	if table == _faded: return
+	if _faded: _faded.modulate.a = _original_alpha
+	_faded = table
+	if _faded:
+		_original_alpha = table.modulate.a
+		table.modulate.a *= 0.21
+	queue_redraw()
+
 func use_pose(pose: int) -> void:
+	_sync_passage(pose)
 	shape = _shapes[pose]
 	force_update_transform()
 
@@ -62,11 +111,16 @@ func radius_toward(pose: int, world_direction: Vector2) -> float:
 	var local := world_direction.rotated(-global_rotation).normalized()
 	return RADIUS / (local / PROPORTIONS[pose]).length() if not local.is_zero_approx() else 0.0
 
-func _prepare_query(hull: Shape2D, mask: int, ignored := RID()) -> PhysicsDirectSpaceState2D:
+func _prepare_query(hull: Shape2D, mask: int, ignored := RID(), pose := -1) -> PhysicsDirectSpaceState2D:
 	# Only the actor is permanent. Doors and spell exceptions can change between queries.
 	_exclude.resize(1)
+	# Test the requested pose, not the exceptions of the current pose.
+	var pass_tables := _passing if pose < 0 else pose == _prone_pose
 	for exception in _actor.get_collision_exceptions():
+		if _passing and not pass_tables and _tops.has(exception): continue
 		_exclude.append(exception.get_rid())
+	if pass_tables and not _passing:
+		for top in _tops: _exclude.append(top.get_rid())
 	if ignored.is_valid():
 		_exclude.append(ignored)
 	_query.exclude = _exclude
@@ -77,7 +131,7 @@ func _prepare_query(hull: Shape2D, mask: int, ignored := RID()) -> PhysicsDirect
 # A change in silhouette may need a small push away from a wall. A constrained
 # grip always tests the exact pose so the hand or foot stays on the handle.
 func fit_center(pose: int, center: Vector2, heading: float, allow_recenter: bool, ignored := RID()) -> Vector2:
-	var space := _prepare_query(_shapes[pose], _actor.collision_mask, ignored)
+	var space := _prepare_query(_shapes[pose], _actor.collision_mask, ignored, pose)
 	return _fit(space, center, heading, allow_recenter)
 
 func clear_path_to_seat(target: PhysicsBody2D) -> bool:

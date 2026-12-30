@@ -54,6 +54,8 @@ const HEIGHTS := {
 const TABLES := ["monitor-console","sorting-table","workbench","reader-desk","robot-jig","motor-stand","sewing-bench",
 	"prototype","salvage","packing-bench","test-platform","scale","tea-table"]
 
+const OPEN_TABLES := ["sorting-table","workbench","reader-desk","sewing-bench","packing-bench","salvage","tea-table"]
+
 static func height_range(id:String)->int:
 	return HEIGHTS.get(id,Height.LOW)
 

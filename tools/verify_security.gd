@@ -183,7 +183,7 @@ func run() -> void:
 	check(e.alert.value==6,"quiet: consecutive checks")
 	e._check_result(false)
 	e._check_result(true)
-	check(e.alert.value==4,"quiet: broken streak")
+	check(e.alert.value==3,"quiet: broken streak")
 	e._passed_last_check=false
 	_counts()
 	_shutdown()
@@ -321,7 +321,7 @@ func run() -> void:
 	e._route.assign([{"at":carrier.global_position}])
 	e._advance_escort(0.0)
 	check(stage.custody_count == prior+1,"custody: count actual arrival beyond the reward cap")
-	check(s.command==-1 and e.alert.value==80 and e._stage==e.Transfer.FITTING and carrier.mode==Patrol.Mode.ESCORT,"security: arrival resets terminal without interrupting transfer")
+	check(s.command==-1 and e.alert.value==78 and e._stage==e.Transfer.FITTING and carrier.mode==Patrol.Mode.ESCORT,"security: arrival resets terminal without interrupting transfer")
 	if State.Slots.load_run(self,legacy):
 		await scene_changed
 		await physics_frame

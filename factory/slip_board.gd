@@ -22,7 +22,7 @@ func _draw() -> void:
 	var mid := size.x * 0.5
 	var finished := trial.finished()
 	var cue := trial.lead
-	var aiming := trial.phase in [Slip.Phase.READY, Slip.Phase.PUSH, Slip.Phase.RECOIL] and not trial.reset_required and not finished
+	var aiming := trial.phase in [Slip.Phase.READY, Slip.Phase.PUSH, Slip.Phase.RECOIL] and not trial.reset_required and not trial.between_strokes() and not finished
 	var tint := Palette.MINT
 	var tightening := trial.last_grade == Slip.Grade.TIGHTEN
 	var binding := trial.binding

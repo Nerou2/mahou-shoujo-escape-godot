@@ -153,7 +153,10 @@ func run() -> void:
 	await scene_changed
 	await create_timer(.4).timeout
 	check(Progress.active_slot == 1 and current_scene.get_node("Menu/Profile").text.contains("18"),"switch to preset from title")
-	current_scene._start([],scene)
+	tap(current_scene.start_button)
+	await scene_changed
+	current_scene.hub.depart()
+	current_scene.hub.get_node("TermsMenu").accept()
 	await scene_changed
 	await physics_frame
 	var actor = current_scene.player
@@ -190,9 +193,10 @@ func run() -> void:
 	report.present(earned,cargo,100,12,false)
 	check(report.saved and earned.credit==17200 and earned.archive==progress.archive and earned.tapes==progress.tapes,"no repeat payout on replay")
 	report._leave(true)
-	var packing = report.get_child(-1)
-	check(packing.profile.slot == 1 and packing.profile.archive.stock==cargo.supplies,"restart opens preset warehouse")
-	packing._send()
+	await scene_changed
+	var replay = current_scene.hub.get_node("TermsMenu")
+	check(replay.build.progress.slot == 1 and replay.build.progress.archive.stock==cargo.supplies and replay.cargo.is_empty(),"restart uses preset profile without automatic packing")
+	replay.accept()
 	await scene_changed
 	await physics_frame
 	progress = current_scene.player.build.progress
@@ -204,18 +208,26 @@ func run() -> void:
 	check(FileAccess.get_sha256(Slots.path(24))==digest,"preset leaves manual save alone")
 	report = Report.new()
 	current_scene.add_child(report)
-	report._depart([],false)
+	report._leave(false)
+	await scene_changed
+	check(Progress.active_slot==1 and not current_scene.hub.visible,"return home on preset profile")
+	current_scene.back.pressed.emit()
 	await scene_changed
 	await create_timer(.4).timeout
 	check(current_scene.get_node("Menu/Profile").text.contains("19"),"title shows current profile level")
-	tap(current_scene.get_node("Menu/StarPool"))
-	var archive = current_scene.get_child(-1)
+	tap(current_scene.start_button)
+	await scene_changed
+	current_scene.hub.pool()
+	var archive = current_scene.hub.get_child(-1)
 	archive._pull(1)
 	check(archive.profile.slot == 1 and Progress.new().archive.draws==1,"title draw uses preset currency")
 	archive.stage.end()
 	archive._back()
 	archive._back()
 	await process_frame
+	current_scene.back.pressed.emit()
+	await scene_changed
+	await create_timer(.4).timeout
 	_pick_profile(0)
 	await scene_changed
 	await create_timer(.4).timeout

@@ -220,7 +220,7 @@ func run() -> void:
 		for n in sites.size():
 			var point := sites[n]
 			check(floor_node.location_at(point) == "环廊", "turret outside corridor")
-			check(point.distance_to(start) > encounter.Turret.RANGE.back() and point.distance_to(stage.player.position) > encounter.Turret.RANGE.back(), "turret in starting area")
+			check(point.distance_to(start) > encounter.Turret.MAX_RANGE and point.distance_to(stage.player.position) > encounter.Turret.MAX_RANGE, "turret in starting area")
 			for j in n: check(point.distance_to(sites[j]) >= 150, "turrets too close")
 			var local: Vector2 = (point - FloorPlan.OFFSET) / FloorPlan.PLAN_SCALE
 			for box in plan.cover:

@@ -220,7 +220,7 @@ func check_overlap(stage, actor) -> void:
 	check(stage.nearest_pickup(b.global_position,false,true) == b, "remote grab follows identical pointer priority")
 	check(stage.interaction_target() == a, "pointer query preserves keyboard choice")
 	var chosen = b.item
-	check(stage.try_interact(stage.interaction_target(b.global_position), &"move_to_pointer") and actor.inventory.item_at(Bag.Slot.MOUTH) == chosen and a.item != null, "direct pickup commits only the pointed item")
+	check(stage.try_interact(stage.interaction_target(b.global_position), &"move_to_pointer") and actor.inventory.item_at(Left) == chosen and a.item != null, "direct pickup commits only the pointed item")
 
 func run() -> void:
 	root.size = Vector2i(1280, 576)

@@ -93,6 +93,7 @@ var device: Device
 func configure(floor_map: MapFloor, explored: Memory, debug: bool, mini: bool, input_device: Device, places: Landmarks) -> void:
 	landmarks = places
 	landmarks.changed.connect(_refresh_tracking)
+	landmarks.site_removed.connect(_forget_site)
 	device = input_device
 	device.changed.connect(_marks.queue_redraw)
 	_floor_map = floor_map
@@ -377,6 +378,17 @@ func _place_target() -> void:
 	_clear.position = Vector2(x+width+6,y)
 	_clear.size = Vector2(48,48)
 
+# Input and feedback can run again before the next paint rebuilds _spots.
+func _forget_site(site: Node2D) -> void:
+	_spots.erase(site)
+	if _edge_site == site: _edge_site = null
+	if _hovered == site: _hovered = null
+	if _preview == site: _preview = null
+	if _ping_site == site:
+		_ping_site = null
+		_phase = 1.0
+		if _pulse: _pulse.kill()
+
 func _refresh_tracking() -> void:
 	_marks.queue_redraw()
 	if compact: return
@@ -483,17 +495,25 @@ func _focus_point(point: Vector2, player := false) -> void:
 	_ping(player)
 
 func _zoom_button(step: int) -> void:
+	if step == 0:
+		_set_view(0, Vector2.ZERO)
+		return
 	var anchor := _geometry.transform * (landmarks.sites[_preview] if _preview else player_point)
 	if not Rect2(Vector2.ZERO,size).grow(-BarHeight).has_point(anchor):
 		anchor = size * 0.5
-	_zoom_at(_zoom + step if step else 0, anchor)
+	_zoom_at(_zoom + step, anchor)
 
-func _zoom_at(level: int, anchor: Vector2) -> void:
+func _zoom_at(level: int, anchor: Vector2, motion := Vector2.ZERO) -> void:
 	level = clampi(level, 0, MaxZoom)
-	if level == _zoom: return
-	# Keep the plan point under the cursor fixed until an edge reaches the viewport.
+	if level == _zoom:
+		if not motion.is_zero_approx(): _move_plan(_pan + motion)
+		return
+	# The point under the old cursor or pinch center follows it to its new position.
 	var offset := anchor - size * 0.5
-	_pan = offset - (offset - _pan) * pow(ZoomStep, level - _zoom)
+	_set_view(level, offset + motion - (offset - _pan) * pow(ZoomStep, level - _zoom))
+
+func _set_view(level: int, offset: Vector2) -> void:
+	_pan = offset
 	_zoom = level
 	_frame()
 	if _zoom_tween: _zoom_tween.kill()
@@ -559,14 +579,15 @@ func _frame() -> void:
 		for route in landmarks.routes.values():
 			for point in route: area = area.expand(point)
 		for site in _matches: area = area.expand(landmarks.sites[site])
-		area = area.expand(player_point).grow(16)
+		area = area.expand(player_point)
 		_layout_filters()
 		center = area.get_center()
 		var available := size - Vector2(196, 2 * BarHeight + 56)
-		scale_factor = minf(4.5, minf(available.x / area.size.x, available.y / area.size.y)) * pow(ZoomStep, _zoom)
-		_travel = ((area.size * scale_factor - available) * 0.5).max(Vector2.ZERO)
+		var padded := area.grow(16).size
+		scale_factor = minf(4.5, minf(available.x / padded.x, available.y / padded.y)) * pow(ZoomStep, _zoom)
+		# Any part of the plan can reach either side of the inset view, even at fit scale.
+		_travel = (area.size * scale_factor + available) * 0.5
 		_zoom_buttons[0].disabled = _zoom == 0
-		_zoom_buttons[1].disabled = _zoom == 0
 		_zoom_buttons[2].disabled = _zoom == MaxZoom
 		var y := size.y - BarHeight + 10
 		_close.position = Vector2(size.x-66,10)
@@ -588,10 +609,18 @@ func _apply_pan(offset: Vector2) -> void:
 	_pan = offset.clamp(-_travel, _travel)
 	_geometry.position = _centered + _pan
 	if not compact:
+		_zoom_buttons[1].disabled = _zoom == 0 and _pan.is_zero_approx()
 		_hover(null)
-		mouse_default_cursor_shape = Control.CURSOR_DRAG if _dragging else (Control.CURSOR_MOVE if _zoom else Control.CURSOR_POINTING_HAND)
+		mouse_default_cursor_shape = Control.CURSOR_DRAG if _dragging else Control.CURSOR_MOVE
 		_feedback.queue_redraw()
 	_marks.queue_redraw()
+
+func _drag_plan(at: Vector2) -> void:
+	if not _dragging and at.distance_squared_to(_origin) <= 64: return
+	_dragging = true
+	# Discard overshoot against the map edge so reversing responds immediately.
+	_move_plan(_pan + (at - _last_drag))
+	_last_drag = at
 
 func _gui_input(event: InputEvent) -> void:
 	if not compact and event is InputEventMouseButton and event.pressed and landmarks.notes:
@@ -602,14 +631,9 @@ func _gui_input(event: InputEvent) -> void:
 		if not _pressed:
 			var site := _site_at(event.position,13) if not device.using_touch else null
 			_hover(site)
-			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if site or not _zoom or _near_player_edge(event.position) else Control.CURSOR_MOVE
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if site or _near_player_edge(event.position) else Control.CURSOR_MOVE
 			return
-		var delta: Vector2 = event.position - _origin
-		if _dragging or delta.length_squared() > 64:
-			_dragging = true
-			# Discard overshoot against the map edge so reversing responds immediately.
-			_move_plan(_pan + event.position - _last_drag)
-			_last_drag = event.position
+		_drag_plan(event.position)
 		accept_event()
 		return
 	if not event is InputEventMouseButton: return
@@ -627,10 +651,11 @@ func _gui_input(event: InputEvent) -> void:
 		_origin = event.position
 		_last_drag = _origin
 		return
+	if _pressed and not compact and not event.canceled: _drag_plan(event.position)
 	var clicked: bool = _pressed and not _dragging and not event.canceled and Rect2(Vector2.ZERO, size).has_point(event.position)
 	_pressed = false
 	_dragging = false
-	mouse_default_cursor_shape = Control.CURSOR_MOVE if _zoom else Control.CURSOR_POINTING_HAND
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if compact else Control.CURSOR_MOVE
 	if not clicked: return
 	if compact:
 		expand_requested.emit()
@@ -651,13 +676,22 @@ func _pinch(event: InputEvent) -> void:
 	var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 	if event is InputEventScreenTouch:
 		if not event.pressed:
-			_contacts.erase(event.index)
-			if _contacts.size() < 2: _pinch_span = 0
+			if not _contacts.erase(event.index): return
+			if _pinch_span > 0:
+				_pinch_span = 0
+				_last_drag = _contacts.values()[0]
+				_dragging = true
+			elif _contacts.is_empty():
+				_dragging = false
 			return
 		if _contacts.size() >= 2 or at.y < BarHeight or at.y >= size.y-BarHeight: return
 	elif not _contacts.has(event.index): return
+	var motion: Vector2 = (at - _contacts.get(event.index, at)) * .5
 	_contacts[event.index] = at
-	if _contacts.size() != 2: return
+	if _contacts.size() == 1:
+		# A pinch cancels the emulated click. The remaining finger can still pan.
+		if _dragging and not _pressed: _drag_plan(at)
+		return
 	_pressed = false
 	_dragging = false
 	var pair := _contacts.values()
@@ -665,10 +699,12 @@ func _pinch(event: InputEvent) -> void:
 	if _pinch_span == 0:
 		_pinch_span = span
 		return
+	var level := _zoom
 	var ratio := span / _pinch_span
 	if ratio > 1.25 or ratio < .8:
-		_zoom_at(_zoom + (1 if ratio > 1 else -1), pair[0].lerp(pair[1],.5))
+		level += 1 if ratio > 1 else -1
 		_pinch_span = span
+	_zoom_at(level, pair[0].lerp(pair[1],.5) - motion, motion)
 
 func _input(event: InputEvent) -> void:
 	if compact or not visible: return
@@ -743,9 +779,9 @@ func _draw_legend() -> void:
 		_marks.draw_string(FontFace,Vector2(460,y+41),tr(help),HORIZONTAL_ALIGNMENT_CENTER,size.x-820,17,Style.Quiet)
 	for i in MaxZoom+1:
 		_marks.draw_rect(Rect2(size.x-224+i*50,y+4,46,3),Mint if i <= _zoom else Style.Rim)
-	var hint := "拖动查看" if _zoom else ("双指缩放" if device.using_touch else "滚轮缩放")
+	var hint := "拖动 · 双指缩放" if device.using_touch else "拖动 · 滚轮缩放"
 	if _kind>=0 or (landmarks.tracked and size.x < 1140): return
-	_marks.draw_string(FontFace, Vector2(size.x-410,y+41), hint, HORIZONTAL_ALIGNMENT_RIGHT, 166, 18, Style.Quiet)
+	_marks.draw_string(FontFace, Vector2(size.x-410,y+41), tr(hint), HORIZONTAL_ALIGNMENT_RIGHT, 166, 18, Style.Quiet)
 
 # A district can change only at an aisle split or a room edge. Sample the
 # exact cells once per layout and merge consecutive edges for continuous dashes.
@@ -804,6 +840,8 @@ func _district_names(t: Transform2D) -> void:
 		var west := zone < 2
 		var y := ((cuts.y if west else cuts.z) - MapFloor.OFFSET.y) / MapFloor.PLAN_SCALE
 		var p := Vector2(68 if west else size.x-68, (t * Vector2(0,y)).y)
+		p.x += _pan.x
+		if p.x < 48 or p.x > size.x-48: continue
 		var side := -1 if zone%2 == 0 else 1
 		p.y += 24*side
 		while p.y > BarHeight+16 and p.y < size.y-BarHeight-16 and not _available(p,36):
@@ -913,14 +951,14 @@ func _place_symbol(origin: Vector2, bounds: Rect2, radius: float) -> Vector2:
 		if fallback != Vector2.INF and step >= radius * 3: break
 	return fallback
 
-# Intersect the bearing with the inset map edge. The small expand control owns its corner.
+# Keep the bearing clear of both the resize grip and expand shortcut.
 func _bearing_point(area: Rect2, direction: Vector2) -> Vector2:
 	var inset := 18.0 if compact else EdgeRadius+8
 	var half := area.size * 0.5 - Vector2.ONE * inset
 	var ray := direction / half
 	var offset := direction / maxf(absf(ray.x), absf(ray.y))
-	if compact and offset.x > half.x - 26 and offset.y > half.y - 24:
-		offset *= maxf((half.x - 26) / offset.x, (half.y - 24) / offset.y)
+	if compact and offset.x > half.x - 26 and absf(offset.y) > half.y - 24:
+		offset *= maxf((half.x - 26) / offset.x, (half.y - 24) / absf(offset.y))
 	return area.get_center() + offset
 
 func _draw_tracking(at: Vector2, bearing: Vector2) -> void:
@@ -945,6 +983,7 @@ func _paint_landmarks(t: Transform2D, player: Vector2) -> void:
 	var area := Rect2(Vector2.ZERO, size)
 	if compact:
 		_occupied.append(Rect2(size - Vector2(28,26), Vector2(28,26)))
+		_occupied.append(Rect2(size.x - 28,0,28,26))
 	else:
 		area = area.grow_individual(0,-BarHeight,0,-BarHeight)
 	var radius := 8.0 if compact else 10.0

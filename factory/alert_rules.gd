@@ -12,6 +12,7 @@ const INSPECTION_SECONDS := [240.0, 240.0, 180.0, 120.0]
 const BASE := [&"mouth", &"wrist", &"ankle", &"vagina_outer"]
 const LOW_START_EXTRA := [&"above_elbow", &"below_elbow", &"above_knee", &"below_knee", &"thigh_root"]
 const MEDIUM := [&"above_knee", &"below_knee", &"thigh_root", &"above_elbow", &"below_elbow"]
+const CALF_SITES := [&"below_knee", &"mid_calf"]
 const BASE_FIT := [0.60, 0.75, 1.00, 1.20]
 # One category roll per action. The last two rows refine high alert at 90 and 100.
 const LOADOUT := [
@@ -24,10 +25,10 @@ const LOADOUT := [
 ]
 # Read the current tier at contact, including for plates placed before a tier change.
 const TRAPS := [
-	{"bindings":2, "devices":2, "mark":600.0, "overdrive":60.0, "alarm":8},
-	{"bindings":2, "devices":2, "mark":600.0, "overdrive":60.0, "alarm":8},
-	{"bindings":3, "devices":2, "mark":720.0, "overdrive":75.0, "alarm":12},
-	{"bindings":4, "devices":3, "mark":900.0, "overdrive":90.0, "alarm":16},
+	{"bindings":2, "devices":2, "mark":600.0, "overdrive":60.0, "alarm":6},
+	{"bindings":2, "devices":2, "mark":600.0, "overdrive":60.0, "alarm":6},
+	{"bindings":3, "devices":2, "mark":720.0, "overdrive":75.0, "alarm":10},
+	{"bindings":4, "devices":3, "mark":900.0, "overdrive":90.0, "alarm":14},
 ]
 # Cumulative Lv2 and Lv3 thresholds, indexed by security_stage. The rest is Lv4.
 const TURRET_THRESHOLDS := [Vector2i(95,100), Vector2i(80,100), Vector2i(35,90),
@@ -40,7 +41,11 @@ func turret_grade(roll: int) -> int:
 const TRAP_CUFF_ALTERNATIVE_FIT := 1.5
 static var initial := 0
 static var hardcore_requested := false
-var value := 0
+# A protected run tracks subsequent changes relative to its opening. Direct
+# writes to the menu or the ordinary live value do not replace that baseline.
+var _from_max := -1
+var value := 0:
+	get: return 100 - _from_max if _from_max >= 0 else value
 var order := {}
 var uniform_grade: int:
 	get: return mini(4,maxi(2,tier+1)+int(order.get("grade",0)))
@@ -171,8 +176,13 @@ static func tier_for(points: int) -> int:
 	if points >= 40: return 2
 	return int(points >= 20)
 
+func start_at_maximum() -> void:
+	_from_max = 0
+
 func change(delta: int, forged := false) -> void:
-	value = clampi(value + delta, 70 if value >= 70 and not forged else 0, 100)
+	var next := clampi(value + delta, 70 if value >= 70 and not forged else 0, 100)
+	if _from_max >= 0: _from_max = 100 - next
+	else: value = next
 
 # One entry per set, independent of the number of occupied arm slots.
 # Handcuffs can share the wrist with a rope set.
@@ -281,12 +291,38 @@ func _uniform_points(body: Body, points: Array, rng: RandomNumberGenerator) -> A
 	order_chest_rope(body,result)
 	return result
 
+# Refit existing restraints first so repeated captures do not fill every site.
+func _custody_site(body: Body, sites: Array, rng: RandomNumberGenerator) -> StringName:
+	var worn := sites.filter(func(site):
+		var piece := body.binding_at(site)
+		return piece != null and piece.kind != Binding.Kind.GARTER)
+	var pool := sites if worn.is_empty() else worn
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+func _custody_limbs(body: Body, rng: RandomNumberGenerator) -> Array:
+	if tier == 0: return [_custody_site(body, CALF_SITES, rng)]
+	var legs := Body.THIGH_SITES + CALF_SITES
+	if tier == 1: return [_custody_site(body, legs, rng)]
+	# Reserve the wand anchor so fitting never creates a spare garter.
+	var thigh := &"thigh_root"
+	var calf := _custody_site(body, CALF_SITES, rng)
+	legs.erase(thigh)
+	legs.erase(calf)
+	var sites := [thigh, calf, _custody_site(body, legs, rng)]
+	if body.primary_family == Binding.Family.ROPE:
+		sites.append(Upper.WRIST_SLOT)
+	else:
+		sites.append(_custody_site(body, [&"mid_upper_arm", &"above_elbow"], rng))
+		sites.append(_custody_site(body, [&"below_elbow", &"mid_forearm"], rng))
+	return sites
+
 func uniform_slots(body: Body, rng := RandomNumberGenerator.new(), recapture := false) -> Array:
 	var slots := BASE.duplicate()
-	if tier < 2: slots.append(&"below_knee")
+	if tier < 2:
+		slots.append_array(_custody_limbs(body,rng) if recapture else [&"below_knee"])
 	if tier > 0: slots.append_array([&"nipples", &"nipples_outer"])
 	if tier == 2:
-		slots.append_array(MEDIUM)
+		slots.append_array(_custody_limbs(body,rng) if recapture else MEDIUM)
 	elif tier == 3:
 		slots.append_array([&"eyes", &"neck"])
 		for limb in Body.LIMBS:
@@ -368,7 +404,21 @@ func _keep_collar(item: Binding) -> bool:
 func _keep_mouthpiece(item: Binding) -> bool:
 	return item.kind in [Binding.Kind.MOUTH_PLUG, Binding.Kind.OPENER]
 
-func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerator.new()) -> void:
+const MEDIUM_MOUTHPIECES := [Binding.Kind.HARNESS_GAG, Binding.Kind.OPENER, Binding.Kind.MOUTH_PLUG]
+
+func _uniform_mouthpiece(current: Binding, rng: RandomNumberGenerator, recapture: bool) -> Binding.Kind:
+	if tier == 3 or (current and current.kind == Binding.Kind.HARNESS_GAG) or (recapture and order.has("harness")):
+		return Binding.Kind.HARNESS_GAG
+	if not recapture or (current and current.dildo_gag):
+		return Binding.Kind.HARNESS_GAG if tier >= 2 else Binding.Kind.BALL_GAG
+	if tier == 2:
+		return MEDIUM_MOUTHPIECES[rng.randi_range(0, MEDIUM_MOUTHPIECES.size() - 1)]
+	# Only empty and light slots can draw a light replacement.
+	if (not current or current.kind in Binding.LIGHT_GAGS) and rng.randi_range(0,3) < (3 if tier == 0 else 1):
+		return Binding.LIGHT_GAGS[rng.randi_range(0, Binding.LIGHT_GAGS.size() - 1)]
+	return Binding.Kind.BALL_GAG if rng.randi_range(0,1) else Binding.Kind.CLOTH_WAD
+
+func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerator.new(), recapture := false) -> void:
 	if point == PULL_FITTING:
 		_equip_beads(body,rng,true)
 		return
@@ -427,16 +477,16 @@ func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerat
 				kind = choose_sleeve(body,sleeve_kind,rng,uniform_grade)
 		&"nipples":
 			if tier > 0:
-				_equip_ring(body)
+				_equip_ring(body, rng if recapture and tier == 2 else null)
 				return
 		&"mouth":
-			if tier >= 2 or (current and current.kind == Binding.Kind.HARNESS_GAG): kind = Binding.Kind.HARNESS_GAG
+			kind = _uniform_mouthpiece(current, rng, recapture)
 			variant = tier == 3 or (current != null and current.dildo_gag)
 	body.equip_binding(point, kind, variant, locked, uniform_grade==3, uniform_grade==4, fit, tier,false,true,rng)
 
 func apply_uniform(body: Body, rng := RandomNumberGenerator.new(), recapture := false) -> void:
 	body.refill_beads()
-	if tier == 1:
+	if tier == 1 and not recapture:
 		var points := BASE + LOW_START_EXTRA + [&"nipples", &"nipples_outer"]
 		for point in _uniform_points(body,points,rng):
 			if point == &"wrist" and body.primary_family == Binding.Family.ROPE:
@@ -445,7 +495,7 @@ func apply_uniform(body: Body, rng := RandomNumberGenerator.new(), recapture := 
 				fit_uniform_piece(body,point,rng)
 		return
 	for point in uniform_slots(body,rng,recapture):
-		fit_uniform_piece(body, point, rng)
+		fit_uniform_piece(body, point, rng, recapture)
 
 func fit_trap_gear(body: Body, point: StringName, rng := RandomNumberGenerator.new()) -> void:
 	if body.covered_by_suit(point): return
@@ -595,7 +645,7 @@ func _ring_kind() -> Binding.Kind:
 
 func _equip_ring(body: Body, rng: RandomNumberGenerator = null) -> StringName:
 	var kind := _ring_kind()
-	# Fixed uniforms keep their preset. Only random draws split the ring weight.
+	# Fixed fittings omit the RNG to keep their preset.
 	if rng and tier >= 2 and rng.randi_range(0,1) == 1: kind = Binding.Kind.BELL_RING
 	if not body.can_fit_ring(kind): return &""
 	body.equip_binding(&"nipples",kind,false,false,tier == 2,tier == 3,fit,tier)
@@ -712,6 +762,6 @@ func _fit_choice(body: Body, rng: RandomNumberGenerator, choice: Array, drone: b
 			variant_gag = tier == 3 or rng.randi_range(0,1) == 1
 			if tier == 3 or not variant_gag: kind = Binding.Kind.HARNESS_GAG
 			if tier == 2 and not drone and not variant_gag:
-				kind = [Binding.Kind.HARNESS_GAG, Binding.Kind.OPENER, Binding.Kind.MOUTH_PLUG][rng.randi_range(0,2)]
+				kind = MEDIUM_MOUTHPIECES[rng.randi_range(0, MEDIUM_MOUTHPIECES.size() - 1)]
 	body.equip_binding(point, kind, variant_gag, lock_added or tier == 3, grade == 3, grade == 4, fit, tier if kind == Binding.Kind.SHOCK_COLLAR else -1, false, controlled, rng)
 	return point if body.is_worn(point) else &""

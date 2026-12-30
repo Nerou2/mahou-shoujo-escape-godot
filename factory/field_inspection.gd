@@ -107,7 +107,7 @@ func _start(guard: Patrol) -> void:
 	e._interrupt_quiet()
 	if unit.sight_cooldown <= 0.0:
 		unit.sight_cooldown = 30.0
-		var change: String = e.change_alert(2)
+		var change: String = e.change_alert(1)
 		actor.report_action(unit.title + tr("发现了你 · ") + change, &"enemy", unit.unit_portrait())
 	e._radio.say(unit, tr("扫描目标。") if unit.kind == Patrol.Kind.DRONE else tr("核对随身物品。"), 1.0)
 
@@ -229,7 +229,7 @@ func _step(delta: float) -> void:
 		if unit.sees_actor(): last_seen = actor.global_position
 		_end()
 		return
-	if actor.invisible_left > 0.0:
+	if not unit.actor_exposed():
 		evade()
 		return
 	var distance := unit.global_position.distance_to(actor.global_position)
@@ -329,7 +329,7 @@ func advance(delta: float) -> void:
 			e.search_origin = Vector2.INF
 	if fighting or not e.can_engage() or e._carrier:
 		if unit: _end()
-	elif not unit and is_instance_valid(guard) and not guard.is_queued_for_deletion() and guard.health > 0 and guard.down_left <= 0.0 and not e.on_assignment(guard):
+	elif not unit and is_instance_valid(guard) and not guard.is_queued_for_deletion() and guard.health > 0 and guard.down_left <= 0.0 and not e.on_assignment(guard) and guard.actor_exposed():
 		_start(guard)
 	if unit: _step(delta)
 	_sprint = false

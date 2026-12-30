@@ -4,6 +4,8 @@ const Catalog := preload("res://items/catalog.gd")
 const Progress := preload("res://player/escape_progress.gd")
 const Bonus := Progress.Bonus
 const Kind := Bonus.Binding.Kind
+const Gate := preload("res://factory/gate_rules.gd")
+const Loot := preload("res://factory_loot.gd")
 var errors := 0
 
 func _initialize():
@@ -61,6 +63,83 @@ func check_coin_curve():
 	check(report.coins==0 and copy.defeat_iron()==0 and copy.archive.coins==126,"coin curve: no replay payout")
 	report.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))
+
+func check_miracle_escape():
+	var stage = load("res://pixel_top/factory_top.tscn").instantiate()
+	root.add_child(stage)
+	current_scene = stage
+	await physics_frame
+	var p = stage.player
+	var body = p.body
+	var bag = p.inventory
+	var patrol = stage.get_node("PatrolEncounter")
+	var menu = stage.get_node("Overlay/Location/PauseMenu")
+	var panel = stage.get_node("Overlay/Location").console
+	var gate := Gate.new()
+	for slot in body._worn.keys(): body._remove_binding(slot)
+	# This fixture needs two leather belts even if the generated run uses rope.
+	body.primary_family = Bonus.Binding.Family.LEATHER
+	patrol.alert.value = 100
+	stage.hardcore = true
+	body.equip_binding(&"wrist",Kind.HANDCUFFS)
+	body.equip_binding(&"mid_thigh",Kind.BELT,false,true)
+	body.equip_binding(&"sole",Kind.FINE_BELT,false,true)
+	body.equip_binding(&"mouth",Kind.BALL_GAG)
+	body.equip_binding(&"nipples",Kind.VIBRATION_RING)
+	check(body.is_worn(&"mid_thigh") and body.is_worn(&"sole"), "miracle: both leather restraints fitted before gate check")
+	var wrist = body.binding_at(&"wrist")
+	var reward := Bonus.new(p,100,true)
+	check(reward.coins > 0 and body.shackle_strength_penalty() == 1 and p.has_motors(), "miracle: initial effects")
+	check(gate.status(Gate.Rule.LEGS,p,patrol,&"") == Gate.Status.PASS and gate.status(Gate.Rule.NO_CUFFS,p,patrol,&"") == Gate.Status.FAIL, "miracle: initial gate conditions")
+	p.build.progress.tapes[&"miracle"] = 6
+	for rank in [1,2,3]:
+		if rank == 3:
+			body.fit_iron_suit()
+			check(body.sealed_suit and not body.can_wear_garter(), "miracle: suit blocks garter before transformation")
+		check(p.build.choose_rank(&"miracle",rank), "miracle: choose rank")
+		stage.miracle.transform_now(false)
+		stage.miracle._end_intro()
+		var preview := Bonus.new(p,100,true)
+		check(body.miracle_rank == rank and preview.rows.is_empty() and preview.gross == 0 and preview.coins == 0, "miracle: no reward at rank " + str(rank))
+		check(not body.restraint_total() and not body.worn_restraints and not body.restraint_count and body.active_effects.is_empty(), "miracle: effective counts")
+		check(panel.worn_grid.slots.is_empty() and body.inspection_snapshot().is_empty() and body.inspection_locks().is_empty(), "miracle: panel and inspection agree")
+		check(not body.shackle_strength_penalty() and not body.landing_stimulus() and not p.has_motors() and not body.thigh_storage_site(), "miracle: equipment effects suspended")
+		for rule in [Gate.Rule.LEGS,Gate.Rule.LOCKED,Gate.Rule.WRISTS,Gate.Rule.MOUTH,Gate.Rule.CUSTODY]:
+			check(gate.status(rule,p,patrol,&"") == Gate.Status.FAIL, "miracle: no binding satisfies " + str(rule))
+		for rule in [Gate.Rule.FREE_HANDS,Gate.Rule.FREE_FEET,Gate.Rule.NO_CUFFS]:
+			check(gate.status(rule,p,patrol,&"") == Gate.Status.PASS, "miracle: free at gate " + str(rule))
+		if rank < 3:
+			stage.miracle.finish()
+			check(wrist == body.binding_at(&"wrist") and body.shackle_strength_penalty() == 1 and p.has_motors() and Bonus.new(p,100,true).coins == reward.coins, "miracle: same gear and reward on expiry")
+	var hand := Gate.Slot.LEFT_HAND
+	var height: int = p.held_height(hand)
+	bag.select(hand)
+	check(bag.receive(Loot.garter(),hand,height,height) and p.equip_garter(), "miracle: suit no longer blocks garter")
+	check(p.escape.start(&"thigh_root",Bonus.Binding.Method.UNTIE), "miracle: begin removing garter under suit")
+	p.escape.advance(10.0)
+	check(not bag.garter and not body.wears_garter() and body.sealed_suit, "miracle: only the garter was removed")
+	var garter := Loot.garter()
+	check(bag.receive(garter,hand,height,height) and p.equip_garter() and bag.garter == garter, "miracle: wear garter while immune")
+	check(body.thigh_storage_site() == &"thigh_root" and body.restraint_total() == 1 and body.worn_restraints == 0, "miracle: only garter remains")
+	check(panel.worn_grid.slots == [&"thigh_root"] and body.inspection_snapshot().keys() == [&"thigh_root"] and body.inspection_locks().keys() == [&"thigh_root"], "miracle: garter visible to panel and inspection")
+	check(not body.equip_wand() and not body.is_worn(Bonus.Binding.WAND), "miracle: garter exception does not admit gear")
+	for i in 2:
+		check(bag.receive(Loot.document(i),hand,height,height) and p.move_thigh(hand,Gate.Inventory.THIGH_START), "miracle: stash and merge papers")
+	check(bag.receive(Loot.document(0),hand,height,height) and bag.thighs[0].quantity == 2, "miracle: carry an extra file")
+	check(gate.status(Gate.Rule.EMPTY,p,patrol,&"") == Gate.Status.FAIL, "miracle: gate still checks inventory")
+	menu.open_menu()
+	check(menu.estimate.text.contains("+0 "), "miracle: pause preview")
+	menu._resume()
+	stage._finish_escape()
+	var report = stage.report
+	report._finish_gain()
+	check(report.saved and report.paid_bonus == 0 and report.cargo.bonus.rows.is_empty(), "miracle: no bonus in settlement")
+	check(report.cargo.count == 3 and report.coins == 10, "miracle: keep hand, garter and alert reward")
+	var history := Progress.new().settlement(p.build.progress.run_id)
+	check(history.get("bound",-1) == 0 and history.get("bonus",[]).size() == 2 and history.get("tiers") == report.cargo.tiers, "miracle: saved summary without hidden gear")
+	unload_current_scene()
+	paused = false
+	await process_frame
 
 func run():
 	Progress.storage_path="user://bonus_test_%d.cfg" % OS.get_process_id()
@@ -133,5 +212,7 @@ func run():
 	unload_current_scene()
 	paused=false
 	await create_timer(0.2).timeout
+	await check_miracle_escape()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))
 	print("BONUS ",errors," failures")
 	quit(int(errors>0))

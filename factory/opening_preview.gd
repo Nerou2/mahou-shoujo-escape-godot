@@ -56,7 +56,7 @@ func present(rules: Alert, selection: Dictionary, run_seed: int) -> void:
 	rules.opening(model,selection,run_seed)
 	portrait.show_equipment(model)
 	_face()
-	title.text="初始装备　·　%s"%("绳索" if run_seed&1 else "皮革")
+	title.text=tr("初始装备　·　%s")%(tr("绳索") if run_seed&1 else tr("皮革"))
 	for row in rows.get_children():
 		rows.remove_child(row)
 		row.queue_free()

@@ -101,16 +101,39 @@ func _scatter_distance(direction: Vector2) -> float:
 			return distance
 	return floor_distance
 
-# Motion casts skip shapes already overlapping the start, e.g. a moving door
-# or a drone above a cart. Separate the item before sweeping its next step.
-func _clear_point(origin: Vector2) -> Vector2:
+func _prepare_clearance(owner_rid: RID) -> void:
 	if not _query:
 		var shape := CircleShape2D.new()
 		shape.radius = CLEARANCE
 		_query = PhysicsShapeQueryParameters2D.new()
 		_query.shape = shape
 		_query.collision_mask = 1
-		_query.exclude = [_owner_rid]
+		_query.exclude = [owner_rid]
+
+# Check the final footprint separately. A sweep ignores shapes overlapping its start.
+func relocation_block(point: Vector2, actor: Actor) -> String:
+	_prepare_clearance(actor.get_rid())
+	var space := get_world_2d().direct_space_state
+	_query.motion = Vector2.ZERO
+	_query.transform = Transform2D(0.0, point)
+	if not space.intersect_shape(_query, 1).is_empty(): return "这里放不下"
+	_query.transform = Transform2D(0.0, global_position)
+	var motion := point - global_position
+	# A closing door can press into a settled item. Only allow separation from that face.
+	var contacts := space.collide_shape(_query, 8)
+	for i in range(0, contacts.size(), 2):
+		if motion.dot(contacts[i + 1] - contacts[i]) < 0.0: return "路径受阻"
+	_query.motion = motion
+	return "路径受阻" if space.cast_motion(_query)[0] < 1.0 else ""
+
+func relocate(point: Vector2) -> void:
+	global_position = point
+	_settle()
+
+# Motion casts skip shapes already overlapping the start, e.g. a moving door
+# or a drone above a cart. Separate the item before sweeping its next step.
+func _clear_point(origin: Vector2) -> Vector2:
+	_prepare_clearance(_owner_rid)
 	var space := get_world_2d().direct_space_state
 	var point := origin
 	_query.motion = Vector2.ZERO
@@ -227,15 +250,19 @@ func contains_pointer(point: Vector2) -> bool:
 	return global_position.distance_squared_to(point) <= 8.0 * 8.0
 
 func _within_reach(actor: Actor) -> bool:
-	if not settled or global_position.distance_squared_to(actor.global_position) > REACH * REACH:
+	var distance := global_position.distance_squared_to(actor.global_position)
+	if not settled or distance > REACH * REACH:
 		return false
+	# A drop at the actor's feet has no intervening segment to raycast.
+	if distance == 0.0: return true
 	var ray := PhysicsRayQueryParameters2D.create(actor.global_position, global_position, actor.collision_mask, [actor.get_rid()])
 	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 # Contact does not require a free receiving slot and never moves the item.
-func can_press(actor: Actor) -> bool:
+func can_press(actor: Actor, required_slot := -1) -> bool:
 	if not item or is_queued_for_deletion() or concealed() or not _within_reach(actor): return false
 	for slot in [Actor.Inventory.Slot.MOUTH, Actor.Inventory.Slot.LEFT_HAND, Actor.Inventory.Slot.FEET]:
+		if required_slot >= 0 and slot != required_slot: continue
 		if slot == Actor.Inventory.Slot.FEET and not actor.inventory.can_use_slot(slot): continue
 		if actor.reaches_item(slot, item, interaction_point(), on_support_surface()): return true
 	return false

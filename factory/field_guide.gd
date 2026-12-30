@@ -48,11 +48,14 @@ var _choice := 0
 var _arrows: Array[Button] = []
 var _fade: Tween
 var _revision := 0
+var _paper := Control.new()
 
 func _ready() -> void:
 	name = "FieldGuide"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Style.make_theme(BodyFont, 20)
+	preload("res://factory/modal_fit.gd").center(self, _paper, Vector2(1440,900))
+	_paper.draw.connect(_draw_paper)
 	var masthead := Style.label("基地手册",34,Style.Paper,true)
 	_place(masthead,119,34,217,58)
 	var nav := HBoxContainer.new()
@@ -95,24 +98,21 @@ func _draw_progress() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Night.Ink)
-	# Keep the two reading columns centered on wide displays.
-	var inset := ((size - Vector2(1440,900)) * .5).round()
-	draw_set_transform(inset)
-	Night.wash(self,Rect2(0,0,1440,118),Color("#323155"),Color("#171c36"))
-	Night.wash(self,Rect2(22,118,423,738),Color("#1e2442"),Color("#161b34"),true)
-	draw_line(Vector2(445,118),Vector2(445,856),Night.Rim)
-	Night.line(self,Vector2(445,118),Vector2(1398,118))
-	Night.line(self,Vector2(445,118),Vector2(29,118),Night.Violet)
-	Night.orbit(self,Vector2(74,63),29,Night.Violet)
-	Style.draw_key(self,Vector2(66,70),8,-.66,Night.Gold)
-	Night.line(self,Vector2(45,793),Vector2(401,793),Night.Violet)
-	Night.line(self,Vector2(1379,856),Vector2(978,856))
-	draw_set_transform(Vector2.ZERO)
+
+func _draw_paper() -> void:
+	Night.wash(_paper,Rect2(0,0,1440,118),Color("#323155"),Color("#171c36"))
+	Night.wash(_paper,Rect2(22,118,423,738),Color("#1e2442"),Color("#161b34"),true)
+	_paper.draw_line(Vector2(445,118),Vector2(445,856),Night.Rim)
+	Night.line(_paper,Vector2(445,118),Vector2(1398,118))
+	Night.line(_paper,Vector2(445,118),Vector2(29,118),Night.Violet)
+	Night.orbit(_paper,Vector2(74,63),29,Night.Violet)
+	Style.draw_key(_paper,Vector2(66,70),8,-.66,Night.Gold)
+	Night.line(_paper,Vector2(45,793),Vector2(401,793),Night.Violet)
+	Night.line(_paper,Vector2(1379,856),Vector2(978,856))
 
 func _place(control: Control, x: float, y: float, w: float, h: float) -> void:
-	add_child(control)
-	control.set_anchors_preset(Control.PRESET_CENTER)
-	control.position = Vector2(x,y) + ((size-Vector2(1440,900))*.5).round()
+	_paper.add_child(control)
+	control.position = Vector2(x,y)
 	control.size = Vector2(w,h)
 
 func _button(text: String, width: int) -> Button:
@@ -220,7 +220,7 @@ func _switch_page(next: Page, carry := false) -> void:
 		if saved.get("query","").is_empty(): _before_search = saved
 		saved = {"query":_query}
 	search.text = saved.get("query","")
-	search.placeholder_text = "搜索问题或关键词" if page == Page.HELP else "搜索" + Guide.PAGES[page] + "或关键词"
+	search.placeholder_text = "搜索问题或关键词" if page == Page.HELP else tr("搜索%s或关键词") % tr(Guide.PAGES[page])
 	search.accessibility_name = search.placeholder_text
 	search.focus_neighbor_top = search.get_path_to(tabs[page])
 	_filter(search.text,saved.get("row",0),saved.get("choice",-1))
@@ -244,7 +244,10 @@ func _catalog(category: Page) -> Array:
 				for key in section:
 					fields.append(str(key))
 					fields.append(str(section[key]))
-			entry.search_title = entry.title.to_lower()
+			# Search both the visible translation and the original title.
+			entry.search_title = (entry.title + " " + tr(entry.title)).to_lower()
+			for i in fields.size():
+				fields[i] += " " + tr(fields[i])
 			entry.search_tags = " ".join(fields.slice(0,2)).to_lower()
 			entry.search_text = entry.search_title + " " + " ".join(fields).to_lower()
 		cache[category] = entries
@@ -305,7 +308,7 @@ func _filter(query: String, preferred := -1, choice := -1) -> void:
 		var icon: Texture2D = entry.get("icon")
 		if not icon and entry.has("variants"):
 			icon = Gear.texture(Gear.ByKind.get(entry.variants[0].kind,Gear.Mark.BELT))
-		var caption: String = entry.title if icon else "%02d    %s" % [i+1,entry.title]
+		var caption: String = entry.title if icon else "%02d    %s" % [i+1,tr(entry.title)]
 		var row := index.add_item(caption,icon)
 		if entry.has("item"): Style.quality_list(index,row,entry.item.rarity)
 		index.set_item_tooltip_enabled(row,false)

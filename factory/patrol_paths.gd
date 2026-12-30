@@ -14,19 +14,23 @@ class Grid extends AStarGrid2D:
 	var revision := 0
 	var changed_areas: Array[Rect2] = []
 	var next_row: int
+	var _background_frame := -1
 
-	func _init(world: World2D, bounds: Rect2i, radius: float, mask: int) -> void:
+	func _init(world: World2D, bounds: Rect2i) -> void:
 		space = world.direct_space_state
-		var circle := CircleShape2D.new()
-		circle.radius = radius
-		query.shape = circle
-		query.collision_mask = mask
 		region = Rect2i(bounds.position / STEP, bounds.size / STEP + Vector2i.ONE)
 		cell_size = Vector2.ONE * STEP
+		default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 		diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		# Reserve the grid during stage setup, before the first live physics tick.
 		update()
 		next_row = region.position.y
+
+	func configure_hull(radius: float, mask: int) -> void:
+		var circle := CircleShape2D.new()
+		circle.radius = radius
+		query.shape = circle
+		query.collision_mask = mask
 
 	func door_moved(sweep: Rect2, layers: int) -> void:
 		if not (query.collision_mask & layers):
@@ -135,6 +139,14 @@ class Grid extends AStarGrid2D:
 		next_row += rows
 		return next_row == region.end.y
 
+	# An alarm can send the whole sector to the same door in one tick.
+	func reserve_background_search() -> bool:
+		var frame := Engine.get_physics_frames()
+		if frame == _background_frame:
+			return false
+		_background_frame = frame
+		return true
+
 	func sync() -> void:
 		build_rows(region.size.y)
 		if dirty.is_empty():
@@ -198,16 +210,20 @@ func _route_affected(origin: Vector2) -> bool:
 				return true
 	return false
 
-func waypoint(origin: Vector2, target: Vector2, grid: Grid, delta: float, approach_only := false) -> Vector2:
+func waypoint(origin: Vector2, target: Vector2, grid: Grid, delta: float, approach_only := false, background := false) -> Vector2:
 	if grid.clear_between(origin, target):
 		path.clear()
 		_next = 0
 		retry = 0.0
 		return target
+	if background and grid.next_row < grid.region.end.y:
+		return Vector2.INF # Let the encounter finish building the grid in slices.
 	grid.sync()
 	retry -= delta
 	var changed := _allow_partial != approach_only or goal.distance_squared_to(target) > STEP * STEP
 	if grid != _grid or changed or (_next == path.size() and retry <= 0.0) or _route_affected(origin):
+		if background and not grid.reserve_background_search():
+			return Vector2.INF
 		var start := grid.nearest(origin)
 		var end := grid.nearest(target)
 		# A sound can come from the solid face of a cabinet or vent.

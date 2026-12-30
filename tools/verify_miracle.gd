@@ -106,7 +106,7 @@ func check_iron_custody(alert: int) -> void:
 		for i in 3000:
 			if not e._carrier or e._stage==e.Transfer.FITTING: break
 			await physics_frame
-		check(e._stage==e.Transfer.FITTING and e.alert.value==99 and not current_scene.player.body.sealed_suit,"box completes transfer without iron equipment")
+		check(e._stage==e.Transfer.FITTING and e.alert.value==97 and not current_scene.player.body.sealed_suit,"box completes transfer without iron equipment")
 		return
 	check(e._carrier==b and e.is_towing() and not p.capture_arm and not p.exhausted,"full grip starts iron escort at full stamina")
 	if not e._carrier: return
@@ -127,7 +127,7 @@ func check_iron_custody(alert: int) -> void:
 		elif e.is_towing() and p.body.sealed_suit:
 			check(false,"early iron suit in transit")
 			break
-	check(fitted and e.alert.value==before+10 and p.body.sealed_suit,"reach cell and apply custody once")
+	check(fitted and e.alert.value==before+8 and p.body.sealed_suit,"reach cell and apply custody once")
 	check(not p.being_escorted and not e._carrier and not e._dispatch and e._summon_left==0,"finish without backup")
 	check(e.destination_door.has_lock and e.destination_door.is_closed(),"secure cell after iron escort")
 	check(b.health==b.MAX_HP-25 and b.upgrade==0 and b.mode!=b.Mode.ESCORT,"keep damage and clear upgrades")
@@ -199,7 +199,10 @@ func run() -> void:
 	var held_angle: int = b._art.turn
 	b.take_hit(1,false)
 	check(b.health==b.MAX_HP-1 and b.hp==23,"direct hit damages iron and grip while held")
+	p.invisible_left = 1.0
+	p.visibility_spell_changed.emit(true)
 	b.grip_damage(23.0)
+	check(p.invisible_left==0 and p.invisible_cooldown==p.spell_duration(p.Talents.INVISIBLE),"grip damage alone reveals the attacker")
 	check(not p.capture_arm and b.fault>0 and b.health==b.MAX_HP-1,"breaking grip does not damage iron")
 	b._art._turn_to_target(b,1.0)
 	check(b._art.turn==held_angle,"retraction follows the last grip position")
@@ -332,6 +335,25 @@ func run() -> void:
 	s.miracle.gain(100)
 	s.miracle.activate()
 	check(p.body.miracle_rank==3 and p.miracle_time==15.0,"manual activation")
+	p.mana=p.mana_limit
+	p.invisible_left=8.0
+	var draws := [0]
+	var watch := func(): draws[0]+=1
+	s.spell_fx.draw.connect(watch)
+	var fired := []
+	p.bolt_fired.connect(func(_dir,_target,charge,_damage): fired.append(charge),CONNECT_ONE_SHOT)
+	p.cast_spell(p.BOLT,&"",null,&"test")
+	p._advance_cast(2.0)
+	await process_frame
+	await process_frame
+	var during: int = draws[0]
+	p.release_bolt(&"test")
+	await process_frame
+	await process_frame
+	check(during>0 and draws[0]>during,"clear charged orb while invisible")
+	s.spell_fx.draw.disconnect(watch)
+	p.invisible_left=0.0
+	check(fired.size()==1 and fired[0]>0.0 and not p.casting,"transformed charged shot bypasses blocked casting methods")
 	var max_rank := s.RunState.capture(s) as Dictionary
 	check(Slots._can_restore(max_rank),"rank three timer allowed")
 	max_rank.actor.values.miracle_time = 15.01

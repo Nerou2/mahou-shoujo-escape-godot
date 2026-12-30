@@ -4,6 +4,7 @@ window.plates = [
   "name": "拉珠",
   "a": "factory/art/reserve/拉珠.png",
   "b": "factory/art/reserve/pearl/拉珠.png",
+  "skin": "factory/art/reserve/skin/拉珠.png",
   "key": "拉珠"
  },
  {
@@ -11,6 +12,7 @@ window.plates = [
   "name": "肛勾",
   "a": "factory/art/reserve/肛勾.png",
   "b": "factory/art/reserve/pearl/肛勾.png",
+  "skin": "factory/art/reserve/skin/肛勾.png",
   "key": "肛勾"
  },
  {
@@ -18,6 +20,7 @@ window.plates = [
   "name": "背祷式单手套",
   "a": "factory/art/reserve/背祷式单手套.png",
   "b": "factory/art/reserve/pearl/背祷式单手套.png",
+  "skin": "factory/art/reserve/skin/背祷式单手套.png",
   "key": "背祷式单手套"
  },
  {
@@ -25,6 +28,7 @@ window.plates = [
   "name": "拘束衣",
   "a": "factory/art/reserve/拘束衣.png",
   "b": "factory/art/reserve/pearl/拘束衣.png",
+  "skin": "factory/art/reserve/skin/拘束衣.png",
   "crop": [
    0,
    8,
@@ -42,6 +46,7 @@ window.plates = [
   "name": "震动棒",
   "a": "factory/art/reserve/震动棒.png",
   "b": "factory/art/reserve/pearl/震动棒.png",
+  "skin": "factory/art/reserve/skin/震动棒.png",
   "crop": [
    0,
    0,
@@ -59,6 +64,7 @@ window.plates = [
   "name": "震动棒附皮带",
   "a": "factory/art/reserve/震动棒附皮带.png",
   "b": "factory/art/reserve/pearl/震动棒附皮带.png",
+  "skin": "factory/art/reserve/skin/震动棒附皮带.png",
   "crop": [
    0,
    0,
@@ -76,6 +82,7 @@ window.plates = [
   "name": "插入式震动棒",
   "a": "factory/art/reserve/插入式震动棒.png",
   "b": "factory/art/reserve/pearl/插入式震动棒.png",
+  "skin": "factory/art/reserve/skin/插入式震动棒.png",
   "crop": [
    0,
    0,
@@ -184,7 +191,8 @@ window.plates = [
   "group": "待接入",
   "name": "铃铛项圈",
   "a": "factory/art/reserve/铃铛项圈.png",
-  "b": "factory/art/reserve/铃铛项圈.png",
+  "b": "factory/art/reserve/pearl/铃铛项圈.png",
+  "skin": "factory/art/reserve/skin/铃铛项圈.png",
   "crop": [
    0,
    0,
@@ -253,6 +261,7 @@ window.plates = [
   "name": "站姿",
   "a": "factory/art/hero_base.png",
   "b": "factory/art/pearl/hero_base.png",
+  "skin": "factory/art/skin/hero_base.png",
   "key": "hero_base"
  },
  {
@@ -260,6 +269,7 @@ window.plates = [
   "name": "双臂自由",
   "a": "factory/art/hero_unbound.png",
   "b": "factory/art/pearl/hero_unbound.png",
+  "skin": "factory/art/skin/hero_unbound.png",
   "key": "hero_unbound"
  },
  {
@@ -267,6 +277,7 @@ window.plates = [
   "name": "标题画面",
   "a": "factory/art/title_character.png",
   "b": "factory/art/pearl/title_character.png",
+  "skin": "factory/art/skin/title_character.png",
   "key": "title_character"
  },
  {
@@ -274,7 +285,16 @@ window.plates = [
   "name": "乳胶全身拘束衣 · 正面",
   "a": "factory/art/hero_latex_suit.png",
   "b": "factory/art/pearl/hero_latex_suit.png",
+  "skin": "factory/art/skin/hero_latex_suit.png",
   "key": "hero_latex_suit"
+ },
+ {
+  "group": "基础立绘",
+  "name": "黑色乳胶全身拘束衣 · 正面",
+  "a": "factory/art/hero_latex_suit_black.png",
+  "b": "factory/art/pearl/hero_latex_suit_black.png",
+  "skin": "factory/art/skin/hero_latex_suit_black.png",
+  "key": "hero_latex_suit_black"
  },
  {
   "group": "基础立绘",
@@ -284,10 +304,43 @@ window.plates = [
   "key": "hero_latex_suit_back"
  },
  {
+  "group": "基础立绘",
+  "name": "拘束衣",
+  "a": "factory/art/jacket.png",
+  "b": "factory/art/pearl/jacket.png",
+  "skin": "factory/art/skin/jacket.png",
+  "key": "jacket"
+ },
+ {
+  "group": "基础立绘",
+  "name": "拘束衣 · 上身解开",
+  "a": "factory/art/jacket_light.png",
+  "b": "factory/art/pearl/jacket_light.png",
+  "skin": "factory/art/skin/jacket_light.png",
+  "key": "jacket_light"
+ },
+ {
+  "group": "基础立绘",
+  "name": "拘束衣 · 手腕解开",
+  "a": "factory/art/jacket_open.png",
+  "b": "factory/art/pearl/jacket_open.png",
+  "skin": "factory/art/skin/jacket_open.png",
+  "key": "jacket_open"
+ },
+ {
+  "group": "基础立绘",
+  "name": "背祷式单手套",
+  "a": "factory/art/prayer_armbinder.png",
+  "b": "factory/art/pearl/prayer_armbinder.png",
+  "skin": "factory/art/skin/prayer_armbinder.png",
+  "key": "prayer_armbinder"
+ },
+ {
   "group": "皮带",
   "name": "上胸带 · 红",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    32,
    675,
@@ -305,6 +358,7 @@ window.plates = [
   "name": "双胸带 · 红",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    576,
    675,
@@ -322,6 +376,7 @@ window.plates = [
   "name": "肩带组合 · 红",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    32,
    32,
@@ -339,6 +394,7 @@ window.plates = [
   "name": "下胸带 · 红",
   "a": "factory/art/portrait_chest.png",
   "b": "factory/art/pearl/portrait_chest.png",
+  "skin": "factory/art/skin/portrait_chest.png",
   "crop": [
    32,
    260,
@@ -356,6 +412,7 @@ window.plates = [
   "name": "下胸带 · 组合 · 红",
   "a": "factory/art/portrait_chest.png",
   "b": "factory/art/pearl/portrait_chest.png",
+  "skin": "factory/art/skin/portrait_chest.png",
   "crop": [
    32,
    32,
@@ -373,6 +430,7 @@ window.plates = [
   "name": "股间皮带 · 红",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    32,
    1597,
@@ -390,6 +448,7 @@ window.plates = [
   "name": "股间皮带 · 组合 · 红",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    1124,
    32,
@@ -407,6 +466,7 @@ window.plates = [
   "name": "项圈 · 红",
   "a": "factory/art/portrait_face.png",
   "b": "factory/art/pearl/portrait_face.png",
+  "skin": "factory/art/skin/portrait_face.png",
   "crop": [
    1018,
    32,
@@ -424,6 +484,7 @@ window.plates = [
   "name": "上胸带 · 黑",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    32,
    1136,
@@ -441,6 +502,7 @@ window.plates = [
   "name": "双胸带 · 黑",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    576,
    1136,
@@ -458,6 +520,7 @@ window.plates = [
   "name": "肩带组合 · 黑",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    578,
    32,
@@ -475,6 +538,7 @@ window.plates = [
   "name": "下胸带 · 黑",
   "a": "factory/art/portrait_chest.png",
   "b": "factory/art/pearl/portrait_chest.png",
+  "skin": "factory/art/skin/portrait_chest.png",
   "crop": [
    580,
    260,
@@ -492,6 +556,7 @@ window.plates = [
   "name": "下胸带 · 组合 · 黑",
   "a": "factory/art/portrait_chest.png",
   "b": "factory/art/pearl/portrait_chest.png",
+  "skin": "factory/art/skin/portrait_chest.png",
   "crop": [
    569,
    32,
@@ -509,6 +574,7 @@ window.plates = [
   "name": "股间皮带 · 黑",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    550,
    1597,
@@ -526,6 +592,7 @@ window.plates = [
   "name": "股间皮带 · 组合 · 黑",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "crop": [
    1122,
    675,
@@ -543,6 +610,7 @@ window.plates = [
   "name": "项圈 · 黑",
   "a": "factory/art/portrait_face.png",
   "b": "factory/art/pearl/portrait_face.png",
+  "skin": "factory/art/skin/portrait_face.png",
   "crop": [
    335,
    534,
@@ -560,6 +628,7 @@ window.plates = [
   "name": "上胸带 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    578,
    32,
@@ -577,6 +646,7 @@ window.plates = [
   "name": "双胸带 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    32,
    675,
@@ -594,6 +664,7 @@ window.plates = [
   "name": "肩带组合 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    32,
    32,
@@ -611,6 +682,7 @@ window.plates = [
   "name": "下胸带 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    569,
    1136,
@@ -628,6 +700,7 @@ window.plates = [
   "name": "下胸带 · 组合 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    32,
    1136,
@@ -645,6 +718,7 @@ window.plates = [
   "name": "股间皮带 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    578,
    675,
@@ -662,6 +736,7 @@ window.plates = [
   "name": "股间皮带 · 组合 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    1122,
    32,
@@ -679,6 +754,7 @@ window.plates = [
   "name": "项圈 · 蓝",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "crop": [
    1096,
    675,
@@ -696,6 +772,7 @@ window.plates = [
   "name": "日式后手",
   "a": "factory/art/portrait_rope_back_japanese.png",
   "b": "factory/art/pearl/portrait_rope_back_japanese.png",
+  "skin": "factory/art/skin/portrait_rope_back_japanese.png",
   "key": "portrait_rope_back_japanese"
  },
  {
@@ -703,6 +780,7 @@ window.plates = [
   "name": "后手观音",
   "a": "factory/art/portrait_rope_back_prayer.png",
   "b": "factory/art/pearl/portrait_rope_back_prayer.png",
+  "skin": "factory/art/skin/portrait_rope_back_prayer.png",
   "key": "portrait_rope_back_prayer"
  },
  {
@@ -710,6 +788,7 @@ window.plates = [
   "name": "直臂后手",
   "a": "factory/art/portrait_rope_back_straight.png",
   "b": "factory/art/pearl/portrait_rope_back_straight.png",
+  "skin": "factory/art/skin/portrait_rope_back_straight.png",
   "key": "portrait_rope_back_straight"
  },
  {
@@ -717,6 +796,7 @@ window.plates = [
   "name": "上身绳",
   "a": "factory/art/portrait_rope_front.png",
   "b": "factory/art/pearl/portrait_rope_front.png",
+  "skin": "factory/art/skin/portrait_rope_front.png",
   "key": "portrait_rope_front"
  },
  {
@@ -724,6 +804,7 @@ window.plates = [
   "name": "腿绳",
   "a": "factory/art/portrait_rope_legs.png",
   "b": "factory/art/pearl/portrait_rope_legs.png",
+  "skin": "factory/art/skin/portrait_rope_legs.png",
   "key": "portrait_rope_legs"
  },
  {
@@ -731,6 +812,7 @@ window.plates = [
   "name": "股绳",
   "a": "factory/art/portrait_rope_crotch.png",
   "b": "factory/art/pearl/portrait_rope_crotch.png",
+  "skin": "factory/art/skin/portrait_rope_crotch.png",
   "key": "portrait_rope_crotch"
  },
  {
@@ -738,6 +820,7 @@ window.plates = [
   "name": "腿带 · 红",
   "a": "factory/art/portrait_legs.png",
   "b": "factory/art/pearl/portrait_legs.png",
+  "skin": "factory/art/skin/portrait_legs.png",
   "key": "portrait_legs"
  },
  {
@@ -745,6 +828,7 @@ window.plates = [
   "name": "腿带 · 黑",
   "a": "factory/art/portrait_legs_black.png",
   "b": "factory/art/pearl/portrait_legs_black.png",
+  "skin": "factory/art/skin/portrait_legs_black.png",
   "key": "portrait_legs_black"
  },
  {
@@ -752,6 +836,7 @@ window.plates = [
   "name": "腿带 · 蓝",
   "a": "factory/art/portrait_legs_navy.png",
   "b": "factory/art/pearl/portrait_legs_navy.png",
+  "skin": "factory/art/skin/portrait_legs_navy.png",
   "key": "portrait_legs_navy"
  },
  {
@@ -759,6 +844,7 @@ window.plates = [
   "name": "脚踝皮铐",
   "a": "factory/art/portrait_ankle_cuffs.png",
   "b": "factory/art/pearl/portrait_ankle_cuffs.png",
+  "skin": "factory/art/skin/portrait_ankle_cuffs.png",
   "key": "portrait_ankle_cuffs"
  },
  {
@@ -766,6 +852,7 @@ window.plates = [
   "name": "脚踝皮铐 · 蓝",
   "a": "factory/art/portrait_ankle_cuffs_navy.png",
   "b": "factory/art/pearl/portrait_ankle_cuffs_navy.png",
+  "skin": "factory/art/skin/portrait_ankle_cuffs_navy.png",
   "key": "portrait_ankle_cuffs_navy"
  },
  {
@@ -773,6 +860,7 @@ window.plates = [
   "name": "金属踝铐",
   "a": "factory/art/portrait_ankle_shackles.png",
   "b": "factory/art/pearl/portrait_ankle_shackles.png",
+  "skin": "factory/art/skin/portrait_ankle_shackles.png",
   "key": "portrait_ankle_shackles"
  },
  {
@@ -780,6 +868,7 @@ window.plates = [
   "name": "高跟鞋",
   "a": "factory/art/portrait_high_heels.png",
   "b": "factory/art/pearl/portrait_high_heels.png",
+  "skin": "factory/art/skin/portrait_high_heels.png",
   "key": "portrait_high_heels"
  },
  {
@@ -787,6 +876,7 @@ window.plates = [
   "name": "高跟鞋 · 蓝",
   "a": "factory/art/portrait_high_heels_navy.png",
   "b": "factory/art/pearl/portrait_high_heels_navy.png",
+  "skin": "factory/art/skin/portrait_high_heels_navy.png",
   "key": "portrait_high_heels_navy"
  },
  {
@@ -794,6 +884,7 @@ window.plates = [
   "name": "趾铐",
   "a": "factory/art/portrait_toe_cuffs.png",
   "b": "factory/art/pearl/portrait_toe_cuffs.png",
+  "skin": "factory/art/skin/portrait_toe_cuffs.png",
   "key": "portrait_toe_cuffs"
  },
  {
@@ -801,6 +892,7 @@ window.plates = [
   "name": "双脚分开",
   "a": "factory/art/portrait_spread_feet.png",
   "b": "factory/art/pearl/portrait_spread_feet.png",
+  "skin": "factory/art/skin/portrait_spread_feet.png",
   "key": "portrait_spread_feet"
  },
  {
@@ -808,6 +900,7 @@ window.plates = [
   "name": "摔倒 · 衣装",
   "a": "factory/art/qte/fall_atlas.webp",
   "b": "factory/art/pearl/fall_atlas.png",
+  "skin": "factory/art/skin/fall_atlas.png",
   "crop": [
    788,
    0,
@@ -821,6 +914,7 @@ window.plates = [
   "name": "摔倒",
   "a": "factory/art/qte/fall_atlas.webp",
   "b": "factory/art/pearl/fall_atlas.png",
+  "skin": "factory/art/skin/fall_atlas.png",
   "key": "fall_atlas"
  },
  {
@@ -828,6 +922,7 @@ window.plates = [
   "name": "腿部挣扎",
   "a": "factory/art/qte/leg_atlas.webp",
   "b": "factory/art/pearl/leg_atlas.png",
+  "skin": "factory/art/skin/leg_atlas.png",
   "key": "leg_atlas"
  },
  {
@@ -835,6 +930,7 @@ window.plates = [
   "name": "手臂挣扎",
   "a": "factory/art/qte/arm_atlas.webp",
   "b": "factory/art/pearl/arm_atlas.png",
+  "skin": "factory/art/skin/arm_atlas.png",
   "key": "arm_atlas"
  },
  {
@@ -842,6 +938,7 @@ window.plates = [
   "name": "仰躺 · 皮带",
   "a": "factory/art/qte/recline_atlas.webp",
   "b": "factory/art/pearl/recline_atlas.png",
+  "skin": "factory/art/skin/recline_atlas.png",
   "key": "recline_atlas"
  },
  {
@@ -849,6 +946,7 @@ window.plates = [
   "name": "仰躺 · 绳缚",
   "a": "factory/art/qte/rope_climax_atlas.png",
   "b": "factory/art/pearl/rope_climax_atlas.png",
+  "skin": "factory/art/skin/rope_climax_atlas.png",
   "key": "rope_climax_atlas"
  },
  {
@@ -856,6 +954,7 @@ window.plates = [
   "name": "抬腿",
   "a": "factory/art/qte/raised_feet.png",
   "b": "factory/art/pearl/raised_feet.png",
+  "skin": "factory/art/skin/raised_feet.png",
   "key": "raised_feet"
  },
  {
@@ -863,6 +962,7 @@ window.plates = [
   "name": "单手套",
   "a": "factory/art/qte/armbinder_atlas.webp",
   "b": "factory/art/pearl/armbinder_atlas.png",
+  "skin": "factory/art/skin/armbinder_atlas.png",
   "key": "armbinder_atlas"
  },
  {
@@ -870,6 +970,7 @@ window.plates = [
   "name": "单手套 · 替换层",
   "a": "factory/art/qte/armbinder_leather.png",
   "b": "factory/art/pearl/armbinder_leather.png",
+  "skin": "factory/art/skin/armbinder_leather.png",
   "key": "armbinder_leather"
  },
  {
@@ -877,13 +978,145 @@ window.plates = [
   "name": "自由站姿 · 背面",
   "a": "factory/art/qte/unbound_atlas.png",
   "b": "factory/art/pearl/unbound_atlas.png",
+  "skin": "factory/art/skin/unbound_atlas.png",
   "key": "unbound_atlas"
+ },
+ {
+  "group": "特写",
+  "name": "拉珠",
+  "a": "factory/art/beads.png",
+  "b": "factory/art/beads_white.png",
+  "skin": "factory/art/skin/beads.png",
+  "key": "beads"
+ },
+ {
+  "group": "特写",
+  "name": "拉珠 · 大小",
+  "a": "factory/art/bead_sizes.png",
+  "b": "factory/art/bead_sizes.png",
+  "skin": "factory/art/skin/bead_sizes.png",
+  "crop": [
+   0,
+   0,
+   420,
+   270
+  ],
+  "whiteCrop": [
+   420,
+   0,
+   420,
+   270
+  ],
+  "key": "bead_sizes_0_0_420_270"
+ },
+ {
+  "group": "特写",
+  "name": "拉珠 · 底图",
+  "a": "factory/art/bead_backing.png",
+  "b": "factory/art/bead_backing.png",
+  "skin": "factory/art/skin/bead_backing.png",
+  "crop": [
+   0,
+   0,
+   210,
+   460
+  ],
+  "whiteCrop": [
+   210,
+   0,
+   210,
+   460
+  ],
+  "key": "bead_backing_0_0_210_460"
+ },
+ {
+  "group": "特写",
+  "name": "肛勾",
+  "a": "factory/art/anal_hook.png",
+  "b": "factory/art/pearl/anal_hook.png",
+  "skin": "factory/art/skin/anal_hook.png",
+  "key": "anal_hook"
+ },
+ {
+  "group": "其他图层",
+  "name": "铃铛项圈",
+  "a": "factory/art/portrait_bell_collar.png",
+  "b": "factory/art/pearl/portrait_bell_collar.png",
+  "skin": "factory/art/skin/portrait_bell_collar.png",
+  "crop": [
+   0,
+   0,
+   128,
+   96
+  ],
+  "pos": [
+   262,
+   424
+  ],
+  "key": "portrait_bell_collar_0_0_128_96"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒",
+  "a": "factory/art/insert_solo.png",
+  "b": "factory/art/pearl/insert_solo.png",
+  "skin": "factory/art/skin/insert_solo.png",
+  "key": "insert_solo"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒 · 股绳 2",
+  "a": "factory/art/insert_rope_2.png",
+  "b": "factory/art/pearl/insert_rope_2.png",
+  "skin": "factory/art/skin/insert_rope_2.png",
+  "key": "insert_rope_2"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒 · 皮带 2",
+  "a": "factory/art/insert_belt_2.png",
+  "b": "factory/art/pearl/insert_belt_2.png",
+  "skin": "factory/art/skin/insert_belt_2.png",
+  "key": "insert_belt_2"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒 · 股绳 3",
+  "a": "factory/art/insert_rope_3.png",
+  "b": "factory/art/pearl/insert_rope_3.png",
+  "skin": "factory/art/skin/insert_rope_3.png",
+  "key": "insert_rope_3"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒 · 皮带 3",
+  "a": "factory/art/insert_belt_3.png",
+  "b": "factory/art/pearl/insert_belt_3.png",
+  "skin": "factory/art/skin/insert_belt_3.png",
+  "key": "insert_belt_3"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒 · 股绳 4",
+  "a": "factory/art/insert_rope_4.png",
+  "b": "factory/art/pearl/insert_rope_4.png",
+  "skin": "factory/art/skin/insert_rope_4.png",
+  "key": "insert_rope_4"
+ },
+ {
+  "group": "其他图层",
+  "name": "插入式震动棒 · 皮带 4",
+  "a": "factory/art/insert_belt_4.png",
+  "b": "factory/art/pearl/insert_belt_4.png",
+  "skin": "factory/art/skin/insert_belt_4.png",
+  "key": "insert_belt_4"
  },
  {
   "group": "其他图层",
   "name": "吊带 · 前手",
   "a": "factory/art/garter_front_arms.png",
   "b": "factory/art/pearl/garter_front_arms.png",
+  "skin": "factory/art/skin/garter_front_arms.png",
   "key": "garter_front_arms"
  },
  {
@@ -891,6 +1124,7 @@ window.plates = [
   "name": "吊带 · 后手",
   "a": "factory/art/garter_back_arms.png",
   "b": "factory/art/pearl/garter_back_arms.png",
+  "skin": "factory/art/skin/garter_back_arms.png",
   "key": "garter_back_arms"
  },
  {
@@ -947,6 +1181,7 @@ window.plates = [
   "name": "肩带与腰带",
   "a": "factory/art/portrait_layers.png",
   "b": "factory/art/pearl/portrait_layers.png",
+  "skin": "factory/art/skin/portrait_layers.png",
   "key": "portrait_layers"
  },
  {
@@ -954,6 +1189,7 @@ window.plates = [
   "name": "胸带",
   "a": "factory/art/portrait_chest.png",
   "b": "factory/art/pearl/portrait_chest.png",
+  "skin": "factory/art/skin/portrait_chest.png",
   "key": "portrait_chest"
  },
  {
@@ -961,6 +1197,7 @@ window.plates = [
   "name": "蓝色皮带",
   "a": "factory/art/portrait_navy.png",
   "b": "factory/art/pearl/portrait_navy.png",
+  "skin": "factory/art/skin/portrait_navy.png",
   "key": "portrait_navy"
  },
  {
@@ -968,6 +1205,31 @@ window.plates = [
   "name": "头部与项圈",
   "a": "factory/art/portrait_face.png",
   "b": "factory/art/pearl/portrait_face.png",
+  "skin": "factory/art/skin/portrait_face.png",
   "key": "portrait_face"
+ },
+ {
+  "group": "原始图集",
+  "name": "站姿 · 腿带",
+  "a": "factory/art/standing_legs.png",
+  "b": "factory/art/pearl/standing_legs.png",
+  "skin": "factory/art/skin/standing_legs.png",
+  "key": "standing_legs"
+ },
+ {
+  "group": "原始图集",
+  "name": "站姿 · 脚踝皮铐",
+  "a": "factory/art/standing_cuffs.png",
+  "b": "factory/art/pearl/standing_cuffs.png",
+  "skin": "factory/art/skin/standing_cuffs.png",
+  "key": "standing_cuffs"
+ },
+ {
+  "group": "原始图集",
+  "name": "站姿 · 高跟鞋与踝铐",
+  "a": "factory/art/standing_shoes.png",
+  "b": "factory/art/pearl/standing_shoes.png",
+  "skin": "factory/art/skin/standing_shoes.png",
+  "key": "standing_shoes"
  }
 ];

@@ -6,11 +6,11 @@ const Build := preload("res://player/talent_build.gd")
 const LAST := "last"
 
 # Both scene changes are deferred. Only queue a new opening once the switch succeeds.
-func start(tree: SceneTree, selected: Dictionary, alert: int, hardcore: bool) -> void:
+func start(tree: SceneTree, selected: Dictionary, alert: int, hardcore: bool, remember := true) -> void:
 	Alert.initial = alert
 	Alert.hardcore_requested = hardcore
 	tree.set_meta(Terms.PENDING,selected.duplicate())
-	if not save(LAST,selected,alert,hardcore):
+	if remember and not save(LAST,selected,alert,hardcore):
 		push_warning("Could not save last opening rules.")
 
 static func path() -> String:

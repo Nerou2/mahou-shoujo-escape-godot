@@ -1,12 +1,12 @@
 extends RefCounted
 
-enum Id { GAG, INTERFERENCE, LEG_LOW, LEG_HIGH, ANKLE, SOLE, TOES, LEGS_BOUND, ARM_LOW, ARM_HIGH, WRIST, PALM, FINGERS, ARMS_BOUND, BLINDFOLD, EXHAUSTED, AROUSAL, CLIMAX, AFTERGLOW, CORNER, OIL, BRACED, SCREW, THIN_HOOK, MARK, TINGLE, OVERDRIVE, BREATHLESS, NECK_PRESSURE, SAGE, ROUGH, FRICTION, LIP, WET }
+enum Id { GAG, INTERFERENCE, LEG_LOW, LEG_HIGH, ANKLE, SOLE, TOES, LEGS_BOUND, ARM_LOW, ARM_HIGH, WRIST, PALM, FINGERS, ARMS_BOUND, BLINDFOLD, EXHAUSTED, AROUSAL, CLIMAX, AFTERGLOW, CORNER, OIL, BRACED, SCREW, THIN_HOOK, MARK, TINGLE, OVERDRIVE, BREATHLESS, NECK_PRESSURE, SAGE, ROUGH, FRICTION, LIP, WET, ENERGY }
 # Names follow the status atlas order.
 const NAMES := [
 	"堵嘴", "施法干扰", "腿部束缚1级", "腿部束缚2级", "脚踝紧并", "脚掌紧并", "脚趾紧并",
 	"双腿完全拘束", "手臂束缚1级", "手臂束缚2级", "手腕紧并", "手掌受限", "手指受限",
 	"双臂完全拘束", "眼罩遮光", "力竭", "快感干扰", "高潮中", "高潮余韵", "尖锐角落", "润滑", "靠墙", "凸出螺丝", "细挂钩", "淫纹", "麻痒难耐", "无限火力", "呼吸不畅", "颈部压迫", "大贤者",
-	"粗面借力", "防滑借力", "挡边借力", "湿紧"
+	"粗面借力", "防滑借力", "挡边借力", "湿紧", "能量饮料"
 ]
 
 # Shared by the status strip and the field guide.
@@ -17,6 +17,7 @@ const NEXT_RECOVERY := [
 	"体力过半可正常行走和加速"
 ]
 const IMPACT := {
+	Id.ENERGY: "每秒恢复 3 点体力",
 	Id.ROUGH: "挣扎力量 +3",
 	Id.FRICTION: "滑脱灵巧 +2",
 	Id.LIP: "滑脱灵巧 +3",

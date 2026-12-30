@@ -105,7 +105,15 @@ func problems(table) -> Array[String]:
 	var seen := {}
 	var counts := {}
 	var orders := []
+	var home := ["bedroom", "living", "dining", "foyer", "training"]
 	for room: String in table:
+		if not areas.has(room) and table[room] is Dictionary and table[room].has("residence"):
+			var role = table[room].residence
+			var fields := ["residence", "desk_tool"] if role == "bedroom" else ["residence"]
+			if not home.has(role) or table[room].keys() != fields:
+				found.append(room + " 住宅配置错误")
+			home.erase(role)
+			continue
 		if not areas.has(room):
 			found.append("布局里没有房间 " + room)
 			continue
@@ -119,6 +127,7 @@ func problems(table) -> Array[String]:
 			counts[field] = counts.get(field, 0) + 1
 			if UNIQUE.has(field): seen[str([field, value])] = seen.get(str([field, value]), 0) + 1
 			if field == "crevice_order": orders.append(value)
+	if not home.is_empty(): found.append("缺少住宅房间 " + str(home))
 	for field: String in UNIQUE:
 		for value in UNIQUE[field]:
 			if seen.get(str([field, value]), 0) != 1: found.append("%s 的 %s 须恰有一个房间" % [field, value])
@@ -141,6 +150,7 @@ func problems(table) -> Array[String]:
 # Each edit breaks one thing. The report must name it.
 func check_detection(source: Dictionary) -> void:
 	var edits := [
+		["缺少住宅房间", func(t): t.erase("客厅")],
 		["缺少房间 发货间", func(t): t.erase("发货间")],
 		["布局里没有房间 发货問", func(t): t["发货問"] = t["发货间"]],
 		["退件库 有未知字段 tabel", func(t): t["退件库"].tabel = [461.0, 862.0]],
@@ -179,7 +189,7 @@ func check_detection(source: Dictionary) -> void:
 
 func check_queries(table: Dictionary) -> void:
 	var rooms = load(ROOMS)
-	check(rooms.with("stock") == table.keys(), "with 须取文件次序")
+	check(rooms.with("stock") == table.keys().filter(func(room): return areas.has(room)), "with 须取文件次序")
 	check(["基地大门", "环廊"].map(rooms.behind) == ["出口", "环廊"], "大门对应门内区域")
 	check(["出口", "环廊"].map(rooms.gate_of) == ["基地大门", "环廊"], "门内区域对应大门")
 	# The skill page names the rooms where this skill works.

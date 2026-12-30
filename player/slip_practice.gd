@@ -5,6 +5,7 @@ enum Grade { CLEAN, GRAZE, TIGHTEN }
 enum Phase { READY, PUSH, RECOIL, LIFT, RESET }
 signal stroke_resolved(grade: Grade)
 
+const STROKE_PAUSE := 0.5
 const DRIVE_SPEED := 1.8
 const RETURN_SPEED := 2.4
 const STAMINA_RATE := 4.0
@@ -111,6 +112,7 @@ func _resolve(grade: Grade) -> void:
 		origin = pose
 		return_to = pose
 		phase = Phase.READY
+		reset_required = held.has(true)
 	else:
 		if phase != Phase.RECOIL:
 			return_to = lerpf(origin, pose, 0.5)
@@ -131,6 +133,10 @@ func clear_input() -> void:
 	if phase != Phase.READY:
 		phase = Phase.RESET
 
+# Feedback is already saved with the stroke, so resuming keeps the remaining pause.
+func between_strokes() -> bool:
+	return phase == Phase.READY and last_grade == Grade.CLEAN and feedback > 0.0
+
 func press(side: int, down: bool) -> void:
 	if held[side] == down:
 		return
@@ -145,8 +151,8 @@ func press(side: int, down: bool) -> void:
 		if side == lead and down:
 			phase = Phase.PUSH
 		return
-	if reset_required:
-		reset_required = held[0] or held[1]
+	if reset_required or between_strokes():
+		reset_required = held.has(true)
 		return
 	if phase == Phase.READY and down:
 		origin = pose
@@ -163,7 +169,7 @@ func needs_frame() -> bool:
 	return phase in [Phase.PUSH, Phase.RECOIL, Phase.RESET] or feedback > 0.0 or displayed_durability != binding.slip_durability
 
 func advance(delta: float, stamina: float) -> float:
-	feedback = move_toward(feedback, 0.0, delta*2.8)
+	feedback = move_toward(feedback, 0.0, delta/STROKE_PAUSE if last_grade == Grade.CLEAN else delta*2.8)
 	displayed_durability = move_toward(displayed_durability, binding.slip_durability, delta*1.65*maxf(binding.slip_max_durability, 1.0))
 	if phase == Phase.RESET:
 		pose = move_toward(pose, return_to, delta*return_speed)

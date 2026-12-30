@@ -264,7 +264,6 @@ func _ready() -> void:
 	shade.visibility_changed.connect(_field_visibility)
 	shade.add_child(sticks)
 	sticks.changed.connect(_touch_changed)
-	sticks.tapped.connect(_tap_board)
 	shade.add_child(help_sheet)
 	help_sheet.closed.connect(func(): help_button.grab_focus())
 	device.changed.connect(_labels)
@@ -772,17 +771,17 @@ func _finish_round(abandoned := false) -> void:
 	var words := _show_summary()
 	if live and inspector.body.binding_at(target_slot) == binding:
 		var site: String = inspector.names_by_point[target_slot]
-		inspector.actor.report_action("%s · %s" % [binding.target_name(target_slot, site), words], &"info", binding, site + " · " + words)
+		inspector.actor.report_action("%s · %s" % [tr(binding.target_name(target_slot, site)), words], &"info", binding, tr(site) + " · " + words)
 
 func _show_summary() -> String:
 	_end_label()
 	drain.hide()
 	var earned := round_state.result_damage
 	var loss := String.num(earned, 2).trim_suffix(".0")
-	_show_result("耐久 −%s" % loss if earned > 0 else "没能挣松")
+	_show_result(tr("耐久 −%s") % loss if earned > 0 else "没能挣松")
 	result.add_theme_color_override("font_color", Board.MINT if earned > 0 else Board.DIM)
 	board.queue_redraw()
-	return "耐久减少 %s" % loss if earned > 0 else "没能挣松"
+	return tr("耐久减少 %s") % loss if earned > 0 else tr("没能挣松")
 
 func _close() -> void:
 	help_sheet.hide()
@@ -790,9 +789,9 @@ func _close() -> void:
 	if live and was_slip and inspector.body.binding_at(target_slot) == binding:
 		var change := _slip_start - binding.slip_durability
 		if not is_zero_approx(change):
-			var outcome := "松动了" if change > 0 else "收紧了"
+			var outcome := tr("松动了") if change > 0 else tr("收紧了")
 			var site: String = inspector.names_by_point[target_slot]
-			inspector.actor.report_action("%s%s" % [binding.target_name(target_slot, site), outcome], &"info", binding, site + " · " + outcome)
+			inspector.actor.report_action((tr("%s松动了") if change > 0 else tr("%s收紧了")) % tr(binding.target_name(target_slot, site)), &"info", binding, tr(site) + " · " + outcome)
 	if live and was_slip and inspector.actor.escape.slip_round == slip_board.trial:
 		inspector.actor.escape.cancel()
 	elif live and round_state and inspector.actor.escape.balance == round_state:
@@ -912,11 +911,6 @@ func _recheck_inputs() -> void:
 		if sources[side].is_empty():
 			_set_input(side, &"key", false)
 
-func _tap_board(point: Vector2) -> void:
-	if not _active_board().get_global_rect().has_point(point): return
-	_set_input(0, &"tap", true)
-	_set_input(0, &"tap", false)
-
 func _touch_changed(_axis: Vector2) -> void:
 	if not can_process() or inspector.actor.menu_paused: return
 	for side in 2:
@@ -962,13 +956,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if event is InputEventScreenTouch and event.pressed:
 			if not instrument_panel.get_global_rect().has_point(event.position) or _touch_control(event.position): return
-			var active := _active_board()
-			var local: Vector2 = active.get_global_transform_with_canvas().affine_inverse() * event.position
-			for side in 2:
-				var origin := slip_board.key_origin(side) if active == slip_board else board.key_origin(side)
-				if Rect2(origin - Vector2(58, 14), Vector2(116, 60)).has_point(local):
-					sticks.press_side(event.index, side)
-					return
+			var side := Instrument.touch_side(_active_board(),event.position)
+			if side >= 0:
+				sticks.press_side(event.index,side)
+				return
 		sticks.touch(event)
 		return
 	if live and ((key and key.pressed and not key.echo and Keys.matches(key, &"trial_pause")) or (pad and pad.pressed and pad.button_index == JOY_BUTTON_START)):

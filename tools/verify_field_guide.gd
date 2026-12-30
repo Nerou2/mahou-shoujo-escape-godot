@@ -122,10 +122,10 @@ func run() -> void:
 					check(buttons[2].button_pressed,"guide 69 uses medium tier")
 					tap(buttons.back())
 					await settle()
-					check(book.preview_alert==70 and displayed_fact("警戒变化")=="+16","guide high alert alarm")
+					check(book.preview_alert==70 and displayed_fact("警戒变化")=="+14","guide high alert alarm")
 					tap(buttons.front())
 					await settle()
-					check(book.preview_alert==0 and displayed_fact("警戒变化")=="+8","guide reset alert")
+					check(book.preview_alert==0 and displayed_fact("警戒变化")=="+6","guide reset alert")
 			if entry.title in ["无人机","铁男","拘束具炮台","地板压板","红外线","波动拳"]:
 				await capture(entry.title)
 		if page==Guide.Page.ENEMIES:

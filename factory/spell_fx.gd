@@ -58,6 +58,8 @@ func _on_cast(spell: Spell, result: Spell.Result, _method: Spell.Method) -> void
 	if result == Spell.Result.STARTED:
 		sync_cast()
 		return
+	# Invisibility can skip every subsequent idle frame. Clear the last chant now.
+	if not actor.casting: queue_redraw()
 	if result == Spell.Result.FAILED:
 		flash(Cue.FIZZLE, actor.global_position)
 	elif result == Spell.Result.SUCCESS and spell.effect not in [Effect.BOLT, Effect.BURST, Effect.DAZZLE]:

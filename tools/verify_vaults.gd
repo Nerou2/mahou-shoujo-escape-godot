@@ -161,9 +161,9 @@ func test_keypad(box):
 	var origin: Vector2 = door.interaction_point()
 	key(KEY_ENTER)
 	var notice = s.get_node("Overlay/Location").event_log.entries.back()
-	var expected := "警戒已满" if before >= 100 else "警戒 +%d" % mini(8,100-before)
+	var expected := "警戒已满" if before >= 100 else "警戒 +%d" % mini(6,100-before)
 	check(notice.compact() and "密码错误" in notice.brief and expected in notice.brief and expected in notice.words, "keypad feedback shows actual capped alert")
-	check(alarms == [origin] and encounter.alert.value == mini(100, before + 8), "one alarm at keypad with capped alert")
+	check(alarms == [origin] and encounter.alert.value == mini(100, before + 6), "one alarm at keypad with capped alert")
 	check(encounter.units.any(func(unit):return unit.reinforcement and unit.sound_origin == origin), "drone investigates wrong code")
 	check(encounter.get_children().any(func(node):return node.get_script() == encounter.SoundWave and node.global_position == origin and node.can_process()), "alarm plays during keypad pause")
 	check(door.has_lock and paused and keypad()._digits.is_empty(), "wrong code")
@@ -331,17 +331,17 @@ func run():
 	await start(0)
 	var patrol = current_scene.get_node("PatrolEncounter")
 	patrol.units[0].take_hit(999,false)
-	check(patrol.alert.value == 3, "drone shutdown raises alert by three")
+	check(patrol.alert.value == 2, "drone shutdown raises alert by two")
 	var safe_door = current_scene.mission.vault.door
 	safe_door.opened = true
-	check(patrol.alert.value == 11, "first safe opening raises alert by eight")
+	check(patrol.alert.value == 8, "first safe opening raises alert by six")
 	safe_door.opened = false
 	safe_door.opened = true
-	check(patrol.alert.value == 11, "reopening the same safe adds no alert")
+	check(patrol.alert.value == 8, "reopening the same safe adds no alert")
 	safe_door.opened = false
 	await test_fixture_pick(safe_door)
 	await test_fixture_pick(current_scene.new_doors.keys().filter(func(d):return d.has_lock and Catalog.template(&"wire").opens_lock(d.lock_kind)).front())
-	await start(30)
+	await start(32)
 	var initial = current_scene.vault_seed
 	var enc = current_scene.get_node("PatrolEncounter")
 	var escort = enc.units[1]
@@ -361,10 +361,10 @@ func run():
 	await physics_frame
 	check(enc._reserve.size() == 1, "one elite withdrew before custody")
 	current_scene.reset_after_custody()
-	enc.change_alert(10)
+	enc.change_alert(8)
 	check(enc._reserve[1].cargo.has(returned), "same card when elite rejoins on custody alert")
 	check_elites()
-	await start(35)
+	await start(36)
 	var shift = current_scene.get_node("PatrolEncounter")
 	shift._reserve[0].take_hit(999,false)
 	check(shift.alert.value == 40 and shift._reserve[0].cargo.size() == 1, "ordinary kill does not drop new elite card")

@@ -5,6 +5,7 @@ signal pairing_changed(paired: bool)
 signal devices_changed
 
 const Options := preload("res://factory/display_options.gd")
+const Binding := preload("res://player/restraint.gd")
 const CoyoteWaves := preload("res://factory/device/coyote_waveforms.gd")
 const OvcWaves := preload("res://factory/device/ovc_waveforms.gd")
 const ShockCollar := preload("res://player/shock_collar.gd")
@@ -33,11 +34,11 @@ const DEVICE_LABELS := {
 	"PANTHER_1": "豹走棒 1.0",
 	"BMTR_1": "灵猫 1.0",
 }
-const TOY_BINDINGS := [
+static var TOY_BINDINGS := [
 	{"id": &"strongest", "name": "最强玩具"},
 	{"id": &"nipples", "name": "震动乳环"},
 	{"id": &"wand", "name": "震动棒"},
-	{"id": preload("res://player/restraint.gd").INSERT, "name": "插入式震动棒"},
+	{"id": Binding.INSERT, "name": String(Binding.Traits.row(Binding.Kind.INSERT_WAND).name)},
 	{"id": &"egg_1", "name": "跳蛋 1"},
 	{"id": &"egg_2", "name": "跳蛋 2"},
 	{"id": &"egg_3", "name": "跳蛋 3"},

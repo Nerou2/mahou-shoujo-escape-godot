@@ -240,6 +240,11 @@ func verify() -> void:
 	var whitebox := edition == "whitebox"
 	var mode = load("res://factory/build_mode.gd")
 	var slots = load("res://factory/save_slots.gd")
+	# Opening a real profile can migrate its currency ledger. Keep edition probes isolated.
+	var prefix := "user://edition_%d_%d_" % [OS.get_process_id(),Time.get_ticks_usec()]
+	slots.Progress.profile_prefix = prefix
+	slots.Progress.storage_path = prefix+"progress.cfg"
+	load("res://player/talent_build.gd").storage_path = prefix+"talents.cfg"
 	check(OS.has_feature(edition) and mode.allows_tools() == whitebox, "feature flags")
 	var hook_trial = load("res://factory/hook_trial.gd")
 	check(hook_trial.hook_in_front(false) and not hook_trial.hook_in_front(true), "only rear view hides hook")
@@ -270,7 +275,7 @@ func verify() -> void:
 	community.find_child("Back", true, false).pressed.emit()
 	await process_frame
 	check(title.get_node("Menu/Community").is_visible_in_tree(), "return from community menu")
-	check(title.start_button.is_visible_in_tree() and title.abilities.is_visible_in_tree() and title.has_node("Menu/Load"), "normal menu")
+	check(title.start_button.is_visible_in_tree() and title.start_button.text == "开始游戏" and not title.has_node("Menu/Actions/Abilities") and title.has_node("Menu/Load"), "normal menu")
 	if not whitebox:
 		title._launch(slots.DEBUG_MAP)
 		check(current_scene == title and title.get_node("Menu").visible, "debug launch blocked")

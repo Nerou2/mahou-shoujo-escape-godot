@@ -185,6 +185,21 @@ static func _add_common_media(bins:Array,gates:Dictionary,alert:int,run_seed:int
 static func populate(bins:Array, gates:Dictionary, debug_card:=false, lucky:=false, initial_alert:=0, hardcore:=false, run_seed:=0,rules=Catalog)->void:
 	_supplied_stock(bins,gates,debug_card,lucky,initial_alert,hardcore,rules)
 	_add_common_media(bins.filter(func(box):return box.passcode.is_empty()),gates,initial_alert,run_seed,rules)
+	if rules == Catalog: note_handover(bins,gates)
+
+# Read the initial stock only. Later confiscations must not turn the log into a tracker.
+static func note_handover(bins:Array, gates:Dictionary)->void:
+	var code:StringName = gates.get(Rooms.MONITOR,&"")
+	if not code: return
+	var home := ""
+	var records:Array[Item] = []
+	for box:Fixture in bins:
+		for item:Item in box.loot:
+			if item.key_for == code: home = box.room
+			if item.document_id == &"shift": records.append(item)
+	if home.is_empty() or home == Rooms.START: return
+	for file in records:
+		file.handover_room = home
 
 # Everything except the independent common media.
 static func _supplied_stock(bins:Array, gates:Dictionary, debug_card:=false, lucky:=false, initial_alert:=0, hardcore:=false,rules=Catalog)->void:
@@ -278,7 +293,9 @@ static func redistribute(stock:Dictionary, loose:Array, retained:Array, rng:Rand
 	for box:Fixture in stock:
 		# Only the original stock is replenished.
 		for item:Item in stock[box]:
-			if not keep.has(item):item.uses_spent=0
+			if not keep.has(item):
+				item.uses_spent=0
+				if item.supply_id == &"energy_pouch": item.opened = false
 		for item:Item in stock[box]+box.loot:
 			if not item.is_room_key():pool[item]=true
 		box.loot=box.loot.filter(func(item):return item.is_room_key())

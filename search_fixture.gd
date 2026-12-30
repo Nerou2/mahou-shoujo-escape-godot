@@ -194,8 +194,8 @@ func search_slot(actor:Actor,at:Vector2,item:Actor.Item=null)->int:
 		return -1
 	if not item and not loot.is_empty():item=loot.front()
 	var preferred:=actor.inventory.selected
-	var crouched_slot:=actor.crouch_receiving_slot(item,contact_height(),at)
-	if crouched_slot>=0:return crouched_slot
+	var hand:=actor.pickup_hand(item,contact_height(),at)
+	if hand>=0:return hand
 	if actor.inventory.can_receive(preferred,item) and actor.reaches_height(preferred,contact_height(),at):
 		return preferred
 	for slot:int in Actor.PICKUP_ORDER:

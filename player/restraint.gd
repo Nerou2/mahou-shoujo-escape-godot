@@ -249,10 +249,10 @@ func target_name(slot: StringName, site: String) -> String:
 	if upper_rope and slot != &"":
 		if slot in Upper.SHOULDERS: return site + "绳"
 		if slot == Upper.WRIST_SLOT: return "腕绳"
-		return site + "的绳索"
-	if kind == Kind.TAPE_SEPARATE: return site + "的胶带"
+		return tr("%s的绳索") % tr(site)
+	if kind == Kind.TAPE_SEPARATE: return tr("%s的胶带") % tr(site)
 	if kind == Kind.TAPE_TOGETHER: return "缠住双手的胶带"
-	if kind == Kind.SHOULDER_STRAP: return site + "带"
+	if kind == Kind.SHOULDER_STRAP: return tr("%s带") % tr(site)
 	if kind == Kind.REINFORCEMENT_BELT: return site
 	return display_name
 

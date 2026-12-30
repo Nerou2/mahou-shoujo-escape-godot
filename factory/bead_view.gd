@@ -66,7 +66,6 @@ func _ready() -> void:
 	grip.draw.connect(_draw_grip)
 	hidden.connect(_cancel_drag)
 	backing.shader = preload("res://factory/bead_backing.gdshader")
-	backing.set_shader_parameter("plate",preload("res://factory/art/bead_backing.png"))
 	picture.material = backing
 	picture.add_child(strand)
 	picture.resized.connect(_fit_strand)
@@ -92,7 +91,7 @@ func sync(body, portrait: Control) -> void:
 			linger = 1.0 if _is_hook() else .42
 			if _is_hook(): _show_free_back()
 			else: strand.target = 10
-			readout.text = "耐久 0%"
+			readout.text = tr("耐久 0%")
 			set_process(true)
 			queue_redraw()
 		return
@@ -116,15 +115,19 @@ func sync(body, portrait: Control) -> void:
 	if _is_hook():
 		set_process(false)
 		picture.texture = Options.fabric("res://factory/art/anal_hook.png")
-		readout.text = "肛钩 · %d%%" % ceili(gear.durability)
+		readout.text = tr("肛钩 · %d%%") % ceili(gear.durability)
 		arrange()
 		return
 	strand.target = 10 - gear.bead_count()
 	set_process(strand.progress != strand.target)
-	picture.texture = White if Options.pearl else Plain
-	(picture.material as ShaderMaterial).set_shader_parameter("pearl",Options.pearl)
-	strand.pearl = Options.pearl
-	strand.art = picture.texture
+	picture.texture = White if Options.fabric_style == Options.Fabric.PEARL else Options.fabric(Plain.resource_path)
+	if strand.art != picture.texture:
+		# The original sheets pack black and white side by side. Skin has its own column.
+		strand.plate_column = int(picture.texture == White)
+		strand.size_plates = Options.fabric("res://factory/art/bead_sizes.png")
+		backing.set_shader_parameter("plate",Options.fabric("res://factory/art/bead_backing.png"))
+		backing.set_shader_parameter("plate_column",strand.plate_column)
+		strand.art = picture.texture
 	readout.text = "%s · %d%%" % [gear.display_name,ceili(gear.durability)]
 	arrange()
 
@@ -259,13 +262,13 @@ func show_pull(action) -> void:
 		elif action.bead_chain>0:
 			readout.text = "失控中…"
 		elif action.bead_margin()<0:
-			readout.text = "还差 %d 点力量" % -action.bead_margin()
+			readout.text = tr("还差 %d 点力量") % -action.bead_margin()
 		elif _is_hook():
 			readout.text = "按住图片向下拉"
 		elif action.bead_risk():
 			readout.text = "再拉一颗就会失控"
 		else:
-			readout.text = "按住拉环，沿箭头拖动" if pointer==-2 else "剩余 %d 颗" % gear.bead_count()
+			readout.text = tr("按住拉环，沿箭头拖动") if pointer==-2 else tr("剩余 %d 颗") % gear.bead_count()
 	queue_redraw()
 
 func _fit_strand() -> void:

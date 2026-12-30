@@ -8,6 +8,7 @@ const Playfield := preload("res://factory/playfield.gd")
 const Pickup := preload("res://factory/item_pickup.gd")
 const GroundPickup := preload("res://factory/ground_pickup.gd")
 const WallVent := preload("res://factory/wall_vent.gd")
+const FieldSupplies := preload("res://factory/field_supplies.gd")
 const WallCrevice := preload("res://factory/wall_crevice.gd")
 const Openable := preload("res://factory/openable.gd")
 const AccessDoor := preload("res://factory/access_door.gd")
@@ -85,6 +86,7 @@ var hold_target: Node2D:
 		player.steady_interaction(next != null)
 # A list click starts a timed interaction without a physical button to hold.
 var _hold_source: StringName = &""
+var _hold_requires_press := false
 var _hold_finger := -1
 var _hold_slot := -1
 var _hold_relocates := false
@@ -122,6 +124,8 @@ func _ready() -> void:
 	if player.techniques.gun_rank == Actor.Techniques.Firearm.SNIPER:
 		add_child(preload("res://factory/sniper_sight.gd").new())
 	player.bolt_fired.connect(_launch_bolt)
+	player.scene_aim_point = _area_point
+	player.scene_bolt_selection = _selected_bolt_target
 	for unit: Patrol in $Patrols.get_children():
 		unit.status_changed.connect(_patrol_changed.bind(unit))
 	player.bed = bed
@@ -134,7 +138,7 @@ func _ready() -> void:
 	player.corner_sources.append(bed)
 	_register_contact_sources()
 	player.scene_lock_in_reach = spell_lock_in_reach
-	player.scene_lock_visible = lock_visible
+	player.scene_lock_metres = _visible_lock_metres
 	player.dazzle_cast.connect(_dazzle)
 	player.burst_at.connect(_burst)
 	add_child(spell_fx)
@@ -164,6 +168,7 @@ func _ready() -> void:
 		fixture.lock_changed.connect(perception.survey_changed.emit)
 		if fixture != exit_gate:
 			fixture.open_changed.connect(_report_open.bind(fixture))
+			fixture.panel_moved.connect(_report_closed.bind(fixture))
 	for wall: Rect2 in $Floor.walls:
 		if wall.intersects(cell_bounds):
 			cell_walls.append(wall)
@@ -192,12 +197,15 @@ func _fit_camera() -> void:
 	camera.offset = (get_canvas_transform() * cell_center - field.get_center()) / camera.zoom
 	camera.force_update_scroll()
 
+func _selected_bolt_target() -> Patrol:
+	return perception.enemy_at(perception.selected) if player.body.blindfold_level == 0 else null
+
 func _launch_bolt(direction: Vector2, subject: Node2D, charge: float, damage: int) -> void:
 	var bolt := MagicBolt.new()
 	bolt.direction = direction
 	if player.body.blindfold_level == 0 and player.bolt_aim.is_zero_approx():
 		# Resolve the current selection on release, including casts from the HUD.
-		bolt.target = perception.enemy_at(perception.selected)
+		bolt.target = _selected_bolt_target()
 		if not bolt.target and subject is Patrol and subject.health > 0 and not subject.is_queued_for_deletion():
 			bolt.target = subject
 	bolt.charge = charge
@@ -254,11 +262,31 @@ func _melee_strike(move: Actor.Techniques.Move, direction: Vector2, reach: float
 		add_child(wave)
 		wave.launch_wave(player,$Sight,moves.swing_strong)
 		return
+	if strike_nearest(player,move,direction,reach,heights,damage): return
+	if move == Actor.Techniques.Move.KICK and not ducts.is_empty():
+		var ray := PhysicsRayQueryParameters2D.create(origin, origin + direction * reach, 1, [player.get_rid()])
+		ray.hit_from_inside = true
+		var hit := player.get_world_2d().direct_space_state.intersect_ray(ray)
+		if hit.get("collider") != $Floor:
+			return
+		for vent in ducts:
+			if vent.kick(hit.position, direction):
+				moves.confirm_hit(hit.position)
+				if vent.opened:
+					player.emit_noise(Actor.NoiseCue.VENT, vent.global_position)
+				perception.survey_changed.emit()
+				var message := "你踢掉了通风口格栅" if vent.opened else "通风口 · 飞踢 %d/%d" % [vent.hits, vent.REQUIRED_KICKS]
+				player.action_reported.emit(message, &"open")
+				break
+
+static func strike_nearest(attacker: Actor, move: Actor.Techniques.Move, direction: Vector2, reach: float, heights: int, damage: int) -> bool:
+	var origin := attacker.marker.global_position
+	var moves := attacker.techniques
 	# Reacquire on each swing, including held punches. Measure reach to the near rim.
 	var nearest: PhysicsBody2D
 	var best := INF
 	var aim := direction
-	for unit: PhysicsBody2D in get_tree().get_nodes_in_group(&"melee_targets"):
+	for unit: PhysicsBody2D in attacker.get_tree().get_nodes_in_group(&"melee_targets"):
 		if unit.is_queued_for_deletion() or unit.health <= 0 or (unit.heights & heights) == 0:
 			continue
 		var offset := unit.global_position - origin
@@ -269,45 +297,39 @@ func _melee_strike(move: Actor.Techniques.Move, direction: Vector2, reach: float
 		if move == Actor.Techniques.Move.KICK:
 			if toward.dot(direction) < -0.00001:
 				continue
-		elif player.body.arm_grade > 0 and not player.environment_contact(&"hand", origin + toward * entry, unit.heights & heights):
+		elif attacker.body.arm_grade > 0 and not attacker.environment_contact(&"hand", origin + toward * entry, unit.heights & heights):
 			continue
 		if entry == best and toward.dot(direction) <= aim.dot(direction):
 			continue
-		var ray := PhysicsRayQueryParameters2D.create(origin, origin + toward * maxf(0.01, entry), 1, [player.get_rid(), unit.get_rid()])
+		var ray := PhysicsRayQueryParameters2D.create(origin, origin + toward * maxf(0.01, entry), 1, [attacker.get_rid(), unit.get_rid()])
 		ray.hit_from_inside = true
-		if player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+		if attacker.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 			best = entry
 			aim = toward
 			nearest = unit
 	if nearest:
 		# Keep the movement heading and posture footprint independent from the attack.
-		player.techniques.swing_angle = Vector2.UP.angle_to(aim)
+		attacker.techniques.swing_angle = Vector2.UP.angle_to(aim)
 		var kick := move == Actor.Techniques.Move.KICK
-		if kick and nearest is Patrol and player.posture == Actor.Posture.STANDING:
+		if kick and nearest is Patrol and attacker.posture == Actor.Posture.STANDING:
 			nearest.take_hit(damage, true, moves.STANDING_KICK_STUN)
+		elif kick and nearest is Patrol and attacker.posture == Actor.Posture.SITTING:
+			nearest.take_hit(damage, true, Patrol.DOWN_SECONDS, Patrol.HitSource.FIXED_DIRECT)
 		else:
 			nearest.take_hit(damage, kick)
 		moves.confirm_hit(origin + aim * best)
 		if nearest is Patrol and move == Actor.Techniques.Move.PUNCH and moves.wave_rank >= 2:
 			nearest.push_back(aim * moves.PUSH_DISTANCE * (2.0 if moves.swing_strong else 1.0))
-	elif move == Actor.Techniques.Move.KICK and not ducts.is_empty():
-		var ray := PhysicsRayQueryParameters2D.create(origin, origin + direction * reach, 1, [player.get_rid()])
-		ray.hit_from_inside = true
-		var hit := player.get_world_2d().direct_space_state.intersect_ray(ray)
-		if hit.get("collider") != $Floor:
-			return
-		for vent in ducts:
-			if vent.kick(hit.position, direction):
-				moves.confirm_hit(hit.position)
-				if vent.opened:
-					player.noise_made.emit(Actor.NoiseCue.VENT, vent.global_position)
-				perception.survey_changed.emit()
-				var message := "你踢掉了通风口格栅" if vent.opened else "通风口 · 飞踢 %d/%d" % [vent.hits, vent.REQUIRED_KICKS]
-				player.action_reported.emit(message, &"open")
-				break
+	return nearest != null
 
 func lock_visible(target: Node2D) -> bool:
-	return target in openables and target.allows_magic and target.has_lock and $Sight.can_see(target.handle_toward(player.global_position), false, true)
+	return target is Openable and not target is AccessDoor and target in openables and target.is_visible_in_tree() \
+			and not target.is_queued_for_deletion() and target.allows_magic and target.has_lock \
+			and player.body.blindfold_level == 0 and $Sight.can_see(target.handle_toward(player.global_position), false, true)
+
+func _visible_lock_metres(target: Node2D) -> float:
+	if not lock_visible(target): return -1.0
+	return player.global_position.distance_to(target.handle_toward(player.global_position)) / Patrol.UNITS_PER_METRE
 
 func spell_reach(spell: Actor.Spell) -> float:
 	return spell.reach * Patrol.UNITS_PER_METRE
@@ -374,6 +396,14 @@ func _area_point(screen: Vector2) -> Vector2:
 		return Vector2.INF
 	return get_canvas_transform().affine_inverse() * screen
 
+func _pointed_lock(at: Vector2) -> Openable:
+	if not at.is_finite(): return null
+	for door in openables:
+		if not door.has_lock or not door.allows_magic: continue
+		if (door.contains_pointer(at) or door.points_at_handle(at)) and (spell_lock_in_reach(door) or lock_visible(door)):
+			return door
+	return null
+
 func _update_area_preview() -> void:
 	if player.casting == Actor.Talents.BURST:
 		area_aim.present(player.global_position, player.casting_location(), 0.0, spell_reach(player.casting), true, player.cast_progress)
@@ -381,13 +411,21 @@ func _update_area_preview() -> void:
 	var burst := aimed_spell == Actor.Talents.BURST
 	var blink := aimed_spell == Actor.Talents.BLINK
 	var projection := aimed_spell == Actor.Talents.DECOY
+	var unlocking := aimed_spell == Actor.Talents.REMOTE
 	var touch: bool = $InputDevice.using_touch
 	var capsule := not aimed_spell and (not touch or throw_button.button_pressed) and _held_capsule() != null
-	if not (burst or blink or projection or capsule) or not is_processing_unhandled_input() or player.restraint_controls:
+	if not (burst or blink or projection or capsule or unlocking) or not is_processing_unhandled_input() or player.restraint_controls:
 		area_aim.hide()
 		return
 	var at := _area_point(_aim_screen if touch else get_viewport().get_mouse_position())
-	if projection:
+	if unlocking:
+		var door := _pointed_lock(at)
+		if not door:
+			area_aim.hide()
+			return
+		var cost := player.unlock_cost(aimed_spell,&"",door)
+		area_aim.present(player.global_position,door.handle_toward(player.global_position),0.0,8.0,player.mana >= cost,-1.0,cost)
+	elif projection:
 		area_aim.present(player.global_position,at,$PatrolEncounter.PLACE_RANGE,9.0,$PatrolEncounter.decoy_allowed(at))
 	elif blink:
 		area_aim.present(player.global_position, at, spell_reach(aimed_spell), 9.0, player.blink_allowed.is_valid() and player.blink_allowed.call(at))
@@ -404,17 +442,17 @@ func _finish_area_drag(event: InputEvent) -> void:
 		_cancel_aim()
 	elif throw_button.button_pressed:
 		_throw_capsule(point)
-	elif aimed_spell in [Actor.Talents.BURST, Actor.Talents.BLINK, Actor.Talents.DECOY]:
+	elif aimed_spell in [Actor.Talents.BURST, Actor.Talents.BLINK, Actor.Talents.DECOY, Actor.Talents.REMOTE]:
 		_cast_at(point)
 
 func _cast_at(at: Vector2) -> void:
 	if aimed_spell == Actor.Talents.REMOTE:
-		for door in openables:
-			if (door.contains_pointer(at) or door.points_at_handle(at)) and lock_visible(door):
-				player.cast_spell(aimed_spell, &"", door)
-				aimed_spell = null
-				return
-		_blocked("请选择视野内的锁")
+		var door := _pointed_lock(at)
+		if not door:
+			_blocked(player.unlock_reason(Actor.LockBlock.BLINDFOLD) if player.body.blindfold_level else "请选择视野内的锁")
+			return
+		if player.cast_spell(aimed_spell, &"", door) == Actor.Spell.Result.STARTED:
+			aimed_spell = null
 	elif aimed_spell in [Actor.Talents.BLINK,Actor.Talents.DECOY] or $Sight.view().has_point(at):
 		player.cast_spell(aimed_spell, &"", null, &"", at)
 		aimed_spell = null
@@ -449,7 +487,12 @@ func _resolve_capsule(at: Vector2) -> void:
 	player.report_action("震荡弹 · " + result, &"info", Catalog.make(&"capsule"), result)
 
 func spell_lock_in_reach(target: Node2D) -> bool:
-	return lock_in_reach(target) and target.allows_magic
+	if not lock_in_reach(target) or target is AccessDoor or not target.allows_magic or not target.is_visible_in_tree() or not player.can_touch_lock():
+		return false
+	var side: int = target.handle_side_toward(player.global_position)
+	var at: Vector2 = target.interaction_point(side)
+	return (player.global_position - at).dot(target.face_normal()) * side > 0.0 \
+			and player.reaches_height(Actor.Inventory.Slot.LEFT_HAND, Actor.Item.Height.MEDIUM, at)
 
 func lock_in_reach(target: Node2D) -> bool:
 	if not target is Openable or not target.has_lock or target.is_queued_for_deletion() or target not in openables:
@@ -522,6 +565,8 @@ func interaction_target(pointer_world := Vector2.INF, precise := false) -> Node2
 	if pointer_world != Vector2.INF and not $RoomSight.sees(pointer_world):
 		return null
 	if is_instance_valid(hold_target):
+		# Inventory actions have a progress strip, but no world interaction prompt.
+		if hold_target is FieldSupplies: return null
 		return hold_target if pointer_world == Vector2.INF or hold_target.contains_pointer(pointer_world) else null
 	var gripped := _gripped_fixture()
 	if gripped:
@@ -855,7 +900,7 @@ func try_interact(target: Node2D, source: StringName, nudge := false, finger := 
 	player.clear_bolt_press()
 	if nudge and not target is Pickup:
 		if player.inventory.handle_slot >= 0: return _blocked("先松开把手")
-		if not spell_lock_in_reach(target): return _blocked("没有可开的锁")
+		if not lock_in_reach(target) or not target.allows_magic: return _blocked("没有可开的锁")
 		return player.cast_spell(Actor.UNLOCK, &"", target) == Actor.Spell.Result.STARTED
 	var gripped := _gripped_fixture()
 	if gripped:
@@ -905,6 +950,8 @@ func try_interact(target: Node2D, source: StringName, nudge := false, finger := 
 	player.voluntary_action.emit()
 	hold_target = target
 	_hold_source = source
+	# A timed action can continue on release. Keep the input source for list navigation.
+	_hold_requires_press = nudge or needs_hold(target, slot)
 	_hold_finger = finger
 	_hold_slot = slot
 	_nudging = nudge
@@ -922,6 +969,7 @@ func _cancel_hold(completed := false) -> void:
 			player.action_reported.emit("操作中断", &"info")
 	hold_target = null
 	_hold_source = &""
+	_hold_requires_press = false
 	_hold_finger = -1
 	_hold_slot = -1
 	_nudging = false
@@ -955,7 +1003,7 @@ func _interrupt_actions() -> void:
 func _advance_hold(delta: float) -> void:
 	if (not is_instance_valid(hold_target) or bed.transferring or player.posture_target >= 0
 			or player.recovery_stage() < _interaction_recovery(hold_target)
-			or (_hold_finger < 0 and _hold_source != &"" and not Input.is_action_pressed(_hold_source))
+			or (_hold_requires_press and _hold_finger < 0 and _hold_source != &"" and not Input.is_action_pressed(_hold_source))
 			or interaction_slot(hold_target, _nudging) != _hold_slot
 			or (not _nudging and _relocates(hold_target, _hold_slot) != _hold_relocates)
 			or _interaction_item(hold_target, _hold_slot) != _hold_item):
@@ -980,17 +1028,19 @@ func _container_changed(fixture: Openable) -> void:
 	if not fixture.opened: return
 	var slow := fixture.is_gripped() and player.slow_pull()
 	var cue := Actor.NoiseCue.CONTAINER_SMALL if slow else Actor.NoiseCue.CONTAINER
-	player.noise_made.emit(cue, fixture.handle_toward(player.global_position))
+	player.emit_noise(cue, fixture.handle_toward(player.global_position), fixture.is_gripped())
 
 func _report_open(fixture: Openable) -> void:
-	if player.being_escorted or (not fixture.opened and not fixture.is_gripped()):
+	if player.being_escorted or not fixture.opened:
 		return
 	# Patrols and automatic readers also open doors without the player holding them.
 	var label: String = door_names.get(fixture, "柜门")
-	var words := "%s已打开" % label
-	if fixture.is_gripped():
-		words = ("你打开了%s" if fixture.opened else "你关上了%s") % label
-	player.action_reported.emit(words, &"open")
+	player.action_reported.emit(("你打开了%s" if fixture.is_gripped() else "%s已打开") % label, &"open")
+
+func _report_closed(door: Openable) -> void:
+	# A wedged leaf can cross the passage threshold without reaching the frame.
+	if door.is_gripped() and not player.being_escorted and door.is_closed():
+		player.action_reported.emit("你关上了%s" % door_names.get(door, "柜门"), &"open")
 
 func _interaction_cue(target: Node2D, slot: int, nudge: bool) -> StringName:
 	if target is Openable:
@@ -1099,8 +1149,8 @@ func _register_ground(ground: GroundPickup) -> void:
 	# Append in registration order. Airborne drops already fail the live reach check.
 	if _item_area.has_area() and _item_area.grow(GroundPickup.REACH).has_point(ground.global_position):
 		_near_pickups.append(ground)
-	if not ground.settled:
-		ground.landed.connect(_ground_landed.bind(ground), CONNECT_ONE_SHOT)
+	# Telekinesis can move an already settled pickup without replacing it.
+	ground.landed.connect(_ground_landed.bind(ground))
 	perception.item_placed(ground)
 
 func _ground_landed(ground: GroundPickup) -> void:
@@ -1174,7 +1224,7 @@ func _input(event: InputEvent) -> void:
 				_finish_area_drag(event)
 			get_viewport().set_input_as_handled()
 			return
-		if event.index == _hold_finger and event is InputEventScreenTouch:
+		if event.index == _hold_finger and event is InputEventScreenTouch and (_hold_requires_press or event.canceled):
 			_cancel_hold()
 		if walk_stick.contacts.has(event.index):
 			walk_stick.touch(event)
@@ -1210,7 +1260,7 @@ func _input(event: InputEvent) -> void:
 		elif event is InputEventMouseMotion and dragged:
 			_tap_detail = -1
 			player.pointer_steering = walk_stick.contacts.is_empty()
-	if _hold_finger < 0 and _hold_source != &"" and event.is_action_released(_hold_source):
+	if _hold_requires_press and _hold_finger < 0 and _hold_source != &"" and event.is_action_released(_hold_source):
 		_cancel_hold()
 	elif _hold_source == &"move_to_pointer" and hold_target is Openable and event is InputEventMouseMotion:
 		var inverse := get_canvas_transform().affine_inverse()
@@ -1228,7 +1278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if extra or (event is InputEventMouseButton and event.is_action_pressed("move_to_pointer")):
 		var aiming := _aim_screen.is_finite()
-		if not aiming and (extra or event.device == InputEvent.DEVICE_ID_EMULATION) and (throw_button.button_pressed or aimed_spell in [Actor.Talents.BURST, Actor.Talents.BLINK, Actor.Talents.DECOY]):
+		if not aiming and (extra or event.device == InputEvent.DEVICE_ID_EMULATION) and (throw_button.button_pressed or aimed_spell in [Actor.Talents.BURST, Actor.Talents.BLINK, Actor.Talents.DECOY, Actor.Talents.REMOTE]):
 			_aim_finger = event.index if extra else -1
 			_aim_screen = event.position
 			get_viewport().set_input_as_handled()

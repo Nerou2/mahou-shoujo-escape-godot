@@ -103,7 +103,7 @@ func check_recapture() -> void:
 			var bell:=body.binding_at(&"nipples")
 			rules.order={"repeat":1,"harness":1} if i>=8 else {}
 			var queue:=rules.uniform_slots(body,roll,true)
-			for point in bytes_to_var(var_to_bytes(queue)): rules.fit_uniform_piece(body,point,roll)
+			for point in bytes_to_var(var_to_bytes(queue)): rules.fit_uniform_piece(body,point,roll,true)
 			rules.finish_order(body,roll)
 			var gag:=body.binding_at(&"mouth")
 			check(gag.has_lock and body.binding_at(&"below_knee").has_lock,"custody: existing locks survive a refit")

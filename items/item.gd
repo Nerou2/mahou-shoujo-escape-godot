@@ -6,7 +6,7 @@ const RECORDING_LIMIT := 3
 const SHARD_LIMIT := 3
 const KEY_LIMIT := 6
 const CARD_LIMIT := 4
-var is_shard := false
+@export_storage var is_shard := false
 enum Category { DOCUMENT, RECORDING, TOOL, KEY }
 const RARITY_NAMES := ["", "普通", "罕见", "稀有"]
 const CATEGORY_NAMES := ["资料", "音像", "道具", "钥匙"]
@@ -15,8 +15,14 @@ const HEIGHT_NAMES := {Height.HIGH: "高", Height.MEDIUM: "中", Height.LOW: "�
 
 @export var is_needle := false
 @export var is_garter := false
-enum Relic { NONE, ORB, DAGGER }
+enum Relic { NONE, ORB, DAGGER, SILENCE, WATCH, STONE }
 var relic := Relic.NONE
+var stored_mana := 0.0
+var opened := false:
+	set(value):
+		opened = value
+		if supply_id == &"energy_pouch":
+			display_name = "能量饮料袋（已开封）" if opened else "能量饮料袋"
 @export var display_name: String
 @export var icon: Texture2D
 @export var inspect_model: PackedScene
@@ -38,6 +44,7 @@ var relic := Relic.NONE
 var stock_rooms: Array = []
 var supply_id: StringName
 @export var document_id: StringName
+var handover_room := ""
 @export var quantity := 1
 # Preserve source identities when custody restocks the original containers.
 var stack_members: Array[Resource] = []
@@ -218,7 +225,8 @@ static func format_heights(heights: int) -> String:
 	return "、".join(labels)
 
 func description() -> String:
-	if relic: return display_name + " · 稀有\n" + inspection_note
+	if relic or pixel_inspection and supply_id and not usable():
+		return display_name + " · " + rarity_label() + "\n" + inspection_note
 	if is_garter: return display_name + " · 罕见\n" + inspection_note
 	if stackable():
 		var summary := stack_summary()

@@ -36,7 +36,7 @@ func check_presets(terms) -> void:
 	click(terms.preset_button)
 	await process_frame
 	click(terms.preset_rows[2].save)
-	check(terms.preset_rows[2].save.disabled and terms.pack.disabled,"profile includes no-cargo restriction")
+	check(terms.preset_rows[2].save.disabled and terms.pack.text == "禁止携带","profile includes no-cargo restriction")
 	click(terms.preset_rows[0].save)
 	click(terms.preset_rows[0].apply)
 	check(terms.edit_slot==-1 and terms.hardcore and terms.selected.size()==3,"cancel overwrite keeps draft")
@@ -50,12 +50,12 @@ func check_presets(terms) -> void:
 	menu_key(KEY_ESCAPE)
 	check(terms.group==terms.PRESET_PAGE and row.title.text=="快速通关" and row.remove.visible,"cancel deletion preserves preset")
 	click(terms.preset_rows[0].apply)
-	check(not terms.hardcore and terms.selected.is_empty() and not terms.pack.disabled,"empty selection is a valid preset")
+	check(not terms.hardcore and terms.selected.is_empty() and terms.pack.text.ends_with("0 / 2"),"empty selection is a valid preset")
 	terms.set_alert(10)
 	click(terms.preset_button)
 	await process_frame
 	click(terms.preset_rows[2].apply)
-	check(terms.hardcore and terms.alert==80 and terms.selected=={"weak":2,"no_cargo":1,"shock_detection":1} and terms.group==-1 and terms.pack.disabled,"apply restores alert, hardcore, clauses and preview")
+	check(terms.hardcore and terms.alert==80 and terms.selected=={"weak":2,"no_cargo":1,"shock_detection":1} and terms.group==-1 and terms.pack.text == "禁止携带","apply restores alert, hardcore, clauses and preview")
 	terms.toggle("weak",3)
 	click(terms.preset_button)
 	await process_frame
@@ -74,7 +74,7 @@ func check_presets(terms) -> void:
 	click(terms.preset_rows[0].apply)
 
 func talents() -> Menu:
-	for node in current_scene.get_children():
+	for node in current_scene.hub.get_children():
 		if node is Menu: return node
 	return null
 
@@ -101,53 +101,40 @@ func run() -> void:
 	await scene_changed
 	await create_timer(0.5).timeout
 	var title = current_scene
-	var slider: SpinBox = title.initial
-	var number: SpinBox = title.initial
-	check(number.value==0 and title.hardcore.disabled and title.draft.is_empty(),"first run defaults")
-	check(title.find_children("*","HSlider",true,false).is_empty(),"no initial alert slider")
-	for value in range(0,101,10):
-		slider.value = value
-		check(number.value==value and AlertRules.initial==value,"alert: all eleven steps")
-	number.value = 73
-	check(slider.value==70 and number.step==10,"alert: number snaps to ten")
-	slider.value = 76
-	check(slider.value==80 and number.value==80,"alert: slider snaps to ten")
-	var hint: Label = title.get_node("Menu/MediaBonus")
-	check(hint.text.contains("+3.2%") and hint.text.contains("+1.6%"),"title bonus")
+	check(not title.has_node("Menu/AlertSummary") and not title.has_node("Menu/Actions/Abilities"),"home controls leave title")
 	click(title.start_button)
+	await scene_changed
+	var home = current_scene
+	home.hub.book()
 	await process_frame
 	var page := talents()
-	check(page != null and page.launch_after_save and not page.save_button.disabled,"valid build opens before starting")
-	if not page:
-		quit(1)
-		return
+	check(page != null and not page.launch_after_save and not page.save_button.disabled,"open book without starting")
 	menu_key(KEY_ESCAPE)
 	await process_frame
-	check(talents()==null and title.start_button.has_focus() and slider.value==80,"cancel restores start")
-	click(title.abilities)
+	check(talents()==null and not home.hub.visible,"cancel restores home")
+	home.hub.book()
 	await process_frame
 	page = talents()
-	check(page != null and not page.launch_after_save,"standalone talents")
 	click(page.allocation_button)
 	click(page.save_button)
 	await process_frame
-	check(current_scene==title and title.abilities.has_focus(),"save without launch")
-	click(title.start_button)
+	check(current_scene==home and not home.hub.visible,"save without launch")
+	home.hub.warehouse()
 	await process_frame
-	page = talents()
-	click(page.skill_panel.next_button)
-	click(page.save_button)
-	await process_frame
-	await process_frame
-	var terms = title.get_node("TermsMenu")
-	check(terms.alert==slider.value,"terms inherit alert")
-	click(terms.pack)
-	await process_frame
-	var empty_pack = terms.get_child(-1)
+	var empty_pack = home.hub.get_child(-1)
 	check(empty_pack.cards.is_empty() and empty_pack.selection.is_empty(),"empty warehouse is accessible")
 	click(empty_pack.launch)
 	await process_frame
-	check(terms.panel.visible and terms.pack.has_focus() and terms.cargo.is_empty(),"confirm empty pack returns to setup")
+	check(not home.hub.visible and home.hub.cargo.is_empty(),"confirm empty pack returns home")
+	home.hub.depart()
+	await process_frame
+	var terms = home.hub.get_node("TermsMenu")
+	check(terms.alert==0 and terms.hard.disabled and terms.selected.is_empty(),"first run defaults")
+	for value in range(0,101,10):
+		click(terms.levels[value/10])
+		check(terms.alert==value and terms.levels[value/10].button_pressed,"alert: all eleven steps")
+	click(terms.levels[8])
+	check(terms.summary.rates[1].text=="53.4%" and terms.summary.rates[2].text=="26.6%","media rates at 80")
 	await check_presets(terms)
 	terms.set_alert(10)
 	terms.page(7)
@@ -278,34 +265,24 @@ func test_abandon_and_hardcore() -> void:
 	await create_timer(0.5).timeout
 	check(not paused and not FileAccess.file_exists(Progress.storage_path), "return without settlement")
 	var title = current_scene
-	var slider: SpinBox = title.initial
-	check(not title.hardcore.visible and not slider.is_visible_in_tree(),"title: alert details start folded")
-	click(title.alert_button)
-	check(title.hardcore.visible and slider.is_visible_in_tree(),"title: open alert controls")
-	var toggle: CheckButton = title.hardcore
-	check(slider.value==80 and not toggle.disabled and not toggle.button_pressed and title.draft.size()==50 and title.draft.get("shock_detection")==1,"previous departure restored after loading and abandoning")
-	check(title.presets.entries.slot3.selected.weak==2,"auto save keeps manual presets")
-	slider.value = 40
-	click(toggle)
-	check(toggle.button_pressed, "hardcore at medium threshold")
-	slider.value = 30
-	check(toggle.disabled and not toggle.button_pressed, "lowering alert clears mode")
-	slider.value = 70
-	check(not toggle.disabled and not toggle.button_pressed, "high alert still opt-in")
-	click(toggle)
-	slider.value = 40
-	check(toggle.button_pressed, "keep selection at medium")
-	check(toggle.get_global_rect().position.y >= title.start_button.get_global_rect().end.y, "toggle clears actions")
 	click(title.start_button)
+	await scene_changed
+	var home = current_scene
+	home.hub.depart()
 	await process_frame
-	var page := talents()
-	click(page.skill_panel.next_button)
-	click(page.save_button)
-	await process_frame
-	await process_frame
-	var terms = title.get_node("TermsMenu")
-	check(terms.alert==slider.value,"terms inherit alert")
-	check(terms.hardcore and terms.selected.has("capacity") and terms.selected.get("sleeve")==2,"restored rules follow edited title alert")
+	var terms = home.hub.get_node("TermsMenu")
+	check(terms.alert==80 and not terms.hard.disabled and not terms.hardcore and terms.selected.size()==50 and terms.selected.get("shock_detection")==1,"previous departure restored after loading and abandoning")
+	check(home.hub.presets.entries.slot3.selected.weak==2,"auto save keeps manual presets")
+	terms.set_alert(40)
+	click(terms.hard)
+	check(terms.hardcore,"hardcore at medium threshold")
+	terms.set_alert(30)
+	check(terms.hard.disabled and not terms.hardcore,"lowering alert clears mode")
+	terms.set_alert(70)
+	check(not terms.hard.disabled and not terms.hardcore,"high alert still opt-in")
+	click(terms.hard)
+	terms.set_alert(40)
+	check(terms.hardcore and terms.selected.has("capacity") and terms.selected.get("sleeve")==2,"previous rules after alert edit")
 	click(terms.clear)
 	check(terms.selected.is_empty() and Presets.new().entries.last.selected.size()==50,"clearing draft does not overwrite previous launch")
 	terms.toggle("elite",1)
@@ -337,4 +314,5 @@ func test_abandon_and_hardcore() -> void:
 	click(menu.confirm_abandon)
 	await scene_changed
 	check(not paused and not AlertRules.hardcore_requested and not FileAccess.file_exists(Progress.storage_path), "abandon clears mode without settlement")
-	check(current_scene.hardcore.button_pressed and current_scene.initial.value==40 and current_scene.draft=={"chase":3},"hardcore remembered for next departure only")
+	var remembered: Dictionary = Presets.new().entries.last
+	check(remembered.hardcore and remembered.alert==40 and remembered.selected=={"chase":3},"hardcore remembered for next departure only")

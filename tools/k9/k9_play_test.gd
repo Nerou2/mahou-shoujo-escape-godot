@@ -169,7 +169,7 @@ func run():
 		await finish_suite()
 		return
 	for map_seed in [701,700,1234]:
-		await start(map_seed,80)
+		await start(map_seed,84)
 		print("map ",map_seed)
 		await walk()
 		await capture(false)

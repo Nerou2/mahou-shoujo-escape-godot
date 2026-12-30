@@ -62,8 +62,12 @@ func check_pocket_touch(stage, bar) -> void:
 	check(bar.buttons[pocket].get_global_rect().get_center() == store and bar.buttons[Inventory.THIGH_START].get_global_rect().get_center() == leg, "deposit leaves storage targets in place")
 	await swipe(bar.buttons[pocket].get_global_rect().get_center(), hand)
 	check(bag.item_at(Right) == recording and actor.mana == mana - 2 * actor.POCKET_COST, "touch withdraws recording once")
-	await swipe(hand, bar.buttons[pocket + 1].get_global_rect().get_center())
-	check(bag.item_at(Right) == recording and not bag.pockets[0] and bag.pockets[1] == papers, "direct drop on occupied pocket never redirects")
+	var occupied := cell.get_global_rect().get_center()
+	await swipe(hand, occupied)
+	check(bag.item_at(Right) == papers and not bag.pockets[0] and bag.pockets[1] == recording, "controlled touch swaps the occupied pocket without redirecting to free space")
+	check(actor.mana == mana - 3 * actor.POCKET_COST and papers.quantity == 11 and papers.height == actor.held_height(Right),"controlled exchange preserves stack and charges once")
+	await mouse_drag(occupied, hand)
+	check(bag.item_at(Right) == recording and bag.pockets[1] == papers and actor.mana == mana - 4 * actor.POCKET_COST, "controlled mouse swaps back into occupied hand")
 	await mouse_drag(hand, leg)
 	check(bag.item_at(Right) == recording and not bag.pockets[0], "mouse keeps exact target in control mode")
 	tap(bar.manipulate)
@@ -86,6 +90,43 @@ func check_pocket_touch(stage, bar) -> void:
 	check(bar.counts[Right].visible and bar.counts[Right].text == "11" and not badge.visible and bar._short_mana, "count follows stack and cost responds to withdrawal")
 	actor.mana = actor.POCKET_COST
 	check(not bar._short_mana, "exact pocket cost clears low mana indicator")
+
+func check_full_exchange(stage, bar) -> void:
+	var actor = stage.player
+	var bag: Inventory = actor.inventory
+	var pocket := Inventory.Slot.size()
+	var held := bag.item_at(Right)
+	for i in bag.pockets.size():
+		bag.pockets[i] = stage.Loot.tool(i)
+	var last := bag.pockets.back() as Inventory.Item
+	last.uses_spent = 1
+	bag.changed.emit()
+	await refresh()
+	var cell: Vector2 = bar.buttons[pocket+3].get_global_rect().get_center()
+	var hand: Vector2 = bar.buttons[Right].get_global_rect().get_center()
+	var before := bag.pockets.duplicate()
+	var drops: int = stage.pickups.size()
+	actor.mana = actor.POCKET_COST
+	bar._quick_pocket(Right)
+	check(actor.mana == actor.POCKET_COST and bag.pockets == before and bag.item_at(Right)==held, "quick store never swaps an arbitrary full pocket")
+	check(bag.hold_handle(Right) and not actor.move_pocket(Right,pocket+3) and not actor.move_pocket(pocket+3,Right),"handle blocks either exchange direction")
+	bag.release_handle()
+	actor.mana = actor.POCKET_COST - 1
+	await swipe(hand,cell)
+	check(actor.mana == actor.POCKET_COST-1 and bag.item_at(Right)==held and bag.pockets == before, "insufficient mana preserves both sides")
+	actor.mana = actor.POCKET_COST
+	await mouse_drag(hand,cell)
+	check(actor.mana==0 and bag.item_at(Right)==last and bag.pockets.back()==held and last.uses_spent==1 and last.height==actor.held_height(Right),"mouse swaps into full fourth pocket at exact cost")
+	actor.mana = actor.POCKET_COST
+	await swipe(cell,hand)
+	check(actor.mana==0 and bag.item_at(Right)==held and bag.pockets==before and stage.pickups.size()==drops, "touch swaps from fourth pocket without dropping anything")
+	var next = stage.Loot.document(1)
+	bag.pockets[3] = next
+	bag.changed.emit()
+	actor.mana = actor.POCKET_COST
+	await refresh()
+	await swipe(hand,cell)
+	check(bag.pockets[3]==next and not bag.item_at(Right) and actor.mana==0 and next.quantity==12 and next.stack_members.has(held),"merge takes priority over exchange")
 
 func check_discard_choice(stage, bar, held: Vector2, ground: Vector2) -> void:
 	var p = stage.player
@@ -150,6 +191,19 @@ func run() -> void:
 	var store: Vector2 = bar.buttons[pocket].get_global_rect().get_center()
 	var mana: float = actor.mana
 	var side: Vector2 = hud.console.side.get_global_rect().get_center()
+	for immediate in [true,false]:
+		finger(0,held,true)
+		move_finger(held,held.lerp(store,0.4))
+		await process_frame
+		move_finger(held.lerp(store,0.4),store)
+		check(root.gui_is_dragging(),"bag: touch starts a real drag")
+		stage.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		if not immediate:
+			await process_frame
+			check(not root.gui_is_dragging(),"bag: focus loss clears drag without a release")
+		finger(0,store,false)
+		await refresh()
+		check(not root.gui_is_dragging() and bag.item_at(Left)==knife and not bag.pockets[0] and actor.mana==mana,"bag: interrupted release cannot move item or spend mana")
 	await mouse_drag(held, side)
 	check(bag.item_at(Left) == knife, "releasing over the side panel never drops to ground")
 	await swipe(held, hud.console.moves.get_global_rect().get_center())
@@ -193,12 +247,12 @@ func run() -> void:
 	check(not bag.item_at(Left), "ordinary ground drop remains available")
 	await check_discard_choice(stage, bar, held, ground)
 	await check_pocket_touch(stage, bar)
-	check(actor.move_pocket(pocket,Left), "retrieve recording before testing the one-slot backpack")
-	for rank in [0,10]:
+	check(actor.move_pocket(pocket,Left), "retrieve recording before testing each backpack tier")
+	for rank in [0,4,5,9,10]:
 		actor.magic_proficiency = rank
 		await refresh()
 		check_storage_layout(bar,true)
-		var count := 1 if rank == 0 else 3
+		var count := 2 if rank < 5 else (3 if rank < 10 else 4)
 		check(bag.pockets.size() == count and not actor.can_move_pocket(Right,pocket+count), "no overflow into hidden pocket or thigh")
 		var target: Vector2 = bar.buttons[pocket+count-1].get_global_rect().get_center()
 		var docs := bag.item_at(Right)
@@ -208,6 +262,7 @@ func run() -> void:
 		check(docs != null and bag.pockets.back() == docs and actor.mana == 5,"touch deposit at %d" % rank)
 		await mouse_drag(target,hand)
 		check(bag.item_at(Right) == docs and actor.mana == 0, "withdraw at %d" % rank)
+	await check_full_exchange(stage,bar)
 	unload_current_scene()
 	await create_timer(0.55).timeout
 	print("Inventory drag checks ", checks, " errors ", errors)

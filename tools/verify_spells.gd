@@ -17,7 +17,7 @@ const NEEDS := {
 	"decoy_spell": ["conditions", "effect", "slot_cost", "aim_prompt", "voice", "duration"],
 	"invisible_spell": ["conditions", "effect", "slot_cost", "require_both", "cooldown_after", "status_text", "voice", "duration"],
 	"calm_spell": ["conditions", "effect", "slot_cost", "cooldown_after", "brief", "status_text", "voice", "duration", "retain"],
-	"remote_spell": ["conditions", "effect", "slot_cost", "brief", "aim_prompt", "voice"],
+	"remote_spell": ["conditions", "effect", "slot_cost", "brief", "aim_prompt", "voice", "remote_factor", "remote_per_metre"],
 	"burst_spell": ["conditions", "effect", "slot_cost", "aim_prompt", "voice", "reach", "damage"],
 	"blade_spell": ["conditions", "effect", "slot_cost", "brief", "voice", "uses"],
 	"teleport_spell": ["effect", "slot_cost"],

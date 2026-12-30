@@ -17,7 +17,7 @@ palette = {
     "ice":"acc2df", "pearl":"e4e7f2", "liner":"746884", "jade":"5cf7bb",
     "latex":"202236", "onyx":"100d24", "Fibre":"325faa", "cord":"abc6ef",
     "tape":"363441", "fabric":"d8d1ea", "seam":"a49ab6", "lcd":"183747",
-    "blue":"274b90", "smoke":"493149", "stud":"684866", "foil":"9193ac"
+    "blue":"274b90", "foil":"9193ac"
 }
 angles = np.arange(48)*tau/48
 def put(mat, mesh, pos=(0,0,0)):
@@ -33,7 +33,7 @@ def save(name):
         mesh.remove_unreferenced_vertices()
         assert np.isfinite(mesh.vertices).all()
         metal = mat in ("steel","dark","gold","brass","foil")
-        gloss = mat in ("smoke","stud","latex","blue","onyx","milk","grape","pink")
+        gloss = mat in ("latex","blue","onyx","milk","grape","pink")
         color = [round(255*(c/255)**2.2*(.49 if mat in ("fabric","milk","pearl") else .77)) for c in bytes.fromhex(palette[mat])] + [255]
         material = tm.visual.material.PBRMaterial(name=mat, baseColorFactor=color,
             metallicFactor=.7 if metal else .08, roughnessFactor=.19 if gloss else (.26 if metal else .47),
@@ -253,17 +253,7 @@ wand()
 group="Harness"
 strap("ink",.49,.75,.46,.146,z=-.36)
 save("wand_strapped")
-# Single studded body. The dark end cap and status indicator face the viewer.
-lathe("smoke",smooth([(-1.16,0),(-1.12,.13),(-1.03,.214),(-.85,.255),(-.64,.267),(.31,.283),(.64,.27),(.82,.244),(.96,.166),(1.01,.09),(1.025,0)],3))
-for j in range(7):
-    for i in range(8):
-        a=(i+.5*(j%2))*tau/8
-        r=.238+.016*cos(j*.6-2)
-        ball("stud",(r*sin(a),-.67+j*.221,r*cos(a)),(.068,.077,.068))
-for y,r in [(-.87,.25),(-.93,.237),(.78,.247)]: ring("dark",0,y,0,r,r,.014,"xz")
-ring("foil",0,-1,.223,.048,.048,.009)
-ball("jade",(0,-1,.225),(.037,.037,.018))
-save("insert_wand")
+# The insert is exported from Pearl_3V_v3.blend by build_pearl_insert.py.
 ball("plum",(0,-.35,0),(.385,.61,.38),3)
 ring("gold",0,-.28,0,.386,.38,.018,"xz")
 tube("grape",[(0,.22,0),(0,.52,.05)]+[(.23-.23*cos(a),.52+.35*sin(a),.05) for a in np.linspace(.1,tau,40)],.036)

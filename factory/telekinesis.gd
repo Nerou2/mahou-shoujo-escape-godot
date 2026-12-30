@@ -36,10 +36,11 @@ func _source_error(source: Variant, item: Actor.Item) -> String:
 	if not survey.sight.can_see(source.interaction_point(), false, true): return "目标不在视野内"
 	return ""
 
-func _cost(source: Variant) -> int:
+func _cost(source: Variant, destination := Vector2.INF) -> int:
 	if source is int:
 		return 1 + (Actor.POCKET_COST if source >= SLOTS.size() else 0)
-	return maxi(1, ceili(actor.global_position.distance_to(source.interaction_point()) / UNITS_PER_MANA))
+	var end := actor.global_position if destination == Vector2.INF else destination
+	return maxi(1, ceili(end.distance_to(source.interaction_point()) / UNITS_PER_MANA))
 
 func _tool_error(item: Actor.Item, point: StringName, source: Variant) -> String:
 	if source is int and source == SLOTS.FEET and not actor.inventory.can_use_slot(source): return "足部受限"
@@ -65,10 +66,17 @@ func offer(source: Variant, item: Actor.Item, destination: Variant) -> Dictionar
 	if actor.recovery_stage() < Actor.Recovery.ACTIVE: return {"reason":actor.recovery_block(Actor.Recovery.ACTIVE)}
 	if actor.busy_for_spell() or actor.restraint_controls or actor.transfer_destination >= 0 or stage.hold_target or stage.aimed_spell or stage.channel:
 		return {"reason":"动作进行中"}
-	var cost := _cost(source)
+	if destination is Vector2 and (not source is Ground or not destination.is_finite()): return {}
+	var cost := _cost(source, destination if destination is Vector2 else Vector2.INF)
 	var label := "取用"
 	var extra := 0
-	if destination is StringName:
+	if destination is Vector2:
+		if source.global_position.distance_to(destination) <= Ground.SKIN: return {}
+		if not survey.sight.can_see(destination, false, true): return {"reason":"落点不在视野内"}
+		if stage.get_node("Floor").location_at(destination).is_empty(): return {"reason":"这里放不下"}
+		reason = source.relocation_block(destination, actor)
+		label = "移动"
+	elif destination is StringName:
 		reason = _tool_error(item, destination, source)
 		match item.use_method:
 			Actor.Body.Binding.Method.CUT: label = "刺破" if actor.body.needs_puncture(destination) else "切割"
@@ -92,8 +100,7 @@ func offer(source: Variant, item: Actor.Item, destination: Variant) -> Dictionar
 				extra = Actor.POCKET_COST
 			elif not bag.can_swap_held(source, destination):
 				reason = "该栏不可用"
-			if destination >= SLOTS.size(): label = "存入背包"
-			elif source >= SLOTS.size(): label = "取到" + bag.slot_label(destination)
+			if maxi(source, destination) >= SLOTS.size() and reason.is_empty(): label = bag.pocket_action(source,destination)
 			else: label = "换位"
 		elif destination >= SLOTS.size() or not bag.can_receive(destination, item, cost):
 			reason = "该栏不可用"
@@ -117,7 +124,11 @@ func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 		sheet._refresh_selected()
 		survey.close_detail()
 		return true
-	if destination is WallCrevice:
+	if destination is Vector2:
+		var from: Vector2 = source.global_position
+		source.relocate(destination)
+		stage.spell_fx.transfer(from, destination)
+	elif destination is WallCrevice:
 		if not destination.install_from_slot(actor, source): return false
 		stage.spell_fx.transfer(actor.global_position, destination.interaction_point())
 	elif source is int:
@@ -130,7 +141,9 @@ func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 		stage.spell_fx.transfer(source.interaction_point(), actor.global_position)
 		_remove(source, item)
 	if not source is Fixture:
-		var action_name := "安装" if destination is WallCrevice else ("换位" if source is int else "取回")
+		var action_name := "换位" if source is int else "取回"
+		if destination is WallCrevice: action_name = "安装"
+		elif destination is Vector2: action_name = "移动"
 		var brief := action_name + " " + item.inventory_label()
 		actor.report_action("控物 · %s · 消耗 %d 魔力" % [brief, action.total], &"info", item, brief)
 	actor.start_control_cooldown()

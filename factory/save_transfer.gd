@@ -120,7 +120,7 @@ func _has_files(id: int) -> bool:
 	return false
 
 static func slot_caption(prefix: String, id: int) -> String:
-	var caption: String = slot_name(id)
+	var caption: String = String(TranslationServer.translate(slot_name(id)))
 	if id < 0 or id > MAX_SLOT: return caption
 	var path: String = slot_files(prefix, id)[0]
 	var cfg := ConfigFile.new()
@@ -128,12 +128,12 @@ static func slot_caption(prefix: String, id: int) -> String:
 		# The preset profile is playable before its first save; its initial
 		# level comes from the starter profile instead of an empty caption.
 		if id == 1:
-			return "%s · Lv.%d（初始）" % [caption, Profile.level_at(Profile.STARTER_LEVELS * Profile.PER_LEVEL)]
-		return caption + " · 空"
+			return String(TranslationServer.translate("%s · Lv.%d（初始）")) % [caption, Profile.level_at(Profile.STARTER_LEVELS * Profile.PER_LEVEL)]
+		return caption + String(TranslationServer.translate(" · 空"))
 	if cfg.load(path) != OK:
-		return caption + " · 空"
+		return caption + String(TranslationServer.translate(" · 空"))
 	var credit = cfg.get_value("escape", "credit", 0) if cfg.has_section_key("escape", "credit") else null
-	if not credit is int: return caption + " · 空"
+	if not credit is int: return caption + String(TranslationServer.translate(" · 空"))
 	var level := Profile.level_at(credit)
 	return "%s · Lv.%d" % [caption, level]
 
@@ -155,13 +155,13 @@ func _populate(menu: OptionButton, for_overwrite: bool) -> void:
 	popup.add_theme_color_override("font_disabled_color", Color("#8b84a6"))
 	var deleting: bool = menu == delete_targets
 	if for_overwrite:
-		menu.add_item("选择删除目标…" if deleting else "选择要覆盖的槽位", 100)
+		menu.add_item(tr("选择删除目标…") if deleting else tr("选择要覆盖的槽位"), 100)
 		menu.set_item_disabled(0, true)
 	for id in list_slots():
 		if for_overwrite and id == 1: continue
 		if deleting and id < 2: continue
 		var caption: String = slot_caption(base_prefix, id)
-		if id == current_slot: caption += " · 当前"
+		if id == current_slot: caption += tr(" · 当前")
 		menu.add_item(caption, id)
 		if not for_overwrite and id == current_slot: menu.select(menu.item_count - 1)
 	if for_overwrite: menu.select(0)
@@ -293,7 +293,7 @@ func _request_restore() -> void:
 	if not restore_snapshot.has(NAMES[0]) or restore_snapshot.values().has(""):
 		_fail("个人档上一版本备份不可读或单文件超过 64 MiB")
 		return
-	restore_label.text = "将用上一版本备份覆盖当前个人档（%d 个文件）。当前个人档不会另存为备份。\n恢复前请先导出当前个人档。备份中缺少的可选文件将从个人档移除，备份本身保持不变。" % restore_snapshot.size()
+	restore_label.text = tr("将用上一版本备份覆盖当前个人档（%d 个文件）。当前个人档不会另存为备份。\n恢复前请先导出当前个人档。备份中缺少的可选文件将从个人档移除，备份本身保持不变。") % restore_snapshot.size()
 	_status("请核对个人档备份")
 	restore_box.show()
 	_busy(0)
@@ -320,13 +320,13 @@ func _confirm_restore() -> void:
 		if not restore_snapshot.has(NAMES[i]): continue
 		var bytes = _read(paths[i])
 		if bytes == null or _sha(bytes) != restore_snapshot[NAMES[i]]:
-			_fail("备份读取或校验失败 " + NAMES[i])
+			_fail(tr("备份读取或校验失败 ") + NAMES[i])
 			return
 		contents[NAMES[i]] = bytes
 	if not _valid_contents(contents): return
 	if not _replace_set(0, contents, WriteMode.RESTORE_PERSONAL): return
 	if current_slot == 0: current_replaced = true
-	var message: String = "已恢复个人档上一版本（%d 个文件）。备份保持不变。" % contents.size()
+	var message: String = tr("已恢复个人档上一版本（%d 个文件）。备份保持不变。") % contents.size()
 	_status("已恢复个人档上一版本")
 	_log("[restore] PASS " + message)
 	_show_result(0, message)
@@ -344,7 +344,7 @@ func _make_result(layout: VBoxContainer) -> void:
 func _show_result(id: int, message: String, forced: bool = false) -> void:
 	_reset_placement()
 	if cleanup_warning:
-		message += "\n临时文件清理失败，请查看详细日志。"
+		message += tr("\n临时文件清理失败，请查看详细日志。")
 		_status("写入成功，但临时文件清理失败", true)
 		cleanup_warning = false
 	imported_slot = id
@@ -386,7 +386,7 @@ func _ready() -> void:
 	close_button.custom_minimum_size = Vector2(110, 54)
 	close_button.add_theme_stylebox_override("normal", _surface("#765134", "#ffda89"))
 	status = _message_label(frame, "#83eed1", 18)
-	_status("当前档案 · " + slot_name(current_slot))
+	_status(tr("当前档案 · ") + tr(slot_name(current_slot)))
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -442,8 +442,8 @@ func _ready() -> void:
 	slot_picker.grab_focus()
 	var err := DirAccess.make_dir_recursive_absolute(ROOT)
 	if err != OK:
-		_fail("创建临时目录 " + error_string(err), "无法创建临时目录，请检查存储空间")
-	_log("导入成功后可选择是否切换槽位。仅导入可信存档包。")
+		_fail(tr("创建临时目录 ") + error_string(err), tr("无法创建临时目录，请检查存储空间"))
+	_log(tr("导入成功后可选择是否切换槽位。仅导入可信存档包。"))
 
 func _focus_choice(control: Control) -> void:
 	control.grab_focus()
@@ -488,7 +488,7 @@ func _log(message: String) -> void:
 	if not log_error:
 		log_error = true
 		_status("无法保存日志，仍可在面板中查看详情", true)
-		console.add_text(Time.get_time_string_from_system() + "  FAIL 无法追加 panel.log\n")
+		console.add_text(Time.get_time_string_from_system() + tr("  FAIL 无法追加 panel.log\n"))
 
 func _scroll_end() -> void:
 	var bar := console.get_v_scroll_bar()
@@ -505,7 +505,7 @@ func _fail(reason: String, hint: String = "") -> bool:
 		elif pending in [3, 5]: hint = "导入失败，请检查存档包和读取权限"
 		else: hint = "操作失败，请查看详细日志"
 	_status(hint, true)
-	_log("FAIL  " + reason)
+	_log("FAIL  " + tr(reason))
 	return false
 
 func _sha(data: PackedByteArray) -> String:
@@ -534,7 +534,7 @@ func _pack(path: String, entries: Dictionary) -> bool:
 				err = end_err
 		if err != OK:
 			writer.close()
-			return _fail("打包 %s %s" % [key, error_string(err)])
+			return _fail(tr("打包 %s %s") % [key, error_string(err)])
 	err = writer.close()
 	if err != OK:
 		return _fail("ZIPPacker.close " + error_string(err))
@@ -549,7 +549,7 @@ func _read(path: String) -> Variant:
 	var length := file.get_length()
 	if length < 0 or length > MAX_BYTES:
 		file.close()
-		_fail("文件长度未知或超过上限 64 MiB：%d" % length)
+		_fail(tr("文件长度未知或超过上限 64 MiB：%d") % length)
 		return null
 	var data := file.get_buffer(length) if length > 0 else PackedByteArray()
 	var err := file.get_error()
@@ -577,10 +577,10 @@ func roundtrip() -> bool:
 	return passed
 
 func _run_check() -> bool:
-	_log("[1] 本地 ZIP 往返自检")
+	_log(tr("[1] 本地 ZIP 往返自检"))
 	var err := DirAccess.make_dir_recursive_absolute(ROOT)
 	if err != OK:
-		return _fail("创建目录 " + error_string(err))
+		return _fail(tr("创建目录 ") + error_string(err))
 	var sample := PackedByteArray()
 	sample.resize(256 * 1024)
 	for i in sample.size():
@@ -597,7 +597,7 @@ func _run_check() -> bool:
 	if err != OK:
 		return _fail("ZIPReader.open " + error_string(err))
 	var names := reader.get_files()
-	_log("条目 " + str(names))
+	_log(tr("条目 ") + str(names))
 	var seen := {}
 	for key in names:
 		# ZIPPacker auto-creates directory entries (e.g. "payload/") for nested paths.
@@ -606,12 +606,12 @@ func _run_check() -> bool:
 		var content := reader.read_file(key)
 		if seen.has(key) or entries.get(key) != content or (key == "payload/说明.txt" and content.get_string_from_utf8() != NOTE):
 			reader.close()
-			return _fail("条目重复或内容不符 " + key)
+			return _fail(tr("条目重复或内容不符 ") + key)
 		seen[key] = true
 	reader.close()
 	if seen.size() != entries.size():
 		return _fail("ZIP 条目缺失")
-	_log("[1] PASS  %d 个文件（另有 %d 个目录项），二进制 %d B，中文 UTF-8 一致，ZIP %d B  sha256=%s" % [seen.size(), names.size() - seen.size(), sample.size(), data.size(), _sha(data)])
+	_log(tr("[1] PASS  %d 个文件（另有 %d 个目录项），二进制 %d B，中文 UTF-8 一致，ZIP %d B  sha256=%s") % [seen.size(), names.size() - seen.size(), sample.size(), data.size(), _sha(data)])
 	return true
 
 func _export_zip(path: String, number: int) -> bool:
@@ -621,14 +621,14 @@ func _export_zip(path: String, number: int) -> bool:
 	return ok
 
 func _write_export(path: String, number: int) -> bool:
-	_log("[%d] 导出 path=%s" % [number, path])
+	_log(tr("[%d] 导出 path=%s") % [number, path])
 	# Android SAF document IDs need not contain a filename or extension.
 	if not path.begins_with("content://"):
 		if not path.to_lower().ends_with(".zip") or not path.is_absolute_path() or path.begins_with("res://"):
 			return _fail("仅允许保存到系统文档 URI 或 .zip 绝对路径")
 	var id: int = slot_picker.get_selected_id()
 	if id not in list_slots(): return _fail("导出槽位不存在")
-	_log("[%d] 导出 %s" % [number, slot_name(id)])
+	_log(tr("[%d] 导出 %s") % [number, tr(slot_name(id))])
 	var entries: Dictionary = {}
 	var files: Dictionary = {}
 	var sources: Array[String] = slot_files(base_prefix, id)
@@ -639,7 +639,7 @@ func _write_export(path: String, number: int) -> bool:
 		entries[NAMES[i]] = cfg
 		files[NAMES[i]] = {"size": cfg.size(), "sha256": _sha(cfg)}
 		_log("  + %s  %d B" % [NAMES[i], cfg.size()])
-	if files.is_empty(): return _fail(slot_name(id) + " 为空，没有可导出的文件")
+	if files.is_empty(): return _fail(tr(slot_name(id)) + tr(" 为空，没有可导出的文件"))
 	if not entries.has(NAMES[0]): return _fail("尚无养成进度，暂时无法导出")
 	var manifest: Dictionary = {
 		"format": 1, "game": "0.04", "source_slot": id, "source_slot_name": slot_name(id),
@@ -656,18 +656,18 @@ func _write_export(path: String, number: int) -> bool:
 	if data.is_empty():
 		return _fail("临时 ZIP 为空")
 	var digest := _sha(data)
-	_log("源 ZIP %d 条目 %s  %d B  sha256=%s" % [entries.size(), entries.keys(), data.size(), digest])
+	_log(tr("源 ZIP %d 条目 %s  %d B  sha256=%s") % [entries.size(), entries.keys(), data.size(), digest])
 	if not _write(path, data):
 		return false
-	_log("写入已关闭，file_exists=%s  get_size=%d" % [FileAccess.file_exists(path), FileAccess.get_size(path)])
+	_log(tr("写入已关闭，file_exists=%s  get_size=%d") % [FileAccess.file_exists(path), FileAccess.get_size(path)])
 	var copy = _read(path)
 	if copy == null:
 		return false
 	var actual := _sha(copy)
 	if actual != digest or copy != data:
-		return _fail("[%d] 读回不一致 %d B  sha256=%s" % [number, copy.size(), actual])
-	_status("已导出" + slot_name(id) if entries.has(NAMES[0]) else "已导出，但缺少养成进度，无法直接导入", not entries.has(NAMES[0]))
-	_log("[%d] PASS  写入并读回 %d 条目  %d B  sha256=%s" % [number, entries.size(), copy.size(), actual])
+		return _fail(tr("[%d] 读回不一致 %d B  sha256=%s") % [number, copy.size(), actual])
+	_status(tr("已导出") + tr(slot_name(id)) if entries.has(NAMES[0]) else tr("已导出，但缺少养成进度，无法直接导入"), not entries.has(NAMES[0]))
+	_log(tr("[%d] PASS  写入并读回 %d 条目  %d B  sha256=%s") % [number, entries.size(), copy.size(), actual])
 	return true
 
 func _import_zip(path: String, number: int) -> bool:
@@ -678,7 +678,7 @@ func _import_zip(path: String, number: int) -> bool:
 
 func _read_import(path: String, number: int) -> bool:
 	_reset_placement()
-	_log("[%d] 读取存档包 path=%s" % [number, path])
+	_log(tr("[%d] 读取存档包 path=%s") % [number, path])
 	var data = _read(path)
 	if data == null:
 		return false
@@ -690,12 +690,12 @@ func _read_import(path: String, number: int) -> bool:
 	var direct := ZIPReader.new()
 	var err := direct.open(path)
 	if err == OK:
-		_log("ZIPReader.open 原路径 OK，%d 条目" % direct.get_files().size())
+		_log(tr("ZIPReader.open 原路径 OK，%d 条目") % direct.get_files().size())
 		direct.close()
 	else:
-		_log("ZIPReader.open 原路径失败 %s，改用 FileAccess 读取" % error_string(err))
+		_log(tr("ZIPReader.open 原路径失败 %s，改用 FileAccess 读取") % error_string(err))
 	var digest := _sha(data)
-	_log("读取 %d B  sha256=%s" % [data.size(), digest])
+	_log(tr("读取 %d B  sha256=%s") % [data.size(), digest])
 	var temp := ROOT + "import_copy.zip"
 	if not _write(temp, data):
 		return false
@@ -704,7 +704,7 @@ func _read_import(path: String, number: int) -> bool:
 	var reader := ZIPReader.new()
 	err = reader.open(temp)
 	if err != OK:
-		return _fail("ZIPReader.open 本地副本 " + error_string(err))
+		return _fail(tr("ZIPReader.open 本地副本 ") + error_string(err))
 	var parsed: Dictionary = _validate(reader, sizes)
 	reader.close()
 	if parsed.is_empty(): return false
@@ -713,15 +713,15 @@ func _read_import(path: String, number: int) -> bool:
 	var detail := PackedStringArray()
 	for key in incoming:
 		detail.append("%s  %d B" % [key, incoming[key].size()])
-	package_label.text = "包信息    %s    %s    共 %d 个文件\n%s" % [
-		parsed["source"], parsed["time"], incoming.size(), "    ".join(detail)]
+	package_label.text = tr("包信息    %s    %s    共 %d 个文件\n%s") % [
+		tr(parsed["source"]), tr(parsed["time"]), incoming.size(), "    ".join(detail)]
 	compat_label.text = _compat_text(import_report)
 	compat_box.visible = not compat_label.text.is_empty()
 	compat_label.visible = compat_box.visible
 	_status("校验通过，请选择放置方式，尚未写入")
 	if not compat_label.text.is_empty():
 		_log("[%d] " % number + compat_label.text)
-	_log("[%d] 校验通过，尚未写入。%s" % [number, package_label.text])
+	_log(tr("[%d] 校验通过，尚未写入。%s") % [number, package_label.text])
 	placement.show()
 	targets.hide()
 	confirm_label.hide()
@@ -729,13 +729,13 @@ func _read_import(path: String, number: int) -> bool:
 	overwrite_button.show()
 	new_button.show()
 	new_button.disabled = next_free_slot() == -1
-	new_button.tooltip_text = FULL_MESSAGE if new_button.disabled else ""
+	new_button.tooltip_text = tr(FULL_MESSAGE) if new_button.disabled else ""
 	_busy(0)
 	scroll.scroll_vertical = 0
 	if new_button.disabled:
-		package_label.text += "\n" + FULL_MESSAGE
+		package_label.text += "\n" + tr(FULL_MESSAGE)
 		_status("编号档已满，可取消或选择覆盖")
-		_log(FULL_MESSAGE)
+		_log(tr(FULL_MESSAGE))
 		overwrite_button.grab_focus()
 	else:
 		new_button.grab_focus()
@@ -842,7 +842,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 			var role: int = NAMES.find(leaf)
 			if role < 0: role = PRESET.find(leaf)
 			if role < 0 or roles.has(role):
-				_fail("重复或未知的存档角色 " + leaf)
+				_fail(tr("重复或未知的存档角色 ") + leaf)
 				return {}
 			roles[role] = leaf
 		members[leaf] = member
@@ -857,7 +857,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 		var member: String = members[leaf]
 		var bytes: PackedByteArray = reader.read_file(member, true)
 		if bytes.size() != sizes[member]:
-			_fail("解压字节数不符 " + member)
+			_fail(tr("解压字节数不符 ") + member)
 			return {}
 		if leaf == "manifest.json":
 			var json := JSON.new()
@@ -878,7 +878,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 	if not ignored.is_empty():
 		var sample := PackedStringArray()
 		for i in mini(ignored.size(), 5): sample.append(ignored[i].left(80))
-		_log("忽略 %d 个无关文件/目录：%s%s" % [ignored.size(), ", ".join(sample), " …" if ignored.size() > 5 else ""])
+		_log(tr("忽略 %d 个无关文件/目录：%s%s") % [ignored.size(), ", ".join(sample), " …" if ignored.size() > 5 else ""])
 	var source: String = "预设档（旧格式）" if legacy_preset else "未知来源（旧格式）"
 	return {"contents": contents, "source": meta.get("source_slot_name", source),
 		"time": meta.get("exported_at", "无导出时间")}
@@ -893,11 +893,11 @@ func _valid_contents(contents: Dictionary) -> bool:
 	for key in contents:
 		var text: String = contents[key].get_string_from_utf8()
 		if text.to_utf8_buffer() != contents[key] or unsafe_value.search(text) != null:
-			_fail("配置含有不支持的编码或对象 " + key)
+			_fail(tr("配置含有不支持的编码或对象 ") + key)
 			return false
 	for key in contents:
 		if key != NAMES[0] and ConfigFile.new().parse(contents[key].get_string_from_utf8()) != OK:
-			return _fail("配置无法读取 " + key)
+			return _fail(tr("配置无法读取 ") + key)
 	var cfg := ConfigFile.new()
 	var progress: PackedByteArray = contents[NAMES[0]]
 	if cfg.parse(progress.get_string_from_utf8()) != OK or not cfg.has_section("escape"):
@@ -905,7 +905,7 @@ func _valid_contents(contents: Dictionary) -> bool:
 		return false
 	var problem: String = Profile.config_problem(cfg)
 	if not problem.is_empty():
-		_fail("此存档在当前版本中无法读取：" + problem)
+		_fail(tr("此存档在当前版本中无法读取：") + tr(problem))
 		return false
 	import_report = Profile.compat_report(cfg)
 	return true
@@ -916,17 +916,17 @@ func _compat_text(report: Dictionary) -> String:
 	if not stock.is_empty():
 		var total := 0
 		for count in stock.values(): total += count
-		parts.append("仓库物品 %d 件（%s）" % [total, _sample_keys(stock)])
+		parts.append(tr("仓库物品 %d 件（%s）") % [total, _sample_keys(stock)])
 	var history: Dictionary = report.get("history", {})
 	if not history.is_empty():
 		var total := 0
 		for count in history.values(): total += count
-		parts.append("抽取记录 %d 条（%s）" % [total, _sample_keys(history)])
+		parts.append(tr("抽取记录 %d 条（%s）") % [total, _sample_keys(history)])
 	var tapes: Dictionary = report.get("tapes", {})
 	if not tapes.is_empty():
-		parts.append("技能录像带 %d 种（%s）" % [tapes.size(), _sample_keys(tapes)])
+		parts.append(tr("技能录像带 %d 种（%s）") % [tapes.size(), _sample_keys(tapes)])
 	if parts.is_empty(): return ""
-	return "暂时无法使用的内容将保留在存档中。\n" + "、".join(parts) + "。"
+	return tr("暂时无法使用的内容将保留在存档中。\n") + tr("、").join(parts) + tr("。")
 
 func _sample_keys(rows: Dictionary) -> String:
 	var names := PackedStringArray(rows.keys())
@@ -935,7 +935,7 @@ func _sample_keys(rows: Dictionary) -> String:
 
 func _cancel_import() -> void:
 	_status("已取消，未修改存档")
-	_log("[%d] 已取消，未写入槽位" % import_number)
+	_log(tr("[%d] 已取消，未写入槽位") % import_number)
 	_reset_placement()
 	actions[2].grab_focus()
 
@@ -991,13 +991,13 @@ func _choose_target(id: int) -> void:
 	target_slot = id
 	confirm_button.text = "确认覆盖"
 	if id == 0:
-		confirm_label.text = "将覆盖个人档，自动保留上一版进度。"
+		confirm_label.text = tr("将覆盖个人档，自动保留上一版进度。")
 	elif _has_files(id):
-		confirm_label.text = "将覆盖 %s。覆盖后无法恢复，建议先导出。" % slot_caption(base_prefix, id)
-		confirm_button.text = "不备份，直接覆盖" + slot_name(id)
+		confirm_label.text = tr("将覆盖 %s。覆盖后无法恢复，建议先导出。") % slot_caption(base_prefix, id)
+		confirm_button.text = tr("不备份，直接覆盖") + tr(slot_name(id))
 	else:
-		confirm_label.text = "将覆盖" + slot_name(id) + "。"
-	confirm_label.text += "\n旧局内存档不会转入新档案。包中缺少的配置将移除。"
+		confirm_label.text = tr("将覆盖") + tr(slot_name(id)) + tr("。")
+	confirm_label.text += tr("\n旧局内存档不会转入新档案。包中缺少的配置将移除。")
 	_status("请核对覆盖目标及备份提示")
 	confirm_label.show()
 	confirm_button.show()
@@ -1016,7 +1016,7 @@ func _manage_slots() -> void:
 	_populate(delete_targets, true)
 	if delete_targets.item_count <= 1:
 		_status("没有可删除的编号档")
-		_log("没有可删除的新增槽位。个人档、预设档不可删除。")
+		_log(tr("没有可删除的新增槽位。个人档、预设档不可删除。"))
 		return
 	delete_label.text = "删除槽位 2–4（个人档、预设档不可删除）\n永久删除，不创建内部备份。建议先导出该槽位。"
 	delete_button.hide()
@@ -1037,7 +1037,7 @@ func _cancel_delete() -> void:
 	if not delete_box.visible: return
 	_reset_delete()
 	_status("已取消，未修改存档")
-	_log("[delete] 已取消删除")
+	_log(tr("[delete] 已取消删除"))
 	manage_button.grab_focus()
 
 func _select_delete(index: int) -> void:
@@ -1054,8 +1054,8 @@ func _select_delete(index: int) -> void:
 		return
 	delete_slot = id
 	delete_runs = _collect_runs(id, false)
-	delete_label.text = "将永久删除%s和关联的 %d 个局内存档文件（含备份）。\n删除后无法恢复。" % [delete_targets.get_item_text(index), delete_runs.size()]
-	if id == current_slot: delete_label.text += "    删除后须切回个人档。"
+	delete_label.text = tr("将永久删除%s和关联的 %d 个局内存档文件（含备份）。\n删除后无法恢复。") % [delete_targets.get_item_text(index), delete_runs.size()]
+	if id == current_slot: delete_label.text += tr("    删除后须切回个人档。")
 	delete_button.show()
 	_focus_choice(delete_cancel)
 
@@ -1086,7 +1086,7 @@ func _collect_runs(id: int, report_skipped: bool) -> Dictionary:
 			var record = _read(path) if length >= 44 and length <= MAX_BYTES else null
 			var owner: int = -1 if record == null else _run_owner(record,generation)
 			if owner < 0:
-				if report_skipped: _log("[delete] 跳过无法识别的局内存档 " + path.get_file())
+				if report_skipped: _log(tr("[delete] 跳过无法识别的局内存档 ") + path.get_file())
 			elif owner == id:
 				matched[path] = _sha(record)
 	return matched
@@ -1103,7 +1103,7 @@ func _slot_snapshot(id: int) -> Dictionary:
 	if not directory: return {}
 	directory.include_hidden = true
 	if not directory.get_directories().is_empty():
-		_fail("槽位包含额外子目录，未删除 " + folder)
+		_fail(tr("槽位包含额外子目录，未删除 ") + folder)
 		return {}
 	var snapshot: Dictionary = {}
 	var owned := slot_files(base_prefix,id)
@@ -1112,7 +1112,7 @@ func _slot_snapshot(id: int) -> Dictionary:
 			_fail("槽位目录中还有其他文件，未删除")
 			return {}
 		if OS.has_feature("windows") and directory.is_link(filename):
-			_fail("槽位内存在链接，未删除 " + filename)
+			_fail(tr("槽位内存在链接，未删除 ") + filename)
 			return {}
 		var path: String = folder.path_join(filename)
 		var digest: String = FileAccess.get_sha256(path)
@@ -1152,26 +1152,26 @@ func _confirm_delete() -> void:
 	if not _retire_files(delete_runs.merged(delete_snapshot)):
 		_reset_delete()
 		return
-	var message := "已删除%s及 %d 个局内存档文件" % [slot_name(id),delete_runs.size()]
+	var message := tr("已删除%s及 %d 个局内存档文件") % [tr(slot_name(id)),delete_runs.size()]
 	if DirAccess.remove_absolute(ProjectSettings.globalize_path(progress.get_base_dir())) != OK or cleanup_warning:
-		message += "。部分临时文件未清理"
+		message += tr("。部分临时文件未清理")
 	_reset_delete()
 	_populate(slot_picker,false)
 	_status(message)
 	_log(message)
 	if id == current_slot and not FileAccess.file_exists(progress):
-		_show_result(0, message + "\n当前档已不存在，请切回个人档。", true)
+		_show_result(0, message + tr("\n当前档已不存在，请切回个人档。"), true)
 	else:
 		manage_button.grab_focus()
 
 func _mkdir(path: String) -> bool:
 	var err: int = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
-	if err != OK: return _fail("创建目录 %s %s" % [path, error_string(err)])
+	if err != OK: return _fail(tr("创建目录 %s %s") % [path, error_string(err)])
 	return true
 
 func _verify_write(path: String, bytes: PackedByteArray) -> bool:
 	if not _write(path, bytes): return false
-	if _read(path) != bytes: return _fail("写后校验失败 " + path)
+	if _read(path) != bytes: return _fail(tr("写后校验失败 ") + path)
 	return true
 
 # Keys are canonical roles, even if the active game's prefix is a legacy one.
@@ -1242,13 +1242,13 @@ func _backup_personal(expected: Dictionary) -> bool:
 
 func _move(src: String, dst: String) -> bool:
 	var err: int = DirAccess.rename_absolute(ProjectSettings.globalize_path(src), ProjectSettings.globalize_path(dst))
-	if err != OK: return _fail("重命名 %s → %s %s" % [src, dst, error_string(err)])
+	if err != OK: return _fail(tr("重命名 %s → %s %s") % [src, dst, error_string(err)])
 	return true
 
 func _remove(path: String) -> void:
 	if FileAccess.file_exists(path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
 		cleanup_warning = true
-		_fail("清理失败，请检查 " + path, "临时文件清理失败，请查看详细日志")
+		_fail(tr("清理失败，请检查 ") + path, tr("临时文件清理失败，请查看详细日志"))
 
 # All imports and restores share a single write gate. Destinations are derived
 # here, never from a ZIP, a backup filename or an OptionButton index.
@@ -1300,7 +1300,7 @@ func _replace_set(id: int, contents: Dictionary, mode: WriteMode) -> bool:
 			var path: String = paths[i]
 			var exists: bool = FileAccess.file_exists(path)
 			if exists != expected.has(NAMES[i]) or (exists and FileAccess.get_sha256(path) != expected[NAMES[i]]):
-				success = _fail("目标已变化，停止写入 " + path)
+				success = _fail(tr("目标已变化，停止写入 ") + path)
 				break
 			if exists:
 				if not _move(path, path + tag + ".old"):
@@ -1313,14 +1313,14 @@ func _replace_set(id: int, contents: Dictionary, mode: WriteMode) -> bool:
 				break
 			installed.append(path)
 			if _read(path) != contents[NAMES[i]]:
-				success = _fail("目标读回不一致 " + path)
+				success = _fail(tr("目标读回不一致 ") + path)
 				break
 	if success:
 		for old in previous.values(): _remove(old)
 	else:
 		for path in installed: _remove(path)
 		for path in previous:
-			if not _move(previous[path], path): _log("回滚失败，请保留原文件 " + previous[path])
+			if not _move(previous[path], path): _log(tr("回滚失败，请保留原文件 ") + previous[path])
 		_fail("未完成整套写入，请检查日志")
 	for temp in stages.values(): _remove(temp)
 	return success
@@ -1338,18 +1338,18 @@ func _commit_import(id: int, overwrite: bool) -> void:
 	var count: int = incoming.size()
 	var message: String
 	if overwrite:
-		message = "已覆盖%s（%d 个文件）。" % [slot_name(id), count]
+		message = tr("已覆盖%s（%d 个文件）。") % [tr(slot_name(id)), count]
 		if id == 0:
-			if _has_previous(): message += "已自动备份上一版本（仅一份）。"
-			else: message += "原个人档为空，没有可恢复的上一版本。"
+			if _has_previous(): message += tr("已自动备份上一版本（仅一份）。")
+			else: message += tr("原个人档为空，没有可恢复的上一版本。")
 		else:
-			message += "未保留内部备份。"
+			message += tr("未保留内部备份。")
 		if id == current_slot: current_replaced = true
 	else:
-		message = "已放入%s（%d 个文件），旧槽位未改动。" % [slot_name(id), count]
+		message = tr("已放入%s（%d 个文件），旧槽位未改动。") % [tr(slot_name(id)), count]
 	_log("[%d] PASS %s" % [import_number, message])
-	_status(("已覆盖" if overwrite else "已放入") + slot_name(id))
-	_show_result(id, message + "\n是否切换到这个档案？")
+	_status((tr("已覆盖") if overwrite else tr("已放入")) + tr(slot_name(id)))
+	_show_result(id, message + tr("\n是否切换到这个档案？"))
 
 func _has_dialog() -> bool:
 	return placement.visible or result_box.visible or delete_box.visible or restore_box.visible
@@ -1426,18 +1426,18 @@ func _dialog_failed(number: int, kind: DialogKind, retried: bool) -> void:
 
 func _open_dialog(number: int, kind: DialogKind, retried := false) -> void:
 	var saving := number in [2, 4]
-	var caption := "导出存档包" if saving else "选择要导入的存档包"
+	var caption := tr("导出存档包") if saving else tr("选择要导入的存档包")
 	var filters := PackedStringArray(["*.zip"])
 	await get_tree().process_frame
 	if pending != number or is_queued_for_deletion(): return
 	if kind == DialogKind.DISPLAY:
 		if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
-			_log("系统文件选择器不可用")
+			_log(tr("系统文件选择器不可用"))
 			_dialog_failed(number, kind, retried)
 			return
 		var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if saving else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE
 		var err := DisplayServer.file_dialog_show(caption, "", ZIP_NAME if saving else "", false, mode, filters, _on_display)
-		_log("[%d] file_dialog_show 返回 %d %s" % [number, err, error_string(err)])
+		_log(tr("[%d] file_dialog_show 返回 %d %s") % [number, err, error_string(err)])
 		if err != OK: _dialog_failed(number, kind, retried)
 		return
 	var native := kind == DialogKind.FILE
@@ -1459,7 +1459,7 @@ func _open_dialog(number: int, kind: DialogKind, retried := false) -> void:
 	picker.popup_centered_clamped(Vector2i(840, 560), 0.92)
 	# Native dialogs can be open while the Godot Window stays hidden.
 	if picker and not picker.visible and not (native and DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)):
-		_log("FileDialog 未显示")
+		_log(tr("FileDialog 未显示"))
 		picker.queue_free()
 		picker = null
 		_dialog_failed(number, kind, retried)
@@ -1475,7 +1475,7 @@ func _on_display(accepted = null, paths = null, filter_index = null) -> void:
 		_fail("status 类型错误")
 	elif not accepted:
 		_status("已取消，未修改存档")
-		_log("[%d] 用户取消" % number)
+		_log(tr("[%d] 用户取消") % number)
 	else:
 		_handle_paths(number, paths)
 	_busy(0)
@@ -1489,7 +1489,7 @@ func _on_files(paths: PackedStringArray, number: int, source: FileDialog) -> voi
 	_finish_picker(number, source, paths)
 
 func _on_cancel(number: int, source: FileDialog) -> void:
-	_log("[%d] FileDialog.canceled 用户取消" % number)
+	_log(tr("[%d] FileDialog.canceled 用户取消") % number)
 	_finish_picker(number, source, null)
 
 func _finish_picker(number: int, source: FileDialog, paths: Variant) -> void:
@@ -1506,7 +1506,7 @@ func _finish_picker(number: int, source: FileDialog, paths: Variant) -> void:
 
 func _handle_paths(number: int, paths: Variant) -> void:
 	if typeof(paths) != TYPE_PACKED_STRING_ARRAY:
-		_fail("paths 类型错误 " + type_string(typeof(paths)))
+		_fail(tr("paths 类型错误 ") + type_string(typeof(paths)))
 	elif paths.is_empty() or paths[0].is_empty():
 		_fail("选择器返回空路径")
 	elif number == 2 or number == 4:
