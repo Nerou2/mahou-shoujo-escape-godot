@@ -225,7 +225,7 @@ func check_interference_icon() -> void:
 	# Last column: the change made while the pointer stays on the icon, and the caption it leaves.
 	for row in [
 		["icon gag", {&"mouth": gag}, &"mouth", open_mouth, &"mouth", &""],
-		["icon cloth gag", {&"mouth": State.Binding.Kind.CLOTH_GAG}, &"mouth", "口部和手部施法基础成功率 80%", &"transform", &""],
+		["icon cloth gag", {&"mouth": State.Binding.Kind.CLOTH_GAG}, &"mouth", "口部施法基础成功率 80%", &"transform", &""],
 		["icon suit II", {&"suit": SuitII}, &"suit", sealed, &"transform", &""],
 		["icon suit II removed", {&"suit": SuitII}, &"suit", sealed, &"suit", &""],
 		["icon suit II over gag", {&"mouth": gag, &"suit": SuitII}, &"suit", sealed, &"suit", &"mouth"],
