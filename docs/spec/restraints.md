@@ -22,7 +22,7 @@
 | 名称 | 含义 |
 |---|---|
 | `lockable` | 能上锁 |
-| `special_lock` | 只认特殊钥匙：锁上时是特殊锁，普通钥匙不管用 |
+| `special_lock` | 锁上时是特殊锁：普通拘束具钥匙打不开，万能钥匙能开 |
 
 没写的谓词等级是 0。名字登记在 `player/restraint_traits.gd` 的 `NAMES`，新增谓词要同批写进上表。`of()` 遇到没登记的名字会报错，不当 0 用。
 
@@ -48,6 +48,8 @@
 - `factory/portrait_panel.gd`：立绘按部位和种类分支。`factory/exhibit_view.gd`：模型展示。
 - `factory/alert_rules.gd`：抓捕和陷阱给不给这一种。
 - `factory/save_slots.gd`：`_can_restore()` 的部位和字段校验。
+- `factory/run_state.gd`：`_binding_state()` 与读回处。这一种有自己的状态时，两头都要写，漏了读档就丢。
+- `factory/event_log.gd`：穿上、脱下的提示用语。
 - `factory/binding_audio.gd`：`material_for()`，不写按材质取声音。
 - `items/`：`gear` 指向的 `.tres`。
 - 译文：发布前按 `AGENTS.md`「翻译维护」处理。
