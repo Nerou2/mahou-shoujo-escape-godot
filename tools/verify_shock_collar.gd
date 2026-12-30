@@ -203,7 +203,7 @@ func check_equipment(actor: Actor) -> void:
 	var c := equip(actor)
 	var item := body.binding_at(NECK)
 	check(item.level==4 and c.capacity==720 and c.strength==3 and not actor.has_motors(),"separate device outside motor slots")
-	check(B.TYPES[item.kind].maximum==60 and item.initial_for(Method.STRUGGLE)==B.new(Kind.COLLAR).initial_for(Method.STRUGGLE),"ordinary collar base durability")
+	check(B.Traits.row(item.kind).durability==60 and item.initial_for(Method.STRUGGLE)==B.new(Kind.COLLAR).initial_for(Method.STRUGGLE),"ordinary collar base durability")
 	check(not item.allows(Method.STRUGGLE) and not item.allows(Method.SLIP) and item.allows(Method.UNTIE),"normal collar actions")
 	check(body.add_lock(NECK) and item.allows(Method.KEY) and item.allows(Method.PICK) and item.allows(Method.CUT) and not body.take_off(NECK),"lock prevents hand removal only")
 	var hud = current_scene.get_node("Overlay/Location")

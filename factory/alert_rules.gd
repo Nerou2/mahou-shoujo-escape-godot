@@ -257,7 +257,7 @@ func _fit_limb(body: Body, point: StringName, rng: RandomNumberGenerator, locked
 		elif point == &"ankle" and body.allows_kind(Binding.Kind.LEATHER_ANKLE_CUFFS) and rng.randi_range(0,1) == 1:
 			kind = Binding.Kind.LEATHER_ANKLE_CUFFS
 	var tightness := _trap_fit(point) if trap else fit
-	var metal: bool = Binding.TYPES[kind].get("family") == Binding.Family.CUFF
+	var metal: bool = Binding.Traits.row(kind).family == Binding.Family.CUFF
 	if not grade: grade = maxi(2,tier+1)
 	body.equip_binding(point, kind, false, locked, grade == 3, grade == 4, 1.0 if metal else tightness)
 

@@ -106,7 +106,7 @@ def note_numbers():
 
 
 def table_texts(path, table):
-    """Visible Chinese that lives in the two JSON tables instead of a script."""
+    """Visible Chinese that lives in the JSON tables instead of a script."""
     if path.endswith("factory/rooms.json"):
         for room, info in table.items():
             yield room
@@ -119,6 +119,11 @@ def table_texts(path, table):
                 yield row["name"]
             if row.get("note"):
                 yield row["note"].format(**numbers)
+    elif path.endswith("player/restraints.json"):
+        for row in table.values():
+            yield row["name"]
+            if "dildo_name" in row:
+                yield row["dildo_name"]
 
 
 os.makedirs(OUTDIR, exist_ok=True)
@@ -148,9 +153,9 @@ for exe, label in EXES:
                 found += 1
         if found:
             files_with += 1
-    # Room names, item names and their notes live in the tables.
+    # Room names, item names and notes, and restraint names live in the tables.
     for e in ent.values():
-        if not e["path"].endswith(("factory/rooms.json", "items/items.json")):
+        if not e["path"].endswith(("factory/rooms.json", "items/items.json", "player/restraints.json")):
             continue
         table = json.loads(blob[data + e["offset"]:data + e["offset"] + e["size"]].decode("utf-8"))
         for s in table_texts(e["path"], table):

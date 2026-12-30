@@ -308,7 +308,7 @@ func _sync_local_belt(site: StringName, item: Binding) -> void:
 	if sensitivity(site) == 0:
 		_set_active_gear(item, null)
 	elif not active_gear.has(item):
-		var effect: Binding.SensitiveEquipment = Binding.TYPES[Binding.Kind.CROTCH_BELT].gear.duplicate()
+		var effect: Binding.SensitiveEquipment = Binding.Traits.row(Binding.Kind.CROTCH_BELT).gear.duplicate()
 		effect.covered = [site]
 		effect.stimulated = [site]
 		effect.base_pleasure = effect.LOCAL_BASE
@@ -789,7 +789,7 @@ func allows_kind(kind: Binding.Kind) -> bool:
 	# Both uniforms share the eye mask and standard sleeve assembly.
 	if kind in [Binding.Kind.BLINDFOLD, Binding.Kind.ARMBINDER, Binding.Kind.REINFORCED_ARMBINDER,
 			Binding.Kind.SHOULDER_STRAP, Binding.Kind.REINFORCEMENT_BELT]: return true
-	var material: int = Binding.TYPES[kind].get("family", Binding.Family.OTHER)
+	var material: int = Binding.Traits.row(kind).family
 	return material not in [Binding.Family.LEATHER, Binding.Family.ROPE] or material == primary_family
 
 func sample_kinds(slot: StringName, full_catalog := false) -> Array:
@@ -834,8 +834,8 @@ func sample_kinds(slot: StringName, full_catalog := false) -> Array:
 func sample_options(slot: StringName, full_catalog := false) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
 	for kind in sample_kinds(slot, full_catalog):
-		var template: Dictionary = Binding.TYPES[kind]
-		var label: String = Binding.belt_name(kind, false, false, slot) if Binding.is_chest_rope_at(slot, kind) else template.name
+		var template := Binding.Traits.row(kind)
+		var label: String = Binding.belt_name(kind, false, false, slot)
 		options.append({"kind": kind, "advanced": false, "dildo_gag": false, "name": label})
 		if Binding.supports_advanced_belt(kind):
 			options.append({"kind": kind, "advanced": true, "dildo_gag": false, "name": Binding.belt_name(kind, true, false, slot)})
@@ -854,7 +854,7 @@ static func _coverage_count(point: StringName) -> int:
 	if point == &"armbinder": return LIMBS[0].size()
 	if point in Binding.TAPE_SLOTS: return Binding.PALM_AND_FINGERS.size()
 	# Live gear has both aliases. Saves and inspections keep only the first.
-	var belt_sites: Array = Binding.TYPES[Binding.Kind.CROTCH_BELT].gear.covered
+	var belt_sites: Array = Binding.Traits.row(Binding.Kind.CROTCH_BELT).gear.covered
 	if point in belt_sites: return belt_sites.size() if point == belt_sites[0] else 0
 	return 1
 
@@ -1263,7 +1263,7 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 	if current and current.kind != Binding.Kind.GARTER and kind == -1 and fit <= 0.0:
 		return
 	var desired := default_kind(slot) if kind == -1 else kind as Binding.Kind
-	if (not (controlled and slot==Binding.SUIT_FRONT and desired==Binding.Kind.LATEX_SUIT_II) and not sample_kinds(slot).has(desired)) or (dildo_gag and not Binding.TYPES[desired].has("dildo_name")):
+	if (not (controlled and slot==Binding.SUIT_FRONT and desired==Binding.Kind.LATEX_SUIT_II) and not sample_kinds(slot).has(desired)) or (dildo_gag and not Binding.Traits.row(desired).has("dildo_name")):
 		return
 	# Only a manual whitebox fitting may cross the run's material boundary.
 	if not allows_kind(desired) and not (sample and BuildMode.allows_tools()):
@@ -1288,7 +1288,7 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 			equipment_changed.emit()
 		return
 	var level := 0
-	if fit > 0.0 and not Binding.supports_advanced_belt(desired) and Binding.TYPES[desired].level > 0:
+	if fit > 0.0 and not Binding.supports_advanced_belt(desired) and Binding.Traits.row(desired).grade > 0:
 		level = 4 if navy else (3 if advanced else 2)
 	if slot == Binding.MUZZLE:
 		level = binding_at(&"mouth").level

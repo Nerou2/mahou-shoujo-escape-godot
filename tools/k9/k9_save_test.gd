@@ -19,7 +19,7 @@ func _init():
 
 func run():
 	assert(B.Kind.CLOTH_GAG == 30 and B.Kind.CHASTITY_BELT == 31 and B.Kind.WAND == 32 and B.Kind.PRAYER_BAG == 49)
-	assert(B.Kind.values().size() == B.TYPES.size())
+	assert(B.Kind.values().all(func(kind): return not B.Traits.row(kind).is_empty()))
 	var probe := Body.new()
 	probe._refresh_equipment()
 	probe.primary_family = B.Family.ROPE

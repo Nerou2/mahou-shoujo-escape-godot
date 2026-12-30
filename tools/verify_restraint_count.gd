@@ -84,7 +84,7 @@ func _single_sites() -> void:
 			if body.is_worn(slot): body.take_off(slot)
 	for kind in Binding.MOUTH_KINDS:
 		for variant in [false, true]:
-			if variant and not Binding.TYPES[kind].has("dildo_name"): continue
+			if variant and not Binding.Traits.row(kind).has("dildo_name"): continue
 			body.equip_binding(&"mouth", kind, variant)
 			if kind == Kind.MOUTH_PLUG:
 				_expect(2, "mouth plug with its separate core")

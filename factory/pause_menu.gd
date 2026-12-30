@@ -229,7 +229,7 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 		for option in inspector.body.sample_options(slot, true):
 			if option.advanced: continue # The preset button chooses the belt for these rows.
 			var kind: int = option.kind
-			var template: Dictionary = Binding.TYPES[kind]
+			var template := Binding.Traits.row(kind)
 			if template.has("gear") and slot != template.gear.covered[0]:
 				continue
 			var label: String = inspector.names_by_point[slot]
@@ -420,7 +420,7 @@ func _sync(opening := false) -> void:
 		if kind == Binding.Kind.TAPE_SEPARATE:
 			var other: bool = inspector.body.is_worn(Binding.TAPE_HANDS[1])
 			var label := "双手" if worn == other else ("左手" if worn else "右手")
-			check.text = "%s　%s" % [label, Binding.TYPES[kind].name]
+			check.text = "%s　%s" % [label, Binding.Traits.row(kind).name]
 			worn = worn or other
 		check.icon = Style.LockIcon if worn and item and item.has_lock else null
 		check.tooltip_text = "已上锁" if check.icon else ""

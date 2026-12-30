@@ -274,7 +274,7 @@ func show_equipment(asset: PackedScene, kind: Binding.Kind, level: int, dildo_ga
 	if kind in [Binding.Kind.BALL_GAG, Binding.Kind.HARNESS_GAG]:
 		_show_gag_core(dildo_gag)
 		return
-	var rope: bool = Binding.TYPES[kind].get("family") == Binding.Family.ROPE
+	var rope: bool = Binding.Traits.row(kind).family == Binding.Family.ROPE
 	if (not rope and not Binding.supports_advanced_belt(kind)) or level == _leather_level:
 		return
 	_leather_level = level

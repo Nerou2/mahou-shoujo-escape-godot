@@ -184,7 +184,7 @@ func _detector(p) -> void:
 	for row in [[Wrist,Kind.HANDCUFFS,true],[Fingers,Kind.FINGER_CUFFS,true],[&"toes",Kind.TOE_CUFFS,true],[Ankle,Short,true],[Ankle,Joined,true],
 		[Ankle,Stocks,false],[Ankle,Kind.LEATHER_ANKLE_CUFFS,false],[Ankle,Kind.BELT,false]]:
 		p.body.equip_binding(row[0], row[1])
-		var name: String = Binding.TYPES[row[1]].name
+		var name: String = Binding.belt_name(row[1], false)
 		check(p.body.is_worn(row[0]) and p.body.binding_at(row[0]).kind == row[1], "detector: wear " + name)
 		check((gate.status(Gate.Rule.NO_CUFFS, p, null, &"") == Gate.Status.FAIL) == row[2], "detector: " + name)
 		p.body._remove_binding(row[0])

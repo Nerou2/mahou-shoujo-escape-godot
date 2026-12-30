@@ -55,7 +55,7 @@ static func _has_target(wear: Dictionary, slot: StringName) -> bool:
 	if wear.has(slot): return true
 	# Multi-slot items are stored once at their primary slot.
 	for row in wear.values():
-		var gear = Binding.TYPES[row.kind].get("gear")
+		var gear = Binding.Traits.row(row.kind).get("gear")
 		if gear and slot in gear.covered: return true
 	return false
 
@@ -106,7 +106,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 		var row = rows[point]
 		if not row is Dictionary or not row.get("kind") is int: return false
 		if row.has("wet_left"):
-			if Binding.TYPES.get(row.kind,{}).get("family") != Binding.Family.ROPE: return false
+			if Binding.Traits.row(row.kind).get("family") != Binding.Family.ROPE: return false
 			if not row.wet_left is float or not (row.wet_left > 0.0 and row.wet_left <= Binding.WET_SECONDS): return false
 		if row.kind == Binding.Kind.ANKLE_STOCKS and (point != &"ankle" or rows.has(Binding.SUIT_FRONT)): return false
 		if point == &"armbinder" and section.has("upper_rope") and methods.y != Binding.sleeve_back(row.kind): return false
@@ -162,7 +162,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 			if point != Binding.MUZZLE or row.kind != Binding.Kind.MUZZLE: return false
 			var base = rows.get(&"mouth")
 			if not detached and (not base is Dictionary or base.get("kind") != Binding.Kind.HARNESS_GAG): return false
-			if row.get("navy",false) or row.get("level") != Binding.TYPES[Binding.Kind.HARNESS_GAG].level: return false
+			if row.get("navy",false) or row.get("level") != Binding.Traits.row(Binding.Kind.HARNESS_GAG).grade: return false
 		if point == Binding.INSERT or row.kind == Binding.Kind.INSERT_WAND:
 			if point != Binding.INSERT or row.kind != Binding.Kind.INSERT_WAND or row.get("level") != 0 or not row.get("motor") is Dictionary: return false
 		if point == Binding.WAND or row.kind == Binding.Kind.WAND:
@@ -174,7 +174,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 			continue
 		if row.has("leaking"):
 			if point != Binding.SUIT_FRONT or row.kind != Binding.Kind.LATEX_SUIT_II or not row.leaking is bool or not row.leaking: return false
-			var maximum: float = Binding.TYPES[row.kind].maximum
+			var maximum: float = Binding.Traits.row(row.kind).durability
 			if row.get("max_durability") != maximum or not row.get("durability") is float or not (row.durability >= 0.0 and row.durability <= maximum * Binding.FITTED_RATIO): return false
 			if not detached and row.durability == 0.0: return false
 		if point == Binding.SUIT_BACK: return false
