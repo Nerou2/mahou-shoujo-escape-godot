@@ -123,8 +123,7 @@ static func prepare_custody(body, rules, rng: RandomNumberGenerator, iron: bool)
 		if not iron and not body.is_worn(B.SUIT_FRONT):
 			if body.wearing_stocks: body.remove_binding(&"ankle")
 			if not body.can_wear_suit() and body.upper_rope:
-				body.upper_rope.back = B.Upper.Back.STRAIGHT
-				body.settle_equipment()
+				body.straighten_upper_rope()
 	elif mode == 3 and rules.value >= 50:
 		if body.is_worn(B.SUIT_FRONT): body.remove_binding(B.SUIT_FRONT)
 		fit(body,rules,rng,true,iron)

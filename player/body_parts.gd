@@ -548,9 +548,7 @@ func fit_iron_suit() -> void:
 	if is_worn(Binding.SUIT_FRONT): remove_binding(Binding.SUIT_FRONT)
 	if wearing_stocks: remove_binding(&"ankle")
 	if not can_wear_suit():
-		# Straight binding accepts all existing rear rope sites, including partial sets.
-		upper_rope.back = Upper.Back.STRAIGHT
-		settle_equipment()
+		straighten_upper_rope()
 	equip_binding(Binding.SUIT_FRONT, Binding.Kind.LATEX_SUIT_II, false, false, false, false, 0.0, -1, false, true)
 
 func jacket_upper() -> bool:
@@ -1780,6 +1778,15 @@ func dress(outfit: Callable) -> void:
 # Dispatch padlocks skip add_lock()'s reach and notice rules. A kind without a lock ignores them.
 func padlock(items: Array[Binding]) -> void:
 	for item in items: item.has_lock = true
+	settle_equipment()
+
+# A hook only marks the piece it pulls. It settles once it is fully attached or gone.
+func set_assist_hook(item: Binding, hook: Node2D) -> void:
+	item.assist_hook = hook
+
+# Straight binding accepts all existing rear rope sites, including partial sets.
+func straighten_upper_rope() -> void:
+	upper_rope.back = Upper.Back.STRAIGHT
 	settle_equipment()
 
 # Every value _recompute_equipment() caches. A new cached value belongs here too.

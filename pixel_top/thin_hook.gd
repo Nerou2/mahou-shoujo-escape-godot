@@ -208,12 +208,12 @@ func attach(actor, slot: StringName, restoring := false) -> bool:
 		actor.zipper_hook = self
 		actor.queue_redraw()
 	else:
-		item.assist_hook = self
+		actor.body.set_assist_hook(item,self)
 	set_physics_process(true)
 	if not restoring:
 		if spend(actor,2.0): return false
 		_show_feedback(Feedback.Cue.CATCH, actor.global_position)
-	actor.body.durability_changed.emit()
+	actor.body.settle_equipment(false)
 	return true
 
 func release() -> void:
@@ -224,14 +224,14 @@ func release() -> void:
 	if is_instance_valid(actor) and actor.zipper_hook == self:
 		actor.zipper_hook = null
 		actor.queue_redraw()
-	else:
-		_attached.assist_hook = null
+	elif is_instance_valid(actor):
+		actor.body.set_assist_hook(_attached,null)
 	_attached = null
 	_actor = null
 	_slot = &""
 	set_physics_process(false)
 	if is_instance_valid(actor):
-		actor.body.durability_changed.emit()
+		actor.body.settle_equipment(false)
 
 func _valid_zipper() -> bool:
 	return is_instance_valid(_actor) and not _actor.being_escorted and _actor.body.binding_at(_slot) == _attached \
