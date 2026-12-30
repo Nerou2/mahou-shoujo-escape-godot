@@ -325,7 +325,6 @@ func start_shift(point: Vector2, initial_alert: int, debug_factory := false, res
 	actor.body.dress(func() -> void:
 		alert.opening(actor.body,Terms.active,get_parent().run_seed)
 		_record_custody(false)
-		if Terms.rank("early"): _inspection_left=60.0 if Terms.rank("early")==1 else 30.0
 	)
 
 func _ambush_sites() -> PackedVector2Array:
