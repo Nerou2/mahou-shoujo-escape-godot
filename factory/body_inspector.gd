@@ -988,15 +988,16 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 	site_preview.visible = not studio.visible
 	if site_preview.is_visible_in_tree(): site_preview.queue_redraw()
 	if studio.is_visible_in_tree() or (studio.compact and item != null):
-		var show_sleeve := Binding.Traits.of(kind, "sleeve") > 0
+		var sleeve_grade := Binding.Traits.of(kind, "sleeve")
+		var show_sleeve := sleeve_grade > 0
 		var asset := equipment_model(kind,item,body.wears_garter())
 		if not studio.compact:
 			studio.custom_minimum_size.y = 250 if show_sleeve or kind == Binding.Kind.LATEX_SUIT else 220
 		if show_sleeve:
 			var fitted := body.is_worn(&"armbinder")
 			studio.show_armbinder(body.is_worn(&"shoulder_left") if fitted else true,
-				body.is_worn(&"armbinder_upper_band") if fitted else Binding.Traits.of(kind, "sleeve") >= 2,
-				body.is_worn(&"armbinder_wrist_band") if fitted else Binding.Traits.of(kind, "sleeve") >= 2,asset)
+				body.is_worn(&"armbinder_upper_band") if fitted else sleeve_grade >= 2,
+				body.is_worn(&"armbinder_wrist_band") if fitted else sleeve_grade >= 2,asset)
 		else:
 			studio.show_equipment(asset,kind,level,dildo_gag,selected == Binding.SUIT_BACK)
 			if kind == Binding.Kind.SHOCK_COLLAR: studio.show_collar_lights(item.shock if item else null)
@@ -1094,12 +1095,10 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		elif kind == Binding.Kind.BELL_RING:
 			notes.text += "\n双臂自由时可用空手按住铃铛。"
 			if level == 4: notes.text += "铃声提高一档。"
-		elif kind == Binding.Kind.TENSION_RING:
+		elif Binding.Traits.of(kind, "release_gain"):
 			notes.text += "双手自由可取下 · 基础快感 +%d" % Binding.Traits.of(kind, "release_gain")
-		elif kind == Binding.Kind.VIBRATION_RING:
-			notes.text += "双手自由可取下 · 基础快感 +%d" % int(Binding.Motor.RELEASE_GAIN)
 		elif Binding.Traits.of(kind, "mouth_piece") and template.grade == 1:
-			notes.text += "\n口部施法成功率 −%d%%" % Binding.BIT_GAG_PENALTY_PERCENT
+			notes.text += "\n口部施法成功率 −%d%%" % Binding.Traits.of(kind, "mouth_bound")
 		elif kind == Binding.Kind.PLUG_CORE:
 			notes.text += "\n先解锁口栓，再挣扎内件。" if body.binding_at(&"mouth").has_lock else "\n仅挣扎内件"
 		elif kind == Binding.Kind.MOUTH_PLUG:

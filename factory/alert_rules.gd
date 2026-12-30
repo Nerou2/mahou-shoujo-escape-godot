@@ -683,7 +683,7 @@ func add_random(body: Body, rng: RandomNumberGenerator, drone: bool, lock_added:
 		# An inspection adds one item. Finish the inner layers first.
 		if drone or value != 100 or body.is_worn(Binding.SUIT_FRONT) or not body.can_wear_suit(): return &""
 		var sleeve := body.binding_at(&"armbinder")
-		if not sleeve or not sleeve.trait_of("sleeve") >= 2: return &""
+		if not sleeve or sleeve.trait_of("sleeve") < 2: return &""
 		candidates.append([Binding.SUIT_FRONT, Binding.Kind.LATEX_SUIT])
 	var choice: Array = candidates[rng.randi_range(0,candidates.size()-1)]
 	return _fit_choice(body,rng,choice,drone,lock_added,grade,controlled,straight)

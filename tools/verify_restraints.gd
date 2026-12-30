@@ -147,7 +147,7 @@ func list_problems(sources: Dictionary) -> Array[String]:
 	var looked_up: Array = []
 	for names: Array in TABLES.values(): looked_up.append_array(names.filter(func(id: String): return not id.ends_with("_BY_SLOT")))
 	var re := func(pattern: String) -> RegEx: return RegEx.create_from_string(pattern)
-	var constant: RegEx = re.call("^const (\\w+)")
+	var constant: RegEx = re.call("^(?:static )?(?:const|var) (\\w+)")
 	var array: RegEx = re.call("\\[[^\\[\\]]*\\]")
 	var kind: RegEx = re.call(k)
 	var family: RegEx = re.call("(?:[A-Za-z_]\\w*\\.)*Family\\.(\\w+)")
@@ -199,7 +199,7 @@ func table_problems(sources: Dictionary) -> Array[String]:
 	var found: Array[String] = []
 	for path: String in TABLES:
 		for id: String in TABLES[path]:
-			if not RegEx.create_from_string("(?m)^const %s\\b" % id).search(sources.get(path, "").replace("\r", "")): found.append("登记的查表找不到 %s %s" % [path, id])
+			if not RegEx.create_from_string("(?m)^(?:static )?(?:const|var) %s\\b" % id).search(sources.get(path, "").replace("\r", "")): found.append("登记的查表找不到 %s %s" % [path, id])
 			elif RegEx.create_from_string("\\b%s\\b" % id).search_all(everything).size() < 2: found.append("登记的查表没有地方读 %s %s" % [path, id])
 	return found
 
@@ -313,20 +313,16 @@ func check_worth_detection(source: Dictionary) -> void:
 func check_guard_detection(entry: String) -> void:
 	check(not guard_problems(entry.replace("push_error(", "print(")).is_empty(), "of() 去掉 push_error 须判红")
 
-# 游戏读到的行须与文件相同。行都读不到时不再往下构造，免得刷屏。
+# 游戏读到的行须与文件相同。读不到的种类只报它自己，不再逐条往下比。
 func check_entry(table: Dictionary) -> void:
-	var readable := true
 	for key: String in Binding.Kind:
 		var loaded := Traits.row(Binding.Kind[key])
 		check(not loaded.is_empty(), key + " 读不到表")
-		readable = readable and not loaded.is_empty()
-	if not readable: return
-	for key: String in Binding.Kind: check_row(key, table[key])
+		if not loaded.is_empty(): check_row(key, table[key], loaded)
 
 # 一行读出来之后逐条规则检查；每条规则一个方法。
-func check_row(key: String, row: Dictionary) -> void:
+func check_row(key: String, row: Dictionary, loaded: Dictionary) -> void:
 	var kind: int = Binding.Kind[key]
-	var loaded := Traits.row(kind)
 	check(loaded.name == row.name and loaded.family is int and loaded.family == Binding.Family[row.family.to_upper()] and loaded.has("gear") == row.has("gear"), key + " 读出的数据与表不符")
 	check(loaded.is_read_only(), key + " 的行须只读")
 	check_gear(key, loaded)

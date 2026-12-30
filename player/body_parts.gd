@@ -1355,7 +1355,8 @@ func _install_binding(slot: StringName, item: Binding, restoring := false) -> bo
 	if item.kind == Binding.Kind.ANKLE_STOCKS and (slot != &"ankle" or is_worn(Binding.SUIT_FRONT)): return false
 	if slot == Binding.SUIT_FRONT and wearing_stocks: return false
 	if (slot in Binding.ChastityGear.covered) != (item.kind == Binding.Kind.CHASTITY_BELT): return false
-	if (item.trait_of("tape") > 0) != (slot in Binding.TAPE_SLOTS) or (item.trait_of("tape") and item.kind != default_kind(slot)): return false
+	var tape := item.trait_of("tape") > 0
+	if tape != (slot in Binding.TAPE_SLOTS) or (tape and item.kind != default_kind(slot)): return false
 	item.upper_band = slot == &"armbinder_upper_band"
 	if (slot == Binding.PLUG_CORE) != (item.kind == Binding.Kind.PLUG_CORE): return false
 	if slot == Binding.PLUG_CORE:
@@ -1502,10 +1503,11 @@ func _erase_equipment(slot: StringName, event := &"removed", removed_set := fals
 		var sleeve := binding_at(&"armbinder")
 		if sleeve:
 			sleeve.reinforcements.erase(item)
-	if item.trait_of("sleeve") or item.kind == Binding.Kind.SHOULDER_STRAP:
+	var sleeve_piece := item.trait_of("sleeve") > 0
+	if sleeve_piece or item.kind == Binding.Kind.SHOULDER_STRAP:
 		for shoulder in SHOULDERS:
 			_worn.erase(shoulder)
-		if item.trait_of("sleeve"):
+		if sleeve_piece:
 			_clear_sleeve_bands(item)
 			_worn.erase(slot)
 			_move_shoulder_ropes(false)

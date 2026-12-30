@@ -16,7 +16,6 @@ const RING_BASE := 0.4
 const WAND_BASE := 0.60
 var wand := false
 const EGG_BASE := 0.15
-const RELEASE_GAIN := 10.0
 const START_CD := 30.0
 const HIGH_CD := 4.0
 const SAVED := [&"mode", &"tier", &"elapsed", &"offset", &"clip", &"tick", &"charge", &"band", &"startup"]

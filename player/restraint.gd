@@ -59,7 +59,6 @@ enum Method { STRUGGLE, SLIP, UNTIE, CUT, OIL, KEY, PICK }
 const TAPE_METHODS := [Method.STRUGGLE, Method.CUT]
 const CHEST_ROPE_METHODS := [Method.CUT, Method.UNTIE]
 const STATE_NAMES := ["紧勒", "贴身", "松脱", "即将失效"]
-const BIT_GAG_PENALTY_PERCENT := 20
 const CUFFS_BY_SLOT := {
 	&"wrist": [Kind.HANDCUFFS],
 	&"fingers": [Kind.FINGER_CUFFS],

@@ -1,7 +1,7 @@
 # 拘束具数据
 
-查询经 `player/restraint_traits.gd`：`Traits.row(kind)` 取一行，`Traits.of(kind, name)` 取谓词等级；其他脚本经 `Binding.Traits` 调用。手里有实物时用 `item.trait_of(name)`，它把当前状态算进去。
-返回值是整数；要布尔值的地方写 `> 0`。名称一律写字面量。
+查询经 `player/restraint_traits.gd`：`Traits.row(kind)` 取一行，`Traits.of(kind, name)` 取谓词等级；其他脚本经 `Binding.Traits` 调用。手里有实物时用 `item.trait_of(name)`，它把当前状态算进去。用法的立法在 `AGENTS.md`「拘束具规则」。
+返回值是整数；要布尔值的地方写 `> 0`。
 
 ## 字段
 
