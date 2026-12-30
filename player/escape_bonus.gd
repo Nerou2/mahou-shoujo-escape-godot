@@ -24,12 +24,8 @@ static func payout(value: float) -> int:
 	return floori(reduced + 0.0000001)
 
 static func weight(item: Binding) -> float:
-	if item.motor: return 0.5
-	if item.is_sleeve: return 2.0
-	if item.kind in [Kind.JACKET,Kind.UPPER_ROPE]: return 2.5
-	if item.kind in [Kind.LATEX_SUIT,Kind.LATEX_SUIT_II]: return 4.0
-	if item.kind in Binding.SHACKLES or item.kind == Kind.TOE_CUFFS: return 1.25
-	return 1.0
+	# 权重写在 restraints.json；没写的种类不计奖励。
+	return item.trait_of("escape_worth") / 100.0
 
 func _init(actor, alert: int, hard: bool, names: Dictionary = {}) -> void:
 	hardcore = hard
@@ -37,7 +33,7 @@ func _init(actor, alert: int, hard: bool, names: Dictionary = {}) -> void:
 	var groups := {}
 	for point in actor.body._worn:
 		var item: Binding = actor.body.binding_at(point)
-		if item.kind in [Kind.GARTER,Kind.SHOULDER_STRAP]: continue
+		if not item.trait_of("escape_worth"): continue
 		var key: RefCounted = item.upper_rope if item.upper_rope else item
 		if not groups.has(key): groups[key] = []
 		groups[key].append(point)
@@ -49,7 +45,7 @@ func _init(actor, alert: int, hard: bool, names: Dictionary = {}) -> void:
 			if item.upper_rope and actor.escape.can_untie(point): continue
 			var piece: Binding = actor.body.binding_at(point)
 			state = maxi(state,piece.state())
-			if piece.has_slip_track: state = maxi(state,piece.state(Binding.Method.SLIP))
+			if piece.trait_of("slip_track"): state = maxi(state,piece.state(Binding.Method.SLIP))
 		if state < 0: continue
 		var lock := 1.5 if item.lock_kind == &"special_restraint" else (1.25 if item.has_lock else 1.0)
 		var base: float = BASE[clampi(item.level,0,BASE.size()-1)]

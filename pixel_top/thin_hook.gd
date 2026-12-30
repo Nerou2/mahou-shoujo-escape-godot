@@ -145,7 +145,7 @@ func reaches(actor, slot: StringName, allow_alignment := false) -> bool:
 	if slot in Binding.LEG_HOOKS:
 		if actor.posture not in [actor.Posture.STANDING, actor.Posture.CROUCHING, actor.Posture.SITTING]: return false
 		if actor.marker.to_local(point).y > 0.0: return false
-	if item.kind == Binding.Kind.REINFORCEMENT_BELT or item.kind in Binding.PRAYER_BAGS:
+	if item.kind == Binding.Kind.REINFORCEMENT_BELT or item.trait_of("prayer_sleeve"):
 		if actor.posture not in [actor.Posture.STANDING, actor.Posture.CROUCHING]: return false
 		if actor.marker.to_local(point).y < 0.0: return false
 	if slot in actor.body.SHOULDERS:
@@ -155,7 +155,7 @@ func reaches(actor, slot: StringName, allow_alignment := false) -> bool:
 		var side: float = actor.marker.to_local(point).x
 		return allow_alignment or absf(side) <= 0.00001 or (side < 0) == (slot == &"shoulder_left")
 	# A standing latch has no higher posture to pull from.
-	if item.ZIPPERS.has(item.kind) and actor.posture == actor.Posture.STANDING and actor.current_strength < FORCE_STRENGTH: return false
+	if item.trait_of("zipper") and actor.posture == actor.Posture.STANDING and actor.current_strength < FORCE_STRENGTH: return false
 	var target: Dictionary = item.hook_target(slot)
 	return not target.is_empty() and actor._profile_contacts(target.profile, point, mount_height, false)
 
@@ -165,8 +165,8 @@ func available(actor, slot: StringName) -> bool:
 		return false
 	var item = actor.body.binding_at(slot)
 	if slot == Binding.BEADS: return true
-	if item.kind in Binding.PRAYER_BAGS: return actor.body.can_unhook_bag()
-	if item.ZIPPERS.has(item.kind):
+	if item.trait_of("prayer_sleeve"): return actor.body.can_unhook_bag()
+	if item.trait_of("zipper"):
 		return item.can_unzip(slot)
 	if item.hook_assisted: return false
 	return actor.body.allows_active(item, item.Method.SLIP, actor.dexterity_at(slot)) or (
@@ -178,11 +178,11 @@ func attach(actor, slot: StringName, restoring := false) -> bool:
 	if remaining <= 0.0 or actor.zipper_hook: return false
 	var item = actor.body.binding_at(slot)
 	if not item or actor.body.covered_by_suit(slot): return false
-	if item.kind in Binding.PRAYER_BAGS:
+	if item.trait_of("prayer_sleeve"):
 		if restoring or not available(actor,slot) or spend(actor,2.0): return false
 		_show_feedback(Feedback.Cue.CATCH,actor.global_position)
 		return actor.body.take_off(slot)
-	var zipper: bool = item.ZIPPERS.has(item.kind)
+	var zipper: bool = item.trait_of("zipper") > 0
 	if restoring and slot == Binding.BEADS:
 		if not actor.body.beads_accessible() or not _bead_in_range(actor): return false
 	elif restoring and zipper:

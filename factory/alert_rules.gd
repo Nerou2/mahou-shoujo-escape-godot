@@ -105,7 +105,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		if not order.has(pair[0]) or (k9_start and pair[0] == "harness"): continue
 		var slot: StringName=pair[1]
 		var current:=body.binding_at(slot)
-		if current and slot==&"armbinder" and current.kind in Binding.REINFORCED_SLEEVES:
+		if current and slot==&"armbinder" and current.trait_of("sleeve") >= 2:
 			kinds[slot]=current.kind
 		elif slot == &"armbinder" and body.primary_family == Binding.Family.ROPE:
 			kinds[slot] = choose_sleeve(body,kinds[slot],roll,uniform_grade)
@@ -117,7 +117,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		var locked:=slot==&"footwear" or tier==3 or (current!=null and current.has_lock)
 		var variant := slot==&"mouth" and current!=null and current.dildo_gag
 		var locked_parts: Array[StringName] = []
-		if slot == &"armbinder" and current and current.is_sleeve and not locked:
+		if slot == &"armbinder" and current and current.trait_of("sleeve") and not locked:
 			for part in Body.SHOULDERS + Body.BAND_SITES.keys():
 				var strap := body.binding_at(part)
 				if strap and strap.has_lock: locked_parts.append(part)
@@ -144,7 +144,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		for item: Binding in body._worn.values():
 			if k9_start and (not item.k9_spec.is_empty() or item == body.binding_at(&"mouth")): continue
 			var complete:=item.suit_locks==3 if item.kind==Binding.Kind.LATEX_SUIT else item.has_lock
-			if item.lockable and not complete and item not in candidates: candidates.append(item)
+			if item.trait_of("lockable") and not complete and item not in candidates: candidates.append(item)
 		var count: int=[0,2,4,candidates.size()][order.padlocks]
 		for i in mini(count,candidates.size()):
 			var item: Binding=candidates.pop_at(roll.randi_range(0,candidates.size()-1))
@@ -333,7 +333,7 @@ func _roll_sleeve(body: Body, kind: int, rng: RandomNumberGenerator) -> int:
 
 func choose_sleeve(body: Body, kind: int, rng: RandomNumberGenerator, grade: int) -> int:
 	var worn := body.binding_at(&"armbinder")
-	if worn and worn.kind in Binding.REINFORCED_SLEEVES: return worn.kind
+	if worn and worn.trait_of("sleeve") >= 2: return worn.kind
 	var result := _roll_sleeve(body,kind,rng)
 	if result != Binding.Kind.PRAYER_BAG: return result
 	# A single combat fitting can arrive before the uniform's inner layers.
@@ -366,7 +366,7 @@ func _keep_collar(item: Binding) -> bool:
 	return (not Options.shock_collar_enabled or value < 90) and (item.kind == Binding.Kind.BELL_COLLAR or item.charm != Binding.Charm.NONE)
 
 func _keep_mouthpiece(item: Binding) -> bool:
-	return item.kind in [Binding.Kind.MOUTH_PLUG, Binding.Kind.OPENER]
+	return item.trait_of("keeps_mouth") > 0
 
 func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerator.new()) -> void:
 	if point == PULL_FITTING:
@@ -418,7 +418,7 @@ func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerat
 			if body.primary_family == Binding.Family.LEATHER:
 				if body.wearing_jacket() and sleeve_kind == Binding.Kind.ARMBINDER:
 					kind = Binding.Kind.JACKET
-				elif current and current.kind in Binding.REINFORCED_SLEEVES:
+				elif current and current.trait_of("sleeve") >= 2:
 					kind = current.kind
 				else:
 					# Older escort queues only have the slot name. Keep their existing inner pieces.
@@ -460,7 +460,8 @@ func fit_trap_gear(body: Body, point: StringName, rng := RandomNumberGenerator.n
 func head_trap(body: Body) -> void:
 	var gag := body.binding_at(&"mouth")
 	var harness := tier >= 2
-	if not gag or gag.kind in Binding.LIGHT_GAGS or (harness and gag.kind in [Binding.Kind.BALL_GAG, Binding.Kind.OPENER, Binding.Kind.CLOTH_WAD]):
+	# 没有口塞、戴着 1 级轻口塞，或三级陷阱遇到 2 级口部件和开口器时，换上新口塞。
+	if not gag or (gag.trait_of("mouth_piece") and (gag.level == 1 or (harness and (gag.level == 2 or gag.kind == Binding.Kind.OPENER)))):
 		var kind := Binding.Kind.HARNESS_GAG if harness else Binding.Kind.BALL_GAG
 		body.equip_binding(&"mouth", kind, gag != null and gag.dildo_gag, true, false, false, _trap_fit(&"mouth"))
 	else:
@@ -483,7 +484,7 @@ func stimulus_trap(body: Body, rng: RandomNumberGenerator) -> void:
 		# Roll again after each fitting. A ring and an outer wrap can share the chest.
 		var choices: Array[Binding.Kind] = []
 		if not ring_added:
-			for ring in Binding.RINGS:
+			for ring in Binding.CHOICES_BY_SLOT[&"nipples"]:
 				if ring == Binding.Kind.BELL_RING and tier < 2: continue
 				if body.can_fit_ring(ring): choices.append(ring)
 		var chest := body.chest_belt_slot()
@@ -509,11 +510,11 @@ func stimulus_trap(body: Body, rng: RandomNumberGenerator) -> void:
 		elif kind == Binding.Kind.VIBRATION_EGG:
 			var sites := Binding.EGG_SITES.keys()
 			body.equip_egg(sites[rng.randi_range(0, sites.size()-1)], tier)
-		elif kind in Binding.RINGS:
+		elif Binding.Traits.of(kind, "nipple_ring"):
 			ring_added = true
 			body.equip_binding(&"nipples", kind, false, false, tier == 2, tier == 3, _trap_fit(&"nipples"), tier)
 		else:
-			fit_trap_gear(body, &"vagina_outer" if kind in Binding.CROTCH_KINDS else chest, rng)
+			fit_trap_gear(body, &"vagina_outer" if Binding.Traits.of(kind, "crotch") > 0 else chest, rng)
 
 	if body.is_worn(Binding.CHASTITY):
 		body.add_lock(Binding.CHASTITY)
@@ -635,7 +636,7 @@ func _addition_pool(body: Body, rng: RandomNumberGenerator, drone: bool, project
 	if expanded: pool.append(&"eyes")
 	if straight and not body.wearing_jacket() and not body.is_worn(Binding.SUIT_FRONT) and body.can_wear_armbinder():
 		var sleeve := body.binding_at(&"armbinder")
-		if not sleeve or (sleeve.kind in [Binding.Kind.ARMBINDER, Binding.Kind.JACKET] and sleeve_kind == Binding.Kind.REINFORCED_ARMBINDER):
+		if not sleeve or ((sleeve.trait_of("sleeve") == 1 or sleeve.kind == Binding.Kind.JACKET) and sleeve_kind == Binding.Kind.REINFORCED_ARMBINDER):
 			candidates.append([&"armbinder", sleeve_kind])
 	var add_upper := (not field or (not body.upper_rope and not body.is_worn(&"armbinder"))) and _can_add_upper(body, false, straight)
 	if add_upper:
@@ -682,7 +683,7 @@ func add_random(body: Body, rng: RandomNumberGenerator, drone: bool, lock_added:
 		# An inspection adds one item. Finish the inner layers first.
 		if drone or value != 100 or body.is_worn(Binding.SUIT_FRONT) or not body.can_wear_suit(): return &""
 		var sleeve := body.binding_at(&"armbinder")
-		if not sleeve or sleeve.kind not in Binding.REINFORCED_SLEEVES: return &""
+		if not sleeve or not sleeve.trait_of("sleeve") >= 2: return &""
 		candidates.append([Binding.SUIT_FRONT, Binding.Kind.LATEX_SUIT])
 	var choice: Array = candidates[rng.randi_range(0,candidates.size()-1)]
 	return _fit_choice(body,rng,choice,drone,lock_added,grade,controlled,straight)
@@ -705,13 +706,18 @@ func _fit_choice(body: Body, rng: RandomNumberGenerator, choice: Array, drone: b
 	if point == &"mouth":
 		if tier < 2:
 			if not drone and rng.randi_range(0,1) == 1:
-				kind = Binding.LIGHT_GAGS[rng.randi_range(0, Binding.LIGHT_GAGS.size() - 1)]
+				kind = _mouth_choice(1, rng)
 			elif not drone and rng.randi_range(0,1) == 1:
 				kind = Binding.Kind.CLOTH_WAD
 		else:
 			variant_gag = tier == 3 or rng.randi_range(0,1) == 1
 			if tier == 3 or not variant_gag: kind = Binding.Kind.HARNESS_GAG
 			if tier == 2 and not drone and not variant_gag:
-				kind = [Binding.Kind.HARNESS_GAG, Binding.Kind.OPENER, Binding.Kind.MOUTH_PLUG][rng.randi_range(0,2)]
+				kind = _mouth_choice(3, rng)
 	body.equip_binding(point, kind, variant_gag, lock_added or tier == 3, grade == 3, grade == 4, fit, tier if kind == Binding.Kind.SHOCK_COLLAR else -1, false, controlled, rng)
 	return point if body.is_worn(point) else &""
+
+# 口部可选款里这一品级的，按槽位表次序等概率抽。
+static func _mouth_choice(grade: int, rng: RandomNumberGenerator) -> Binding.Kind:
+	var pool: Array = Binding.CHOICES_BY_SLOT[&"mouth"].filter(func(kind): return Binding.Traits.row(kind).grade == grade)
+	return pool[rng.randi_range(0, pool.size() - 1)]

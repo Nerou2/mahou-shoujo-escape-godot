@@ -94,7 +94,7 @@ static func _label(body: Body, slot: StringName, verb: String) -> String:
 	var site: String = body.slot_names.get(slot,"")
 	var item := body.binding_at(slot)
 	var label: String = verb + item.display_name
-	if site and not site in item.display_name and not item.is_accessory:
+	if site and not site in item.display_name and not item.trait_of("accessory"):
 		return site + " · " + label
 	return label
 
@@ -105,7 +105,7 @@ static func _wrap(body: Body, alert: Alert) -> StringName:
 	var sleeve := body.binding_at(slot)
 	# Only add compatible outer layers. Prayer sleeves and jackets strip existing pieces.
 	if sleeve:
-		if alert.value < 100 or sleeve.kind not in Binding.REINFORCED_SLEEVES or not body.can_wear_suit(): return &""
+		if alert.value < 100 or not sleeve.trait_of("sleeve") >= 2 or not body.can_wear_suit(): return &""
 		slot = Binding.SUIT_FRONT
 		kind = Binding.Kind.LATEX_SUIT
 	elif not body.can_wear_armbinder(): return &""

@@ -211,7 +211,7 @@ func _refresh_portrait() -> void:
 		for i in anchors.size():
 			var contact := Contact.new()
 			contact.slot = slot
-			contact.zipper = item.ZIPPERS.has(item.kind)
+			contact.zipper = item.trait_of("zipper") > 0
 			contact.base_radius = spec.radius
 			var anchor: Vector2 = anchors[i]
 			if not motion:
@@ -276,7 +276,7 @@ func _ready() -> void:
 		portrait.size = Vector2(530, 1050)
 		if reference_slot in Hook.Binding.FACE_HOOKS: portrait.size.y = 1650
 		elif back and (reference_item.upper_rope or reference_slot in Hook.Binding.ARM_HOOKS): portrait.size.y = 650
-		elif back and (reference_item.is_sleeve or actor.body.prayer_pose()): portrait.size.y = 470
+		elif back and (reference_item.trait_of("sleeve") or actor.body.prayer_pose()): portrait.size.y = 470
 		_model = portrait
 	field.add_child(_model)
 	_refresh_portrait()
@@ -633,13 +633,13 @@ func _pose(dt: float) -> void:
 	elif hook.mount_height == Hook.Height.HIGH and reference.enabled:
 		# Extend only the upward stroke so shoulders stay aligned at rest.
 		rest_y -= maxf(lift, 0.0) * LIFT_RANGE
-	elif reference_item.is_sleeve and hook.mount_height == Hook.Height.LOW and not reference.enabled:
+	elif reference_item.trait_of("sleeve") and hook.mount_height == Hook.Height.LOW and not reference.enabled:
 		rest_y += LIFT_RANGE
 	# Keep the upper band below the mid hook while lining up a shoulder sideways.
-	if reference_item.is_sleeve and hook.mount_height == Hook.Height.MEDIUM and reference.enabled and points.has(Hook.Binding.JACKET_UPPER):
+	if reference_item.trait_of("sleeve") and hook.mount_height == Hook.Height.MEDIUM and reference.enabled and points.has(Hook.Binding.JACKET_UPPER):
 		rest_y += 8.0
 	var center := Feet.center * feet.scale if feet else Vector2(leather.size.x * 0.5 if leather else 265.0, reference.anchor.y)
-	var fit_targets: bool = Hook.Plus.is_plus(reference_item) or reference_item.kind in Hook.Binding.JACKET_PARTS or (back and actor.body.prayer_pose())
+	var fit_targets: bool = Hook.Plus.is_plus(reference_item) or reference_item.trait_of("jacket") > 0 or (back and actor.body.prayer_pose())
 	for point: Contact in points.values():
 		if not point.enabled: continue
 		if point.slot in Hook.Binding.FACE_HOOKS or point.slot in Hook.Binding.ARM_HOOKS or point.slot in Hook.Binding.LEG_HOOKS or point.slot == &"armbinder_wrist_band" or (
