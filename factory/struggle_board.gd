@@ -76,7 +76,7 @@ func _draw() -> void:
 func _draw_progress() -> void:
 	var font := get_theme_default_font()
 	var percent := preload("res://factory/restraint_meter.gd").format_amount(round_state.quality() * 100.0) + "%"
-	draw_string(font,Vector2(0,25),"本轮进度",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Style.Print)
+	draw_string(font,Vector2(0,25),tr("本轮进度"),HORIZONTAL_ALIGNMENT_LEFT,-1,19,Style.Print)
 	draw_string(Style.Display,Vector2(0,27),percent,HORIZONTAL_ALIGNMENT_RIGHT,size.x,26,Instrument.Active)
 	var start := 122.0 if round_state.full_round_only and round_state.phase != Round.Phase.FINISHED else 98.0
 	var width := size.x-start-94

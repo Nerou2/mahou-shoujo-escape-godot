@@ -78,10 +78,9 @@ func ring(power: int, shared_impact := false) -> bool:
 	var item = actor.body.loudest_bell()
 	if not item or hand >= 0: return false
 	var volume := mini(Volume.LARGE, power + int(item.level >= 4))
-	voices[volume].play()
+	var cues := [actor.NoiseCue.BELL_SMALL, actor.NoiseCue.BELL_MEDIUM, actor.NoiseCue.BELL_LARGE]
+	var audible: int = actor.noise_volume(cues[volume]) if shared_impact else actor.emit_noise(cues[volume],actor.global_position)
+	if audible >= 0: voices[audible].play()
 	actor.body.bell_rang.emit(volume)
-	if not shared_impact:
-		var cues := [actor.NoiseCue.BELL_SMALL, actor.NoiseCue.BELL_MEDIUM, actor.NoiseCue.BELL_LARGE]
-		actor.noise_made.emit(cues[volume],actor.global_position)
 	return true
 

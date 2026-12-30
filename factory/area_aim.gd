@@ -1,6 +1,8 @@
 extends Node2D
 
 const Style := preload("res://factory/interface_finish.gd")
+const Vital := preload("res://factory/vital_meter.gd")
+const BodyFont := preload("res://factory/art/fonts/body.otf")
 const MINT := Color("#8cf5dc")
 const LILAC := Color("#cfb1ff")
 const BLOCKED := Color("#ff997f")
@@ -11,25 +13,30 @@ var radius := 0.0
 var target := Vector2.INF
 var valid := false
 var chant := -1.0
+var lock_cost := -1
 
 func _init() -> void:
 	z_index = 5
 	hide()
 
-func present(origin: Vector2, point: Vector2, limit: float, area: float, allowed: bool, progress := -1.0) -> void:
+func present(origin: Vector2, point: Vector2, limit: float, area: float, allowed: bool, progress := -1.0, price := -1) -> void:
 	global_position = origin
 	var local := point - origin
-	if visible and target == local and reach == limit and radius == area and valid == allowed and chant == progress:
+	if visible and target == local and reach == limit and radius == area and valid == allowed and chant == progress and lock_cost == price:
 		return
 	target = local
 	reach = limit
 	radius = area
 	valid = allowed
 	chant = progress
+	lock_cost = price
 	show()
 	queue_redraw()
 
 func _draw() -> void:
+	if lock_cost >= 0:
+		_draw_lock_cost()
+		return
 	if reach > 0.0:
 		draw_arc(Vector2.ZERO, reach, 0, TAU, 100, Color("#a8d5e99c"), 0.65, true)
 	if not target.is_finite(): return
@@ -63,3 +70,16 @@ func _draw() -> void:
 		for side in [-1, 1]:
 			var d := Vector2(2.5, side * 2.5)
 			draw_line(target - d, target + d, BLOCKED, 1.2, true)
+
+func _draw_lock_cost() -> void:
+	var ink := LILAC if valid else BLOCKED
+	draw_arc(target, radius, 0.0, TAU, 36, INK, 2.0, true)
+	draw_arc(target, radius, 0.0, TAU, 36, ink, 0.8, true)
+	var scale_factor := 1.0 / get_global_transform_with_canvas().get_scale().x
+	var side := 1.0 if (get_global_transform_with_canvas() * target).y < 56 else -1.0
+	draw_set_transform(target + Vector2.DOWN * side * (radius + 16 * scale_factor), 0.0, Vector2.ONE * scale_factor)
+	draw_rect(Rect2(-28,-11,56,22), INK)
+	draw_rect(Rect2(-28,-11,56,22), ink, false, 1.0)
+	Vital.mana_symbol(self,Vector2(-16,0),14,ink)
+	draw_string(BodyFont,Vector2(-6,5),str(lock_cost),HORIZONTAL_ALIGNMENT_CENTER,30,15,ink)
+	draw_set_transform(Vector2.ZERO)

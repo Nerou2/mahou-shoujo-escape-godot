@@ -235,6 +235,17 @@ func _sprite_motion(player: Actor, jumping: bool) -> Transform2D:
 	shift.y -= pivot * stretch
 	return Transform2D(roll, Vector2(1.0 - stretch * 0.72, 1.0 + stretch), 0.0, shift)
 
+func _draw_table_cover() -> void:
+	draw_set_transform(Vector2.UP.rotated(-global_rotation) * 18.0, -global_rotation)
+	var mint := Color("#85f4de")
+	draw_circle(Vector2.ZERO,4.8,Color("#101d2df2"),true,-1,true)
+	draw_arc(Vector2.ZERO,4.6,0.0,TAU,32,Color("#68cbbebb"),0.42,true)
+	draw_rect(Rect2(-3.3,-2,6.6,0.85),mint)
+	for x: float in [-2.9,2.3]:
+		draw_rect(Rect2(x,-1.2,0.6,3.2),mint)
+	draw_circle(Vector2(1.25,1.0),0.68,Color.WHITE,true,-1,true)
+	draw_line(Vector2(-1.8,1.26),Vector2(0.4,1.26),Color.WHITE,0.82,true)
+
 func _draw() -> void:
 	var lift := Vector2.ZERO
 	var proportions := Vector2.ONE
@@ -317,6 +328,7 @@ func _draw() -> void:
 		if not pixel_mode:
 			player.techniques.draw_swing(self)
 		player.techniques.draw_contact(self)
+		if player.under_table(): _draw_table_cover()
 		if player.casting == Actor.BOLT:
 			draw_set_transform(arrow_tip)
 			var radius := (1.0 + 1.6 * player.bolt_charge) * player.cast_progress

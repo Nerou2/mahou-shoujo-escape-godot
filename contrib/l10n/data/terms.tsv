@@ -20,23 +20,23 @@ zh	en	ja
 趾铐	Toe Cuffs	トゥカフス
 手指铐	Finger Cuffs	フィンガーカフス
 高跟鞋	High Heels	ハイヒール
-跳蛋	Vibrating Egg	バイブ
+跳蛋	Vibrating Egg	ローター
 震动环	Vibrating Ring	バイブリング
 震动乳环	Vibrating Nipple Rings	乳首バイブ
 张力环	Tension Ring	テンションリング
-胶带（分开）	Tapes (Separate)	テープ（個別）
-胶带（缠一起）	Tapes (Together)	テープ（一括）
+胶带（分开）	Tape (Separate)	テープ（個別）
+胶带（缠一起）	Tape (Together)	テープ（一括）
 踝镣铐	Ankle Shackles	アンクルシャックル
 踝短镣	Short Ankle Shackles	ショートアンクルシャックル
 皮革踝铐	Leather Ankle Cuffs	革のアンクルカフス
-腿环	Thigh Ring	サイスリング
+腿环	Thigh Ring	太ももバンド
 护结	Guard Knot	ガードノット
 拘束	Restraint	拘束
 拘束具	Restraints	拘束具
 拘束盒 / 拘束盒子	Restraint Box	拘束ボックス
 挣扎 / 挣脱	Struggle	もがく
 耐久	Durability	耐久度
-警戒度	Alert Level	警戒レベル
+警戒度	Alert	警戒レベル
 巡逻	Patrol	巡回
 无人机	Drone	ドローン
 重生点	Respawn Point	リスポーン地点
@@ -48,7 +48,7 @@ zh	en	ja
 脱下	Take Off	外す
 体力 / 耐力	Stamina	スタミナ
 魔力	Mana	マナ
-快感	Pleasure	快感
+快感	Arousal	快感
 队友 / 队员	Teammate	メンバー
 绑匪	Binder	人缚り
 狼人杀	Werewolf	人狼ゲーム
@@ -67,14 +67,14 @@ zh	en	ja
 稀有	Rare	レア
 普通	Common	コモン
 硬核	Hardcore	ハードコア
-开锁术	Lockpicking	ロックピッキング
+开锁术	Unlock	解錠魔法
 万能钥匙	Master Key	マスターキー
 自缚	Self-bind	自縛
 脱困赛 / 脱困比赛	Escape Race	脱出レース
 合作逃脱	Co-op Escape	協力脱出
 单挑	Duel	タイマン
 组赛	Group Match	団体戦
-搜打撤	Loot Fight Extract	回収脱出
+搜打撤	Loot, Fight, Extract	回収脱出
 棋牌	Cards	カードゲーム
 斗地主	Landlord	地主
 21 点	Blackjack	ブラックジャック
@@ -101,8 +101,8 @@ zh	en	ja
 主控	Main Console	メインコンソール
 保险箱	Safe	金庫
 密码卡	Password Card	暗証カード
-炮台	Turret	タレット
-警戒	Alert	警戒
+炮台	Turret	砲台
+警戒	Alert	警戒度
 电刺激	Electrical Stimulation	電気刺激
 郊狼	Coyote	コヨーテ
 配对	Pairing	ペアリング

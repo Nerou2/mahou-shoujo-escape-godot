@@ -84,6 +84,7 @@ func run() -> void:
 	current_scene = stage
 	await physics_frame
 	var mouth = actor.Inventory.Slot.MOUTH
+	var hand = actor.Inventory.Slot.LEFT_HAND
 	var hud = stage.get_node("Overlay/Location")
 	var list: ItemList = hud.pickup_list
 	actor.apply_fitted_posture(actor.Posture.SUPINE, actor.global_position)
@@ -130,7 +131,7 @@ func run() -> void:
 		var notice = hud.event_log.entries.back()
 		check(notice.compact() and notice.icon == selected.icon and selected.display_name in notice.words, "selected pickup icon and full history")
 		check(actor.action_subject == null and actor.action_brief.is_empty(), "pickup context cleared before next report")
-		check(actor.inventory.remove_at(mouth) == selected and list.item_count == 2, "take selected item only")
+		check(actor.inventory.remove_at(hand) == selected and list.item_count == 2, "take selected item only")
 		check(stage.interaction_target() == oil and list.is_selected(1), "taking a middle row selects its successor")
 		var moved = oil.item
 		await refresh()
@@ -163,7 +164,7 @@ func run() -> void:
 		finger(0, at, false)
 		tap(hud.door_prompt)
 		await refresh()
-		check(actor.inventory.remove_at(mouth) == second_item, "immediate tap takes newly selected drop")
+		check(actor.inventory.remove_at(hand) == second_item, "immediate tap takes newly selected drop")
 		var last
 		var count := ceili(hud.console.dock.position.y / 36.0) + 2
 		for i in count:
@@ -206,7 +207,7 @@ func run() -> void:
 		var picked = stage.interaction_target().item
 		tap(hud.door_prompt)
 		await refresh()
-		check(actor.inventory.remove_at(mouth) == picked and stage.interaction_target() == next, "tap takes the visible item and advances by identity")
+		check(actor.inventory.remove_at(hand) == picked and stage.interaction_target() == next, "tap takes the visible item and advances by identity")
 		check(list.get_v_scroll_bar().value == offset and list.is_selected(scrolled_index), "next item stays under the finger")
 		stage.select_pickup(card)
 		await refresh()
@@ -217,7 +218,7 @@ func run() -> void:
 		press(KEY_E)
 		press(KEY_E,false)
 		await refresh()
-		check(actor.inventory.remove_at(mouth) == tail and stage.interaction_target() == last, "taking the last item selects the previous one")
+		check(actor.inventory.remove_at(hand) == tail and stage.interaction_target() == last, "taking the last item selects the previous one")
 		count -= 1
 		await refresh()
 		check(list.is_selected(count) and stage.interaction_target() == last and list.get_v_scroll_bar().value > 0, "wrap scrolls to final identical item")
@@ -230,6 +231,7 @@ func run() -> void:
 		stage.select_pickup(hud.listed_pickups[7])
 		await refresh()
 		list.get_v_scroll_bar().value = 240
+		var crouched_item = hud.listed_pickups[7].item
 		next = hud.listed_pickups[8]
 		press(KEY_E)
 		press(KEY_E,false)
@@ -244,12 +246,29 @@ func run() -> void:
 		await refresh()
 		actor.apply_fitted_posture(actor.Posture.SUPINE,actor.global_position)
 		var bag = actor.inventory
+		check(bag.remove_at(hand) == crouched_item, "pickup: take the selected item into the hand before rising")
 		bag.select(mouth)
 		var file = stage.Loot.document(0)
 		check(bag.receive(file,mouth,actor.held_height(mouth),actor.held_height(mouth)), "hold a document")
 		var spare = place(stage,stage.Loot.document(1))
 		await refresh()
-		check(hud.door_prompt._detail == "1 → 2" and hud.door_prompt.lens.visible, "single drop previews the combined stack beside inspect")
+		check(spare.pickup_slot(actor) == hand and hud.door_prompt._detail.is_empty() and hud.door_prompt.lens.visible, "pickup: free hand takes precedence over a mouth stack")
+		var right = actor.Inventory.Slot.RIGHT_HAND
+		var paper = spare.item
+		check(spare.take(actor) and bag.item_at(hand) == paper and file.quantity == 1, "pickup: keep mouth stack untouched")
+		bag.select(right)
+		spare = place(stage,stage.Loot.document(1))
+		check(spare.pickup_slot(actor) == hand and spare.take(actor) and paper.quantity == 2 and file.quantity == 1, "pickup: merge into hand before opening another slot")
+		bag.remove_at(hand)
+		bag.select(mouth)
+		for slot in [hand,right]:
+			check(bag.receive(stage.Loot.tool(1),slot,actor.held_height(slot),actor.held_height(slot)), "pickup: fill hands")
+		spare = place(stage,stage.Loot.document(1))
+		await refresh()
+		check(spare.pickup_slot(actor) == mouth and hud.door_prompt._detail == "1 → 2" and hud.door_prompt.lens.visible, "full hands: preview the combined mouth stack")
+		bag.remove_at(right)
+		check(spare.pickup_slot(actor) == right, "pickup: use the other free hand")
+		bag.remove_at(hand)
 		actor.mana = actor.POCKET_COST
 		check(actor.move_pocket(mouth,actor.Inventory.Slot.size()), "store the document")
 		var tool = place(stage,stage.Loot.tool(1))

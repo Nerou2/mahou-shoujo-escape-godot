@@ -14,6 +14,8 @@ var _shadows: Array[PackedVector2Array] = []
 var _solids: Array[PackedVector2Array] = []
 var _cover_layers := PackedByteArray()
 var _bed_index := -1
+var _wedges: Array[Stool] = []
+var _table_owners: Dictionary[int, StaticBody2D] = {}
 var _solid_bounds: Array[Rect2] = []
 var _region_bounds: Array[Rect2] = []
 var _all_indices: Array
@@ -57,21 +59,43 @@ func _watch_leaf(index: int, door: Node2D) -> void:
 	door.panel_moved.connect(_door_moved.bind(index, door))
 
 # Called once after the stage has placed the furniture and installed the cabinet doors.
-func index_cover(containers: Array, scenery: Array, bed: Node2D) -> void:
+func index_cover(containers: Array, scenery: Array, bed: Node2D, tables := {}) -> void:
 	for prop in containers + scenery:
 		if not prop is StaticBody2D or not prop.collision_layer:
 			continue
 		if prop is Stool:
 			prop.shifted.connect(_stool_shifted.bind(_solids.size(), prop))
+		if tables.has(prop): _table_owners[_solids.size()] = prop
 		_add_solid(Shapes.rectangle(prop.survey_bounds()), prop.collision_layer)
 	for box in containers:
 		if box.door and box.door.has_method("sight_leaf"):
 			var index := _solids.size()
+			if tables.has(box): _table_owners[index] = box
 			_add_solid(box.door.sight_leaf(), box.collision_layer)
 			_watch_leaf(index, box.door)
 	# The bed casts a shadow behind it, but a character on its surface is visible.
 	_bed_index = _solids.size()
 	_add_solid(bed.global_transform * bed.surface, bed.CORNER_HEIGHT)
+	_all_indices = range(_solids.size())
+	_solid_regions.clear()
+	cover_revision += 1
+
+# Portable solids occupy the tail after the static map. Rebuild only that tail
+# on placement and removal; motion still shares the stool's incremental path.
+func set_wedge(wedge: Stool, add: bool) -> void:
+	var first := _solids.size() - _wedges.size()
+	for i in _wedges.size():
+		var previous := _wedges[i]
+		previous.shifted.disconnect(_stool_shifted.bind(first+i,previous))
+	_solids.resize(first)
+	_solid_bounds.resize(first)
+	_region_bounds.resize(first)
+	_cover_layers.resize(first)
+	if add: _wedges.append(wedge)
+	else: _wedges.erase(wedge)
+	for prop in _wedges:
+		prop.shifted.connect(_stool_shifted.bind(_solids.size(),prop))
+		_add_solid(Shapes.rectangle(prop.survey_bounds()), prop.collision_layer)
 	_all_indices = range(_solids.size())
 	_solid_regions.clear()
 	cover_revision += 1
@@ -115,8 +139,8 @@ func sync(viewport := view()) -> void:
 	revision += 1
 	queue_redraw()
 
-func view_from(eye: Vector2, outline: PackedVector2Array, eye_height := 0) -> Array[PackedVector2Array]:
-	return _visible_parts(eye, outline, false, eye_height)
+func view_from(eye: Vector2, outline: PackedVector2Array, eye_height := 0, airborne := false) -> Array[PackedVector2Array]:
+	return _visible_parts(eye, outline, false, eye_height, airborne)
 
 func _add_solid(polygon: PackedVector2Array, layers := 0) -> void:
 	_solids.append(polygon)
@@ -149,18 +173,23 @@ func _indices_for(bounds: Rect2) -> Array:
 func _blocks_view(index: int, eye_height: int) -> bool:
 	return _cover_layers[index] == 0 or (_cover_layers[index] & eye_height) != 0
 
-func _visible_parts(eye: Vector2, outline: PackedVector2Array, record_shadows: bool, eye_height := 0) -> Array[PackedVector2Array]:
+func _visible_parts(eye: Vector2, outline: PackedVector2Array, record_shadows: bool, eye_height := 0, airborne := false) -> Array[PackedVector2Array]:
 	var parts := Shapes.new([outline])
 	var bounds := parts.boxes[0].expand(eye)
 	for index: int in _indices_for(bounds):
 		if parts.pieces.is_empty() and not record_shadows:
 			break
-		if not _solid_bounds[index].intersects(bounds, true) or not _blocks_view(index, eye_height):
+		if not _solid_bounds[index].intersects(bounds, true):
 			continue
 		var solid := _solids[index]
+		var roof := _table_owners.has(index)
+		if not _blocks_view(index, eye_height):
+			# High patrols see past a desk but cannot see under it.
+			if airborne and roof: parts.subtract(solid, _solid_bounds[index])
+			continue
 		if index == _bed_index and Geometry2D.is_point_in_polygon(eye, solid):
 			continue
-		if not record_shadows and index != _bed_index:
+		if not record_shadows and index != _bed_index and (airborne or not roof):
 			parts.subtract(solid, _solid_bounds[index])
 		for i in solid.size():
 			var a := solid[i-1]
@@ -194,11 +223,12 @@ func contains_exposed_point(point: Vector2) -> bool:
 			return true
 	return false
 
-func clear_between(origin: Vector2, target: Vector2, eye_height := 0) -> bool:
+func clear_between(origin: Vector2, target: Vector2, eye_height := 0, under: StaticBody2D = null) -> bool:
 	var bounds := Rect2(origin, Vector2.ZERO).expand(target)
 	for i: int in _indices_for(bounds):
 		if not bounds.intersects(_solid_bounds[i], true) or not _blocks_view(i, eye_height):
 			continue
+		if under and _table_owners.get(i) == under: continue
 		var polygon := _solids[i]
 		if Geometry2D.is_point_in_polygon(origin, polygon) or Geometry2D.is_point_in_polygon(target, polygon):
 			if i == _bed_index:

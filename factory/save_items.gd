@@ -77,14 +77,21 @@ func capture(stage) -> Dictionary:
 			if item.last_pick_use: data.records.back()[10].last_pick = true
 		elif item.relic:
 			data.records.back().append({"relic":item.relic})
+			if item.relic == Item.Relic.STONE: data.records.back()[10].stored_mana = item.stored_mana
+		elif item.supply_id in Catalog.FIELD_ITEMS:
+			data.records.back().append({"field":item.supply_id})
+			if item.opened: data.records.back()[10].opened = true
 		elif item.is_garter:
 			data.records.back().append({"garter":true})
 		elif item is Remote:
 			data.records.back().append({"remote":item.ready_at,"rarity":item.rarity})
+		elif item.handover_room:
+			data.records.back().append({"handover":item.handover_room})
 		i += 1
 	return data
 
 func _extra(record: Array, vault_seed: int) -> Item:
+	if record.size() > 10 and record[10].has("field"): return Catalog.make(record[10].field)
 	if record.size() > 10 and record[10].has("relic"): return Catalog.relic(record[10].relic)
 	if record.size() > 10 and record[10].has("shard"): return Catalog.shard(record[10].shard)
 	if record.size() > 10 and record[10].get("needle",false): return Catalog.make(&"needle")
@@ -130,6 +137,10 @@ func restore(stage, data: Dictionary) -> void:
 	for i in data.records.size():
 		var item := pool[i+1]
 		var row: Array = data.records[i]
+		if row.size() > 10:
+			if item.document_id == &"shift": item.handover_room = row[10].get("handover", "")
+			if item.relic == Item.Relic.STONE: item.stored_mana = row[10].get("stored_mana", 0.0)
+			if item.supply_id == &"energy_pouch": item.opened = row[10].get("opened", false)
 		if item is Remote and row.size() > 10:
 			item.ready_at = row[10].remote
 		Loot.restore_wear(item,row[0],stage.player.build.points.y,row.size()>10 and row[10].get("last_pick",false))

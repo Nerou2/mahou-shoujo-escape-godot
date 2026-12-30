@@ -13,7 +13,7 @@ const Actor := preload("res://player/player.gd")
 const DroneArt := preload("res://factory/art/patrol_drone.png")
 const BoxArt := preload("res://factory/art/patrol_box.png")
 enum Kind { DRONE, BOX, TURRET }
-enum HitSource { DIRECT, AREA, DAZZLE }
+enum HitSource { DIRECT, AREA, DAZZLE, FIXED_DIRECT }
 # Mode indices are persisted in saves.
 enum Mode { PATROL, CHASE, RETURN, ESCORT, INVESTIGATE, LEGACY_COLLECT, SEARCH }
 signal status_changed
@@ -90,8 +90,26 @@ var attack_wait := 0.0
 var _box_remote := false
 const UNITS_PER_METRE := 40.0
 const BOX_REACH := 20.0
+var base_reach: float:
+	get:
+		if kind == Kind.TURRET: return view_distance
+		return 90.0 if iron else 32.0 if kind == Kind.DRONE else BOX_REACH
 var attack_radius: float:
-	get: return 90.0 if iron else 32.0 if kind == Kind.DRONE else BOX_REACH
+	get:
+		if kind == Kind.BOX and not iron and not pursuing_decoy and actor and actor.under_table():
+			return table_reach()
+		return base_reach
+
+func _reach_under(desk: Rect2) -> float:
+	return hull_radius + 3.0 + desk.size.length() * 0.5
+
+func table_reach() -> float:
+	# The chassis stops at the edge. Only extend its reach into this desk.
+	var desk: Rect2 = actor.marker.table_bounds[actor.marker.overhead_table()]
+	var edge := global_position.clamp(desk.position, desk.end)
+	if global_position.distance_to(edge) > hull_radius + 3.0: return BOX_REACH
+	return _reach_under(desk)
+
 var paths := Paths.new()
 # Local steering is transient, like the path cache. Only consecutive movement
 # requests count, so a scan or a paused assignment never ages into a jam.
@@ -242,6 +260,7 @@ func take_hit(damage: int, knock_down: bool, duration := DOWN_SECONDS, source :=
 	if damage > 0:
 		var loss := mini(health, damage)
 		health = maxi(0, health - damage)
+		if actor: actor.reveal_on_damage(loss)
 		if actor and (health > 0 or not encounter):
 			var outcome := "已停机" if health == 0 else "生命 −%d" % loss
 			actor.report_action("%s · %s" % [title, outcome], &"info", unit_portrait())
@@ -259,11 +278,11 @@ func take_hit(damage: int, knock_down: bool, duration := DOWN_SECONDS, source :=
 	if provoked:
 		encounter.interrupt_custody(self)
 	if provoked and encounter.can_engage():
-		var direct := damage>0 and source==HitSource.DIRECT
+		var direct := damage>0 and source in [HitSource.DIRECT,HitSource.FIXED_DIRECT]
 		# Check room for retaliation before dropping an existing decoy target.
 		if direct or not encounter.support.waiting(self,true):
 			_target_decoy(false)
-			provoked_chase = actor.invisible_left<=0.0
+			provoked_chase = actor_exposed()
 			if direct and provoked_chase: direct_chase = true
 			begin_chase()
 	elif knock_down or health == 0:
@@ -420,6 +439,8 @@ func _physics_process(delta: float) -> void:
 		_drive = move_toward(_drive, 0.0, delta * 6.0)
 		if health > 0 and down_left <= 0.0:
 			_drive_phase = fposmod(_drive_phase + delta * (4.0 + _drive * 2.0), TAU * 5.0)
+	if not pursuing_decoy and (mode == Mode.CHASE or spotted_for > 0.0) and _hidden_by_table():
+		lose_actor()
 	if down_left > 0.0:
 		if recoil.length_squared()>0.01: _advance_recoil(delta)
 		down_left = maxf(0.0, down_left - delta)
@@ -441,8 +462,14 @@ func _physics_process(delta: float) -> void:
 
 var pursuing_decoy := false
 
+func _hidden_by_table() -> bool:
+	return (heights & Item.Height.LOW) == 0 and actor.under_table()
+
+func actor_exposed() -> bool:
+	return actor.invisible_left <= 0.0 and not _hidden_by_table()
+
 func sees_actor() -> bool:
-	return actor.invisible_left <= 0.0 and _sees(actor.global_position)
+	return actor_exposed() and _sees(actor.global_position)
 
 func actor_closer_than(lure: Node2D) -> bool:
 	# Overlapping projections still work. A hidden caster cannot win by proximity.
@@ -495,6 +522,10 @@ func advance_investigation(delta: float) -> void:
 		disengage()
 
 func has_line_to(point: Vector2) -> bool:
+	if (heights & Item.Height.LOW) != 0 and actor and actor.under_table():
+		var roof := actor.marker.overhead_table()
+		if actor.marker.table_bounds[roof].has_point(point):
+			return sight.room.clear_between(global_position, point, eye_height, roof)
 	return sight.room.clear_between(global_position, point, eye_height)
 
 func _sees(point: Vector2) -> bool:
@@ -510,8 +541,10 @@ func remove_cargo_at(index: int) -> void:
 func collecting() -> bool:
 	return is_instance_valid(pickup_target) and pickup_target.item != null and not pickup_target.is_queued_for_deletion()
 
+const PICKUP_REACH := 32.0
+
 func can_collect(ground: GroundPickup) -> bool:
-	var reach := minf(32.0, attack_radius)
+	var reach := minf(PICKUP_REACH, base_reach)
 	return health > 0 and down_left <= 0.0 and not is_queued_for_deletion() \
 			and global_position.distance_squared_to(ground.global_position) <= reach * reach and has_line_to(ground.global_position)
 
@@ -546,7 +579,7 @@ func _prefer_decoy(lure: Node2D, seen: bool, _delta: float) -> bool:
 	return seen or (pursuing_decoy and lure != null and not sees_actor())
 
 func begin_chase(announce := true) -> void:
-	if not pursuing_decoy and actor.invisible_left > 0.0:
+	if not pursuing_decoy and not actor_exposed():
 		return
 	if not iron and encounter.support.waiting(self): return
 	last_seen = encounter.decoy.global_position if pursuing_decoy and encounter.decoy else actor.global_position
@@ -558,7 +591,7 @@ func begin_chase(announce := true) -> void:
 	mode = Mode.CHASE
 	if iron: encounter.support.refresh()
 	else: encounter.support.join(self)
-	if kind == Kind.DRONE: special.cooldown = maxf(special.cooldown,0.6)
+	if kind == Kind.DRONE: special.cooldown = maxf(special.cooldown,special.SIGHT_DELAY)
 	attack_wait = 0.0
 	if kind == Kind.DRONE:
 		flight_height = Item.Height.MEDIUM
@@ -662,7 +695,7 @@ func _update_behavior(delta: float) -> void:
 		reported_sighting = true
 		if sight_cooldown <= 0.0:
 			sight_cooldown = 30.0
-			var change: String = encounter.change_alert(2)
+			var change: String = encounter.change_alert(1)
 			actor.report_action(title + tr("发现了你 · ") + change, &"enemy", unit_portrait(), "被发现 · " + change)
 	if mode == Mode.CHASE:
 		if seen:
@@ -684,11 +717,17 @@ func _update_behavior(delta: float) -> void:
 			if not pursuing_decoy:
 				target = actor.global_position
 				offset = target - global_position
-			if seen and not pursuing_decoy and plan_attack(offset,delta): return
+			if seen and not pursuing_decoy:
+				var seat: Stool
+				if not iron and destination == target and offset.length_squared() <= special.DASH_RANGE * special.DASH_RANGE:
+					seat = blocking_stool(offset)
+				if seat:
+					if _clear_blockade(seat,offset,delta): return
+				elif plan_attack(offset,delta): return
 			# A drone can descend between spotting a target and its first hit.
 			# Iron can strike from across the doorway. Keep closing between attacks.
 			var stop_range := BOX_REACH if iron and not pursuing_decoy else attack_radius
-			if (pursuing_decoy or actor.invisible_left <= 0.0) and offset.length_squared() <= stop_range * stop_range and has_line_to(target):
+			if (pursuing_decoy or actor_exposed()) and offset.length_squared() <= stop_range * stop_range and has_line_to(target):
 				rotation = offset.angle()
 				if pursuing_decoy:
 					_animate_travel(delta, 0.0)
@@ -732,6 +771,37 @@ func _update_behavior(delta: float) -> void:
 func face_last_sighting() -> void:
 	if mode == Mode.CHASE and not global_position.is_equal_approx(last_seen):
 		rotation = global_position.angle_to_point(last_seen)
+
+# Only the first obstacle in the chase hull's sweep is within reach. A door,
+# wall, or another guard in front of a stool must still stop the approach.
+func blocking_stool(offset: Vector2) -> Stool:
+	if offset.is_zero_approx(): return null
+	var hit := move_and_collide(offset,true)
+	if not hit or not hit.get_collider() is Stool: return null
+	var seat := hit.get_collider() as Stool
+	var along := (seat.global_position-global_position).dot(offset)
+	if along <= 0 or along >= offset.length_squared() or seat == actor.seat: return null
+	return seat
+
+func _clear_blockade(seat: Stool, offset: Vector2, delta: float) -> bool:
+	if is_instance_valid(actor.tow_source): return false
+	if kind == Kind.DRONE:
+		return offset.length_squared() <= special.HOOK_RANGE * special.HOOK_RANGE and special.begin_tow(self,offset)
+	var axis := offset.normalized()
+	rotation = axis.angle()
+	# Leave room to draw the seat one diameter out of a narrow gap.
+	var reach := hull_radius + 3.0*seat.radius
+	var closing := (seat.global_position-global_position).dot(axis)-reach
+	if closing <= 0.1 and seat.clear_lane(global_position,axis,hull_radius+safe_margin):
+		paths.invalidate()
+		_strike_left = STRIKE_FX
+		_strike_axis = axis
+		return true
+	if absf(closing) <= 0.1: return false
+	var start := global_position
+	move_and_collide((axis*closing).limit_length(speed*delta*(1.0+Terms.factor("chase"))))
+	_animate_travel(delta,start.distance_to(global_position))
+	return start.distance_squared_to(global_position) > 0.0001
 
 func plan_attack(offset: Vector2, _delta: float) -> bool:
 	return special.begin(self,offset)
@@ -942,7 +1012,32 @@ func _travel_target(target: Vector2, delta: float) -> Vector2:
 			return _detour
 	return target
 
+func _table_approach(target: Vector2) -> Vector2:
+	# Grid destinations must be outside the solid. Only choose edges within
+	# reach, so a player at the far end makes the box go around the desk.
+	var desk: Rect2 = actor.marker.table_bounds[actor.marker.overhead_table()]
+	var grid: Paths.Grid = encounter.grid_for(self)
+	var best := target
+	var cost := INF
+	for axis: Vector2 in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		var span := desk.size.dot(axis.abs()) * 0.5
+		var tangent := axis.orthogonal()
+		var width := desk.size.dot(tangent.abs()) * 0.5
+		var edge := desk.get_center() + axis * (span + hull_radius + 1.0)
+		var along := (target - edge).dot(tangent)
+		for shift: float in [along, -width, width]:
+			var point := edge + tangent * shift
+			var gap := point.distance_to(target)
+			if gap > _reach_under(desk): continue
+			var score := global_position.distance_to(point) + gap
+			if score >= cost or not grid.can_stand(point): continue
+			cost = score
+			best = point
+	return best
+
 func move_toward_point(target: Vector2, delta: float, travel_speed := -1.0) -> void:
+	var at_table := kind == Kind.BOX and not pursuing_decoy and actor and target == actor.global_position and actor.under_table()
+	if at_table: target = _table_approach(target)
 	# Investigation and last-sighting searches already have a short time limit.
 	if mode not in [Mode.SEARCH, Mode.INVESTIGATE]:
 		target = _travel_target(target, delta)
@@ -951,7 +1046,12 @@ func move_toward_point(target: Vector2, delta: float, travel_speed := -1.0) -> v
 	var approach := mode == Mode.INVESTIGATE and target == sound_origin
 	var grid: Paths.Grid = encounter.grid_for(self)
 	var closing := mode == Mode.CHASE and _pursuit_goal.is_finite() and target == last_seen
-	var waypoint := paths.waypoint(global_position, target, grid, delta, approach or closing)
+	# Only defer to the encounter's grid builder while its physics loop is running.
+	var background: bool = mode in [Mode.PATROL, Mode.INVESTIGATE] \
+			and encounter.is_physics_processing() and not encounter.on_assignment(self)
+	var waypoint := paths.waypoint(global_position, target, grid, delta, approach or closing or at_table, background)
+	if waypoint == Vector2.INF:
+		return
 	if mode==Mode.CHASE: delta *= 1.0+Terms.factor("chase")
 	var motion := (waypoint - global_position).limit_length((speed if travel_speed < 0.0 else travel_speed) * delta)
 	if motion.length_squared() < 0.000001:
@@ -1108,7 +1208,7 @@ func _sync_beam() -> void:
 func field_of_view() -> Array[PackedVector2Array]:
 	if down_left > 0.0 or health <= 0:
 		return []
-	return sight.room.view_from(global_position, global_transform * _sector, eye_height)
+	return sight.room.view_from(global_position, global_transform * _sector, eye_height, (heights & Item.Height.LOW) == 0)
 
 func survey_bounds() -> Rect2:
 	return Rect2(global_position - Vector2(10,10), Vector2(20,20))

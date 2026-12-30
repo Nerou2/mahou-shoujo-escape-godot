@@ -265,7 +265,6 @@ func _ready() -> void:
 		leather.size = Vector2(444,666)
 		var matte := ShaderMaterial.new()
 		matte.shader = preload("res://factory/title_character.gdshader")
-		matte.set_shader_parameter("pearl", Portrait.StandingLayer.Options.pearl)
 		matte.set_shader_parameter("outfit", Portrait.StandingLayer.Options.fabric(leather.texture.resource_path))
 		leather.material = matte
 		_model = leather
@@ -481,11 +480,15 @@ func _refresh_releases() -> void:
 			_released_mask &= ~(1 << i)
 
 func _press_at(index: int, local: Vector2) -> void:
-	_held.erase(index)
+	var previous: int = _held.get(index, -1)
 	for i in _controls.size():
 		if _controls[i].has_point(local):
 			_held[index] = i
-			break
+			return
+	if index >= 0 and previous >= 0 and _controls[previous].grow(14.0).has_point(local):
+		return
+	# Keep tracking this press between buttons until release or cancellation.
+	_held[index] = -1
 
 func _input(event: InputEvent) -> void:
 	# The clock remains a normal GUI button. Don't consume its pointer events.
@@ -494,6 +497,7 @@ func _input(event: InputEvent) -> void:
 		if clock.is_visible_in_tree() and clock.get_global_rect().has_point(event.position):
 			if not event.pressed:
 				_held.erase(event.index if event is InputEventScreenTouch else -1)
+				_refresh_releases()
 			return
 	get_viewport().set_input_as_handled()
 	if finished: return
@@ -501,7 +505,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 		_close()
-	elif event is InputEventScreenDrag:
+	elif event is InputEventScreenDrag and event.index in _held:
 		_press_at(event.index, field.get_global_transform_with_canvas().affine_inverse() * event.position)
 	elif event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		var index: int = event.index if event is InputEventScreenTouch else -1
@@ -513,7 +517,7 @@ func _input(event: InputEvent) -> void:
 			_close()
 		elif _reveal.has_point(local):
 			_toggle_reveal()
-		else:
+		elif _area.has_point(local):
 			_press_at(index, local)
 	elif event is InputEventKey and not event.pressed:
 		_refresh_releases()
@@ -556,19 +560,21 @@ func advance(dt: float, direction: float, vertical: float) -> void:
 	var pace := _speed * 4.0 * (float(movement.move) if scooting else 1.0 + minf(lift,0.0)*0.5)
 	if actor.exhausted and not _hopping: pace *= actor.RECOVERY_PACE
 	if _hopping:
+		var duration: float = 0.22 / actor.HOP_SPEED_FACTOR
 		_cooldown -= dt
-		if hop <= 0.0 and _cooldown <= 0.0 and not is_zero_approx(direction):
+		if hop <= 0.0 and _cooldown <= 0.00001 and not is_zero_approx(direction):
 			hop = 1.0
 			actor.action_reported.emit("你跳了起来", &"hop")
 			# A full crouch allows short hops even with a narrow zipper target.
 			var stride := minf(actor.hop_distance() * 2.0, 38.0 * actor.travel_factor)
 			hop_dx = direction * lerpf(stride, minf(stride, points[reference_slot].radius*1.8), maxf(0.0,-lift))
-			_cooldown = maxf(0.22, absf(hop_dx)/pace)
+			_cooldown = maxf(duration, absf(hop_dx)/pace)
 		if hop > 0.0:
-			var step := minf(hop, dt/0.22)
+			var step := minf(hop, dt/duration)
 			x += hop_dx * step
 			hop -= step
-			if hop <= 0.0:
+			if is_zero_approx(hop):
+				hop = 0.0
 				actor.land_in_place()
 				if finished: return
 		bob = 56.0 * hop * (1.0 - hop)

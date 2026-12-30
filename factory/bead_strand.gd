@@ -5,8 +5,8 @@ const SOURCE := Vector2(799,740)
 const START := Vector2(405,394)
 const SIDES := 36
 var step_time := .18
-const SizePlates := preload("res://factory/art/bead_sizes.png")
-var pearl := false
+var size_plates: Texture2D
+var plate_column := 0
 var radius_px := 43.
 var ring_scale := 1.
 
@@ -106,8 +106,8 @@ func _original(count: int, opacity: float) -> void:
 		draw_texture_rect_region(art,area,area,Color(1,1,1,opacity))
 	else:
 		# Each palette contains the small and large registered crops, in that order.
-		var tile := 2*int(pearl)+int(radius_px>43.)
-		draw_texture_rect_region(SizePlates,area,Rect2(Vector2(210*tile,0),area.size),Color(1,1,1,opacity))
+		var tile := 2*plate_column+int(radius_px>43.)
+		draw_texture_rect_region(size_plates,area,Rect2(Vector2(210*tile,0),area.size),Color(1,1,1,opacity))
 
 func _draw() -> void:
 	if not art: return

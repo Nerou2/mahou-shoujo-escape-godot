@@ -3,7 +3,7 @@ extends Control
 # One coordinate system for all sticks. The owner chooses which presses belong to play.
 enum Mode { MOVE, SIDES, DIRECTIONS, STRIKE }
 const RADIUS := 76.0
-const ENGAGE := 26.0
+const STRIKE_ENGAGE := 26.0
 const RELEASE := 14.0
 const MOVE_ENGAGE := 18.0
 const TURN_MARGIN := 8.0
@@ -49,7 +49,6 @@ func drag(id: int, point: Vector2) -> void:
 	if not finger or finger.button: return
 	var delta := point - finger.origin
 	if mode == Mode.SIDES:
-		if absf(delta.y) >= ENGAGE: finger.moved = true
 		delta.y = 0
 	elif mode == Mode.MOVE and delta.length_squared() > MOVE_LIMIT * MOVE_LIMIT:
 		# Follow long swipes so a reversal never has to cross the entire screen.
@@ -63,16 +62,20 @@ func drag(id: int, point: Vector2) -> void:
 		sprinting = distance >= (SPRINT_OFF if sprinting else SPRINT_ON)
 		if distance >= (MOVE_ENGAGE if finger.axis.is_zero_approx() else RELEASE):
 			axis = (delta / distance) * clampf((distance - RELEASE) / (RADIUS - RELEASE), 0.0, 1.0)
-	elif distance >= (ENGAGE if finger.axis == Vector2.ZERO else RELEASE):
-		if mode == Mode.STRIKE:
-			axis = Vector2.RIGHT
-		elif absf(delta.x) >= absf(delta.y):
+	elif mode == Mode.STRIKE:
+		# A flick and its return stroke belong to the same strike.
+		if finger.moved or distance >= STRIKE_ENGAGE: axis = Vector2.RIGHT
+	elif distance >= (MOVE_ENGAGE if finger.axis == Vector2.ZERO else RELEASE):
+		if absf(delta.x) >= absf(delta.y):
 			axis.x = signf(delta.x)
 		else:
 			axis.y = signf(delta.y)
-		# Near a diagonal, wait for a definite turn before submitting another direction.
-		if mode == Mode.DIRECTIONS and delta.dot(finger.axis) > 0 and delta.dot(axis - finger.axis) < TURN_MARGIN:
-			axis = finger.axis
+		if mode == Mode.DIRECTIONS:
+			# Wait for a clear direction both on first contact and during turns.
+			if finger.axis == Vector2.ZERO and absf(absf(delta.x) - absf(delta.y)) < TURN_MARGIN:
+				axis = Vector2.ZERO
+			elif delta.dot(finger.axis) > 0 and delta.dot(axis - finger.axis) < TURN_MARGIN:
+				axis = finger.axis
 	if axis != finger.axis or sprinting != was_sprinting:
 		finger.axis = axis
 		finger.moved = true

@@ -1,5 +1,6 @@
 extends ColorRect
 
+const Passage := preload("res://factory/scene_passage.gd")
 const Terms := preload("res://factory/terms.gd")
 const Medal := preload("res://factory/medal_art.gd")
 var new_medal := 0
@@ -62,9 +63,32 @@ var saved := false
 var error := ""
 var pending_exit := -1
 var summary := {}
+var _quoted := {}
+var _shown_balance := -1
 var entries := []
 
+func _check_quote() -> void:
+	if _quoted.is_empty(): return
+	progress.check_balance()
+	if _shown_balance != progress.archive.coins:
+		_shown_balance = progress.archive.coins
+		page.queue_redraw()
+	progress.check_bonus(cargo.bonus)
+	if coins != _quoted.coins or paid_bonus != _quoted.bound or alert_bonus != _quoted.alert_bonus:
+		coins = progress.checked_coins(coins,_quoted.coins)
+		paid_bonus = progress.checked_coins(paid_bonus,_quoted.bound)
+		alert_bonus = progress.checked_coins(alert_bonus,_quoted.alert_bonus)
+		page.queue_redraw()
+	progress.check_reward(summary,_quoted)
+
+func _process(_delta: float) -> void:
+	_check_quote()
+
+func _exit_tree() -> void:
+	_check_quote()
+
 func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes: int, debug: bool, seconds := 0.0, initial := 0, hard := false) -> void:
+	_check_quote()
 	if gain: gain.kill()
 	if pulse: pulse.kill()
 	light = 0.0
@@ -81,6 +105,9 @@ func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes
 	for entry in tapes.get_children(): entry.free()
 	entries = []
 	var reward := progress.coin_reward(cargo,alert)
+	# The shipment is credited before the tally animation. Repricing it later would return zero.
+	_quoted = Progress.coin_fields(cargo,reward)
+	_quoted.make_read_only()
 	spare = reward.spare
 	alert_bonus = reward.alert
 	coins = reward.total
@@ -113,16 +140,15 @@ func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes
 		_entry(Catalog.Tapes[group],Progress.Skills.NAMES[id],label,info,Style.QualityInk[group+1])
 	item_rows = tapes.get_child_count()
 	paid_bonus = reward.bound
-	bound_button.text = "紧缚奖励　+%d  ›" % paid_bonus if preview or progress.new_cargo() else "紧缚奖励　已结算"
+	bound_button.text = tr("紧缚奖励　+%d  ›") % paid_bonus if preview or progress.new_cargo() else tr("紧缚奖励　已结算")
 	if cargo.bonus and (preview or progress.new_cargo()): _bonus_entries(cargo.bonus)
 	detail.visible = tape_scroll.visible
 	shown_xp = before
 	summary = {"date":Time.get_datetime_string_from_system(false,true),"seconds":int(seconds),
 		"terms":Terms.active.duplicate(),"alert_danger":Terms.alert_points(initial),"initial":initial,"alert":alert,"hard":hard,"searched":searched,"before":before,"target":target,
-		"tiers":cargo.tiers.duplicate(),"coins":coins,"alert_bonus":alert_bonus,"bound":paid_bonus,
-		"custody_count":cargo.custody_count,"custody_bonus":reward.custody_bonus,"gross_coins":reward.gross_coins,
-		"spare":spare.duplicate(),"relic_coins":cargo.relics.size()*Progress.Pool.RATES[2],
+		"tiers":cargo.tiers.duplicate(),"custody_count":cargo.custody_count,"spare":spare.duplicate(),
 		"items":entries.slice(0,item_rows),"bonus":entries.slice(item_rows)}
+	summary.merge(_quoted)
 	_save()
 	_layout_entries()
 	show()
@@ -172,6 +198,7 @@ func _glow(amount: float) -> void:
 	page.queue_redraw()
 
 func _save() -> void:
+	_check_quote()
 	pending_exit = -1
 	new_medal = 0
 	var hard: bool = summary.get("hard",false)==true
@@ -250,7 +277,7 @@ func _layout_entries() -> void:
 		row.get_child(3).visible = expanded
 		row.queue_redraw()
 	tape_scroll.size = Vector2(892,EntryHeight*PageRows) if expanded else SummarySize
-	detail.text = "收起" if expanded else "带回　%d" % item_rows
+	detail.text = tr("收起") if expanded else tr("带回　%d") % item_rows
 	for button in [map,home,restart]: button.visible = not expanded
 	retry.visible = not expanded and not preview and not saved
 	previous.visible = expanded
@@ -332,7 +359,7 @@ func _ready() -> void:
 	_action(map, "查看地图", 44, 136, _open_map)
 	_action(retry, "重试保存", 196, 140, _save)
 	_action(restart, "再来一局" if OS.has_feature("mobile") else "再来一局　" + Keys.label(&"restart"), 582, 166, _leave.bind(true))
-	_action(home, "返回标题", 766, 170, _leave.bind(false))
+	_action(home, "返回住宅", 766, 170, _leave.bind(false))
 	restart.clip_text = true
 	restart.tooltip_text = restart.text
 	hide()
@@ -362,31 +389,23 @@ func _clear_exit() -> void:
 func _leave(again: bool) -> void:
 	if retry.visible and pending_exit != int(again):
 		pending_exit = int(again)
-		error = "奖励未保存。再次选择「%s」将放弃奖励。" % ("再来一局" if again else "返回标题")
+		error = "奖励未保存。再次选择「%s」将放弃奖励。" % ("再来一局" if again else "返回住宅")
 		retry.grab_focus()
 		page.queue_redraw()
 		return
 	pending_exit = -1
-	if again and not preview and not summary.terms.has("no_cargo"):
-		var cancel := func(): page.show(); restart.grab_focus()
-		if preload("res://factory/archive_menu.gd").prepare(self,preload("res://player/talent_build.gd").new(),cancel,_depart.bind(true)):
-			page.hide()
-			return
-	_depart([],again)
-
-func _depart(keys: Array, again: bool) -> void:
+	_check_quote()
 	var tree := get_tree()
-	if keys: tree.set_meta(Progress.Pool.PENDING,keys)
-	var status := tree.reload_current_scene() if again else tree.change_scene_to_file("res://factory/title_screen.tscn")
-	if status == OK:
-		if again and not preview:
-			preload("res://factory/terms_presets.gd").new().start(tree,summary.terms,summary.initial,summary.hard)
-		tree.paused = false
-	else:
-		if keys: tree.remove_meta(Progress.Pool.PENDING)
-		page.show()
+	var draft := {}
+	# Fixed openings and debug previews must not overwrite the player's choices.
+	if again and not preview and not progress.opening_locked():
+		draft = {"selected":summary.terms.duplicate(),"alert":summary.initial,"hardcore":summary.hard}
+	if await Passage.change(tree,Passage.HOME) != OK:
 		error = "场景加载失败，请重试。"
 		page.queue_redraw()
+		return
+	if again: tree.set_meta(Passage.REPLAY,draft)
+	tree.paused = false
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not page.visible: return
@@ -503,7 +522,9 @@ func _draw_reward() -> void:
 	_text(525,166,"角色等级",26,Style.Paper,-1,true)
 	if preview: _text(693,164,"调试预览 · 不保存",17,Style.Quiet,243)
 	elif level > old and saved: _text(734,164,"天赋点 +%d" % (level-old),22,Style.Mint,202)
-	elif progress.preset: _text(693,164,tr("预设局 · 独立进度"),17,Style.Quiet,243)
+	elif progress.slot != 0:
+		var profile_label: String = tr("预设局 · 独立进度") if progress.slot == 1 else tr("槽位 %d · 独立进度") % progress.slot
+		_text(693,164,profile_label,17,Style.Quiet,243)
 	if level > old:
 		_text(527,252,str(old),52,Style.Quiet)
 		page.draw_line(Vector2(620,234),Vector2(689,234),Style.Edge,2)

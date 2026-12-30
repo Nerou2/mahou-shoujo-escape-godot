@@ -80,6 +80,10 @@ static func status_icon(index: int) -> AtlasTexture:
 	if index >= first_spell:
 		return CommandFace.spell_texture(SpellBuffs[index - first_spell])
 	var atlas := AtlasTexture.new()
+	if index == Id.ENERGY:
+		atlas.atlas = preload("res://items/catalog.gd").make(&"energy_pouch").icon
+		atlas.region = Rect2(Vector2.ZERO, atlas.atlas.get_size())
+		return atlas
 	if index >= Id.ROUGH and index <= Id.WET:
 		atlas.atlas = preload("res://factory/art/commands/environment_support.svg")
 		atlas.region = Rect2((index-Id.ROUGH)*64,0,64,64)
@@ -228,7 +232,7 @@ func _equipment_changed() -> void:
 	equipment_mask = 0
 	_occupied.clear()
 	for slot: StringName in sheet.points:
-		if actor.body.is_worn(slot): _occupied.append(slot)
+		if actor.body.effective_binding_at(slot): _occupied.append(slot)
 	for id in actor.body.active_effects:
 		equipment_mask |= 1 << id
 	_refresh()
@@ -342,7 +346,7 @@ func _refresh(sample := true) -> void:
 	if actor.pleasure.lock_left>0: mask |= 1 << Id.CLIMAX
 	if actor.pleasure.after_left>0: mask |= 1 << Id.AFTERGLOW
 	if actor.pleasure.tolerance_level or _tolerance_level: _sync_tolerance()
-	var item = actor.body.binding_at(sheet.selected)
+	var item = actor.body.effective_binding_at(sheet.selected)
 	if item and item.oiled_slips>0: mask |= 1 << Id.OIL
 	if actor.is_inside_tree() and actor.has_back_support(): mask |= 1 << Id.BRACED
 	if actor.has_protruding_screw(): mask |= 1 << Id.SCREW
@@ -351,6 +355,7 @@ func _refresh(sample := true) -> void:
 	mask |= _contact_mask
 	if actor.pleasure.marked: mask |= 1 << Id.MARK
 	if actor.overdrive_left > 0.0: mask |= 1 << Id.OVERDRIVE
+	if actor.energy_left > 0.0: mask |= 1 << Id.ENERGY
 	var hook = _active_hook()
 	if hook:
 		mask |= 1 << Id.THIN_HOOK
@@ -363,7 +368,7 @@ func _refresh(sample := true) -> void:
 		if _spell_count(spell) > 0 or (spell == Build.MUSCLE and actor.muscle_active):
 			mask |= 1 << (first_spell + i)
 	if mask == active_mask and skills == active_skills:
-		if named >= first_spell or named in [Id.NECK_PRESSURE, Id.INTERFERENCE, Id.EXHAUSTED, Id.AROUSAL, Id.CLIMAX, Id.OIL, Id.THIN_HOOK, Id.MARK, Id.AFTERGLOW, Id.TINGLE, Id.OVERDRIVE, Id.CORNER, Id.SCREW, Id.ROUGH, Id.FRICTION, Id.LIP, Id.WET]:
+		if named >= first_spell or named in [Id.NECK_PRESSURE, Id.INTERFERENCE, Id.EXHAUSTED, Id.AROUSAL, Id.CLIMAX, Id.OIL, Id.THIN_HOOK, Id.MARK, Id.AFTERGLOW, Id.TINGLE, Id.OVERDRIVE, Id.ENERGY, Id.CORNER, Id.SCREW, Id.ROUGH, Id.FRICTION, Id.LIP, Id.WET]:
 			_update_caption()
 		return
 	if mask != active_mask:
@@ -464,7 +469,7 @@ func _draw_hook_wear(button: Button) -> void:
 
 func _assisted_slot() -> StringName:
 	for slot in actor.body.Binding.HOOK_ASSISTS:
-		var strap = actor.body.binding_at(slot)
+		var strap = actor.body.effective_binding_at(slot)
 		if strap and strap.hook_assisted:
 			return slot
 	return &""
@@ -501,8 +506,10 @@ func _update_caption() -> void:
 		count = 0 if actor.pleasure.permanent_mark else ceili(actor.pleasure.mark_left)
 	elif named == Id.OVERDRIVE:
 		count = ceili(actor.overdrive_left)
+	elif named == Id.ENERGY:
+		count = ceili(actor.energy_left)
 	elif named == Id.OIL:
-		var item = actor.body.binding_at(sheet.selected)
+		var item = actor.body.effective_binding_at(sheet.selected)
 		if not item:
 			return
 		count = item.oiled_slips
@@ -587,6 +594,8 @@ func _update_caption() -> void:
 		detail = "快感增量 ×1.5　整局" if count == 0 else "快感增量 ×1.5　%02d:%02d" % [count/60,count%60]
 	elif named == Id.OVERDRIVE:
 		detail = "所有震动装备高档运行，不耗电　%02d:%02d" % [count/60,count%60]
+	elif named == Id.ENERGY:
+		detail += "　%02d:%02d" % [count/60,count%60]
 	elif named == Id.OIL:
 		detail = "滑脱伤害 ×2 · 剩余 %d 次" % count
 	if named == Id.THIN_HOOK and _active_hook(): detail += " · " + _active_hook().condition()

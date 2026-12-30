@@ -34,5 +34,5 @@ static func slots_for(rear: int, sleeved := false) -> Array:
 	return FRONT_SLOTS + JAPANESE_BACK if rear == Back.JAPANESE else ALL_SLOTS
 
 static func prayer_effect_text() -> String:
-	return "摔倒值获得量 +%d%%，换姿耗时 +%d%%。" % [
+	return String(TranslationServer.translate("摔倒值获得量 +%d%%，换姿耗时 +%d%%。")) % [
 		roundi((PRAYER_FALL_FACTOR - 1.0) * 100), roundi((PRAYER_POSTURE_FACTOR - 1.0) * 100)]

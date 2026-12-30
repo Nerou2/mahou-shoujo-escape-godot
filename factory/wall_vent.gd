@@ -109,7 +109,7 @@ func kick(point: Vector2, direction: Vector2) -> bool:
 	_impact()
 	return true
 
-func open_from_inside() -> void:
+func remove_grille() -> void:
 	hits = REQUIRED_KICKS
 	_impact()
 

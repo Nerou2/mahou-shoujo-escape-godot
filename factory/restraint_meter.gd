@@ -100,9 +100,9 @@ func display(binding: Binding, removed := false) -> void:
 	else:
 		details.text = "%s　%s/%s" % [Binding.STATE_NAMES[stage], format_amount(remaining), format_amount(initial)]
 		if capacity < initial:
-			details.text += "　上限 %s" % format_amount(capacity)
+			details.text += tr("　上限 %s") % format_amount(capacity)
 		elif capacity > initial:
-			details.text = "%s　%s/%s　初始 %s" % [Binding.STATE_NAMES[stage], format_amount(remaining), format_amount(capacity), format_amount(initial)]
+			details.text = tr("%s　%s/%s　初始 %s") % [Binding.STATE_NAMES[stage], format_amount(remaining), format_amount(capacity), format_amount(initial)]
 		tooltip_text = caption.text + "　" + details.text
 	if method == Binding.Method.SLIP and binding.slip_floor_ratio() > 0.0:
 		tooltip_text += "　滑脱耐久 %s%% · 受加固带限制，最低 %s%%" % [format_amount(binding.state_ratio(method) * 100), format_amount(binding.slip_floor_ratio() * 100)]

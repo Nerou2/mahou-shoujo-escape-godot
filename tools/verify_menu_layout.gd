@@ -175,16 +175,12 @@ func run() -> void:
 			Language.apply(locale)
 			await _settle()
 			_check_controls(title.get_node("Menu"))
-			check(title.start_button.visible and title.get_node("Menu/StarPool").visible and not title.get_node("Menu/Audio").visible and not title.hardcore.visible,"title: compact home "+locale)
-			for id in ["DevicePair","Outfit","Credits","Language","Exit"]:
+			check(title.start_button.visible and not title.has_node("Menu/StarPool") and not title.get_node("Menu/Audio").visible and not title.has_node("Menu/Hardcore"),"title: compact home "+locale)
+			for id in ["DevicePair","Credits","Language","Exit"]:
 				check(title.get_node("Menu/"+id).is_visible_in_tree(),"home corner visible "+id+" "+locale)
-			tap(title.alert_button)
-			await _settle()
-			_check_controls(title.get_node("Menu"))
-			tap(title.alert_button)
 			tap(title.more)
 			await _settle()
-			check(not title.start_button.visible and not title.get_node("Menu/StarPool").visible and title.get_node("Menu/Audio").visible,"title: secondary actions replace home "+locale)
+			check(not title.start_button.visible and not title.has_node("Menu/Warehouse") and title.get_node("Menu/Audio").visible,"title: secondary actions replace home "+locale)
 			_check_controls(title.get_node("Menu"))
 			var entry := title.get_node("Menu/Credits") as Button
 			check(not title.credits_view.visible and entry.get_global_rect().end.x < title.get_node("Menu/Language").get_global_rect().position.x and entry.position.y == title.get_node("Menu/Language").position.y, "credits and language share footer "+locale)

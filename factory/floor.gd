@@ -121,7 +121,7 @@ func _draw() -> void:
 	for room in ROOMS:
 		_draw_threshold(room[2], room[1])
 	var exit_mark := Vector2(EXIT_LANDING.position * CELL) + Vector2(-31, 32)
-	draw_string(signage_font, exit_mark, "出口", HORIZONTAL_ALIGNMENT_LEFT, -1, 5, Color("#ffe2a2b0"),
+	draw_string(signage_font, exit_mark, tr("出口"), HORIZONTAL_ALIGNMENT_LEFT, -1, 5, Color("#ffe2a2b0"),
 			TextServer.JUSTIFICATION_NONE, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, 8.0)
 	for wall in walls:
 		Shadow.paint(self, wall, 1.0)

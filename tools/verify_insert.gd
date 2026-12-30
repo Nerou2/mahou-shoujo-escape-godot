@@ -36,6 +36,7 @@ func run() -> void:
 	var panel=current_scene.get_node("Overlay/Location").console.portrait
 	check(b.equip_insert(3) and not b.equip_insert(3),"unique insert")
 	var device=b.binding_at(I)
+	check(device.display_name=="啵啵贝","insert display name")
 	check(device.level==4 and device.motor.capacity==Binding.Motor.new(4,true).capacity,"fixed grade and power")
 	var values := []
 	b.stimulate(0.,3.,func(amount): values.append(amount))

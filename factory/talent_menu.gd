@@ -228,7 +228,7 @@ func _open_presets() -> void:
 	preset_panel.set_anchors_and_offsets_preset(PRESET_CENTER,PRESET_MODE_KEEP_SIZE)
 	move_child(page_tabs,-1)
 	preset_panel.draw.connect(_draw_presets)
-	_label(preset_panel,Rect2(976,22,280,60),tr("预设档" if build.progress.preset else "个人档")+"　Lv.%d"%build.progress.level,21,Style.Print,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(preset_panel,Rect2(976,22,280,60),tr(Build.Progress.slot_name(build.progress.slot))+"　Lv.%d"%build.progress.level,21,Style.Print,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label(preset_panel,Rect2(32,115,400,60),"天赋预设",29,Art.Gold,HORIZONTAL_ALIGNMENT_LEFT,true)
 	_label(preset_panel,Rect2(976,115,280,60),"当前配点",25,Art.Jade)
 	preset_list = PresetList.new()

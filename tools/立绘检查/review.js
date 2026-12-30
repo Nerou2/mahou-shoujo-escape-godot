@@ -29,13 +29,20 @@ const all=window.plates
 const base=all.find(i=>i.key==='hero_base')
 const localFile=path=>'../../'+path
 const storageKey='portrait-review:1'
+let fabric='b'
+const fabricName=()=>$('fabric').querySelector('.selected').textContent
+const comparison=i=>i[fabric]||i.a
+const comparisonCrop=i=>fabric==='b'&&i.whiteCrop||i.crop
+const shared=i=>i.a===comparison(i)&&!i.whiteCrop
+// Keep existing white review keys readable.
+const recordKey=i=>fabric==='b'?i.key:'skin:'+i.key
 const clip=(v,min,max)=>Math.max(min,Math.min(v,max))
 const status={new:'未看',todo:'待修',pass:'通过'}
 let current=all.find(i=>encodeURIComponent(i.key)===location.hash.slice(1))||all[0]
 let records={},filter='all',mode='side',bg=0,blend=false,peek=false,ratio=.5,view=null
 let result=all, rows=[],focusPoint=null,draft=null,rev=0,toastTimer
 try{records=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
-const state=i=>records[i.key]?.state||'new'
+const state=i=>records[recordKey(i)]?.state||'new'
 function toast(text){
   clearTimeout(toastTimer)
   $('toast').textContent=text
@@ -43,15 +50,15 @@ function toast(text){
   toastTimer=setTimeout(()=>$('toast').hidden=true,2200)
 }
 function save(data){
-  if(data) records[current.key]=data
-  else delete records[current.key]
+  if(data) records[recordKey(current)]=data
+  else delete records[recordKey(current)]
   try{localStorage.setItem(storageKey,JSON.stringify(records))}catch{toast('本次记录未能保存到浏览器，请导出')}
   refreshList()
   updateStatus()
   redraw()
 }
 function updateStatus(){
-  const record=records[current.key]
+  const record=records[recordKey(current)]
   const marked=record?.state==='todo'
   $('mark').classList.toggle('active',marked)
   $('pass').classList.toggle('active',record?.state==='pass')
@@ -61,7 +68,7 @@ function updateStatus(){
   $('editNote').lastChild.textContent=record?.note||'待修 · 编辑备注'
 }
 function askNote(p){
-  const old=records[current.key]
+  const old=records[recordKey(current)]
   draft=p||old?.p||null
   $('where').textContent=current.name+(draft?'　X '+draft.x+'　Y '+draft.y:'')
   $('comment').value=old?.note||''
@@ -76,24 +83,24 @@ $('form').onsubmit=e=>{
 $('mark').onclick=$('editNote').onclick=()=>askNote()
 $('clear').onclick=()=>save()
 $('pass').onclick=()=>{
-  const prev=records[current.key]
+  const prev=records[recordKey(current)]
   if(prev?.state==='todo' && prev.note && !confirm('将「'+current.name+'」改为通过并移除备注？'))return
   save(prev?.state==='pass'?null:{state:'pass'})
 }
 $('export').onclick=()=>{
-  const lines=['立绘检查记录　'+new Date().toLocaleString('zh-CN')]
+  const lines=['立绘检查记录 · '+fabricName()+'　'+new Date().toLocaleString('zh-CN')]
   for(const s of ['todo','pass','new']){
     const subset=all.filter(i=>state(i)===s)
     lines.push('',status[s]+'（'+subset.length+'）')
     for(const item of subset){
-      const record=records[item.key],p=record?.p
+      const record=records[recordKey(item)],p=record?.p
       lines.push(item.group+' / '+item.name+(p?(p.base?'　叠底图':'　单图')+'　X '+p.x+'　Y '+p.y:'')+(record?.note?'　'+record.note:''))
-      if(s==='todo')lines.push('  '+item.a,'  '+item.b+(item.crop?'　图集区域 '+item.crop.join(', '):''))
+      if(s==='todo')lines.push('  '+item.a,'  '+comparison(item)+(item.crop?'　图集区域 '+comparisonCrop(item).join(', '):''))
     }
   }
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/plain;charset=utf-8'}))
-  a.download='立绘检查记录.txt'
+  a.download='立绘检查记录-'+fabricName()+'.txt'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
@@ -103,17 +110,19 @@ const lazy=new IntersectionObserver(entries=>{
     if(!isIntersecting)continue
     lazy.unobserve(target)
     const item=all[Number(target.dataset.idx)]
+    const path=comparison(item)
     const img=new Image()
     img.decoding='async'
     img.onload=()=>{
-      const r=item.crop||[0,0,img.width,img.height]
+      if(path!==comparison(item))return
+      const r=comparisonCrop(item)||[0,0,img.width,img.height]
       const scale=Math.min(96/r[2],94/r[3])
       const cv=document.createElement('canvas')
       cv.width=Math.max(1,Math.round(r[2]*scale));cv.height=Math.max(1,Math.round(r[3]*scale))
       cv.getContext('2d').drawImage(img,...r,0,0,cv.width,cv.height)
       target.replaceChildren(cv)
     }
-    img.src=localFile(item.b)
+    img.src=localFile(path)
   }
 },{root:$('list'),rootMargin:'120px'})
 const sections=[]
@@ -155,7 +164,7 @@ function refreshList(){
   result=[]
   for(const {item,el} of rows){
     const s=state(item)
-    el.hidden=(filter!=='all'&&filter!==s)||![item.name,item.group,item.a,item.b].join(' ').toLowerCase().includes(q)
+    el.hidden=(filter!=='all'&&filter!==s)||![item.name,item.group,item.a,comparison(item)].join(' ').toLowerCase().includes(q)
     if(!el.hidden)result.push(item)
     el.dataset.state=s
     el.lastChild.innerHTML=s==='new'?'<span class="dot"></span>':icon(s==='pass'?'check':'flag')
@@ -222,13 +231,13 @@ const matte=document.createElement('canvas')
 let W=0,H=0,device=1,fitScale=1,z=1,center={x:0,y:0},queued=false
 const active=()=>peek&&mode!=='side'?'a':mode
 const width=()=>active()==='side'?W/2:W
-async function select(item,reveal=false){
+async function select(item,reveal=false,keepView=false){
   const ticket=++rev
   if(!item.pos)blend=false
   current=item
-  if(item.a===item.b&&mode==="diff")mode="side"
+  if(shared(item)&&mode==="diff")mode="side"
   view=null
-  ratio=.5
+  if(!keepView)ratio=.5
   focusPoint=null
   $('coords').hidden=true
   $('base').hidden=!item.pos
@@ -238,8 +247,8 @@ async function select(item,reveal=false){
   $('name').textContent=item.name
   $('name').title=item.name
   $('linkA').href=localFile(item.a)
-  $('linkB').href=localFile(item.b)
-  $('kind').textContent=item.a===item.b?'共用素材':item.crop?'图集切片':''
+  $('linkB').href=localFile(comparison(item))
+  $('kind').textContent=shared(item)?'共用素材':item.crop?'图集切片':''
   $('kind').hidden=!$('kind').textContent
   $('size').textContent=''
   $('error').hidden=true
@@ -249,26 +258,45 @@ async function select(item,reveal=false){
   updateStatus()
   layout()
   try{
-    const urls=blend?[item.a,item.b,base.a,base.b]:[item.a,item.b]
+    const urls=[item.a,comparison(item)]
+    if(blend)urls.push(base.a,comparison(base))
     const images=await Promise.all(urls.map(loadImg))
     if(ticket!==rev)return
-    const [original,white]=images
-    if(original.width!==white.width||original.height!==white.height)throw Error('两张图尺寸不同，无法对齐')
+    const [original,alt]=images
+    const columns=item.whiteCrop&&fabric==='skin'?2:1
+    if(original.width!==alt.width*columns||original.height!==alt.height)throw Error('两张图尺寸不同，无法对齐')
     const crop=item.crop||[0,0,original.width,original.height]
-    if(crop[0]+crop[2]>original.width||crop[1]+crop[3]>original.height)throw Error('图集切片超出原图范围')
     const w=blend?images[2].width:crop[2],h=blend?images[2].height:crop[3]
     for(const [i,layer] of layers.entries()){
+      const r=i===0?crop:comparisonCrop(item)||crop
+      if(r[0]+r[2]>images[i].width||r[1]+r[3]>images[i].height)throw Error('图集切片超出原图范围')
       layer.width=w;layer.height=h
       const l=layer.getContext('2d')
       if(blend)l.drawImage(images[i+2],0,0)
-      l.drawImage(images[i],...crop,...(blend?item.pos:[0,0]),crop[2],crop[3])
+      l.drawImage(images[i],...r,...(blend?item.pos:[0,0]),crop[2],crop[3])
     }
     view={w,h,crop}
     matte.width=matte.height=1
     $('size').textContent=w+' × '+h+' px'
-    $('size').title=item.b
-    reset()
+    $('size').title=comparison(item)
+    if(keepView)redraw()
+    else reset()
   }catch(e){if(ticket===rev){$('error').textContent=e.message;$('error').hidden=false}}
+}
+for(const btn of $('fabric').children)btn.onclick=()=>{
+  if(fabric===btn.dataset.fabric)return
+  fabric=btn.dataset.fabric
+  for(const b of $('fabric').children){
+    b.classList.toggle('selected',b===btn)
+    b.setAttribute('aria-pressed',b===btn)
+  }
+  lazy.disconnect()
+  for(const {el} of rows){
+    el.firstChild.replaceChildren()
+    lazy.observe(el.firstChild)
+  }
+  refreshList()
+  select(current,false,!!view)
 }
 $('base').onclick=()=>{blend=!blend;select(current)}
 $('detail').onclick=()=>{
@@ -299,17 +327,17 @@ function layout(){
   $('labelB').hidden=m==='a'||m==='diff'
   $('labelB').style.left=side?'calc(50% + 12px)':m==='split'?'auto':'12px'
   $('labelB').style.right=m==='split'?'12px':'auto'
-  $('labelB').querySelector('span').textContent=peek?'原图':current.a===current.b?'共用':'白衣'
+  $('labelB').querySelector('span').textContent=peek?'原图':shared(current)?'共用':fabricName()
   $('line').hidden=m!=='split'
   for(const b of $('modes').children){
     b.classList.toggle('selected',b.dataset.mode===m)
     b.setAttribute('aria-pressed',b.dataset.mode===m)
-    b.disabled=current.a===current.b&&b.dataset.mode==='diff'
+    b.disabled=shared(current)&&b.dataset.mode==='diff'
   }
   redraw()
 }
 function changeMode(m){
-  if(m==='diff'&&current.a===current.b)return
+  if(m==='diff'&&shared(current))return
   const scale=z/fitScale,oldCenter=center
   mode=m
   layout()
@@ -370,7 +398,7 @@ function draw(){
     render(0,0,0,pw);render(peek?0:1,pw,pw,pw)
     ctx.fillStyle='#13141b';ctx.fillRect(pw-2,0,4,H)
   }else render(m==='a'?0:1,0,0,W)
-  const pin=records[current.key]?.p
+  const pin=records[recordKey(current)]?.p
   for(const offset of m==='side'?[0,pw]:[0]){
     ctx.save();ctx.beginPath();ctx.rect(offset,0,pw,H);ctx.clip()
     const marker=(point,fixed)=>{

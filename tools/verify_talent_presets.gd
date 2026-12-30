@@ -4,7 +4,7 @@ func run() -> void:
 	var prefix := "user://talent_slots_%d_"%OS.get_process_id()
 	Build.storage_path = prefix+"talents.cfg"
 	Progress.storage_path = prefix+"progress.cfg"
-	Progress.active_preset = true
+	Progress.active_slot = 1
 	var menu := Menu.new()
 	root.add_child(menu)
 	await process_frame
@@ -79,7 +79,7 @@ func run() -> void:
 	menu_key(KEY_ESCAPE)
 	await process_frame
 	check(Build.new().snapshot()==initial,"talents: cancel leaves active build intact")
-	Progress.active_preset = false
+	Progress.active_slot = 0
 	menu = Menu.new()
 	root.add_child(menu)
 	await process_frame
@@ -106,7 +106,7 @@ func run() -> void:
 		check(damaged!=null and damaged.loadout.is_empty(),"talents: damaged spell list %s ignored"%[bad])
 	menu.queue_free()
 	await process_frame
-	Progress.active_preset = true
+	Progress.active_slot = 1
 	menu = Menu.new()
 	menu.launch_after_save = true
 	root.add_child(menu)

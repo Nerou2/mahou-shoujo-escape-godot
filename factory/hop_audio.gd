@@ -77,7 +77,7 @@ func _on_strike(move: int, _direction, _reach, _heights, _damage) -> void:
 	_play(preload("res://factory/audio/hop/swish.wav"), -9.0 if kick else -12.0, 0.86 if kick else 1.25)
 
 func _cuffed() -> bool:
-	var ankle := actor.body.binding_at(&"ankle")
+	var ankle := actor.body.effective_binding_at(&"ankle")
 	return ankle != null and ankle.kind in Actor.Body.Binding.CUFFS_BY_SLOT[&"ankle"]
 
 func _on_action(_message: String, cue: StringName) -> void:

@@ -260,7 +260,7 @@ func _update_reference() -> void:
 	if Style.shows_wear(other): reference.text += "  " + other.wear_label()
 	if not reference.disabled: reference.text += "  ⇄"
 	reference.tooltip_text = _locations[other] + "　" + reference.text
-	if not reference.disabled: reference.tooltip_text += "　交换"
+	if not reference.disabled: reference.tooltip_text += tr("　交换")
 
 func _draw_rail() -> void:
 	var step := rail.size.x / _items.size()
@@ -341,8 +341,15 @@ static func mount_lens(heading: Control, action: Callable, inline := false) -> B
 	return lens
 
 func _item_note(summary: String) -> String:
+	if item.document_id:
+		var note := summary if summary else "撤离经验 +%d / 份" % item.tier
+		for record in item.stack_items():
+			if record.document_id == &"shift" and record.handover_room:
+				return note + "\n监控室钥匙卡已交回%s。" % record.handover_room
+		return note
+	if item.relic == Item.Relic.STONE:
+		return item.inspection_note + "\n已储存 %s / 15" % str(item.stored_mana)
 	if summary: return summary
-	if item.document_id: return "撤离经验 +%d / 份" % item.tier
 	if item.inspection_note: return item.inspection_note
 	if item.recording_id: return ""
 	match item.use_method:
@@ -433,16 +440,20 @@ func _browse(index: int) -> void:
 	if not summary: kind += " · " + item.rarity_label()
 	if item is Remote:
 		kind += "　冷却"
-		value.text = "%d 秒" % Remote.COOLDOWN
+		value.text = tr("%d 秒") % Remote.COOLDOWN
 	elif item.is_shard:
-		value.text = "剩余使用次数　%d 次" % item.quantity
+		value.text = tr("剩余使用次数　%d 次") % item.quantity
 	elif item.stackable():
 		kind += "　数量"
 		value.text = "×%d" % item.quantity
+	elif item.supply_id == &"magnet_hook":
+		value.text = "可安装 1 次"
+	elif item.relic:
+		value.text = "随身生效"
 	elif item.reusable:
 		value.text = "不限次数"
 	else:
-		value.text = "剩余 %s 次" % item.wear_label()
+		value.text = tr("剩余 %s 次") % item.wear_label()
 	caption.text = kind
 	measure.accessibility_name = caption.text + " " + value.text
 	_show_caption()
@@ -490,7 +501,7 @@ func show_facility(info: Array, show_contents: bool, launcher: Control, site: No
 	marks.visible = hook_wear != null
 	if hook_wear:
 		caption.text = "耐久"
-		title.text = "断裂的挂钩" if hook_wear.remaining <= 0 else hook_wear.FINISH[hook_wear.quality] + "挂钩"
+		title.text = tr("断裂的挂钩") if hook_wear.remaining <= 0 else hook_wear.hook_title()
 		value.text = "%d / %d" % [ceili(hook_wear.remaining), hook_wear.CAPACITY[hook_wear.quality]]
 		measure.accessibility_name = caption.text + " " + value.text
 		measure.show()

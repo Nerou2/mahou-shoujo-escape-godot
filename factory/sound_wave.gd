@@ -32,11 +32,12 @@ func _set_front(front: SoundZones.Front, base: float, loud: bool) -> void:
 	material = _ring
 	queue_redraw()
 
-func play(cue: Actor.NoiseCue, fronts: Array[SoundZones.Front], loud: bool, listener: Vector2) -> void:
+func play(cue: Actor.NoiseCue, fronts: Array[SoundZones.Front], volume: int, listener: Vector2) -> void:
 	# A wrong code sounds immediately while the keypad pauses the scene.
 	if cue == Actor.NoiseCue.ALARM and get_tree().paused:
 		process_mode = PROCESS_MODE_ALWAYS
 	var source := fronts[0]
+	var loud := volume == Actor.Bells.Volume.LARGE
 	_set_front(source, source.radius, loud)
 	# Relay only the visual wave at a doorway, never replay the sound.
 	for i in range(1, fronts.size()):
@@ -57,7 +58,7 @@ func play(cue: Actor.NoiseCue, fronts: Array[SoundZones.Front], loud: bool, list
 		var sound := AudioStreamPlayer.new()
 		sound.bus = preload("res://factory/audio_mix.gd").route(&"Effects")
 		sound.stream = SOUNDS[cue]
-		sound.volume_db = -17.0 if cue == Actor.NoiseCue.CONTAINER_SMALL else (-6.0 if loud else -12.0)
+		sound.volume_db = -17.0 if volume == Actor.Bells.Volume.SMALL else (-6.0 if loud else -12.0)
 		sound.volume_db += linear_to_db(gain)
 		add_child(sound)
 		sound.play()

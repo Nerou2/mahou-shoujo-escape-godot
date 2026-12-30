@@ -1,5 +1,50 @@
 extends "res://tools/verify_touch.gd"
 
+const Portrait := preload("res://factory/portrait_panel.gd")
+const Kind := Portrait.Body.Binding.Kind
+
+# A preview can select the free pose before the previous equipment lookup clears.
+class PreviewBody extends Portrait.Body:
+	var free_pose := false
+	func has_bindings() -> bool:
+		return not free_pose and super.has_bindings()
+
+func _check_layer_isolation(panel: Portrait) -> void:
+	var model := PreviewBody.new()
+	model.primary_family = model.Binding.Family.LEATHER
+	model.equip_binding(&"mouth",Kind.CLOTH_GAG)
+	model.equip_binding(&"eyes",Kind.BLINDFOLD)
+	model.equip_binding(&"neck",Kind.BELL_COLLAR)
+	model.equip_binding(&"mid_thigh")
+	model.equip_binding(&"ankle",Kind.ANKLE_SHACKLES)
+	model.equip_binding(&"footwear",Kind.HIGH_HEELS)
+	model.equip_binding(&"wrist")
+	model.nipple_rings = true
+	model.equip_egg(&"vagina_inner")
+	model.equip_insert()
+	model.equip_wand()
+	panel.show_equipment(model)
+	var legs := panel.leg_material
+	check(panel.figure.texture == Portrait.BaseArt and panel.gag.visible and panel.blindfold.visible and panel.collar.visible, "ordinary face plates present before switch")
+	check(legs.get_shader_parameter("worn_slots") != 0 and legs.get_shader_parameter("cuff_pose") == 7 and legs.get_shader_parameter("wearing_heels"), "ordinary leg plates present before switch")
+	check(panel.rings.texture and panel.egg_lead.texture and panel.insert_layer.texture and panel.wand.texture, "ordinary accessory plates present before switch")
+	model.free_pose = true
+	for sealed in [false,true]:
+		if sealed: model.fit_iron_suit()
+		panel.show_equipment(model)
+		var label := "type II" if sealed else "free"
+		check(panel.figure.texture == (Portrait.SuitIIArt if sealed else Portrait.UnboundArt), label + " canvas")
+		for child in panel.figure.get_children():
+			if not child is Portrait.StandingLayer or (sealed and child == panel.blindfold): continue
+			check(not (child.visible and child.surface.visible and child.surface.texture), label + " rejects ordinary plate " + str(child.texture))
+		check(not panel.blindfold.visible or (sealed and panel.blindfold.texture == preload("res://factory/art/suit_ii_blindfold.png")), label + " blindfold registration")
+		check(legs.get_shader_parameter("worn_slots") == 0 and legs.get_shader_parameter("cuff_pose") == 0 and not legs.get_shader_parameter("wearing_heels"), label + " no ordinary foot or leg plates")
+		panel.set_blindfold_opacity(0.0)
+		panel.refresh_expression(model)
+		check(not panel.eye_expression.visible and panel.message_face().size() == (2 if sealed else 1), label + " no ordinary face after slider or speech refresh")
+		panel.set_blindfold_opacity(1.0)
+	model.free()
+
 func point_mouse(at: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = at
@@ -58,6 +103,8 @@ func run() -> void:
 	for site in body._worn.keys():
 		body.unlock(site)
 		body.take_off(site)
+	_check_layer_isolation(panel)
+	panel.show_equipment(body)
 	sheet._select(&"wrist")
 	await process_frame
 	check(panel.figure.texture == panel.UnboundArt and panel.figure.visible and flip.is_visible_in_tree(), "unbound offers back from front")

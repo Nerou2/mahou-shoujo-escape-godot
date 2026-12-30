@@ -41,6 +41,9 @@ enum Result { SUCCESS, FAILED, NO_METHOD, NO_MANA, INTERRUPTED, STARTED, NO_TARG
 @export var duration := 0.0
 # In metres.
 @export var reach := 0.0
+# Advanced unlock prices use the exposed lock's distance at cast start.
+@export var remote_factor := 0.0
+@export var remote_per_metre := 0.0
 @export var uses := 0
 @export var damage := 0
 # Added to strength and dexterity.
@@ -67,9 +70,10 @@ static func _plain(number: float) -> String:
 # Templates with fields may have their own translation. Finished sentences are left for the control to translate.
 # Values replace or extend the spell's own numbers, for example when a skill changes them.
 func text(template: String, values := {}) -> String:
-	var stuns := stun_seconds.filter(func(seconds): return seconds > 0.0).map(func(seconds): return _plain(seconds) + " 秒")
+	var stuns := stun_seconds.filter(func(seconds): return seconds > 0.0).map(func(seconds): return String(TranslationServer.translate("%s 秒")) % _plain(seconds))
 	var filled := {"duration": _plain(duration), "reach": _plain(reach), "uses": uses, "bonus": bonus, "retain": roundi(retain * 100),
-		"resist_seconds": _plain(resist_seconds), "stuns": "、".join(stuns)}
+		"mana_cost": mana_cost, "remote_factor": _plain(remote_factor), "remote_per_metre": _plain(remote_per_metre),
+		"resist_seconds": _plain(resist_seconds), "stuns": String(TranslationServer.translate("、")).join(stuns)}
 	filled.merge(values, true)
 	return String(TranslationServer.translate(template)).format(filled) if "{" in template else template
 

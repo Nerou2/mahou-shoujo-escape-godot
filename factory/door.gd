@@ -108,6 +108,9 @@ func close_for_enemy(actor: Actor) -> bool:
 	_slide_by(-TRAVEL, actor, true)
 	return is_closed()
 
+func opening_motion(fraction: float) -> Vector2:
+	return Vector2.RIGHT.rotated(global_rotation) * TRAVEL * fraction
+
 func _pull(motion: Vector2) -> void:
 	var previous := slide
 	_slide_by(motion.dot(Vector2.RIGHT.rotated(global_rotation)), _holder)

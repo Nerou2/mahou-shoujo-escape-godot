@@ -179,13 +179,13 @@ func push_back(motion: Vector2) -> void:
 func take_hit(damage: int, knock_down: bool, duration := DOWN_SECONDS, source := HitSource.DIRECT) -> void:
 	if health <= 0: return
 	peace = 0
-	if damage>0 and actor.invisible_left<=0 and down_left<=0 and not pursuing_decoy: tactics.hit_left = Tactics.STALL
+	if damage>0 and down_left<=0 and not pursuing_decoy: tactics.hit_left = Tactics.STALL
 	if knock_down and source!=HitSource.DAZZLE:
 		knock_down = interrupt_guard <= 0 and down_left <= 0
 		if knock_down:
 			duration = minf(duration,.6)
 			interrupt_guard = 3
-	if fault > 0 or overheat > 0: damage = roundi(damage*1.5)
+	if source != HitSource.FIXED_DIRECT and (fault > 0 or overheat > 0): damage = roundi(damage*1.5)
 	if health <= damage or knock_down:
 		if health <= damage or act not in [Act.DEPLOY,Act.RETRACT]: shield_left = 0
 		deploy_pending = false
@@ -222,7 +222,9 @@ func break_free() -> void:
 
 func grip_damage(amount: float) -> void:
 	if act != Act.HOLD: return
+	var before := hp
 	hp = maxf(0,hp-ceili(amount))
+	actor.reveal_on_damage(before - hp)
 	if hp <= 0: break_free()
 
 func _can_grab() -> bool:

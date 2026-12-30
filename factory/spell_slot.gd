@@ -208,7 +208,5 @@ func _draw() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END:
 		_clear_target()
-	elif what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	elif what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_clear_press()
-		if is_inside_tree() and get_viewport().gui_get_drag_data() == self:
-			get_viewport().gui_cancel_drag()

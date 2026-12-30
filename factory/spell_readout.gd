@@ -184,19 +184,26 @@ func draw_parts(canvas: CanvasItem, center: Vector2, edge: float) -> void:
 	if mouth.required: mouth.paint(canvas, &"mouth", center - shift, edge)
 	if hands.required: hands.paint(canvas, &"feet" if using_toes else &"hands", center + shift, edge)
 
-func draw_mana(canvas: CanvasItem, center: Vector2, height: float) -> void:
-	var tint := Warning if low_mana else ManaInk
+func draw_mana(canvas: CanvasItem, center: Vector2, height: float, low := low_mana) -> void:
+	var tint := Warning if low else ManaInk
 	Vital.mana_symbol(canvas, center, height, tint)
-	if low_mana:
+	if low:
 		var slash := Vector2(.43,-.43) * height
 		canvas.draw_line(center - slash, center + slash, Face.Blocked, 3.5, true)
 		canvas.draw_line(center - slash, center + slash, tint, 1.6, true)
 
-func draw_requirements(canvas: CanvasItem, center: Vector2, mana: float, show_state := false) -> void:
+# A nearby lock, a selected restraint and the spell bar can all have different prices.
+func draw_price(canvas: CanvasItem, center: Vector2, mana: float, price: int, compact := false) -> void:
+	var low := mana < price
+	draw_mana(canvas, center, 12 if compact else 16, low)
+	var value := str(price) if price >= 0 else "—"
+	if low and not compact: value = "%d/%d" % [floori(mana), price]
+	canvas.draw_string(Face.BodyFont, center + Vector2(9 if compact else 10, 5), value, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			14 if compact else 15, Warning if low else ManaInk)
+
+func draw_requirements(canvas: CanvasItem, center: Vector2, mana: float, show_state := false, price := mana_cost) -> void:
 	draw_parts(canvas, center, 24)
-	draw_mana(canvas, center + Vector2(41, 0), 16)
-	var value := "%d/%d" % [floori(mana), mana_cost] if low_mana else str(mana_cost)
-	canvas.draw_string(Face.BodyFont, center + Vector2(51, 5), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, cost.self_modulate)
+	draw_price(canvas, center + Vector2(41, 0), mana, price)
 	if show_state and has_state:
 		var state := clock if clock.visible else odds
 		canvas.draw_string(Face.BodyFont,center + Vector2(94,5),state.text,HORIZONTAL_ALIGNMENT_RIGHT,48,15,Face.Style.Gold)
@@ -318,10 +325,14 @@ static func time_text(seconds: float) -> String:
 static func seconds_label(seconds: float) -> String:
 	return String.num(maxf(0.0, snappedf(seconds, 0.1)), 1).trim_suffix(".0") + "s"
 
+func summary_for(price: int) -> String:
+	var stats := "%s · %s" % [odds.text, time_text(windup)]
+	return "%d 魔力 · %s" % [price, stats] if price >= 0 else stats
+
 func refresh_stats(actor: Actor, spell: Spell) -> bool:
 	var next_chance := roundi(actor.cast_chance(spell, method) * 1000)
 	var seconds := actor.cast_windup_seconds(spell)
-	var next_cost := actor.spell_cost(spell)
+	var next_cost := actor._paid_mana if actor.casting == spell and spell.effect == Spell.Effect.UNLOCK else actor.spell_cost(spell)
 	if chance == next_chance and windup == seconds and mana_cost == next_cost:
 		return false
 	chance = next_chance
@@ -329,7 +340,7 @@ func refresh_stats(actor: Actor, spell: Spell) -> bool:
 	mana_cost = next_cost
 	odds.text = chance_text(chance)
 	_layout()
-	summary_text = "%d 魔力 · %s · %s" % [mana_cost, odds.text, time_text(windup)]
+	summary_text = summary_for(mana_cost)
 	if actor.casting != spell:
 		display_clock(actor, spell)
 	return true

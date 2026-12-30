@@ -91,7 +91,7 @@ func transfer_item(actor: Actor, slot: int) -> Item:
 	return item if item or slot < 0 else actor.inventory.item_at(slot)
 
 func relocates(actor: Actor, slot: int) -> bool:
-	return item != null and slot >= 0 and not actor.inventory.has_room(slot)
+	return item != null and slot >= 0 and not actor.can_take_item(slot, item)
 
 func take(actor: Actor, nudge := false) -> bool:
 	if item or nudge:

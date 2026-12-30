@@ -82,7 +82,7 @@ const NAMES := ["力量", "灵巧", "法力"]
 const NOTES := [
 	"提高近战和挣扎伤害，加快体力恢复。",
 	"更早滑脱，换姿更快，更不容易摔倒。",
-	"每点加 1 个法术栏，加快咏唱。空间背包初始 1 格。"
+	"每点加 1 个法术栏，加快咏唱。空间背包初始 2 格。"
 ]
 const TRAITS := ["独力起身", "强力挣脱", "巧手", "稳步", "空间背包与瞬发", "精通咏唱"]
 const MANA_PER_TRAIT := 1.5
@@ -190,14 +190,14 @@ func equip(spell: Resource, on: bool) -> void:
 	elif spell in OPTIONS and spell not in loadout and used_slots() + spell.slot_cost <= spell_capacity():
 		loadout.append(spell)
 
-func _init(preset := Progress.active_preset, draft_for: Progress = null) -> void:
+func _init(slot = Progress.active_slot, draft_for: Progress = null) -> void:
 	if draft_for:
 		progress = draft_for
 		return
-	progress = Progress.new(preset)
+	progress = Progress.new(slot)
 	var cfg := ConfigFile.new()
-	var status := cfg.load(Progress.profile_path(storage_path,preset))
-	if preset and status == ERR_FILE_NOT_FOUND:
+	var status := cfg.load(Progress.profile_path(storage_path,progress.slot))
+	if progress.slot == 1 and status == ERR_FILE_NOT_FOUND:
 		points = Vector3i(10,9,10)
 		for site in SENSITIVE_SITES: adjust_sensitivity(site, mini(3,sensitivity_remaining()))
 		for id in [&"home",&"swift",&"power"]: set_skill(id,true)
@@ -361,18 +361,18 @@ func preset_draft(data: Dictionary):
 		if not key is String: return null
 	for site in data.sensitivity:
 		if not SENSITIVE_SITES.has(site): return null
-	var draft = get_script().new(progress.preset,progress)
+	var draft = get_script().new(progress.slot,progress)
 	draft._read_config(_config(data))
 	if draft.snapshot() != data: return null
 	return draft
 
 func preset_path() -> String:
-	return Progress.profile_path(storage_path,progress.preset).get_basename()+"_slots.cfg"
+	return Progress.profile_path(storage_path,progress.slot).get_basename()+"_slots.cfg"
 
 func save() -> bool:
 	if not can_save(): return false
 	var cfg := _config(portable(snapshot()))
-	if cfg.save(Progress.profile_path(storage_path,progress.preset)) != OK:
+	if cfg.save(Progress.profile_path(storage_path,progress.slot)) != OK:
 		push_warning("Could not save talent settings.")
 		return false
 	return true

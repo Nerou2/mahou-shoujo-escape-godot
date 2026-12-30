@@ -24,7 +24,7 @@ func run() -> void:
 	var cues = encounter.enemy_cues
 	var sight = stage.get_node("Sight")
 	stage.process_mode = Node.PROCESS_MODE_DISABLED
-	encounter.change_alert(70 - encounter.alert.value)
+	encounter.change_alert(-encounter.alert.value, true)
 	var gun = encounter.turrets[1]
 	player.global_position = gun.global_position + Vector2.from_angle(deg_to_rad(150)) * 64
 	player.body.blindfold_level = 5
@@ -98,8 +98,8 @@ func run() -> void:
 	gun._physics_process(0.10)
 	cues.advance([gun], at, view, 0.10)
 	check(not gun.visible and gun.spotted_for > 0 and cues.locks.is_empty(), "dark acquisition stays hidden")
-	gun._physics_process(0.12)
-	cues.advance([gun], at, view, 0.12)
+	gun._physics_process(0.36)
+	cues.advance([gun], at, view, 0.36)
 	check(not gun.visible and cues.locks == [gun] and gun.warning_left > 0, "locked in darkness")
 	gun._physics_process(0.56)
 	cues.advance([gun], at, view, 0.56)
@@ -109,8 +109,8 @@ func run() -> void:
 	cues.advance([gun], at, view, 0.01)
 	check(cues.locks.is_empty(), "lost target removes warning")
 	player.invisible_left = 0.0
-	gun._physics_process(0.25)
-	cues.advance([gun], at, view, 0.25)
+	gun._physics_process(0.46)
+	cues.advance([gun], at, view, 0.46)
 	check(cues.locks == [gun], "reacquire")
 	gun.take_hit(0, true)
 	cues.advance([gun], at, view, 0.01)

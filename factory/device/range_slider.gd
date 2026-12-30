@@ -23,6 +23,7 @@ var editable := true
 
 var _dragging := -1 # -1 none, 0 min handle, 1 max handle
 var _hover := -1
+var _drag_pointer := -1
 
 
 func _init() -> void:
@@ -36,6 +37,7 @@ func configure(p_max_limit: int, p_step: int, p_range_mode: bool, p_min_val: int
 	step = maxi(1, p_step)
 	range_mode = p_range_mode
 	editable = p_editable
+	if not editable: _dragging = -1
 	max_value = clampi(p_max_val, min_limit, max_limit)
 	min_value = clampi(p_min_val, min_limit, max_value)
 	queue_redraw()
@@ -91,42 +93,36 @@ func _apply_drag(x: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not editable:
-		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if not editable: return
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION: return
+	var pointer: int = event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else -1
+	if _dragging >= 0 and pointer != _drag_pointer: return
+	if event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		if event.pressed:
+			_drag_pointer = pointer
 			_dragging = _pick_handle(event.position.x)
 			_apply_drag(event.position.x)
-			accept_event()
-		elif _dragging >= 0:
+		else:
 			_dragging = -1
-			queue_redraw()
-			accept_event()
-	elif event is InputEventMouseMotion:
+		queue_redraw()
+		accept_event()
+	elif event is InputEventMouseMotion or event is InputEventScreenDrag:
 		if _dragging >= 0:
 			_apply_drag(event.position.x)
 			accept_event()
-		else:
+		elif event is InputEventMouseMotion:
 			var next_hover := _pick_handle(event.position.x) if Rect2(Vector2.ZERO, size).has_point(event.position) else -1
 			if next_hover != _hover:
 				_hover = next_hover
 				queue_redraw()
-	elif event is InputEventScreenTouch:
-		if event.pressed:
-			_dragging = _pick_handle(event.position.x)
-			_apply_drag(event.position.x)
-			accept_event()
-		elif _dragging >= 0:
-			_dragging = -1
-			queue_redraw()
-			accept_event()
-	elif event is InputEventScreenDrag and _dragging >= 0:
-		_apply_drag(event.position.x)
-		accept_event()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_MOUSE_EXIT and _dragging < 0 and _hover >= 0:
+	if what in [NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_SIZE_CHANGED]:
+		_dragging = -1
+		_hover = -1
+		queue_redraw()
+	elif what == NOTIFICATION_MOUSE_EXIT and _dragging < 0 and _hover >= 0:
 		_hover = -1
 		queue_redraw()
 

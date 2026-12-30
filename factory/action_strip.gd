@@ -1,6 +1,7 @@
 extends Control
 
 const Face := preload("res://factory/command_face.gd")
+const FieldSupplies := preload("res://factory/field_supplies.gd")
 const Style := Face.Style
 const Keys := preload("res://factory/key_bindings.gd")
 const PoseNames := ["站立","坐下","仰躺","蹲下"]
@@ -78,6 +79,9 @@ func present(hud, key: String) -> void:
 		var spring = field.channel
 		_set_action("吸收魔力",1.0-spring.remaining / float(spring.CAPACITIES[spring.grade]),spring.Wisp)
 	elif field.hold_target:
+		if field.hold_target is FieldSupplies:
+			_set_action(field.hold_target.label(),field.hold_progress(),field.hold_target.item.icon)
+			return
 		var prompt = hud.nudge_prompt if field._nudging else hud.door_prompt
 		_set_action(prompt.text if not prompt.text.is_empty() else "交互",field.hold_progress())
 	elif actor.bolt_pending:

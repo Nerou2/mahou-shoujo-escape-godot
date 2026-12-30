@@ -63,7 +63,7 @@ offset_bottom = 72.0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("3")
 theme_override_font_sizes/font_size = 28
-text = "开始白给"
+text = "开始游戏"
 alignment = 0
 
 [node name="Arrow" type="Label" parent="Menu/Actions/Start"]
@@ -89,16 +89,6 @@ mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("3")
 theme_override_font_sizes/font_size = 20
 text = "调试模式"
-
-[node name="Abilities" type="Button" parent="Menu/Actions"]
-offset_left = 138.0
-offset_top = 96.0
-offset_right = 296.0
-offset_bottom = 168.0
-mouse_default_cursor_shape = 2
-theme_override_fonts/font = ExtResource("3")
-theme_override_font_sizes/font_size = 22
-text = "天赋配置"
 
 [node name="Exit" type="Button" parent="Menu"]
 offset_left = 506.0

@@ -222,7 +222,7 @@ func _draw_tab(tab: Button, index: int) -> void:
 	var color: Color = TopicColors[index]
 	if topic==index:
 		tab.draw_rect(Rect2(1,2,66,TabHeight-6),Color(color,.12))
-	tab.draw_string(Face,Vector2(0,27),TopicNames[index],HORIZONTAL_ALIGNMENT_CENTER,68,17,color if topic==index or tab.is_hovered() else Style.Print)
+	tab.draw_string(Face,Vector2(0,27),tr(TopicNames[index]),HORIZONTAL_ALIGNMENT_CENTER,68,17,color if topic==index or tab.is_hovered() else Style.Print)
 	if unread & (1<<index):
 		tab.draw_circle(Vector2(57,10),3,color,true,-1,true)
 
@@ -268,7 +268,7 @@ func _select_topic(index: int, context: Entry = null) -> void:
 	_focus_entry = context
 	_return.visible = context!=null
 	if context:
-		_return.text = "‹ " + TopicNames[topic]
+		_return.text = "‹ " + tr(TopicNames[topic])
 		_return.accessibility_name = "返回" + TopicNames[topic]
 	topic = index
 	review = entries if index==Topic.ALL else entries.filter(func(row: Entry): return row.topics & (1<<index))
@@ -365,7 +365,7 @@ func _equipment_notice(point: StringName, item: Binding, event: StringName, name
 	if item.kind == Kind.LATEX_SUIT and event in [&"locked", &"unlocked"]:
 		target = Binding.zipper_label(point)
 	elif item.upper_rope and point == &"":
-		target = "上身绳缚（%s）" % item.display_name
+		target = tr("上身绳缚（%s）") % tr(item.display_name)
 	elif event == &"detached" and item.is_chest_rope:
 		template = "%s随大臂绳一起脱落"
 	if event == &"equipped":
@@ -378,11 +378,11 @@ func _equipment_notice(point: StringName, item: Binding, event: StringName, name
 		template = PUT_ON.get(item.kind, template)
 	elif event == &"removed" and (item.trait_of("full_suit") or item.kind == Kind.HIGH_HEELS):
 		template = "脱下了%s"
-	var words := template % target
-	if event == &"equipped" and item.has_lock: words += "并上锁"
+	var words := tr(template) % tr(target)
+	if event == &"equipped" and item.has_lock: words = tr("%s并上锁") % words
 	if not site.is_empty() and not item.gear and not item.upper_rope and not item.trait_of("tape") and not item.is_chest_rope and not item.trait_of("sleeve") \
 			and not NAME_HAS_SITE.get(item.kind, false):
-		words = "%s · %s" % [site, words]
+		words = "%s · %s" % [tr(site), words]
 	# Keep the full sentence in history. Only the live strip uses a compact site and state.
 	if not site.is_empty() and event in [&"equipped",&"locked",&"unlocked",&"untied",&"removed",&"escaped",&"slipped",&"severed",&"unlocked_removed"]:
 		var locked := event == &"locked" or (event == &"equipped" and item.has_lock)
@@ -391,10 +391,10 @@ func _equipment_notice(point: StringName, item: Binding, event: StringName, name
 		var label := words
 		if not site.is_empty():
 			match event:
-				&"cut": label = site + " · 已切割"
-				&"oiled": label = site + " · 已涂油"
-				&"detached": label = site + " · 已脱落"
-				&"restored": label = site + " · 已补回"
+				&"cut": label = tr(site) + tr(" · 已切割")
+				&"oiled": label = tr(site) + tr(" · 已涂油")
+				&"detached": label = tr(site) + tr(" · 已脱落")
+				&"restored": label = tr(site) + tr(" · 已补回")
 		var locked := event in [&"equipped", &"restored"] and item.has_lock
 		record(words, details[1], label, Gear.texture(Gear.ByKind[item.kind]), locked)
 
@@ -417,7 +417,7 @@ func _action(words: String, cue: StringName, actor: Actor) -> void:
 	record(words, cue, brief if not brief.is_empty() else words, icon, false, _subject_topic(subject))
 
 func spell_blocked(spell: Actor.Spell, reason: String) -> void:
-	record("%s · %s" % [spell.resource_name, reason], &"blocked", reason, Command.spell_texture(spell),false,Topic.MAGIC)
+	record("%s · %s" % [tr(spell.resource_name), tr(reason)], &"blocked", reason, Command.spell_texture(spell),false,Topic.MAGIC)
 
 func spell_result(spell: Actor.Spell, result: int, _method: int) -> void:
 	var reason: String
@@ -425,11 +425,11 @@ func spell_result(spell: Actor.Spell, result: int, _method: int) -> void:
 		Actor.Spell.Result.SUCCESS:
 			# Perception reports the scan result in place of a second success line.
 			if spell.effect != Actor.Spell.Effect.PERCEPTION:
-				record("施放了%s" % spell.resource_name, &"spell", tr(spell.resource_name), Command.spell_texture(spell))
+				record(tr("施放了%s") % tr(spell.resource_name), &"spell", tr(spell.resource_name), Command.spell_texture(spell))
 			return
 		Actor.Spell.Result.FAILED: reason = "施法失败"
 		Actor.Spell.Result.NO_MANA: reason = "魔力不足"
-		Actor.Spell.Result.NO_METHOD: reason = "无法用%s施法" % spell.required_parts_text()
+		Actor.Spell.Result.NO_METHOD: reason = tr("无法用%s施法") % tr(spell.required_parts_text())
 		Actor.Spell.Result.NO_TARGET:
 			match spell.effect:
 				Actor.Spell.Effect.UNLOCK: reason = "没有可开的锁"
@@ -555,6 +555,8 @@ func _topics(cue: StringName, subject: int) -> int:
 
 func record(words: String, cue: StringName, brief := "", icon: Texture2D = null, locked := false, subject := Topic.ALL) -> void:
 	if words.is_empty() or cue in [&"walk", &"scoot", &"hop"]: return
+	words = tr(words)
+	brief = tr(brief)
 	var topics := _topics(cue,subject)
 	var matches := (topics & (1<<topic))!=0
 	var previous: Entry = entries.back() if not entries.is_empty() else null
@@ -596,7 +598,7 @@ func record(words: String, cue: StringName, brief := "", icon: Texture2D = null,
 	_refresh()
 
 func _key_hint() -> void:
-	toggle.tooltip_text = "事件记录" if OS.has_feature("mobile") else "事件记录  " + Keys.label(&"history")
+	toggle.tooltip_text = tr("事件记录") if OS.has_feature("mobile") else tr("事件记录  ") + Keys.label(&"history")
 
 func _review() -> void:
 	if entries.is_empty(): return
@@ -749,7 +751,7 @@ func _refresh() -> void:
 	older.disabled = offset >= review.size() - ReviewRows
 	newer.disabled = offset == 0
 	latest.visible = offset > 0
-	if latest.visible: latest.text = "最新 ↓" if unseen == 0 else "+%d  ↓" % unseen
+	if latest.visible: latest.text = tr("最新 ↓") if unseen == 0 else "+%d  ↓" % unseen
 	list.visible = expanded or pending != null or live_count > 0
 	set_process(live_count > 0 or pending != null)
 	if not list.visible: return
@@ -834,11 +836,11 @@ func _paint() -> void:
 		list.draw_rect(Rect2(Vector2.ZERO, list.size), Color("#14182af7"))
 		list.draw_rect(Rect2(0,0,Width,Header-3), Style.Plate)
 		if not _return.visible:
-			list.draw_string(Face,Vector2(12,24),"事件记录",HORIZONTAL_ALIGNMENT_LEFT,86,17,Style.Paper)
+			list.draw_string(Face,Vector2(12,24),tr("事件记录"),HORIZONTAL_ALIGNMENT_LEFT,86,17,Style.Paper)
 		var end := review.size() - offset
 		list.draw_rect(Rect2(8+68*underline,Header+TabHeight-3,54,2),TopicColors[topic])
 		if not end:
-			list.draw_string(Face,Vector2(0,Header+TabHeight+42),"暂无记录",HORIZONTAL_ALIGNMENT_CENTER,Width,17,Style.Quiet)
+			list.draw_string(Face,Vector2(0,Header+TabHeight+42),tr("暂无记录"),HORIZONTAL_ALIGNMENT_CENTER,Width,17,Style.Quiet)
 			return
 		var range_text := "%d – %d  /  %d" % [end - page.size() + 1, end, review.size()]
 		if not _bookmark.visible:

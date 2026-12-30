@@ -36,7 +36,6 @@ func _ready() -> void:
 	_sync_controls()
 	board.hide()
 	add_child(sticks)
-	sticks.mouse_filter = MOUSE_FILTER_IGNORE
 
 func _sync_controls() -> void:
 	board.set_controls(device.using_touch)
@@ -74,8 +73,13 @@ func _layout() -> void:
 	var prefer_left: bool = arm is CharacterBody2D and arm.global_position.x>actor.global_position.x and at.x-size.x-88>=6
 	var x := at.x+88 if not prefer_left and at.x+size.x+102 < area.end.x else at.x-size.x-88
 	var panel := Vector2(x,at.y-95).clamp(Vector2(6,Field.HEADER+4),area.end-size-Vector2(6,6)).round()
-	board.size = Vector2(minf(570,area.size.x-24),216)
-	var origin := Vector2(area.get_center().x-board.size.x*.5,area.end.y-board.size.y-82).round()
+	# Leave a full thumb's travel before the portrait even on a narrow field.
+	var margin := 12.0
+	if device.using_touch:
+		margin = clampf(area.size.x-392.0,12.0,Sticks.RADIUS+28.0)
+	board.size = Vector2(minf(570,area.size.x-margin-12),216)
+	var board_x := minf(area.get_center().x-board.size.x*.5,area.end.x-board.size.x-margin)
+	var origin := Vector2(board_x,area.end.y-board.size.y-82).round()
 	# Reserve the board before the first tap so the toggle stays under the finger.
 	if Rect2(panel,size).intersects(Rect2(origin,board.size).grow(16)):
 		panel.y = origin.y-size.y-16
@@ -155,9 +159,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if event is InputEventScreenTouch and event.pressed:
 			if not board.get_global_rect().has_point(event.position):return
-			if event.position.y>board.global_position.y+board.size.y-68:
-				sticks.press_side(event.index,int(event.position.x>board.get_global_rect().get_center().x))
-			else:sticks.touch(event)
+			var side := Board.Instrument.touch_side(board,event.position)
+			if side >= 0: sticks.press_side(event.index,side)
+			else: sticks.touch(event)
 		elif sticks.contacts.has(event.index):sticks.touch(event)
 		else:return
 	elif event is InputEventMouseButton and event.device!=InputEvent.DEVICE_ID_EMULATION and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
@@ -183,9 +187,9 @@ func _draw() -> void:
 	draw_style_box(Style.box(Color("#0c1729f5"),Color("#657590"),0,0),Rect2(Vector2.ZERO,size))
 	if arm is CharacterBody2D:
 		draw_rect(Rect2(0,-33,size.x,31),Color("#101625"))
-		draw_string(Style.Display,Vector2(9,-12),"捕缚  %d / 100" % arm.capture,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Paper)
+		draw_string(Style.Display,Vector2(9,-12),tr("捕缚  %d / 100") % arm.capture,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Paper)
 		draw_rect(Rect2(0,-6,size.x*arm.capture*.01,4),Color("#ff8070"))
-	draw_string(Style.Display,Vector2(9,23),"机械臂",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Paper)
+	draw_string(Style.Display,Vector2(9,23),tr("机械臂"),HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Paper)
 	draw_rect(Rect2(68,14,71,5),Color("#38475b"))
 	draw_rect(Rect2(68,14,71*arm.hp/arm.HP[arm.tier],5),Color("#ff9f72"))
 	draw_arc(Vector2(155,17),10,0,TAU,28,Color("#34445a"),3,true)

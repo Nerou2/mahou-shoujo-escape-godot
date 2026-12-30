@@ -84,6 +84,13 @@ static func face(c: Control, y: float, height: float) -> void:
 static func key_origin(width: float, top: float, side: int) -> Vector2:
 	return Vector2(width * (0.26 if side == 0 else 0.74), top)
 
+static func touch_side(board: Control, point: Vector2) -> int:
+	var local := board.get_global_transform_with_canvas().affine_inverse() * point
+	for side in 2:
+		var origin := key_origin(board.size.x,board.size.y-55,side)
+		if Rect2(origin-Vector2(58,14),Vector2(116,60)).has_point(local): return side
+	return -1
+
 static func keycap(c: Control, center: Vector2, label: String, active: bool, down: bool, release := false) -> void:
 	var ink := Style.Gold if release else (Active if active else Inlay)
 	var pos := center + Vector2(0,16 + (3 if down else 0))

@@ -61,7 +61,16 @@ func spells(p):
 	p.mana = 100
 	p.cast_spell(p.PERCEPTION)
 	p.cancel_cast()
+	check(p.mana == 100 - p.spell_cost(p.PERCEPTION), "forced interruption retains paid mana")
 	check(p.cooldown_left(p.PERCEPTION) == 0, "no cooldown on interruption")
+	p.mana = 100
+	p.cast_spell(p.BOLT, &"", null, &"bolt_button")
+	check(p.casting == p.BOLT and p.mana == 95, "charge pays five mana")
+	var hud = current_scene.get_node("Overlay/Location")
+	hud._sync_interrupt()
+	tap(hud.interrupt_button)
+	p.release_bolt(&"bolt_button")
+	check(not p.casting and p.mana == 97.5 and not p.cooldown_left(p.BOLT), "canceling charge returns 2.5 without firing")
 	for spell in [p.PERCEPTION,p.BOLT,p.UNLOCK]+p.Talents.OPTIONS:
 		if spell == p.Talents.INVISIBLE: continue # Timed from reveal in verify_invisibility.
 		var slot := &""
@@ -146,7 +155,10 @@ func teleport(p):
 	Input.parse_input_event(key)
 	Input.flush_buffered_events()
 	check(not p.casting and not hud.interrupt_button.visible,"keyboard interrupts chant")
-	check(p.mana == 100 - spell.mana_cost,"interrupt retains paid mana")
+	var after_cancel: float = 100.0 - spell.mana_cost * 0.5
+	check(p.mana == after_cancel,"manual interrupt refunds half the paid mana")
+	p.cancel_cast(true)
+	check(p.mana == after_cancel, "duplicate cancellation cannot refund twice")
 	field.aimed_spell = p.Talents.BLINK
 	p.being_escorted = true
 	check(not hud._can_interrupt(),"cannot interrupt escort")
@@ -155,6 +167,7 @@ func teleport(p):
 	check(strip.fraction < 0 and strip.value.is_empty(),"aim has no timer")
 	tap(hud.interrupt_button)
 	check(not field.aimed_spell and not hud._can_interrupt(), "button cancels aim and hides when idle")
+	check(p.mana == after_cancel, "canceling unpaid aim does not refund an earlier cast")
 	check(p.global_position == origin and not p.cooldown_left(spell), "interruption stays in place")
 	p.set_posture(p.Posture.SITTING)
 	hud._sync_interrupt()

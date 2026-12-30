@@ -45,6 +45,10 @@ var _last_open := false
 @onready var sight = $"../Sight"
 var findings: Array[Dictionary] = []
 var indices := {}
+# Reinforcements can supply an unlimited number of disposable shards.
+const SHARD_SWEEP := 32
+var _shard_exits := 0
+var _vacant_shards: Array[int] = []
 # Finding IDs never shift. Keep discovery order for overlapping labels and hit tests.
 var _moving_indices: Array[int] = []
 var _live_hits: Array[int] = []
@@ -297,7 +301,13 @@ func _record_visible(key: Variant, bounds: Rect2, title: String, detail: String,
 		if key is StringName or box:
 			entry.bounds = bounds
 		return
+	var record := {"key":key, "bounds":bounds, "title":title, "detail":detail, "pickup":null,"box":null}
 	var index := findings.size()
+	if key is Item and key.is_shard and not _vacant_shards.is_empty():
+		index = _vacant_shards.pop_back()
+		findings[index] = record
+	else:
+		findings.append(record)
 	_cycle_order.clear()
 	if key is StringName:
 		_area_indices.append(index)
@@ -312,7 +322,6 @@ func _record_visible(key: Variant, bounds: Rect2, title: String, detail: String,
 	if key is WallVent and not key.exit_label.is_empty():
 		title = key.exit_label
 	indices[key] = index
-	findings.append({"key":key, "bounds":bounds, "title":title, "detail":detail, "pickup":null,"box":null})
 	if key is Item:
 		_locate_item(index, pickup, box)
 		return
@@ -353,6 +362,44 @@ func _ground_exited(index: int, ground: GroundPickup) -> void:
 	if source and source.get_ref() == ground:
 		_locate_item(index, null, null)
 		_refresh_drawing()
+		if findings[index].key.is_shard:
+			_shard_exits += 1
+			if _shard_exits == SHARD_SWEEP:
+				_prune_shards.call_deferred()
+
+# Wait for the pickup/transfer and the entire batch of tree exits to finish.
+# Reuse only dead slots, so selected items and other finding IDs stay stable.
+func _prune_shards() -> void:
+	_shard_exits = 0
+	var stale := {}
+	for item in indices:
+		if item is Item and item.is_shard:
+			stale[item] = indices[item]
+	var inv = factory.player.inventory
+	var held: Array = inv._contents.duplicate()
+	held.append_array(inv.pockets)
+	held.append_array(inv.thighs)
+	for pickup in factory.pickups:
+		held.append(pickup.item)
+	for unit in encounter.enemies:
+		held.append_array(unit.cargo)
+	for box in factory.containers:
+		held.append_array(box.loot)
+	for pin in factory.annotations.pins:
+		if pin.item: stale.erase(pin.item)
+	for item in held:
+		if item and item.is_shard:
+			stale.erase(item)
+			for member in item.stack_members: stale.erase(member)
+	for item in stale:
+		var i: int = stale[item]
+		if i == selected or i == hovered or findings[i].pickup: continue
+		known.erase(item)
+		sensed.erase(item)
+		indices.erase(item)
+		findings[i] = {"key":null, "pickup":null, "box":null}
+		_vacant_shards.append(i)
+	_cycle_order.clear()
 
 func _in_survey_area(entry: Dictionary, pickup: Pickup) -> bool:
 	# Loose items can move after discovery. Landing invalidates the candidate lists.
@@ -481,7 +528,7 @@ func pickup_for(entry: Dictionary) -> Pickup:
 	var node: Pickup = entry.pickup.get_ref() if entry.pickup else null
 	return node if node and node.item == entry.key else null
 
-func anchor_for(entry: Dictionary) -> Vector2:
+func anchor_for(entry: Dictionary, view := Rect2()) -> Vector2:
 	if entry.key == null:
 		return Vector2.INF
 	var box: SearchFixture = entry.box
@@ -497,6 +544,8 @@ func anchor_for(entry: Dictionary) -> Vector2:
 		return Vector2.INF
 	if node.concealed() and not sensed.has(entry.key) and not (node is WallCrevice and known.has(entry.key)):
 		return Vector2.INF
+	if node is GroundPickup and view.has_area():
+		return node.global_position if sight.can_see_in_view(node.global_position, view) else Vector2.INF
 	return target_anchor(entry.key, entry.bounds, node)
 
 # Tags, the HUD and the model viewer share one snapshot per box. Only newly
@@ -553,6 +602,30 @@ func _has_tag(entry: Dictionary) -> bool:
 class TagLayout:
 	var field: Rect2
 	var obstacles: Array[Rect2] = []
+	var panels: Array[Rect2] = []
+	var inputs: Array[Rect2] = []
+	var placements: Array[Rect2] = []
+	var cursor := 0
+
+	# Each ground label depends only on the field, HUD and earlier ground labels.
+	func begin(rect: Rect2) -> void:
+		if field != rect or panels != obstacles:
+			field = rect
+			panels.assign(obstacles)
+			inputs.clear()
+			placements.clear()
+		cursor = 0
+
+	func reuse(request: Rect2) -> Rect2:
+		if cursor < inputs.size() and inputs[cursor] == request:
+			var rect := placements[cursor]
+			obstacles.append(rect.grow(2))
+			cursor += 1
+			return rect
+		inputs.resize(cursor)
+		placements.resize(cursor)
+		inputs.append(request)
+		return Rect2()
 
 	func avoid(control: Control) -> void:
 		if control.visible:
@@ -564,13 +637,13 @@ var _draw_layout := TagLayout.new()
 var _click_layout := TagLayout.new()
 
 func _tag_layout(layout := TagLayout.new()) -> TagLayout:
-	layout.field = Playfield.rect(get_viewport_rect().size)
 	layout.obstacles.clear()
 	layout.avoid(hud.door_prompt)
 	layout.avoid(hud.nudge_prompt)
 	layout.avoid(hud.pickup_list)
 	layout.avoid(hud.info_panel)
 	layout.avoid(magic_hud.panel)
+	layout.begin(Playfield.rect(get_viewport_rect().size))
 	return layout
 
 func _tag_anchor(entry: Dictionary) -> Vector2:
@@ -588,6 +661,10 @@ func _tag(entry: Dictionary, screen: Vector2, layout := _tag_layout()) -> Rect2:
 			entry.tag_offsets = [Vector2(17,-36), Vector2(17,-13), Vector2(left,-13), Vector2(17,12),
 				Vector2(left,16), Vector2(17,41), Vector2(left,-42), Vector2(left,45)]
 	var extent: Vector2 = entry.tag_extent
+	var ground := entry.key is Item and pickup_for(entry) is GroundPickup
+	if ground:
+		var cached := layout.reuse(Rect2(screen, extent))
+		if cached.has_area(): return cached
 	var limit := layout.field.end - extent - Vector2(4,4)
 	var item_tag := Rect2()
 	if entry.key is WallCrevice and entry.key.item and indices.has(entry.key.item):
@@ -605,7 +682,9 @@ func _tag(entry: Dictionary, screen: Vector2, layout := _tag_layout()) -> Rect2:
 		if clear:
 			break
 	# Draw and hit testing walk the same discovery order. Reserve each ground label once.
-	if entry.key is Item and pickup_for(entry) is GroundPickup:
+	if ground:
+		layout.placements.append(tag)
+		layout.cursor += 1
 		layout.obstacles.append(tag.grow(2))
 	return tag
 
@@ -719,7 +798,7 @@ func show_detail(index: int) -> bool:
 func _process(_delta: float) -> void:
 	var view: Rect2 = sight.view()
 	var level: int = factory.player.body.blindfold_level
-	sight.room.sync(view)
+	sight.sync_exploration(view)
 	if _world_dirty or level != _last_eye_level or sight.room.revision != _last_sight_revision or (factory.locker != null and factory.locker.opened) != _last_open:
 		_world_dirty = false
 		_last_eye_level = level
@@ -763,7 +842,7 @@ func _process(_delta: float) -> void:
 	for i in _near_tags:
 		var entry := findings[i]
 		if _has_tag(entry):
-			var at := anchor_for(entry)
+			var at := anchor_for(entry, view)
 			if at == Vector2.INF and entry.pickup and not pickup_for(entry):
 				_locate_item(i, null, null)
 				tags_changed = true

@@ -135,6 +135,8 @@ func inspect_room(stage):
 	await process_frame
 	stage._take_listed_item(safe,exit[1])
 	stage._advance_hold(2.0)
+	check(p.inventory.item_at(mouth)==pin and pin.quantity==2 and pin.matching_key(gate.access_code)==card and p.inventory.item_at(p.Inventory.Slot.RIGHT_HAND)==exit[1] and not safe.loot.has(exit[1]),"safe: free hand takes priority over the mouth stack")
+	check(p.transfer_item(p.Inventory.Slot.RIGHT_HAND,mouth),"safe: combine cards by transferring the exit card")
 	check(p.inventory.item_at(mouth)==pin and pin.quantity==3 and pin.matching_key(stage.exit_gate.access_code)==exit[1] and not p.inventory.item_at(p.Inventory.Slot.RIGHT_HAND) and not safe.loot.has(exit[1]),"exit card joins PIN and room card, leaving hand free")
 	check(stage.mission.cargo.held_card and stage.mission.objective=="到大门刷卡","exit objective")
 	scan(p,stage.exit_gate)

@@ -41,7 +41,7 @@ static func hint(actor, slot: StringName, item) -> String:
 
 static func can_finish(hook, actor, slot: StringName) -> bool:
 	if hook.mount_height != hook.Height.LOW or slot not in [FRONT,HIND]: return false
-	var item = actor.body.binding_at(slot)
+	var item = actor.body.effective_binding_at(slot)
 	if not ready(item) or item.has_lock or actor.body.covered_for_tools(slot): return false
 	if actor.k9_prone or actor.locked or actor.posture_target >= 0 or actor.capture_arm: return false
 	if actor.posture not in [actor.Posture.SITTING,actor.Posture.CROUCHING,actor.Posture.SUPINE]: return false

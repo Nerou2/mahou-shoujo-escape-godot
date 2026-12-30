@@ -93,6 +93,10 @@ func _pad_up_pose() -> Actor.Posture:
 	if Actor.Body.K9.no_feet(player.body): return Actor.Posture.CROUCHING
 	return Actor.Posture.CROUCHING if player.posture == Actor.Posture.STANDING else Actor.Posture.STANDING
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_labels()
+
 func _labels() -> void:
 	for option in Options:
 		var shortcut: String = option[3] if device.using_gamepad else Keys.label(option[1])
@@ -102,8 +106,8 @@ func _labels() -> void:
 			label = "趴下" if _toggle_down() else "爬行"
 		buttons[option[0]].tooltip_text = label
 		buttons[option[0]].accessibility_name = label
-		buttons[option[0]].text = label if device.using_touch or inactive_up else "%s  %s" % [shortcut, label]
-	reverse_button.text = "后退" if device.using_gamepad or device.using_touch else Keys.label(&"toggle_reverse") + "  后退"
+		buttons[option[0]].text = label if device.using_touch or inactive_up else "%s  %s" % [shortcut, tr(label)]
+	reverse_button.text = "后退" if device.using_gamepad or device.using_touch else Keys.label(&"toggle_reverse") + "  " + tr("后退")
 	preparation.tooltip_text = "跳跃预备　同向拨两次，第二次保持。" if device.using_touch or device.using_gamepad else "跳跃预备　同向按两次，第二次按住起跳。"
 	_show_mode()
 
@@ -149,9 +153,9 @@ func _show_mode() -> void:
 	mode_button.disabled = player.movement_locked or not player.can_switch_gait()
 	mode_button.visible = player.posture == Actor.Posture.CROUCHING or player.uses_standing_hop() or not mode_button.disabled
 	var mode := player.gait_label()
-	mode_button.text = mode if mode_button.disabled or device.using_touch else "%s  %s" % ["Y" if device.using_gamepad else Keys.label(&"switch_gait"),mode]
+	mode_button.text = mode if mode_button.disabled or device.using_touch else "%s  %s" % ["Y" if device.using_gamepad else Keys.label(&"switch_gait"),tr(mode)]
 	var next := "挪动" if player.posture == Actor.Posture.CROUCHING else "跳跃"
-	mode_button.tooltip_text = "" if mode_button.disabled else "切换为" + (next if mode == "步行" else "步行")
+	mode_button.tooltip_text = "" if mode_button.disabled else tr("切换为%s") % tr(next if mode == "步行" else "步行")
 	reverse_button.tooltip_text = "停止后退" if reverse_button.button_pressed else "保持朝向后退"
 
 func _input(event: InputEvent) -> void:

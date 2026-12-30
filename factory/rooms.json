@@ -128,5 +128,10 @@
     "corner": true,
     "lines": ["wire"],
     "service": [1273, 178]
-  }
+  },
+  "我的卧室": {"residence": "bedroom", "desk_tool": "knife"},
+  "客厅": {"residence": "living"},
+  "餐厅": {"residence": "dining"},
+  "玄关": {"residence": "foyer"},
+  "战斗训练室": {"residence": "training"}
 }

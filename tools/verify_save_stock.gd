@@ -134,6 +134,8 @@ func check_weights() -> void:
 # One of everything a box can hold.
 func kinds(stage) -> Array:
 	var made := Catalog.ids("tool").map(Catalog.make) + Catalog.ids("paper").map(Catalog.make)
+	made += Catalog.FIELD_ITEMS.map(Catalog.make)
+	made += [Catalog.make(&"watch"), Catalog.make(&"silence"), Catalog.make(&"stone")]
 	made += Catalog.RECORDINGS.keys().map(func(skill): return Catalog.recording(skill, 1))
 	made += [Catalog.template(&"capsule").duplicate(), Remote.new(false), Remote.new(true), Catalog.make(&"garter"),
 		Catalog.make(&"orb"), Catalog.make(&"dagger"), Catalog.make(&"binding_key"), Catalog.make(&"master_key"),
@@ -152,6 +154,8 @@ func check_kinds(dexterity: int) -> void:
 	for item in fresh + used: item.apply_pick_limit(dexterity)
 	for item in used:
 		item.use_once()
+		if item.supply_id == &"energy_pouch": item.opened = true
+		if item.relic == Catalog.Item.Relic.STONE: item.stored_mana = 7.5
 		if item is Remote: item.ready_at = 60.0
 	var made := fresh + used
 	for i in made.size():

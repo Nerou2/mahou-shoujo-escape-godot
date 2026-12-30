@@ -40,6 +40,30 @@ func _measure(p,b) -> void:
 	b.health = b.max_health
 	b.phase = 1
 
+func _fixed_kicks(p,b) -> void:
+	var heading: float = p.marker.global_rotation
+	var start: Vector2 = b.global_position
+	p.body.equip_binding(&"mid_thigh")
+	p.apply_fitted_posture(p.Posture.SITTING,p.global_position)
+	p.marker.global_rotation = PI/2
+	b.global_position = p.global_position+Vector2.RIGHT*16
+	for state in [&"overheat",&"fault"]:
+		b.set(state,5.0)
+		b.direct_chase = false
+		var hp: int = b.health
+		p.techniques.kick_requested = true
+		p.techniques.advance(p.techniques.kick_left,true)
+		check(b.health==hp-1 and b.direct_chase,"bound seated kick deals one direct damage during "+state)
+		hp = b.health
+		b.take_hit(1,false)
+		check(b.health==hp-2,"ordinary one damage still amplified during "+state)
+		b.set(state,0.0)
+	p.techniques.advance(p.techniques.kick_left,true)
+	p.body.take_off(&"mid_thigh")
+	p.apply_fitted_posture(p.Posture.STANDING,p.global_position)
+	p.marker.global_rotation = heading
+	b.global_position = start
+
 func _combat(s,p,b) -> void:
 	b.begin_chase(false)
 	b.sight_cooldown = 30.0
@@ -62,6 +86,7 @@ func _combat(s,p,b) -> void:
 	check(b.overheat==5 and b.down_left==5 and b.heat==0 and not p.capture_arm,"overheat after miss")
 	b.take_hit(10,false)
 	check(b.health==b.MAX_HP-15,"exposed core")
+	_fixed_kicks(p,b)
 	b.down_left = 0
 	b.overheat = 0
 	b.heat = 0
@@ -286,13 +311,16 @@ func _peeks(s,p,b) -> void:
 	_shield(s,p,b)
 	p.global_position = main
 	p.invisible_left = 1
-	b.take_hit(1,false)
+	p.visibility_spell_changed.emit(true)
+	hp = b.health
+	_shoot(s,p,b,"bolt")
 	b._physics_process(dt)
-	check(b.mode==b.Mode.RETURN and b.withdraw>0 and b.peek_count==3,"unseen hit cannot reset watch")
-	p.invisible_left = 0
+	check(b.health==hp and p.invisible_left>0 and b.mode==b.Mode.RETURN and b.withdraw>0 and b.peek_count==3,"shielded shot keeps cloak and watch")
+	b.take_hit(1,false)
+	check(b.health==hp-1 and p.invisible_left==0 and p.invisible_cooldown==p.spell_duration(p.Talents.INVISIBLE),"direct damage reveals the attacker")
+	check(b.mode==b.Mode.CHASE and b.peek_out and b.peek_left==15,"revealing hit resumes chase with memory on main road")
 	b._physics_process(dt)
 	check(b.shield_left==0 and b.shield_cooldown>0,"open road drops shield but preserves cooldown")
-	check(b.mode==b.Mode.CHASE and b.peek_out and b.peek_left==15,"resume chase with memory on main road")
 	var state = bytes_to_var(var_to_bytes(s.RunState._take(b,b.FIELDS)))
 	check(b.valid_state(state,0),"valid chase memory")
 	var bad = state.duplicate(true)
@@ -558,7 +586,7 @@ func _legacy_transfer(s,p,b) -> void:
 	check(mouth.is_finite() and not boss.lanes.mouth(mouth).is_finite() and mouth.distance_to(p.global_position)<=boss.attack_radius,"plan pickup from accessible lane entrance")
 	boss.global_position = edge-inward*15
 	boss.begin_chase(false)
-	patrol.alert.value = 90
+	patrol.alert.value = 92
 	body.equip_binding(&"neck",body.Binding.Kind.BELL_COLLAR)
 	var old_collar = body.binding_at(&"neck")
 	old_collar.charm = body.Binding.Charm.GUARD

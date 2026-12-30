@@ -3,7 +3,9 @@ extends RefCounted
 # Static fixtures have the same tree order for a given layout. Ground items use
 # their inventory IDs and patrols use their own roster order.
 static func _subjects(stage) -> Array:
-	var nodes: Array = stage.get_tree().get_nodes_in_group(&"survey_fixtures")
+	# Temporary props are rediscovered at their saved positions. They cannot
+	# shift the persistent survey indices of fixtures or patrolling units.
+	var nodes: Array = stage.get_tree().get_nodes_in_group(&"survey_fixtures").filter(func(n): return not n.has_meta(&"temporary_deployment"))
 	nodes.append_array(stage.get_node("PatrolEncounter").saved_enemies())
 	return nodes
 

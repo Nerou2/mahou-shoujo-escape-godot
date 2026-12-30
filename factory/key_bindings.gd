@@ -13,7 +13,7 @@ const Groups := {
 	"交互": {
 		&"interact":"交互", &"interrupt":"打断行动", &"mouth_nudge":"用口拨动", &"cycle_pickup":"切换拾取目标",
 		&"cycle_item_slot":"切换道具栏", &"transfer_item":"道具换位", &"discard_item":"丢弃道具",
-		&"use_remote":"使用遥控器", &"inspect_body":"部位详情", &"map":"地图", &"map_marker":"地图标记", &"history":"事件记录",
+		&"use_remote":"使用道具", &"inspect_body":"部位详情", &"map":"地图", &"map_marker":"地图标记", &"history":"事件记录",
 		&"restart":"结算后再来一局",
 	},
 	"战斗": {

@@ -74,8 +74,9 @@ func run():
 	await frames(100)
 	print(root.size,root.get_visible_rect())
 	await click(root.find_child("Start",true,false))
-	await choose("天赋与法术　")
-	await choose("下一步")
+	await frames(20)
+	current_scene.hub.depart()
+	await frames(20)
 	await choose("收押规格")
 	var menu
 	for node in root.find_children("*","",true,false):
@@ -92,7 +93,7 @@ func run():
 	await layout([mode.less,mode.more,mode.value,mode.title,mode.desc])
 	assert(mode.desc.get_line_count()==1 and mode.desc.get_minimum_size().x<=mode.desc.size.x)
 	print("K9 TITLE PASS 5")
-	await choose("开始白给")
+	await choose("开始游戏")
 	await frames(100)
 	assert(current_scene.scene_file_path=="res://pixel_top/factory_top.tscn")
 	var a=current_scene.player

@@ -23,7 +23,7 @@ func run():
 func run_scene(scenario: String):
 	set_meta(Terms.PENDING,{"k9_mode":0 if scenario=="vanilla" else 3})
 	set_meta(Terms.DRAFT_SEED,701)
-	Alert.initial = 90
+	Alert.initial = 92
 	var stage = load("res://factory.tscn").instantiate()
 	root.add_child(stage)
 	current_scene = stage
@@ -123,7 +123,7 @@ func devices(stage,a,b,p):
 	gate._physics_process(DT)
 	a.global_position = gate.to_global(Vector2(0,2))
 	gate._physics_process(DT)
-	assert(gate.failed_check == gate.label(rules.Rule.FREE_FEET) and p.alert.value == prior+8)
+	assert(gate.failed_check == gate.label(rules.Rule.FREE_FEET) and p.alert.value == prior+6)
 	print("K9 GATE PASS")
 	# Isolate the two paws to make the base game's random finale deterministic.
 	for slot in b._worn.keys():
@@ -256,7 +256,7 @@ func long_route(a,b,p,scenario:String):
 		else: break
 	assert(phases == [p.Transfer.COLLECT,p.Transfer.RETURN_PLAYER,p.Transfer.FITTING,p.Transfer.LEAVE_CELL])
 	assert(towed and not a.being_escorted and not p._carrier and door.is_closed())
-	assert(a.global_position.is_equal_approx(p._return_point) and p.alert.value == mini(prior + 10,100))
+	assert(a.global_position.is_equal_approx(p._return_point) and p.alert.value == mini(prior + 8,100))
 	print("Tow distance ",distance)
 	assert(distance>900 and p.alert.value==100 and p._pending_defeat.is_empty())
 	for enemy in team: assert(not p._chasing_actor(enemy))

@@ -418,7 +418,10 @@ func run() -> void:
 	check(panel.gag.texture == bit, "bit plate")
 	await _capture("equipped")
 	var saved = State.capture(current_scene)
+	# The face plate needs a bound wrist. Free it for the contact casts.
+	p.body.take_off(&"wrist")
 	_spells(p)
+	p.body.equip_binding(&"wrist")
 	p.pleasure.value = 60
 	check(panel.eye_expression.visible and panel.expression_tier == 3 and not panel.mouth_expression.visible, "eyes change independently")
 	check(bit in panel.message_face() and panel.mouth_expression.texture not in panel.message_face(), "message face")

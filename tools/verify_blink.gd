@@ -115,6 +115,12 @@ func run():
 	profile.run_id="blink-test"
 	var cargo = Progress.Cargo.new(inv,&"exit")
 	check(profile.coin_reward(cargo,0).total==30 and cargo.relics.size()==3,"three rare payouts including pocket")
+	var extra := Progress.Inventory.new()
+	var extras := [&"magnet_hook",&"stone",&"watch",&"silence"]
+	for slot in extras.size():
+		check(extra.receive(Catalog.make(extras[slot]),slot,1),"receive "+String(extras[slot]))
+	var bonus := Progress.Cargo.new(extra,&"exit")
+	check(bonus.supplies.is_empty() and bonus.relics.size()==2 and profile.coin_reward(bonus,0).total==20,"rare uniques pay once, no invalid stash keys")
 	profile._awards[profile.run_id]=0
 	check(profile.coin_reward(cargo,0).total==0,"single settlement")
 	set_meta(Slots.PENDING,data)
@@ -138,21 +144,37 @@ func run():
 	stage._cast_at(origin)
 	check(p.global_position.is_equal_approx(origin) and p.mana==80,"blink across wall")
 	var found := {}
+	var hints := 0
 	for i in 128:
 		for box in stage.containers: box.loot.clear()
 		seed(i)
 		Loot.populate(stage.containers,stage.card_rooms,false,true,100,true)
 		var seen := {}
 		var remotes := 0
+		var monitor_home := ""
+		var records := []
 		for box in stage.containers:
 			for item in box.loot:
+				if item.document_id == &"shift": records.append(item)
+				if item.key_for and item.key_for == stage.card_rooms.get(Loot.Rooms.MONITOR): monitor_home = box.room
 				if item is Remote: remotes+=1
+				if Catalog.once(item.supply_id):
+					check(not seen.has(item.supply_id),"single-use deployment cap")
+					seen[item.supply_id]=true
+					found[item.supply_id]=true
 				if not item.relic: continue
 				check(not seen.has(item.relic),"relic cap")
 				seen[item.relic]=true
 				found[item.relic]=true
 		check(remotes==4,"remote quota")
-	check(found.size()==2,"both relics in loot")
+		for file in records:
+			var expected := "" if monitor_home == Loot.Rooms.START else monitor_home
+			check(file.handover_room == expected,"shift records original monitor card room")
+			if expected: hints += 1
+	check(hints > 0,"no monitor card clues generated")
+	for kind in Catalog.RELICS.values():
+		check(found.has(kind),"missing relic in loot: %s" % kind)
+	check(found.has(&"magnet_hook"),"missing magnetic hook in loot")
 	unload_current_scene()
 	await create_timer(0.3).timeout
 	print("BLINK ",failures," errors")

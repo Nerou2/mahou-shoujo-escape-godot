@@ -254,25 +254,26 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 		_egg_button(grid, site, "+ 跳蛋 · " + Binding.EGG_SITES[site])
 	for level in [3,4]:
 		var button := Button.new()
-		button.text = "+ 震动棒 · %d级" % level
+		button.text = tr("+ 震动棒 · %d级") % level
 		button.pressed.connect(inspector.body.equip_wand.bind(-1,level))
 		Device.bind_menu_accept(button)
 		grid.add_child(button)
 		wand_buttons.append(button)
 	insert_button = Button.new()
-	insert_button.text = "+ 插入式震动棒 · 4级"
+	var insert_row := Binding.Traits.row(Binding.Kind.INSERT_WAND)
+	insert_button.text = tr("+ %s · %d级") % [tr(insert_row.name),insert_row.grade]
 	insert_button.pressed.connect(inspector.body.equip_insert)
 	Device.bind_menu_accept(insert_button)
 	grid.add_child(insert_button)
 	for size_level in Binding.BEAD_SIZES:
 		var bead_button := Button.new()
-		bead_button.text = "+ " + Binding.BEAD_SIZES[size_level].label + "拉珠"
+		bead_button.text = "+ " + Binding.BEAD_SIZES[size_level].label + tr("拉珠")
 		bead_button.pressed.connect(inspector.body.equip_beads.bind(size_level))
 		Device.bind_menu_accept(bead_button)
 		grid.add_child(bead_button)
 		bead_buttons.append(bead_button)
 		var hook_button := Button.new()
-		hook_button.text = "+ 肛钩 · %d级" % size_level
+		hook_button.text = tr("+ 肛钩 · %d级") % size_level
 		hook_button.tooltip_text = "需先戴项圈或用绳缚住手腕"
 		hook_button.pressed.connect(inspector.body.equip_beads.bind(size_level,false,Binding.Kind.ANAL_HOOK))
 		Device.bind_menu_accept(hook_button)
@@ -400,14 +401,14 @@ func _sync(opening := false) -> void:
 	for button in wand_buttons:
 		button.disabled = shielded or inspector.body.is_worn(Binding.WAND) or inspector.body.covered_for_tools(&"thigh_root")
 	var count: int = inspector.body.egg_slots().size()
-	egg_count.text = "跳蛋　%d / %d" % [count, Binding.EGG_SLOTS.size()]
+	egg_count.text = tr("跳蛋　%d / %d") % [count, Binding.EGG_SLOTS.size()]
 	for site in Binding.EGG_SITES:
 		egg_buttons[site].disabled = shielded or inspector.body.covered_by_suit(site) or count >= Binding.EGG_SLOTS.size()
 	for i in Binding.EGG_SLOTS.size():
 		var slot: StringName = Binding.EGG_SLOTS[i]
 		var unit = inspector.body.binding_at(slot)
 		egg_buttons[slot].disabled = unit == null or inspector.body.egg_blocked(slot) or inspector.body.covered_by_suit(slot)
-		egg_buttons[slot].text = "取下 %d · %s" % [i+1, Binding.EGG_SITES[unit.egg_site]] if unit else "%d · 空" % (i+1)
+		egg_buttons[slot].text = tr("取下 %d · %s") % [i+1, tr(Binding.EGG_SITES[unit.egg_site])] if unit else tr("%d · 空") % (i+1)
 	# The console keeps its rows while a rope set changes which samples can be added.
 	var available := {}
 	for check in switches + [rope_page.cuffs]:
@@ -468,10 +469,10 @@ func _home() -> void:
 	var hardcore: bool = hud.factory.hardcore
 	var reward := preload("res://player/escape_bonus.gd").new(hud.player,hud.factory.get_node("PatrolEncounter").alert.value,hardcore)
 	if hud.player.build.progress.new_cargo():
-		estimate.text = "紧缚奖励　预计 +%d 魔法币" % reward.coins
+		estimate.text = tr("紧缚奖励　预计 +%d 魔法币") % hud.player.build.progress.check_bonus(reward)
 		var count: int = hud.factory.custody_count
 		if count:
-			estimate.text += "　　收押 %d 次　魔法币 ×%.1f" % [count, preload("res://player/escape_progress.gd").custody_percent(count)/100.0]
+			estimate.text += tr("　　收押 %d 次　魔法币 ×%.1f") % [count, preload("res://player/escape_progress.gd").custody_percent(count)/100.0]
 	else:
 		estimate.text = "紧缚奖励　已结算"
 	heading.text = "暂停　硬核模式" if hardcore else "暂停"
@@ -550,6 +551,7 @@ func _open_audio(origin: Button) -> void:
 	var menu := AudioMenu.new()
 	if hud.factory.has_method("apply_lighting"):
 		menu.lighting_changed.connect(Callable(hud.factory,"apply_lighting"))
+	menu.interface_changed.connect(hud.factory.apply_interface)
 	menu.closed.connect(_restore_panel.bind(origin))
 	add_child(menu)
 
@@ -562,7 +564,7 @@ func _open_saves(saving: bool) -> void:
 	menu.closed.connect(func():
 		if menu.saved_slot:
 			if confirmation.visible: _home()
-			save_button.text = "已存 %02d" % menu.saved_slot
+			save_button.text = tr("已存 %02d") % menu.saved_slot
 		_restore_panel(save_first if confirmation.visible else (save_button if saving else load_button))
 	)
 	add_child(menu)

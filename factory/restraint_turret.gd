@@ -1,6 +1,5 @@
 extends "res://factory/patrol.gd"
 
-const Playfield := preload("res://factory/playfield.gd")
 const Art := preload("res://factory/art/restraint_turret.svg")
 const HEALTH := 23
 const IRON_HEALTH := roundi(HEALTH * 0.5)
@@ -8,7 +7,8 @@ const BASE_COUNT := 4
 const MAX_COUNT := 6
 const IRON_LIMIT := 3
 const SITE_COUNT := 10
-const RANGE := [120.0, 140.0, 160.0, 180.0]
+const MIN_RANGE := 120.0
+const MAX_RANGE := 180.0
 const TRACK := [0.45, 0.36, 0.28, 0.20]
 const CAPACITY := [4, 5, 6, 8, 9, 10]
 const RELOAD := [8.0, 8.0, 7.0, 7.0, 6.0, 6.0]
@@ -46,14 +46,14 @@ static func valid_snapshot(row: Variant, stage: int) -> bool:
 		return not row.has("firing") and _valid_flight(row, true)
 	if not row.get("firing") is bool or not row.rounds is Array: return false
 	if row.firing and (row.health == 0 or row.down_left > 0.0 or row.stock == 0 or row.warning_left > 0.0 or row.spotted_for == 0.0): return false
-	if row.rounds.size() > ceili(RANGE.back() / (SPEED * INTERVAL)): return false
+	if row.rounds.size() > ceili(MAX_RANGE / (SPEED * INTERVAL)): return false
 	for shot in row.rounds:
 		if not shot is Dictionary or not _valid_flight(shot): return false
 		if not shot.get("dir") is Vector2 or not shot.dir.is_normalized(): return false
 	return true
 
 static func _valid_flight(shot: Dictionary, legacy := false) -> bool:
-	if not shot.get("reach") is float or not is_finite(shot.reach) or shot.reach < 0.0 or shot.reach > RANGE.back(): return false
+	if not shot.get("reach") is float or not is_finite(shot.reach) or shot.reach < 0.0 or shot.reach > MAX_RANGE: return false
 	if not shot.get("travel") is float: return false
 	if shot.has("grade") and (not shot.grade is int or shot.grade not in [2,3,4]): return false
 	return (legacy and shot.travel == -1.0) or (shot.travel >= 0.0 and shot.travel < shot.reach)
@@ -79,11 +79,14 @@ func _sync_collision() -> void:
 	collision_layer = AIRBORNE_LAYER if health > 0 else 0
 	collision_mask = 0
 
-func apply_alert(tier: int) -> void:
+static func range_at(alert_value: int) -> float:
+	return lerpf(MIN_RANGE, MAX_RANGE, alert_value / 100.0)
+
+func apply_alert(_tier: int) -> void:
 	var capacity: int = CAPACITY[encounter.alert.security_stage]
 	stock = capacity if stock == stock_limit else mini(stock, capacity)
 	stock_limit = capacity
-	view_distance = RANGE[tier]
+	view_distance = range_at(encounter.alert.value)
 	_sector.clear()
 	for i in 48:
 		_sector.append(Vector2.from_angle(i * TAU / 48.0) * view_distance)
@@ -122,10 +125,6 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if visible and (animating or spotted_for > 0.0): queue_redraw()
 
-func _in_player_view() -> bool:
-	# CanvasItem.visible is updated after targeting. Exclude the opaque HUD above the map.
-	return get_global_transform_with_canvas().origin.y >= Playfield.HEADER and sight.can_see(global_position, false, true)
-
 func _update_behavior(delta: float) -> void:
 	attack_wait = maxf(0.0, attack_wait - delta)
 	if reload_left > 0.0: return
@@ -134,7 +133,7 @@ func _update_behavior(delta: float) -> void:
 		return
 	var lure: Node2D = encounter.decoy
 	var use_lure := sees_preferred_decoy()
-	if (not use_lure and not sees_actor()) or (encounter.alert.tier < 3 and not _in_player_view()):
+	if not use_lure and not sees_actor():
 		if spotted_for > 0.0: disengage()
 		return
 	if pursuing_decoy != use_lure: disengage()
@@ -235,7 +234,7 @@ func description() -> String:
 	elif warning_left > 0.0: state = "已锁定"
 	elif reload_left > 0.0: state = "装填中"
 	return "%s　生命 %d / %d\n射程 %s 米　余弹 %d / %d" % [
-		state + resistance_text(), health, max_health, String.num(view_distance / UNITS_PER_METRE, 1), stock, stock_limit]
+		state + resistance_text(), health, max_health, String.num(view_distance / UNITS_PER_METRE, 3), stock, stock_limit]
 
 func _draw_beam() -> void:
 	_beam.draw_set_transform_matrix(_beam.global_transform.affine_inverse())

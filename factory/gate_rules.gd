@@ -92,6 +92,7 @@ func _cargo(rule: int, bag: Inventory, code: StringName) -> bool:
 			Rule.NO_KEY:
 				if item.category() == Item.Category.KEY: return false
 			Rule.NO_METAL:
+				if item.supply_id in [&"screwdriver", &"magnet_hook"]: return false
 				if item.is_needle or item.exposed_blade_length > 0 or item.use_method == Binding.Method.PICK: return false
 				if item.category() == Item.Category.KEY and item.key_group() != &"card": return false
 			Rule.NO_TAPE:
@@ -104,6 +105,9 @@ func _cargo(rule: int, bag: Inventory, code: StringName) -> bool:
 
 func status(rule: int, p: Actor, encounter, code: StringName, crossing := false, backwards := false) -> Status:
 	var body := p.body
+	# The garter carries items, but cannot satisfy a restraint requirement.
+	if body.miracle_rank and rule in GROUPS[0]:
+		return Status.PASS if rule in [Rule.FREE_HANDS, Rule.FREE_FEET, Rule.NO_CUFFS] else Status.FAIL
 	var ok := false
 	match rule:
 		Rule.WRISTS: ok = body.covered_by_suit(&"wrist") or body.is_worn(&"wrist") or body.is_worn(body.Upper.WRIST_SLOT) or body.jacket_wrist() or body.is_worn(&"armbinder")

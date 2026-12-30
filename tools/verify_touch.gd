@@ -88,7 +88,7 @@ func check_grip(s,hud) -> void:
 	await process_frame
 	await process_frame
 	check(hud.prompt_target==door and hud.door_prompt.visible,"door prompt in reach")
-	check(hud.door_prompt.text=="抓住把手", "touch grip label")
+	check(hud.door_prompt.text=="打开", "touch quick-open label")
 	var at := Vector2(380,335)
 	var along := Vector2.RIGHT.rotated(door.global_rotation)
 	tap(hud.door_prompt)
@@ -162,10 +162,14 @@ func check_grip(s,hud) -> void:
 	p.body.equip_binding(&"ankle")
 	await physics_frame
 	await process_frame
+	# The previous stick position can land on the drawer itself after the camera moves.
+	at = Vector2(140,410)
 	var drawer_prompt: Vector2 = hud.door_prompt.get_global_rect().get_center()
 	check(hud.prompt_target==box.door and s.needs_hold(box.door),"drawer requires timed grip")
 	finger(3,at,true)
+	check(not s.walk_stick.contacts.is_empty() and not s.hold_target,"first finger starts the stick clear of the drawer")
 	finger(0,drawer_prompt,true)
+	check(s._hold_finger==0 and s.hold_target==box.door,"second finger owns the timed grip")
 	finger(3,at,false)
 	s._advance_hold(0.1)
 	check(s.hold_target==box.door and s._held_seconds>=0.1,"lifting stick finger keeps timed grip running")
@@ -206,7 +210,31 @@ func tap_blank_map(map) -> void:
 	check(false,"map has blank space to tap")
 
 func check_map(s) -> void:
-	var mini_center: Vector2 = s.minimap.get_global_rect().get_center()
+	var mini = s.minimap
+	var mini_center: Vector2 = mini.get_global_rect().get_center()
+	var walk := Vector2(380,335)
+	finger(2,walk,true)
+	drag(2,walk+Vector2(80,0))
+	finger(0,mini_center,true)
+	var shifted := mini_center+Vector2(53,-40)
+	drag(0,shifted)
+	finger(0,shifted,false)
+	check(not paused and mini.get_global_rect().get_center().distance_to(shifted)<2,"second finger drags minimap during movement")
+	check(s.player.movement_stick().is_equal_approx(Vector2.RIGHT),"moving minimap preserves walking contact")
+	finger(2,walk,false)
+	mini_center = mini.get_global_rect().get_center()
+	var a := mini_center-Vector2(30,0)
+	var b := mini_center+Vector2(30,0)
+	finger(1,a,true)
+	finger(2,b,true)
+	b.x += 18
+	drag(2,b)
+	finger(1,a,false)
+	var after_pinch: Vector2 = mini.position
+	drag(2,b+Vector2(42,0))
+	finger(2,b+Vector2(42,0),false)
+	check(not paused and mini.position.distance_to(after_pinch+Vector2(42,0))<2,"minimap pinch flows into one-finger drag")
+	mini_center = mini.get_global_rect().get_center()
 	finger(0, mini_center, true)
 	s.minimap.follow(s.player.position + Vector2.RIGHT, 0)
 	finger(0, mini_center, false)
@@ -221,6 +249,13 @@ func check_map(s) -> void:
 	check(map.visible and enlarged.x.x > initial.x.x, "zoom button enlarges map")
 	var start: Vector2 = map.size * 0.5
 	var finish := start - Vector2(180,115)
+	finger(0,start-Vector2(50,0),true)
+	finger(1,start+Vector2(50,0),true)
+	finger(0,start-Vector2(50,0),false)
+	var old_pan: Vector2 = map._pan
+	drag(1,start+Vector2(94,0))
+	finger(1,start+Vector2(94,0),false)
+	check(map.visible and map._pan.is_equal_approx(old_pan+Vector2(44,0)),"overview: pan after lifting first pinch finger")
 	finger(0, start, true)
 	drag(0, finish)
 	finger(0, finish, false)
@@ -288,14 +323,21 @@ func check_touch_bolt(s, magic, field: Vector2) -> void:
 	finger(0,center,false,true)
 	check(not p.casting and shots.size()==2 and p.bolt_aim.is_zero_approx(), "bolt: cancel clears aim without firing")
 	var handle: Vector2 = slot.get_global_rect().position + Vector2(8,8)
-	finger(0,handle,true)
-	var motion := InputEventScreenDrag.new()
-	motion.position = root.get_final_transform() * (handle+Vector2(60,0))
-	motion.relative = motion.position - root.get_final_transform() * handle
-	Input.parse_input_event(motion)
-	Input.flush_buffered_events()
-	check(root.gui_get_drag_data()==slot and not p.casting, "bolt: corner still rearranges spells")
-	finger(0,handle,false,true)
+	var other: Vector2 = magic.cast.get_global_rect().get_center()
+	var slot_index: int = slot.get_index()
+	var other_index: int = magic.cast.get_index()
+	for cancel in [true,false]:
+		finger(0,handle,true)
+		var motion := InputEventScreenDrag.new()
+		motion.position = root.get_final_transform() * (handle+Vector2(60,0))
+		motion.relative = motion.position - root.get_final_transform() * handle
+		Input.parse_input_event(motion)
+		Input.flush_buffered_events()
+		check(root.gui_get_drag_data()==slot and not p.casting, "bolt: corner still rearranges spells")
+		drag(0,other)
+		finger(0,other,false,cancel)
+		check(not root.gui_is_dragging() and slot.get_index()==(slot_index if cancel else other_index),"bolt: only completed drag reorders spells")
+	await process_frame
 	p.marker.global_rotation = 0
 	tap(slot)
 	check(shots.size()==3 and shots.back().is_equal_approx(Vector2.UP), "bolt: clean tap has no stale direction")
@@ -530,6 +572,11 @@ func _check_term_list(menu) -> void:
 	check(menu.options.size()==12 and menu.review.button_pressed,"terms: review across groups")
 	var at: Vector2 = menu.options.rest.more.get_global_rect().get_center()
 	finger(0,at,true)
+	menu.list.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	drag(0,at-Vector2(0,70))
+	finger(0,at,false)
+	check(menu.list.scroll_vertical==0 and menu.summary.total==51,"terms: interrupted drag cannot scroll or activate a row")
+	finger(0,at,true)
 	drag(0,at-Vector2(0,112))
 	finger(0,at-Vector2(0,112),false)
 	await process_frame
@@ -550,13 +597,35 @@ func _check_term_list(menu) -> void:
 	tap(menu.clear)
 	check(not menu.options.mark.more.disabled,"terms: clear restores conflicting choice")
 
+func check_range_slider() -> void:
+	var slider := preload("res://factory/device/range_slider.gd").new()
+	slider.configure(100,1,true,20,80)
+	slider.position = Vector2(80,80)
+	slider.size = Vector2(218,40)
+	root.add_child(slider)
+	var low := Vector2(129,100)
+	var high := Vector2(249,100)
+	finger(3,low,true)
+	finger(1,high,true)
+	drag(1,high+Vector2(20,0))
+	finger(1,high,false)
+	drag(3,low+Vector2(20,0))
+	check(slider.min_value==30 and slider.max_value==80,"slider: second finger cannot change or release the active handle")
+	slider.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	drag(3,low+Vector2(60,0))
+	finger(3,low,false)
+	check(slider.min_value==30 and slider.max_value==80,"slider: ignore old drag after focus loss")
+	slider.free()
+
 func run() -> void:
 	if OS.get_cmdline_user_args().size() == 2:
 		var dims := OS.get_cmdline_user_args()
-		root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
-		root.content_scale_size = Vector2i(int(dims[0]),int(dims[1]))
+		# Resize the physical window and keep the game's canvas stretch settings.
+		var screen := Vector2i(int(dims[0]),int(dims[1]))
+		root.size = screen
 		await process_frame
-		check(root.get_visible_rect().size.is_equal_approx(Vector2(root.content_scale_size)),"viewport")
+		check(root.size == screen and (root.get_final_transform() * root.get_visible_rect().size).is_equal_approx(Vector2(screen)), "touch viewport matches the requested screen")
+	check_range_slider()
 	const TouchBuild := preload("res://player/talent_build.gd")
 	TouchBuild.storage_path = "user://touch_build_%d.cfg" % OS.get_process_id()
 	TouchBuild.Progress.storage_path = "user://touch_progress_%d.cfg" % OS.get_process_id()
@@ -564,10 +633,15 @@ func run() -> void:
 	await scene_changed
 	await process_frame
 	tap(current_scene.get_node("Menu/Actions/Start"))
+	await scene_changed
+	current_scene.player.position = Vector2(23,144)
+	await process_frame
+	await process_frame
+	tap(current_scene.prompt)
 	await process_frame
 	const Allocation := preload("res://factory/talent_menu.gd")
-	var talents := current_scene.get_child(-1) as Allocation
-	check(talents != null and talents.launch_after_save and not talents.save_button.disabled, "touch start opens allocation")
+	var talents := current_scene.hub.get_child(-1) as Allocation
+	check(talents != null and not talents.launch_after_save and not talents.save_button.disabled, "touch start opens allocation")
 	if errors:
 		quit(1)
 		return
@@ -579,7 +653,12 @@ func run() -> void:
 	check(talents.is_queued_for_deletion(), "touch confirms the allocation")
 	await process_frame
 	await process_frame
-	var terms = current_scene.get_node("TermsMenu")
+	current_scene.player.position = Vector2(278,208)
+	await process_frame
+	await process_frame
+	tap(current_scene.prompt)
+	await process_frame
+	var terms = current_scene.hub.get_node("TermsMenu")
 	tap(terms.levels[4])
 	check(terms.alert==40,"touch chooses alert step")
 	await _check_term_list(terms)
@@ -712,6 +791,8 @@ func run() -> void:
 	check(game.held==[false,false],"last contact released")
 	finger(0,at,true)
 	check(game.held==[false,false],"emulated mouse ignored")
+	drag(0,at+Vector2(21,2))
+	check(game.held==[false,true],"short right swipe on struggle board")
 	drag(0,at+Vector2(72,0))
 	check(game.held==[false,true],"right only")
 	finger(1,alt,true)
@@ -760,6 +841,10 @@ func run() -> void:
 	check(slip != null,"slip fixture")
 	check(tr.instrument_panel.get_global_rect().is_equal_approx(field_area) and tr.monitor.is_visible_in_tree() and tr.monitor.world_copy != null, "slip shares playfield and live monitor")
 	at = tr.slip_board.get_global_rect().get_center()
+	finger(0,at,true)
+	drag(0,at+Vector2(8,7))
+	finger(0,at,false)
+	check(slip.phase==slip.Phase.READY and slip.feedback==0 and not slip.held.has(true),"blank slip tap never presses left")
 	var lead_key: Vector2 = tr.slip_board.get_global_transform_with_canvas() * (tr.slip_board.key_origin(slip.lead) + Vector2(0,16))
 	finger(0,lead_key,true)
 	check(slip.held[slip.lead] and not slip.held[1-slip.lead],"slip key")
@@ -776,6 +861,10 @@ func run() -> void:
 	p.balance.cursor = 0
 	p.balance.start_input_window()
 	finger(0,alt,true)
+	drag(0,alt+Vector2(28,26))
+	check(p.balance.cursor==0 and p.balance.checking(),"diagonal start waits for a clear direction")
+	drag(0,alt+Vector2(21,2))
+	check(p.balance.cursor==1,"short swipe submits a single balance answer")
 	drag(0,alt+Vector2(48,0))
 	drag(0,alt+Vector2(72,0))
 	check(p.balance.cursor==1,"held direction counted once")
@@ -789,7 +878,11 @@ func run() -> void:
 	check(not p.balance.checking() and p.balance.extra_letters>0,"four directions and repeat")
 	var item = p.body.binding_at(point)
 	var lock = State.PickTrial.begin(p,item,1.0,func(_result):pass,point)
+	lock.ready_in = 0.1
+	finger(0,alt,true)
 	lock.ready_in = 0.0
+	finger(0,alt,false)
+	check(lock.misses==0 and lock.hits==0,"lift after preparation does not strike")
 	finger(0,alt,true)
 	finger(0,alt,false,true)
 	check(lock.misses==0 and lock.hits==0,"cancel doesn't strike")
@@ -801,8 +894,10 @@ func run() -> void:
 	finger(0,at,true)
 	drag(0,at+Vector2(0,64))
 	drag(0,at+Vector2(0,72))
+	drag(0,at)
+	drag(0,at+Vector2(0,-40))
 	finger(0,at,false)
-	check(lock.hits==2 and lock.misses==0,"one flick")
+	check(lock.hits==2 and lock.misses==0,"one lockpick strike per continuous touch")
 	var pause = hud.get_node("PauseMenu")
 	finger(0,at,true)
 	finger(1,lock.PAUSE_RECT.get_center(),true)

@@ -95,6 +95,27 @@ func check_contents() -> void:
 	await refresh()
 	check(detail.item == first,"swipe text returns")
 	var yaw: float = detail.exhibit.yaw
+	var pivot: Vector2 = detail.exhibit.get_global_rect().get_center()
+	finger(2,pivot,true)
+	finger(1,pivot+Vector2(28,0),true)
+	var rotation := InputEventScreenDrag.new()
+	rotation.position = root.get_final_transform() * (pivot+Vector2(44,0))
+	rotation.relative = Vector2(16,0)
+	rotation.index = 1
+	Input.parse_input_event(rotation.duplicate())
+	Input.flush_buffered_events()
+	check(detail.exhibit.yaw == yaw, "inspection: second finger cannot rotate the first finger's preview")
+	finger(1,pivot,false)
+	rotation.index = 2
+	Input.parse_input_event(rotation.duplicate())
+	Input.flush_buffered_events()
+	check(detail.exhibit.yaw != yaw, "inspection: owner can still rotate after second finger lifts")
+	var angle: float = detail.exhibit.yaw
+	detail.exhibit.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	Input.parse_input_event(rotation.duplicate())
+	Input.flush_buffered_events()
+	check(detail.exhibit.yaw == angle, "inspection: focus loss ends rotation")
+	finger(2,pivot,false)
 	send_key(KEY_RIGHT)
 	check(detail.item == first and detail.exhibit.yaw != yaw, "arrow still rotates the preview")
 	for down in [true,false]:

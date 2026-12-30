@@ -173,9 +173,14 @@ func run() -> void:
 		wheel._aim(wheel.center+Vector2.DOWN*60)
 		mouse(at,MOUSE_BUTTON_LEFT,false,true)
 		check(pins[0].category==4 and map.visible,"touch retag")
+		var removed = pins[0]
+		map._hover(removed)
+		map._ping(false,pins[0])
 		mouse(at,MOUSE_BUTTON_MIDDLE,true)
 		mouse(at,MOUSE_BUTTON_MIDDLE,false)
 		check(pins.is_empty() and stage.landmarks.tracked==null,"map delete clears tracking")
+		check(map._hovered == null and map._ping_site == null and map._phase == 1.0,"deleted pin releases hover and pulse")
+		check(map._site_at(at,13) != removed and not map._spots.has(removed),"removed pin cannot be picked before redraw")
 		await process_frame
 		await process_frame
 		var plan_at: Vector2 = map._geometry.transform*notes.plan(point)
@@ -192,6 +197,23 @@ func run() -> void:
 		check(not wheel.active and pins.size()==1 and map.visible,"keyboard cancel on map")
 		keys._apply(keys.defaults)
 		check(notes.candidate(Vector2(1,1),true).is_empty(),"no marker over toolbar")
+		var moved := plan_at + Vector2(54,-38)
+		mouse(plan_at,MOUSE_BUTTON_LEFT,true)
+		motion.position = moved
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		root.push_input(motion,true)
+		mouse(moved,MOUSE_BUTTON_LEFT,false)
+		mouse(moved,MOUSE_BUTTON_WHEEL_UP,true)
+		mouse(moved,MOUSE_BUTTON_WHEEL_UP,false)
+		await process_frame
+		await process_frame
+		var pick: Dictionary = notes.candidate(moved,true)
+		check(map.visible and map._zoom==1 and pick.get("point",Vector2.INF).distance_to(point)<.01,"map: mouse pan and wheel preserve annotation coordinates")
+		if not pins.is_empty() and map._spots.has(pins[0]):
+			var moved_pin: Vector2 = map._spots[pins[0]]
+			mouse(moved_pin,MOUSE_BUTTON_LEFT,true)
+			mouse(moved_pin,MOUSE_BUTTON_LEFT,false)
+		check(not pins.is_empty() and stage.landmarks.tracked==pins[0],"map: click tracks the moved pin")
 	map.dismissed.emit()
 	var lines = stage.lines
 	if lines:

@@ -34,6 +34,7 @@ var opened := false:
 var _holder: Actor
 var _travel_until_slip := INF
 var _start_holder_pos := Vector2.ZERO
+var _assisted_pull := false
 var pick_bounds := Rect2()
 var passcode := ""
 var is_mechanical_safe: bool:
@@ -136,6 +137,22 @@ func reach_distance(actor: Actor) -> float:
 		return 0.0
 	return actor.global_position.distance_to(handle_toward(actor.global_position)) if reachable_grip_slot(actor) >= 0 else INF
 
+func can_quick_open(actor: Actor, slot: int) -> bool:
+	return not opened and not has_lock and has_handle and Actor.Inventory.is_hand(slot) and actor.free_to_open()
+
+# Use the same holder sweep, slip and panel events as a manual pull.
+func opening_motion(_fraction: float) -> Vector2:
+	return Vector2.ZERO
+
+func advance_open(fraction: float) -> bool:
+	var before := interaction_point()
+	_assisted_pull = true
+	_pull(opening_motion(fraction))
+	_assisted_pull = false
+	if is_gripped():
+		_holder.set_grip_contact(handle_toward(_holder.global_position))
+	return not before.is_equal_approx(interaction_point())
+
 func interaction_label(actor: Actor, slot: int = lock_tool_slot(actor) if has_lock else grip_slot(actor)) -> String:
 	if has_lock:
 		if not passcode.is_empty(): return "输入密码" if slot >= 0 else "需要自由的手指或脚趾"
@@ -145,6 +162,8 @@ func interaction_label(actor: Actor, slot: int = lock_tool_slot(actor) if has_lo
 		return "撬锁" if tool.use_method == Actor.Body.Binding.Method.PICK else "钥匙开锁"
 	if _holder == actor:
 		return "松开把手"
+	if can_quick_open(actor, slot):
+		return "打开"
 	if slot == Actor.Inventory.Slot.MOUTH:
 		return "咬住把手"
 	return "勾住把手" if actor.posture == Actor.Posture.SUPINE else "抓住把手"
