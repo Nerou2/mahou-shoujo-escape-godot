@@ -130,6 +130,24 @@
 | K9 前爪、后爪、尾巴 | 前爪占手臂，后爪占腿根，尾巴占跳蛋栏；规格另存 |
 | 分缠胶带、合缠胶带 | 一对分别缠手，一条把双手缠在一起 |
 
+## 改在身拘束具
+
+改完在身拘束具后的收尾只有 `player/body_parts.gd` 的 `settle_equipment()` 一处：整套重算、与重算前的缓存值比较、发信号。下面这些公开方法自己会走到它，优先用它们：
+
+| 要做的事 | 方法 |
+|---|---|
+| 穿、脱 | `equip_binding()`、`take_off()`、`remove_binding()`、穿一件现成实物用 `commit_binding()` |
+| 上锁、开锁、调度挂锁 | `add_lock()`、`unlock()`、`padlock()` |
+| 松紧 | `fit_site()`、`retighten_site()`、`retighten_one()`、`retighten_tension()`、`tighten_collar()` |
+| 款式与绳缚背型 | `upgrade_site()`、`apply_belt_preset()`、`straighten_upper_rope()` |
+| 开局整套穿戴 | `dress()` |
+
+`install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。直接改了在身实物的字段也一样：穿脱、锁、款式调 `settle_equipment()`；只动耐久一类调 `settle_equipment(false)`，缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种，听众重画整页要几毫秒，所以不能一律发 `equipment_changed`。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
+
+批量穿戴只能压住信号，不能推迟重算：抓捕与开局逐件挑选时要读前一件留下的绳缚、覆盖和受限状态，推迟会改变发到身上的装备。重算缓存新值时同批写进 `_summary()`。
+
+`tools/verify_restraints.gd` 判红：身体脚本之外调身体的 `_` 方法、发 `equipment_changed` 或 `durability_changed`、对身体用 `set_block_signals`。`tools/verify_hud_refresh.gd` 核对各公开方法改完缓存已是最新、发的信号种类对。
+
 ## 加一种拘束具
 
 存档记 `Kind` 的数字，只能在末尾追加，发布后不得删改次序。

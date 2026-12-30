@@ -489,6 +489,50 @@ func check_state_names() -> void:
 	rope.upper_band = false
 	check(rope.trait_of("slip_track") == Traits.of(Binding.Kind.ROPE, "slip_track"), "其余状态下 slip_track 为表值")
 
+# 收尾只有一条路：身体脚本之外不得调它的 _ 方法、替它发汇总信号、或静音它。
+const BODY := "res://player/body_parts.gd"
+
+func funnel_problems(sources: Dictionary) -> Array[String]:
+	var emit := RegEx.create_from_string("\\b(?:equipment_changed|durability_changed)\\s*\\.\\s*emit\\b|\\bemit_signal\\(\\s*&?\"(?:equipment|durability)_changed\"")
+	# 别名：类型写成 Body 的变量与参数，或从 .body／BodyParts 节点取来的变量。
+	var alias := RegEx.create_from_string("(?m)\\b(\\w+)\\s*:\\s*(?:[A-Za-z_]\\w*\\.)*Body\\b|\\bvar\\s+(\\w+)\\s*(?::=|=)\\s*(?:[\\w.]+\\.body\\b(?![.(\\[])|[^\\n]*BodyParts[\"')]*\\s*$)")
+	var found: Array[String] = []
+	for path: String in sources:
+		if path == BODY: continue
+		var text := scrub(sources[path], true)
+		var strings := RegEx.create_from_string("\"(?:\\\\.|[^\"\\\\\\n])*\"").search_all(text)
+		var names := {"\\w*[Bb]ody": true, "BodyParts[\"')]*": true}
+		for hit in alias.search_all(text):
+			names[hit.get_string(1) if hit.get_string(1) else hit.get_string(2)] = true
+		var receiver := "(?<!\\w)(?:%s)\\s*\\." % "|".join(PackedStringArray(names.keys()))
+		var private := RegEx.create_from_string(receiver + "(?:_\\w+\\s*\\(|call(?:v|_deferred)?\\(\\s*&?\"_|_\\w+\\.(?:call|bind))")
+		var mute := RegEx.create_from_string(receiver + "set_block_signals\\b")
+		for rule in [["调身体的私有方法", private], ["对身体发汇总信号", emit], ["静音身体", mute]]:
+			for hit in rule[1].search_all(text):
+				# 整个落在一个字符串里的只是文字。
+				if strings.any(func(span: RegExMatch): return span.get_start() < hit.get_start() and hit.get_end() < span.get_end()): continue
+				found.append("%s:%d %s %s" % [path, text.left(hit.get_start()).count("\n") + 1, rule[0], hit.get_string().strip_edges()])
+	return found
+
+# 每条规则一组反例，外加不许误报的写法。
+func check_funnel_detection() -> void:
+	var here := "res://factory/probe.gd"
+	var red := {
+		"调身体的私有方法": ["\tbody._recompute_equipment()", "\tactor.body._wear_new(&\"a\", item)", "\tif p.body._summary(): pass", "\t$\"Player/BodyParts\"._summary()",
+			"\tvar b := actor.body\n\tb._summary()", "func f(worn: Body) -> void:\n\tworn._summary()", "\tvar parts = get_node(\"Player/BodyParts\")\n\tparts._summary()",
+			"\tbody.call(\"_summary\")", "\tbody.call_deferred(\"_summary\")", "\tbell.connect(body._summary.bind())"],
+		"对身体发汇总信号": ["\tbody.equipment_changed.emit()", "\tactor.body.durability_changed.emit()", "\tbody.emit_signal(\"equipment_changed\")"],
+		"静音身体": ["\tactor.body.set_block_signals(true)", "\tvar b = stage.player.body\n\tb.set_block_signals(true)"],
+	}
+	for rule: String in red:
+		for snippet: String in red[rule]:
+			check(funnel_problems({here: snippet}).any(func(message: String): return rule in message), "收尾检查没有指出「%s」：%s" % [rule, snippet])
+	for snippet: String in ["\tbody.settle_equipment()", "\tfor item in body._worn.values(): pass", "\t# body._summary()", "\tvar s := \"body._summary()\"",
+			"\tbody.equipment_changed.connect(_labels)", "\tp.set_block_signals(true)", "\tp.pleasure.set_block_signals(true)", "\tvar n = actor.body.binding_at(&\"a\")\n\tn._reset()",
+			"\tinspector._refresh_equipment()", "\tself._summary()"]:
+		check(funnel_problems({here: snippet}).is_empty(), "收尾检查误报：" + snippet)
+	check(funnel_problems({BODY: "\tequipment_changed.emit()"}).is_empty(), "身体脚本自己发信号不该判红")
+
 func run() -> void:
 	var source := FileAccess.get_file_as_string(Traits.PATH)
 	var table = JSON.parse_string(source)
@@ -497,7 +541,8 @@ func run() -> void:
 	var found := problems(table) + doc_problems(doc) + guard_problems(entry)
 	if table is Dictionary: found += RoomsCheck.repeats(source)
 	var sources := product_sources()
-	for message in list_problems(sources) + table_problems(sources) + caller_problems(sources): check(false, message)
+	for message in list_problems(sources) + table_problems(sources) + caller_problems(sources) + funnel_problems(sources): check(false, message)
+	check_funnel_detection()
 	check_list_detection()
 	check_registry_detection(sources)
 	check_caller_detection(sources)

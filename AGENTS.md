@@ -35,7 +35,7 @@
 
 ## 拘束具规则
 
-拘束具的名称、品级、耐久、系数、材质、谓词和专用装备只写在 `player/restraints.json`，代码经 `player/restraint_traits.gd` 查询。表里写基名和默认品级，「普通」「高级」等前缀与进阶、藏青款的品级由 `player/restraint.gd` 决定。字段、谓词含义和加一种拘束具的步骤见 `docs/spec/restraints.md`。不得新写种类名单或是非属性，种类判断一律问谓词：手里有实物用 `item.trait_of("名称")`，只有种类号用 `Traits.of()`，名称写字面量。`Kind` 只在末尾追加。改完用 Godot 无头运行 `--script res://tools/verify_restraints.gd`，退出码 0 且日志无 ERROR 为通过。
+拘束具的名称、品级、耐久、系数、材质、谓词和专用装备只写在 `player/restraints.json`，代码经 `player/restraint_traits.gd` 查询。表里写基名和默认品级，「普通」「高级」等前缀与进阶、藏青款的品级由 `player/restraint.gd` 决定。字段、谓词含义和加一种拘束具的步骤见 `docs/spec/restraints.md`。不得新写种类名单或是非属性，种类判断一律问谓词：手里有实物用 `item.trait_of("名称")`，只有种类号用 `Traits.of()`，名称写字面量。`Kind` 只在末尾追加。改完在身拘束具只经 `player/body_parts.gd` 的公开方法收尾，不在别处发 `equipment_changed`、`durability_changed`，走法见 `docs/spec/restraints.md`「改在身拘束具」。改完用 Godot 无头运行 `--script res://tools/verify_restraints.gd`，退出码 0 且日志无 ERROR 为通过；动了收尾或信号的另跑 `tools/verify_hud_refresh.gd`。
 
 ## 翻译维护
 
