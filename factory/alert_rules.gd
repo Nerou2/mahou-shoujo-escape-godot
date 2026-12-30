@@ -404,18 +404,16 @@ func _keep_collar(item: Binding) -> bool:
 func _keep_mouthpiece(item: Binding) -> bool:
 	return item.trait_of("keeps_mouth") > 0
 
-const MEDIUM_MOUTHPIECES := [Binding.Kind.HARNESS_GAG, Binding.Kind.OPENER, Binding.Kind.MOUTH_PLUG]
-
 func _uniform_mouthpiece(current: Binding, rng: RandomNumberGenerator, recapture: bool) -> Binding.Kind:
 	if tier == 3 or (current and current.kind == Binding.Kind.HARNESS_GAG) or (recapture and order.has("harness")):
 		return Binding.Kind.HARNESS_GAG
 	if not recapture or (current and current.dildo_gag):
 		return Binding.Kind.HARNESS_GAG if tier >= 2 else Binding.Kind.BALL_GAG
 	if tier == 2:
-		return MEDIUM_MOUTHPIECES[rng.randi_range(0, MEDIUM_MOUTHPIECES.size() - 1)]
+		return _mouth_choice(3, rng)
 	# Only empty and light slots can draw a light replacement.
-	if (not current or current.kind in Binding.LIGHT_GAGS) and rng.randi_range(0,3) < (3 if tier == 0 else 1):
-		return Binding.LIGHT_GAGS[rng.randi_range(0, Binding.LIGHT_GAGS.size() - 1)]
+	if (not current or (current.trait_of("mouth_piece") and current.level == 1)) and rng.randi_range(0,3) < (3 if tier == 0 else 1):
+		return _mouth_choice(1, rng)
 	return Binding.Kind.BALL_GAG if rng.randi_range(0,1) else Binding.Kind.CLOTH_WAD
 
 func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerator.new(), recapture := false) -> void:

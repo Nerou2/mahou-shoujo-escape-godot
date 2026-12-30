@@ -108,7 +108,7 @@ func _custody_variants(family: Binding.Family) -> void:
 				rules.apply_uniform(body,rng,true)
 			var mouth := body.binding_at(&"mouth")
 			mouths[mouth.kind] = true
-			if mouth.kind in Binding.LIGHT_GAGS: light += 1
+			if mouth.kind in [Kind.BIT_GAG,Kind.CLOTH_GAG,Kind.X_GAG]: light += 1
 			check(body.is_worn(Binding.PLUG_CORE) == (mouth.kind == Kind.MOUTH_PLUG),"custody: plug core belongs to plug only")
 			if body.nipple_rings: rings[body.binding_at(Chest).kind] = true
 			var fitted := legs.filter(body.is_worn)
@@ -127,7 +127,7 @@ func _custody_variants(family: Binding.Family) -> void:
 			body.free()
 		var expected: int = [2,5,20 if family == Family.LEATHER else 5][band]
 		check(variants.size() == expected,"custody: all limb layouts at tier %d" % band)
-		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else Binding.LIGHT_GAGS + [Kind.BALL_GAG,Kind.CLOTH_WAD]
+		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else [Kind.BIT_GAG,Kind.CLOTH_GAG,Kind.X_GAG,Kind.BALL_GAG,Kind.CLOTH_WAD]
 		check(mouths.size() == pool.size() and pool.all(mouths.keys().has),"custody: mouthpiece pool by alert")
 		if band < 2: check((light > 96) == (band == 0),"custody: light items favored only below 20")
 		var ring_pool: Array = [[],[Kind.TENSION_RING],[Kind.BELL_RING,Kind.VIBRATION_RING]][band]
@@ -139,7 +139,7 @@ func _custody_variants(family: Binding.Family) -> void:
 		body.equip_binding(&"mouth",Kind.BALL_GAG,false,true)
 		rules.fit_uniform_piece(body,&"mouth",rng,true)
 		var gag := body.binding_at(&"mouth")
-		check(gag.has_lock and gag.kind not in Binding.LIGHT_GAGS,"custody: no downgrade of locked ball gag")
+		check(gag.has_lock and gag.kind not in [Kind.BIT_GAG,Kind.CLOTH_GAG,Kind.X_GAG],"custody: no downgrade of locked ball gag")
 		if points >= 70:
 			check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag,"custody: high alert preset")
 		body.free()
