@@ -16,6 +16,8 @@ const ESCAPE_XP := 1
 const IRON_COINS := 10
 # Store hundredths, so even a single low-tier file keeps its full alert bonus.
 const PER_LEVEL := 1000
+# The preset profile starts at this many levels before it is first saved.
+const STARTER_LEVELS := 17
 # Count only permanent purchases. Exchanged points can be refunded.
 const MAX_LEVEL := 1 + MAXIMUM - INITIAL
 const LIMIT := (MAX_LEVEL - 1) * PER_LEVEL
@@ -294,7 +296,100 @@ func _starter() -> void:
 	for id in Skills.UNCOMMON: tapes[id] = Skills.thresholds(id)[0]
 	archive.vouchers = 3
 	archive.coins = 80
-	credit = 17 * PER_LEVEL
+	credit = STARTER_LEVELS * PER_LEVEL
+
+# ---- Cross-revision compatibility -------------------------------------------
+# Items and skills added by other revisions stay in their original archive
+# fields so returning to that revision still finds them. This revision only
+# treats them as unreadable for its own pool; it never offers them for use.
+static func is_known_supply_id(id) -> bool:
+	if not (id is StringName or id is String): return false
+	return Pool.supply(StringName(String(id)))
+
+static func is_known_stock_key(key) -> bool:
+	return key is String and is_known_supply_id(key.get_slice("/", 0))
+
+static func _is_known_prize(id) -> bool:
+	if not (id is StringName or id is String): return false
+	var sid := StringName(String(id))
+	return Pool.supply(sid) or Skills.NAMES.has(sid) or Pool.CHOICE_GROUPS.has(sid)
+
+# Unknown stock keys and history prizes pass a structural check and stay in
+# place; the official Pool.valid() still validates every entry this revision
+# knows. Unknown entries are never offered for packing or withdrawal.
+static func valid_archive(data: Variant) -> bool:
+	if not data is Dictionary: return false
+	var stock = data.get("stock")
+	var history = data.get("history")
+	if not stock is Dictionary or not history is Array: return false
+	var known_stock := {}
+	for key in stock:
+		if not key is String or not stock[key] is int or stock[key] <= 0: return false
+		if is_known_stock_key(key): known_stock[key] = stock[key]
+	var known_history := []
+	for prize in history:
+		if not prize is Dictionary: return false
+		var id = prize.get("id")
+		if not (id is StringName or id is String) or String(id).is_empty(): return false
+		if _is_known_prize(id):
+			var known_prize: Dictionary = prize.duplicate(false)
+			known_prize["id"] = StringName(String(id))
+			known_history.append(known_prize)
+		elif prize.get("stars") not in [3, 4, 5]:
+			return false
+	var known: Dictionary = data.duplicate(true)
+	known["stock"] = known_stock
+	known["history"] = known_history
+	return Pool.valid(known)
+
+# Read-only preflight shared by _read() and the save-transfer panel: returns
+# "" when this revision can load the progress config, otherwise the reason.
+static func config_problem(cfg: ConfigFile) -> String:
+	var awards = cfg.get_value("escape", "awards", {})
+	if not awards is Dictionary: return "awards 字段不是字典"
+	var totals = cfg.get_value("escape", "tapes", {})
+	var history = cfg.get_value("escape", "tape_awards", {})
+	if not totals is Dictionary or not history is Dictionary: return "tapes 或 tape_awards 字段不是字典"
+	for id in totals:
+		if not totals[id] is int or totals[id] < 0: return "录像带数量无效"
+	for row in history.values():
+		if not row is Dictionary: return "录像带奖励记录无效"
+		for amount in row.values():
+			if not amount is int or amount < 0: return "录像带奖励数量无效"
+	var stored = cfg.get_value("escape", "archive", Pool.initial())
+	if stored is Dictionary:
+		if not stored.has("common_vouchers"): stored.common_vouchers = 0
+		if not stored.has("santa_hat"): stored.santa_hat = Pool.Hat.UNCLAIMED
+	if not valid_archive(stored): return "archive 字段结构或已知物品数据无效"
+	var amount = cfg.get_value("escape", "credit", -1)
+	if not amount is int or amount < 0 or amount > LIMIT: return "credit 无效或超出范围"
+	return ""
+
+# Data this revision can load but cannot use, grouped for the transfer panel
+# and the warehouse's unknown-items pack. Values are counts.
+static func compat_report(cfg: ConfigFile) -> Dictionary:
+	var report := {"stock": {}, "history": {}, "tapes": {}}
+	var archive = cfg.get_value("escape", "archive", null)
+	if archive is Dictionary:
+		var stock = archive.get("stock", {})
+		if stock is Dictionary:
+			for key in stock:
+				if key is String and stock[key] is int and not is_known_stock_key(key):
+					report.stock[key] = stock[key]
+		var history = archive.get("history", [])
+		if history is Array:
+			for prize in history:
+				if not prize is Dictionary: continue
+				var id = prize.get("id")
+				if (id is StringName or id is String) and not _is_known_prize(id):
+					var name := String(id)
+					report.history[name] = report.history.get(name, 0) + 1
+	var tapes = cfg.get_value("escape", "tapes", {})
+	if tapes is Dictionary:
+		for id in tapes:
+			if (id is StringName or id is String) and tapes[id] is int and not Skills.NAMES.has(StringName(String(id))):
+				report.tapes[String(id)] = tapes[id]
+	return report
 
 func _read() -> int:
 	var config := ConfigFile.new()
@@ -304,22 +399,14 @@ func _read() -> int:
 		if slot == 1 or storage_path.get_file() == "v0.03_escape_progress.cfg": _starter()
 		return credit
 	if error != OK: return -1
+	if not config_problem(config).is_empty(): return -1
 	var awards = config.get_value("escape", "awards", {})
-	if not awards is Dictionary: return -1
 	var totals = config.get_value("escape","tapes",{})
 	var history = config.get_value("escape","tape_awards",{})
-	if not totals is Dictionary or not history is Dictionary: return -1
-	for id in totals:
-		if not totals[id] is int or totals[id] < 0: return -1
-	for row in history.values():
-		if not row is Dictionary: return -1
-		for amount in row.values():
-			if not amount is int or amount < 0: return -1
 	var stored = config.get_value("escape","archive",Pool.initial())
 	if stored is Dictionary:
 		if not stored.has("common_vouchers"): stored.common_vouchers = 0
 		if not stored.has("santa_hat"): stored.santa_hat = Pool.Hat.UNCLAIMED
-	if not Pool.valid(stored): return -1
 	archive = stored
 	tapes = totals
 	_tape_awards = history
@@ -475,6 +562,7 @@ func withdraw(keys: Array, magic: int) -> bool:
 	if keys.is_empty() or keys.size() > Inventory.pocket_capacity(magic): return false
 	var next := archive.duplicate(true)
 	for key in keys:
+		if not is_known_stock_key(key): return false
 		if keys.count(key) > Pool.pack_limit(archive.stock,key): return false
 		next.stock[key] -= 1
 		if next.stock[key] == 0: next.stock.erase(key)

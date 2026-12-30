@@ -10,12 +10,18 @@ const FULL_MESSAGE := "3 个操作槽位（槽位 2–4）已满：请先删除�
 const ROOT := "user://save_transfer/"
 const ZIP_NAME := "save_transfer.zip"
 const MAX_BYTES := 64 * 1024 * 1024
+const Profile := preload("res://player/escape_progress.gd")
 const NAMES := ["g2_escape_progress.cfg", "g2_talents.cfg", "g2_talents_slots.cfg", "g2_talents_terms.cfg"]
 const PRESET := ["g2_escape_progress_preset.cfg", "g2_talents_preset.cfg", "g2_talents_preset_slots.cfg", "g2_talents_preset_terms.cfg"]
-const CAPTIONS := [
-	"1 本地 ZIP 自检", "2 导出选中槽位（系统保存框）", "3 导入存档包（系统打开框）",
-	"4 导出选中槽位（FileDialog 原生）", "5 导入存档包（FileDialog 原生）", "6 关闭",
-]
+enum DialogKind { NONE, DISPLAY, FILE, EMBEDDED }
+var retry_number := 0
+var alternate: Button
+var close_button: Button
+var status: Label
+var home: VBoxContainer
+var scroll: ScrollContainer
+var compat_box: PanelContainer
+var cleanup_warning := false
 const NOTE := "存档管理 · 中文往返校验\n"
 var face: Font
 var console := RichTextLabel.new()
@@ -27,8 +33,9 @@ var current_slot: int = 0
 var pending: int = 0
 var log_error: bool = false
 var placement := VBoxContainer.new()
-var package_label := Label.new()
-var confirm_label := Label.new()
+var package_label: Label
+var compat_label: Label
+var confirm_label: Label
 var targets := OptionButton.new()
 var new_button: Button
 var overwrite_button: Button
@@ -48,6 +55,7 @@ var result_label: Label
 var switch_button: Button
 var stay_button: Button
 var imported_slot: int = -1
+var import_report: Dictionary = {}
 var must_return: bool = false
 var current_replaced: bool = false
 var manage_button: Button
@@ -117,7 +125,13 @@ static func slot_caption(prefix: String, id: int) -> String:
 	if id < 0 or id > MAX_SLOT: return caption
 	var path: String = slot_files(prefix, id)[0]
 	var cfg := ConfigFile.new()
-	if not FileAccess.file_exists(path) or cfg.load(path) != OK:
+	if not FileAccess.file_exists(path):
+		# The preset profile is playable before its first save; its initial
+		# level comes from the starter profile instead of an empty caption.
+		if id == 1:
+			return "%s · Lv.%d（初始）" % [caption, Profile.level_at(Profile.STARTER_LEVELS * Profile.PER_LEVEL)]
+		return caption + " · 空"
+	if cfg.load(path) != OK:
 		return caption + " · 空"
 	var credit = cfg.get_value("escape", "credit", 0) if cfg.has_section_key("escape", "credit") else null
 	if not credit is int: return caption + " · 空"
@@ -126,14 +140,20 @@ static func slot_caption(prefix: String, id: int) -> String:
 
 func _populate(menu: OptionButton, for_overwrite: bool) -> void:
 	menu.clear()
-	menu.add_theme_font_override("font", face)
-	menu.add_theme_font_size_override("font_size", 22)
-	menu.custom_minimum_size = Vector2(325, 50)
+	_style_button(menu, "#fff0c2")
+	menu.fit_to_longest_item = false
+	menu.clip_text = true
+	menu.add_theme_font_size_override("font_size", 18)
 	var popup: PopupMenu = menu.get_popup()
 	popup.add_theme_font_override("font", face)
 	popup.add_theme_font_size_override("font_size", 22)
 	popup.add_theme_constant_override("v_separation", 14)
-	popup.max_size = Vector2i(600, 560)
+	popup.max_size = Vector2i(mini(600, maxi(320, int(size.x))), 560)
+	popup.add_theme_stylebox_override("panel", _surface("#1c1936", "#6f6097", 8))
+	popup.add_theme_stylebox_override("hover", _surface("#4b3b6b", "#ffda89", 8))
+	popup.add_theme_color_override("font_color", Color("#eee7ff"))
+	popup.add_theme_color_override("font_hover_color", Color("#fff0c2"))
+	popup.add_theme_color_override("font_disabled_color", Color("#8b84a6"))
 	var deleting: bool = menu == delete_targets
 	if for_overwrite:
 		menu.add_item("选择删除目标…" if deleting else "选择要覆盖的槽位", 100)
@@ -147,13 +167,55 @@ func _populate(menu: OptionButton, for_overwrite: bool) -> void:
 		if not for_overwrite and id == current_slot: menu.select(menu.item_count - 1)
 	if for_overwrite: menu.select(0)
 
-func _choice(row: HBoxContainer, caption: String, handler: Callable, tint: String) -> Button:
+func _surface(fill: String, edge: String, inset: int = 10) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(fill)
+	style.border_color = Color(edge)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	style.set_content_margin_all(inset)
+	return style
+
+func _card(parent: Control, warning := false) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _surface("#462b38", "#eeae64", 14) if warning else _surface("#201f40", "#504775", 14))
+	parent.add_child(panel)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	panel.add_child(body)
+	return body
+
+func _row(parent: Control) -> BoxContainer:
+	var row := BoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var adapt := func(): row.vertical = size.x < 760
+	resized.connect(adapt)
+	adapt.call()
+	return row
+
+func _style_button(button: Button, tint: String) -> void:
+	button.custom_minimum_size.y = 52
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_override("font", face)
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", Color(tint))
+	var fill := "#352e56"
+	if tint == "#83eed1": fill = "#17444a"
+	if tint == "#ffa2aa": fill = "#662838"
+	button.add_theme_stylebox_override("normal", _surface(fill, tint + "80"))
+	button.add_theme_stylebox_override("hover", _surface("#49416b", tint))
+	button.add_theme_stylebox_override("pressed", _surface("#564574", tint))
+	button.add_theme_stylebox_override("disabled", _surface("#222338", "#393957"))
+	var focus := _surface("#00000000", "#ffe6a5")
+	focus.set_border_width_all(3)
+	button.add_theme_stylebox_override("focus", focus)
+
+func _choice(row: Control, caption: String, handler: Callable, tint: String = "#dbe4ff") -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(160, 60)
-	button.add_theme_font_override("font", face)
-	button.add_theme_font_size_override("font_size", 23)
-	button.add_theme_color_override("font_color", Color(tint))
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_button(button, tint)
 	button.pressed.connect(handler)
 	row.add_child(button)
 	return button
@@ -161,60 +223,58 @@ func _choice(row: HBoxContainer, caption: String, handler: Callable, tint: Strin
 func _make_placement(layout: VBoxContainer) -> void:
 	layout.add_child(placement)
 	placement.hide()
-	for message in [package_label, confirm_label]:
-		message.add_theme_font_override("font", face)
-		message.add_theme_font_size_override("font_size", 20)
-		message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		message.add_theme_color_override("font_color", Color("#ffdda0"))
-		placement.add_child(message)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	placement.add_child(row)
-	new_button = _choice(row, "放入新槽位（推荐）", _place_new, "#83eed1")
-	overwrite_button = _choice(row, "覆盖老存档…", _choose_overwrite, "#ffdda0")
+	var body := _card(placement)
+	package_label = _message_label(body, "#dbe4ff")
+	var warning := _card(body, true)
+	compat_box = warning.get_parent()
+	_message_label(warning, "#ffbc73").text = "兼容性提示"
+	compat_label = _message_label(warning, "#ffebc4")
 	targets.allow_reselect = true
 	targets.item_selected.connect(_on_target_selected)
-	row.add_child(targets)
+	body.add_child(targets)
+	confirm_label = _message_label(body, "#ffdda0")
+	var row := _row(body)
+	new_button = _choice(row, "放入新槽位（推荐）", _place_new, "#83eed1")
+	overwrite_button = _choice(row, "覆盖老存档…", _choose_overwrite, "#ffdda0")
 	confirm_button = _choice(row, "确认覆盖", _confirm_overwrite, "#ffa2aa")
-	cancel_button = _choice(row, "取消", _cancel_import, "#dbe4ff")
+	cancel_button = _choice(row, "取消", _cancel_import)
 
-func _message_label(parent: VBoxContainer, tint: String) -> Label:
+func _message_label(parent: Control, tint: String, points := 20) -> Label:
 	var label := Label.new()
 	label.add_theme_font_override("font", face)
-	label.add_theme_font_size_override("font_size", 21)
+	label.add_theme_font_size_override("font_size", points)
 	label.add_theme_color_override("font_color", Color(tint))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
 	return label
 
 func _make_management(layout: VBoxContainer) -> void:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 18)
-	layout.add_child(bar)
+	var card := _card(home)
+	_message_label(card, "#ffdda0", 23).text = "管理与恢复"
+	_message_label(card, "#dbe4ff").text = "个人档覆盖前自动保留上一版。槽位 2–4 覆盖、删除均无内部备份，建议先导出。"
+	var bar := _row(card)
 	manage_button = _choice(bar, "管理槽位…", _manage_slots, "#ffdda0")
 	restore_button = _choice(bar, "恢复个人档上一版本…", _request_restore, "#83eed1")
-	_label(bar, "槽位 2–4 覆盖、删除均无备份，请先导出。", 20, "#ffdda0")
 	layout.add_child(delete_box)
 	delete_box.hide()
-	delete_label = _message_label(delete_box, "#ffdda0")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	delete_box.add_child(row)
+	var body := _card(delete_box, true)
+	delete_label = _message_label(body, "#ffdda0")
 	delete_targets.allow_reselect = true
 	delete_targets.item_selected.connect(_select_delete)
-	row.add_child(delete_targets)
+	body.add_child(delete_targets)
+	var row := _row(body)
 	delete_button = _choice(row, "确认永久删除", _confirm_delete, "#ffa2aa")
-	delete_cancel = _choice(row, "取消", _cancel_delete, "#dbe4ff")
+	delete_cancel = _choice(row, "取消", _cancel_delete)
 
 func _make_restore(layout: VBoxContainer) -> void:
 	layout.add_child(restore_box)
 	restore_box.hide()
-	restore_label = _message_label(restore_box, "#ffdda0")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	restore_box.add_child(row)
+	var body := _card(restore_box)
+	restore_label = _message_label(body, "#ffdda0")
+	var row := _row(body)
 	restore_confirm = _choice(row, "确认恢复", _confirm_restore, "#ffa2aa")
-	restore_cancel = _choice(row, "取消", _cancel_restore, "#dbe4ff")
+	restore_cancel = _choice(row, "取消", _cancel_restore)
 
 func _has_previous() -> bool:
 	return FileAccess.file_exists(PREVIOUS_DIR.path_join(NAMES[0]))
@@ -227,7 +287,7 @@ func _previous_paths() -> Array[String]:
 func _request_restore() -> void:
 	if pending != 0 or _has_dialog(): return
 	if not _has_previous():
-		_log("没有个人档上一版本备份")
+		_fail("没有个人档上一版本备份", "没有可恢复的个人档备份")
 		_busy(0)
 		return
 	restore_snapshot = _file_state(_previous_paths(), true)
@@ -235,24 +295,26 @@ func _request_restore() -> void:
 		_fail("个人档上一版本备份不可读或单文件超过 64 MiB")
 		return
 	restore_label.text = "将用上一版本备份覆盖当前个人档（%d 个文件）。当前个人档不会另存为备份。\n恢复前请先导出当前个人档。备份中缺少的可选文件将从个人档移除，备份本身保持不变。" % restore_snapshot.size()
+	_status("请核对个人档备份")
 	restore_box.show()
 	_busy(0)
-	restore_cancel.grab_focus()
+	_focus_choice(restore_cancel)
 
-func _cancel_restore() -> void:
+func _cancel_restore(cancelled := true) -> void:
 	if not restore_box.visible: return
+	if cancelled: _status("已取消，未修改存档")
 	restore_box.hide()
 	restore_snapshot = {}
 	_busy(0)
-	if restore_button.disabled: actions[0].grab_focus()
+	if restore_button.disabled: slot_picker.grab_focus()
 	else: restore_button.grab_focus()
 
 func _confirm_restore() -> void:
 	if not restore_box.visible or pending != 0 or result_box.visible or placement.visible or delete_box.visible: return
 	var paths: Array[String] = _previous_paths()
 	if not _has_previous() or _file_state(paths, true) != restore_snapshot:
-		_fail("上一版本备份已变化，未恢复。请重新确认。")
-		_cancel_restore()
+		_fail("上一版本备份已变化，未恢复。请重新确认。", "备份已变化，未恢复，请重新确认")
+		_cancel_restore(false)
 		return
 	var contents: Dictionary = {}
 	for i in NAMES.size():
@@ -266,6 +328,7 @@ func _confirm_restore() -> void:
 	if not _replace_set(0, contents, WriteMode.RESTORE_PERSONAL): return
 	if current_slot == 0: current_replaced = true
 	var message: String = "已恢复个人档上一版本（%d 个文件）。备份保持不变。" % contents.size()
+	_status("已恢复个人档上一版本")
 	_log("[restore] PASS " + message)
 	_show_result(0, message)
 	switch_button.text = "切换到个人档"
@@ -273,15 +336,18 @@ func _confirm_restore() -> void:
 func _make_result(layout: VBoxContainer) -> void:
 	layout.add_child(result_box)
 	result_box.hide()
-	result_label = _message_label(result_box, "#dbe4ff")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	result_box.add_child(row)
+	var body := _card(result_box)
+	result_label = _message_label(body, "#dbe4ff")
+	var row := _row(body)
 	switch_button = _choice(row, "切换到该槽位", _switch_result, "#83eed1")
 	stay_button = _choice(row, "留在当前档", _stay_result, "#dbe4ff")
 
 func _show_result(id: int, message: String, forced: bool = false) -> void:
 	_reset_placement()
+	if cleanup_warning:
+		message += "\n临时文件清理失败，请查看详细日志。"
+		_status("写入成功，但临时文件清理失败", true)
+		cleanup_warning = false
 	imported_slot = id
 	must_return = forced
 	result_label.text = message
@@ -289,7 +355,7 @@ func _show_result(id: int, message: String, forced: bool = false) -> void:
 	stay_button.visible = not forced
 	result_box.show()
 	_busy(0)
-	switch_button.grab_focus()
+	_focus_choice(switch_button)
 
 func _switch_result() -> void:
 	if not result_box.visible or imported_slot < 0: return
@@ -301,78 +367,110 @@ func _stay_result() -> void:
 	if not result_box.visible or must_return: return
 	_reset_placement()
 	_populate(slot_picker, false)
-	actions[0].grab_focus()
+	slot_picker.grab_focus()
 
 func _ready() -> void:
-	if not face:
-		face = ThemeDB.fallback_font
-	color = Color("#10162a")
+	if not face: face = ThemeDB.fallback_font
+	color = Color("#11132b")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var frame := VBoxContainer.new()
+	add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	frame.add_theme_constant_override("separation", 10)
+	var header := HBoxContainer.new()
+	frame.add_child(header)
+	var title := _message_label(header, "#fff0c2", 25)
+	title.text = "存档管理 2.0"
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	close_button = _choice(header, "关闭", _press.bind(6), "#fff0c2")
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close_button.custom_minimum_size = Vector2(110, 54)
+	close_button.add_theme_stylebox_override("normal", _surface("#765134", "#ffda89"))
+	status = _message_label(frame, "#83eed1", 18)
+	_status("当前档案 · " + slot_name(current_slot))
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	frame.add_child(scroll)
 	var layout := VBoxContainer.new()
-	add_child(layout)
-	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 26)
-	layout.add_theme_constant_override("separation", 10)
-	_label(layout, "存档管理    /    %s    Godot %s" % [OS.get_name(), Engine.get_version_info()["string"]], 30, "#fff0c2")
-	var features := "FEATURE_NATIVE_DIALOG_FILE = %s      MIME = %s      EXTRA = %s" % [
-		DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE),
-		DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE_MIME),
-		DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE_EXTRA)]
-	_label(layout, features, 22, "#8ce2e1")
-	_label(layout, "共 5 个档案 · 预设档仅可导出 · 个人档覆盖前仅保留上一版", 21, "#dbe4ff")
-	var slot_row := HBoxContainer.new()
-	slot_row.add_theme_constant_override("separation", 12)
-	layout.add_child(slot_row)
-	_label(slot_row, "导出槽位", 22, "#ffdda0")
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 12)
+	scroll.add_child(layout)
+	home = VBoxContainer.new()
+	layout.add_child(home)
+	home.add_theme_constant_override("separation", 12)
+	var export_card := _card(home)
+	_message_label(export_card, "#ffdda0", 23).text = "导出"
+	_message_label(export_card, "#ffdda0").text = "导出槽位"
 	slot_picker = OptionButton.new()
-	slot_row.add_child(slot_picker)
+	export_card.add_child(slot_picker)
 	_populate(slot_picker, false)
-	_label(slot_row, "每次导出一个槽位    当前游戏档案 · " + slot_name(current_slot), 21, "#dbe4ff")
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 10)
-	layout.add_child(grid)
-	for i in CAPTIONS.size():
-		var button := Button.new()
-		button.text = CAPTIONS[i]
-		button.custom_minimum_size.y = 66
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_override("font", face)
-		button.add_theme_font_size_override("font_size", 24)
-		for state in ["normal", "hover", "pressed", "disabled"]:
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color({"normal": "#293b60" if i < 3 else "#393960", "hover": "#405780", "pressed": "#52679d", "disabled": "#202942"}[state])
-			style.set_corner_radius_all(10)
-			button.add_theme_stylebox_override(state, style)
-		button.pressed.connect(_press.bind(i + 1))
-		grid.add_child(button)
-		actions.append(button)
+	_message_label(export_card, "#dbe4ff").text = "每次导出所选档案。预设档仅可导出，请只保存可信内容。"
+	var export_row := _row(export_card)
+	var save := _choice(export_row, "导出该存档", _press.bind(2), "#ffdda0")
+	alternate = _choice(export_card, "换一种文件选择方式", _retry_dialog)
+	alternate.hide()
+	var import_card := _card(home)
+	_message_label(import_card, "#ffdda0", 23).text = "导入"
+	_message_label(import_card, "#dbe4ff").text = "从 ZIP 校验并恢复局外养成；校验后先选放置方式，不会直接覆盖现有档案。请只打开可信的存档包。"
+	var import_row := _row(import_card)
+	var load_zip := _choice(import_row, "导入存档包", _press.bind(3), "#83eed1")
 	_make_management(layout)
 	_make_placement(layout)
 	_make_restore(layout)
 	_make_result(layout)
-	_busy(0)
-	console.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var details := VBoxContainer.new()
+	_choice(layout, "查看详细日志", _toggle.bind(details))
+	layout.add_child(details)
+	details.hide()
+	console.custom_minimum_size.y = 200
 	console.add_theme_font_override("normal_font", face)
-	console.add_theme_font_size_override("normal_font_size", 21)
+	console.add_theme_font_size_override("normal_font_size", 17)
 	console.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	console.scroll_following = true
 	console.selection_enabled = true
-	layout.add_child(console)
-	actions[0].grab_focus()
+	details.add_child(console)
+	_choice(details, "复制详细日志", _copy_log)
+	var diagnostics := VBoxContainer.new()
+	_choice(home, "诊断", _toggle.bind(diagnostics))
+	home.add_child(diagnostics)
+	diagnostics.hide()
+	var check := _choice(diagnostics, "本地 ZIP 自检", _press.bind(1))
+	# Historical action numbers share the same two visible controls.
+	actions = [check, save, load_zip, save, load_zip, close_button]
+	_busy(0)
+	slot_picker.grab_focus()
 	var err := DirAccess.make_dir_recursive_absolute(ROOT)
 	if err != OK:
-		_log("FAIL 创建临时目录 " + error_string(err))
-	_log("%s Godot %s  %s" % [OS.get_name(), Engine.get_version_info()["string"], features])
-	_log("导入成功后先停在结果页，由你选择是否切换槽位。仅导入可信存档包。")
+		_fail("创建临时目录 " + error_string(err), "无法创建临时目录，请检查存储空间")
+	_log("导入成功后可选择是否切换槽位。仅导入可信存档包。")
 
-func _label(parent: Control, caption: String, points: int, tint: String) -> void:
-	var label := Label.new()
-	label.text = caption
-	label.add_theme_font_override("font", face)
-	label.add_theme_font_size_override("font_size", points)
-	label.add_theme_color_override("font_color", Color(tint))
-	parent.add_child(label)
+func _focus_choice(control: Control) -> void:
+	control.grab_focus()
+	# Wrapping labels and the scrollbar can each trigger a new layout pass.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if control.has_focus() and control.is_visible_in_tree():
+		scroll.ensure_control_visible(control)
+
+func _toggle(section: Control) -> void:
+	section.visible = not section.visible
+	if section.visible:
+		if section.is_ancestor_of(console): _scroll_end.call_deferred()
+		scroll.ensure_control_visible.call_deferred(section)
+
+func _copy_log() -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		_fail("剪贴板不可用", "无法复制，请手动选择日志文字")
+		return
+	DisplayServer.clipboard_set(console.get_parsed_text())
+	_status("已复制详细日志，分享前请检查个人信息")
+
+func _status(message: String, error := false) -> void:
+	if not status: return
+	status.text = message
+	status.add_theme_color_override("font_color", Color("#ffa2aa" if error else "#83eed1"))
 
 func _log(message: String) -> void:
 	var lines := ""
@@ -390,13 +488,24 @@ func _log(message: String) -> void:
 			return
 	if not log_error:
 		log_error = true
+		_status("无法保存日志，仍可在面板中查看详情", true)
 		console.add_text(Time.get_time_string_from_system() + "  FAIL 无法追加 panel.log\n")
 
 func _scroll_end() -> void:
 	var bar := console.get_v_scroll_bar()
 	bar.value = bar.max_value
 
-func _fail(reason: String) -> bool:
+func _fail(reason: String, hint: String = "") -> bool:
+	if hint.is_empty():
+		if reason in ["预设档不可覆盖", "操作槽位已满", "覆盖目标不存在"] or reason.begins_with("预设档为初始状态") or reason.begins_with("所选槽位为空") or reason.contains("删除未完成"):
+			hint = reason
+		elif delete_box.visible: hint = "删除失败，请检查槽位内容后重新选择"
+		elif restore_box.visible or reason.begins_with("个人档上一版本"): hint = "恢复失败，请检查个人档备份"
+		elif placement.visible: hint = "写入失败，请检查存储空间和详细日志"
+		elif pending in [2, 4]: hint = "导出失败，请检查保存位置和读写权限"
+		elif pending in [3, 5]: hint = "导入失败，请检查存档包和读取权限"
+		else: hint = "操作失败，请查看详细日志"
+	_status(hint, true)
 	_log("FAIL  " + reason)
 	return false
 
@@ -464,6 +573,11 @@ func _write(path: String, data: PackedByteArray) -> bool:
 	return true
 
 func roundtrip() -> bool:
+	var passed := _run_check()
+	_status("本地 ZIP 自检通过" if passed else "自检失败，请检查存储空间和详细日志", not passed)
+	return passed
+
+func _run_check() -> bool:
 	_log("[1] 本地 ZIP 往返自检")
 	var err := DirAccess.make_dir_recursive_absolute(ROOT)
 	if err != OK:
@@ -503,6 +617,11 @@ func roundtrip() -> bool:
 
 func _export_zip(path: String, number: int) -> bool:
 	if _has_dialog(): return false
+	var ok := _write_export(path, number)
+	if not ok: _status("导出失败，请检查存档、保存位置和读写权限", true)
+	return ok
+
+func _write_export(path: String, number: int) -> bool:
 	_log("[%d] 导出 path=%s" % [number, path])
 	# Android SAF document IDs need not contain a filename or extension.
 	if not path.begins_with("content://"):
@@ -548,11 +667,17 @@ func _export_zip(path: String, number: int) -> bool:
 	var actual := _sha(copy)
 	if actual != digest or copy != data:
 		return _fail("[%d] 读回不一致 %d B  sha256=%s" % [number, copy.size(), actual])
+	_status("已导出" + slot_name(id) if entries.has(NAMES[0]) else "已导出，但缺少养成进度，无法直接导入", not entries.has(NAMES[0]))
 	_log("[%d] PASS  写入并读回 %d 条目  %d B  sha256=%s" % [number, entries.size(), copy.size(), actual])
 	return true
 
 func _import_zip(path: String, number: int) -> bool:
 	if _has_dialog(): return false
+	var ok := _read_import(path, number)
+	if not ok: _status("导入失败，请确认所选 ZIP 是可读取的有效存档包", true)
+	return ok
+
+func _read_import(path: String, number: int) -> bool:
 	_reset_placement()
 	_log("[%d] 读取存档包 path=%s" % [number, path])
 	var data = _read(path)
@@ -591,6 +716,12 @@ func _import_zip(path: String, number: int) -> bool:
 		detail.append("%s  %d B" % [key, incoming[key].size()])
 	package_label.text = "包信息    %s    %s    共 %d 个文件\n%s" % [
 		parsed["source"], parsed["time"], incoming.size(), "    ".join(detail)]
+	compat_label.text = _compat_text(import_report)
+	compat_box.visible = not compat_label.text.is_empty()
+	compat_label.visible = compat_box.visible
+	_status("校验通过，请选择放置方式，尚未写入")
+	if not compat_label.text.is_empty():
+		_log("[%d] " % number + compat_label.text)
 	_log("[%d] 校验通过，尚未写入。%s" % [number, package_label.text])
 	placement.show()
 	targets.hide()
@@ -601,8 +732,10 @@ func _import_zip(path: String, number: int) -> bool:
 	new_button.disabled = next_free_slot() == -1
 	new_button.tooltip_text = FULL_MESSAGE if new_button.disabled else ""
 	_busy(0)
+	scroll.scroll_vertical = 0
 	if new_button.disabled:
 		package_label.text += "\n" + FULL_MESSAGE
+		_status("编号档已满，可取消或选择覆盖")
 		_log(FULL_MESSAGE)
 		overwrite_button.grab_focus()
 	else:
@@ -768,9 +901,40 @@ func _valid_contents(contents: Dictionary) -> bool:
 	if cfg.parse(progress.get_string_from_utf8()) != OK or not cfg.has_section("escape"):
 		_fail("进度配置不可读或缺少 [escape] 段")
 		return false
+	var problem: String = Profile.config_problem(cfg)
+	if not problem.is_empty():
+		_fail("此存档在当前版本中无法读取：" + problem)
+		return false
+	import_report = Profile.compat_report(cfg)
 	return true
 
+func _compat_text(report: Dictionary) -> String:
+	var parts := PackedStringArray()
+	var stock: Dictionary = report.get("stock", {})
+	if not stock.is_empty():
+		var total := 0
+		for count in stock.values(): total += count
+		parts.append("仓库物品 %d 件（%s）" % [total, _sample_keys(stock)])
+	var history: Dictionary = report.get("history", {})
+	if not history.is_empty():
+		var total := 0
+		for count in history.values(): total += count
+		parts.append("抽取记录 %d 条（%s）" % [total, _sample_keys(history)])
+	var tapes: Dictionary = report.get("tapes", {})
+	if not tapes.is_empty():
+		parts.append("技能录像带 %d 种（%s）" % [tapes.size(), _sample_keys(tapes)])
+	if parts.is_empty(): return ""
+	return "本版本无法识别 " + "、".join(parts) + "。导入后会原样保留在本版「未知物品包」或存档中，但本版本不可使用；可用原版本继续使用这些内容。"
+
+func _sample_keys(rows: Dictionary) -> String:
+	var names := PackedStringArray()
+	for key in rows.keys():
+		names.append(String(key))
+	names.sort()
+	return "、".join(names)
+
 func _cancel_import() -> void:
+	_status("已取消，未修改存档")
 	_log("[%d] 已取消，未写入槽位" % import_number)
 	_reset_placement()
 	actions[2].grab_focus()
@@ -781,6 +945,8 @@ func _reset_placement() -> void:
 	result_box.hide()
 	result_label.text = ""
 	incoming = {}
+	import_report = {}
+	compat_label.text = ""
 	target_slot = -1
 	restore_box.hide()
 	restore_snapshot = {}
@@ -823,14 +989,19 @@ func _choose_target(id: int) -> void:
 	if incoming.is_empty() or not placement.visible or not targets.visible: return
 	if id not in list_slots() or targets.get_selected_id() != id: return
 	target_slot = id
+	confirm_button.text = "确认覆盖"
 	if id == 0:
-		confirm_label.text = "将覆盖个人档。覆盖前只保留一份上一版本备份（%s）。\n新备份会替换旧备份，当前为空档时会清空旧备份。槽位 2–4 无内部备份。" % PREVIOUS_DIR
+		confirm_label.text = "将覆盖个人档。覆盖前自动备份上一版本，仅保留一份。新备份会替换旧备份，当前为空档时会清空旧备份。"
+	elif _has_files(id):
+		confirm_label.text = "将覆盖 %s。本版没有内部备份，覆盖后原数据无法恢复；强烈建议先用主页面「导出该存档」备份该槽位。" % slot_caption(base_prefix, id)
+		confirm_button.text = "不备份，直接覆盖" + slot_name(id)
 	else:
-		confirm_label.text = "将覆盖 %s。覆盖不保留内部备份，如需回退请先导出该槽位。" % slot_caption(base_prefix, id)
+		confirm_label.text = "将覆盖" + slot_name(id) + "。"
 	confirm_label.text += "\n包中缺少的可选文件会从目标槽位移除。"
+	_status("请核对覆盖目标及备份提示")
 	confirm_label.show()
 	confirm_button.show()
-	cancel_button.grab_focus()
+	_focus_choice(cancel_button)
 
 func _confirm_overwrite() -> void:
 	if target_slot == 1 or targets.get_selected_id() == 1:
@@ -844,13 +1015,15 @@ func _manage_slots() -> void:
 	if pending != 0 or _has_dialog(): return
 	_populate(delete_targets, true)
 	if delete_targets.item_count <= 1:
+		_status("没有可删除的编号档")
 		_log("没有可删除的新增槽位。个人档、预设档不可删除。")
 		return
 	delete_label.text = "删除槽位 2–4（个人档、预设档不可删除）\n永久删除，不创建内部备份。建议先导出该槽位。"
 	delete_button.hide()
+	_status("请选择要永久删除的编号档")
 	delete_box.show()
 	_busy(0)
-	delete_targets.grab_focus()
+	_focus_choice(delete_targets)
 
 func _reset_delete() -> void:
 	delete_slot = -1
@@ -863,6 +1036,7 @@ func _reset_delete() -> void:
 func _cancel_delete() -> void:
 	if not delete_box.visible: return
 	_reset_delete()
+	_status("已取消，未修改存档")
 	_log("[delete] 已取消删除")
 	manage_button.grab_focus()
 
@@ -883,7 +1057,7 @@ func _select_delete(index: int) -> void:
 	delete_label.text = "将永久删除 %s 的全部槽位文件及归属它的局内存档（共 %d 个，含 .bak）。\n删除后无法恢复，不创建内部备份。建议先导出该槽位存档。个人档、预设档不受影响。" % [delete_targets.get_item_text(index), delete_runs.size()]
 	if id == current_slot: delete_label.text += "    删除后须切回个人档。"
 	delete_button.show()
-	delete_cancel.grab_focus()
+	_focus_choice(delete_cancel)
 
 # Match each primary/backup independently. The version field at offset 4 is
 # intentionally unrestricted. Only the verified Dictionary determines ownership.
@@ -961,7 +1135,7 @@ func _confirm_delete() -> void:
 		return
 	var progress: String = slot_files(base_prefix, id)[0]
 	if not FileAccess.file_exists(progress) or _slot_snapshot(id) != delete_snapshot or _collect_runs(id, true) != delete_runs:
-		_fail("确认期间存档发生变化，未删除。请重新选择目标并核对数量。")
+		_fail("确认期间存档发生变化，未删除。请重新选择目标并核对数量。", "存档已变化，未删除，请重新选择")
 		_reset_delete()
 		_populate(slot_picker, false)
 		return
@@ -976,6 +1150,7 @@ func _confirm_delete() -> void:
 	if not removed_runs.is_empty(): _log("[delete] 已删除局内存档 " + ", ".join(removed_runs))
 	var message: String = "已删除 %s，同时删除局内存档 %d 个（无备份）" % [slot_name(id), removed_runs.size()]
 	if success:
+		_status("已永久删除" + slot_name(id))
 		_log("[delete] PASS " + message)
 	else:
 		message = "%s 删除未完成。已永久删除槽位文件 %d 个、局内存档 %d 个（无备份）。" % [slot_name(id), removed_files.size(), removed_runs.size()]
@@ -1069,11 +1244,13 @@ func _move(src: String, dst: String) -> bool:
 
 func _remove(path: String) -> void:
 	if FileAccess.file_exists(path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
-		_log("清理失败，请检查 " + path)
+		cleanup_warning = true
+		_fail("清理失败，请检查 " + path, "临时文件清理失败，请查看详细日志")
 
 # All imports and restores share a single write gate. Destinations are derived
 # here, never from a ZIP, a backup filename or an OptionButton index.
 func _replace_set(id: int, contents: Dictionary, mode: WriteMode) -> bool:
+	cleanup_warning = false
 	if id == 1: return _fail("预设档不可覆盖")
 	if id < 0 or id > MAX_SLOT or not contents.has(NAMES[0]): return _fail("写入目标或进度文件无效")
 	var paths: Array[String] = slot_files(base_prefix, id)
@@ -1154,7 +1331,7 @@ func _commit_import(id: int, overwrite: bool) -> void:
 	if overwrite:
 		message = "已覆盖%s（%d 个文件）。" % [slot_name(id), count]
 		if id == 0:
-			if _has_previous(): message += "上一版本已备份到 %s（仅一份）。" % PREVIOUS_DIR
+			if _has_previous(): message += "已自动备份上一版本（仅一份）。"
 			else: message += "原个人档为空，没有可恢复的上一版本。"
 		else:
 			message += "未保留内部备份。"
@@ -1162,6 +1339,7 @@ func _commit_import(id: int, overwrite: bool) -> void:
 	else:
 		message = "已放入%s（%d 个文件），旧槽位未改动。" % [slot_name(id), count]
 	_log("[%d] PASS %s" % [import_number, message])
+	_status(("已覆盖" if overwrite else "已放入") + slot_name(id))
 	_show_result(id, message + "\n可先截图，再选择是否切到该槽位。")
 
 func _has_dialog() -> bool:
@@ -1170,6 +1348,7 @@ func _has_dialog() -> bool:
 func _busy(number: int) -> void:
 	pending = number
 	var locked: bool = number != 0 or _has_dialog()
+	home.visible = not _has_dialog()
 	slot_picker.disabled = locked
 	manage_button.disabled = locked
 	var available: bool = _has_previous()
@@ -1193,56 +1372,101 @@ func _press(number: int) -> void:
 		closed.emit()
 		queue_free()
 		return
-	if pending != 0 or _has_dialog():
+	if pending != 0 or _has_dialog() or number not in [1, 2, 3, 4, 5]:
 		return
 	if number == 1:
 		roundtrip()
 		return
 	var saving: bool = number == 2 or number == 4
 	if saving and not _has_files(slot_picker.get_selected_id()):
-		_fail("所选槽位为空，请先在游戏中保存养成进度")
+		if slot_picker.get_selected_id() == 1:
+			_fail("预设档为初始状态（尚未保存），请先在预设档下保存一次养成进度再导出")
+		else:
+			_fail("所选槽位为空，请先在游戏中保存养成进度")
 		return
+	alternate.hide()
 	_busy(number)
+	_status("请选择保存位置" if saving else "请选择存档包")
+	_open_dialog(number, _first_dialog(DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)))
+
+static func _first_dialog(native_supported: bool) -> DialogKind:
+	return DialogKind.DISPLAY if native_supported else DialogKind.FILE
+
+static func _next_dialog(kind: DialogKind, failed: bool, retried: bool) -> DialogKind:
+	if not failed or retried or kind == DialogKind.EMBEDDED: return DialogKind.NONE
+	return DialogKind.FILE if kind == DialogKind.DISPLAY else DialogKind.DISPLAY
+
+func _retry_dialog() -> void:
+	if pending != 0 or _has_dialog() or not alternate.visible: return
+	alternate.hide()
+	_status("请选择保存位置" if retry_number in [2, 4] else "请选择存档包")
+	_busy(retry_number)
+	_open_dialog(retry_number, DialogKind.EMBEDDED, true)
+
+func _dialog_failed(number: int, kind: DialogKind, retried: bool) -> void:
+	if pending != number or is_queued_for_deletion(): return
+	var next := _next_dialog(kind, true, retried)
+	if next != DialogKind.NONE:
+		_open_dialog(number, next, true)
+		return
+	retry_number = number
+	_busy(0)
+	_fail("文件选择器未打开", "无法打开文件选择器，请换一种文件选择方式")
+	alternate.show()
+	_focus_choice(alternate)
+
+func _open_dialog(number: int, kind: DialogKind, retried := false) -> void:
+	var saving := number in [2, 4]
 	var caption := "导出存档包" if saving else "选择要导入的存档包"
 	var filters := PackedStringArray(["*.zip"])
-	if number <= 3:
-		_log("[%d] 调用 DisplayServer.file_dialog_show  %s  %s" % [number, caption, filters])
-		await get_tree().process_frame
-		if pending != number or is_queued_for_deletion():
+	await get_tree().process_frame
+	if pending != number or is_queued_for_deletion(): return
+	if kind == DialogKind.DISPLAY:
+		if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+			_log("系统文件选择器不可用")
+			_dialog_failed(number, kind, retried)
 			return
 		var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if saving else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE
 		var err := DisplayServer.file_dialog_show(caption, "", ZIP_NAME if saving else "", false, mode, filters, _on_display)
 		_log("[%d] file_dialog_show 返回 %d %s" % [number, err, error_string(err)])
-		if err != OK and pending == number:
-			_fail("系统选择器未打开")
-			_busy(0)
+		if err != OK: _dialog_failed(number, kind, retried)
 		return
-	_log("[%d] FileDialog.use_native_dialog=true  %s  %s" % [number, caption, filters])
+	var native := kind == DialogKind.FILE
+	_log("[%d] FileDialog.use_native_dialog=%s" % [number, native])
+	if DisplayServer.get_name().to_lower() == "headless":
+		_dialog_failed(number, kind, retried)
+		return
 	picker = FileDialog.new()
 	picker.access = FileDialog.ACCESS_FILESYSTEM
-	picker.use_native_dialog = true
+	picker.use_native_dialog = native
 	picker.file_mode = FileDialog.FILE_MODE_SAVE_FILE if saving else FileDialog.FILE_MODE_OPEN_FILE
 	picker.filters = filters
-	if saving:
-		picker.current_file = ZIP_NAME
+	if saving: picker.current_file = ZIP_NAME
 	picker.title = caption
 	picker.file_selected.connect(_on_file.bind(number, picker))
 	picker.files_selected.connect(_on_files.bind(number, picker))
 	picker.canceled.connect(_on_cancel.bind(number, picker))
 	add_child(picker)
-	picker.popup_centered()
+	picker.popup_centered_clamped(Vector2i(840, 560), 0.92)
+	# Native dialogs can be open while the Godot Window stays hidden.
+	if picker and not picker.visible and not (native and DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)):
+		_log("FileDialog 未显示")
+		picker.queue_free()
+		picker = null
+		_dialog_failed(number, kind, retried)
 
 # The optional third parameter records the filter index on Godot 4.7.
-func _on_display(status = null, paths = null, filter_index = null) -> void:
+func _on_display(accepted = null, paths = null, filter_index = null) -> void:
 	var number: int = pending
 	_log("[%d] status=%s typeof=%d  paths=%s typeof=%d  filter_index=%s typeof=%d" % [
-		number, status, typeof(status), paths, typeof(paths), filter_index, typeof(filter_index)])
-	if number != 2 and number != 3:
+		number, accepted, typeof(accepted), paths, typeof(paths), filter_index, typeof(filter_index)])
+	if number not in [2, 3, 4, 5] or picker != null:
 		return
-	if typeof(status) != TYPE_BOOL:
+	if typeof(accepted) != TYPE_BOOL:
 		_fail("status 类型错误")
-	elif not status:
-		_log("[%d] 用户取消或失败" % number)
+	elif not accepted:
+		_status("已取消，未修改存档")
+		_log("[%d] 用户取消" % number)
 	else:
 		_handle_paths(number, paths)
 	_busy(0)
@@ -1256,7 +1480,7 @@ func _on_files(paths: PackedStringArray, number: int, source: FileDialog) -> voi
 	_finish_picker(number, source, paths)
 
 func _on_cancel(number: int, source: FileDialog) -> void:
-	_log("[%d] FileDialog.canceled 用户取消或失败" % number)
+	_log("[%d] FileDialog.canceled 用户取消" % number)
 	_finish_picker(number, source, null)
 
 func _finish_picker(number: int, source: FileDialog, paths: Variant) -> void:
@@ -1267,6 +1491,8 @@ func _finish_picker(number: int, source: FileDialog, paths: Variant) -> void:
 	source.queue_free()
 	if paths != null:
 		_handle_paths(number, paths)
+	else:
+		_status("已取消，未修改存档")
 	_busy(0)
 
 func _handle_paths(number: int, paths: Variant) -> void:

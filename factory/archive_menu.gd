@@ -24,7 +24,7 @@ const Line := Color("#595e89")
 const Dark := Color("#151b38ed")
 const Purple := Color("#c9a7ff")
 const Tabs := ["仓库","星轨抽取","录像带兑换"]
-enum View { DEPOT, BANNER, EXCHANGE, ODDS, HISTORY, REVEAL, RESULT, PACK }
+enum View { DEPOT, BANNER, EXCHANGE, ODDS, HISTORY, REVEAL, RESULT, PACK, UNKNOWN }
 
 var profile := Profile.new()
 var view := View.DEPOT
@@ -69,6 +69,10 @@ var total_stock := 0
 var stock_page := 0
 var flight: Tween
 var token: TextureRect
+var unknown_card: Button
+var unknown_keys: Array[String] = []
+var unknown_skills: Array[String] = []
+var unknown_return := View.DEPOT
 
 static func prepare(parent: Control, build, cancel: Callable, confirm: Callable, keys = null) -> bool:
 	# Restart launches directly after packing. Setup edits a draft even with empty stock.
@@ -121,6 +125,9 @@ func _input(event: InputEvent) -> void:
 		_back()
 
 func _back() -> void:
+	if view == View.UNKNOWN:
+		_open(unknown_return)
+		return
 	if view == View.PACK and proposed:
 		_cancel_swap()
 		return
@@ -188,6 +195,7 @@ func _open(next: int) -> void:
 	selected = &""
 	filters.clear()
 	pockets.clear()
+	unknown_card = null
 	view = next
 	stage.banner = view == View.BANNER
 	if sheet:
@@ -207,7 +215,7 @@ func _open(next: int) -> void:
 		_label(sheet,Rect2(75,36,560,60),"背包与仓库",35,Gold,true)
 	else:
 		for i in Tabs.size():
-			var active := (view==i or (view>View.EXCHANGE and i==View.BANNER))
+			var active := (view==i or (i==View.BANNER and view in [View.ODDS,View.HISTORY,View.REVEAL,View.RESULT]) or (i==View.DEPOT and view==View.UNKNOWN))
 			var tab := _btn(sheet,Rect2(65+i*200,37,184,56),Tabs[i],_open.bind(i),active)
 			if active: tab.grab_focus()
 		var amount := str(profile.archive.coins)
@@ -227,6 +235,7 @@ func _open(next: int) -> void:
 		View.HISTORY: _history()
 		View.EXCHANGE: _exchange()
 		View.PACK, View.DEPOT: _depot()
+		View.UNKNOWN: _unknown_page()
 
 func _coin(c: Control, at: Vector2, r: float, ink: Color) -> void:
 	c.draw_circle(at,r,ink,false,2,true)
@@ -339,6 +348,8 @@ func _award(prize: Dictionary) -> Dictionary:
 		label = Skills.NAMES[prize.id]
 	else:
 		var item := Catalog.supply(prize.id)
+		if item == null:
+			return {"stars":prize.stars, "icon":preload("res://factory/art/warehouse.svg"), "label":"未知内容", "category":"其 他 版 本 内 容", "card":false}
 		if ToolFrames.has(prize.id):
 			var art := AtlasTexture.new()
 			art.atlas = ProjectorArt
@@ -361,7 +372,8 @@ func _star(c: Control, at: Vector2, r: float, color: Color) -> void:
 func _name(prize: Dictionary) -> String:
 	if prize.id in Pool.CHOICE_GROUPS: return Loot.Item.RARITY_NAMES[Pool.CHOICE_GROUPS[prize.id]+1]+"录像带自选"
 	if Skills.NAMES.has(prize.id): return Skills.NAMES[prize.id]
-	return Catalog.supply(prize.id).display_name
+	var item := Catalog.supply(prize.id)
+	return item.display_name if item else "未知内容（%s）" % String(prize.id)
 
 func _icon(c: Control, tex: Texture2D, area: Rect2) -> TextureRect:
 	var pic := TextureRect.new()
@@ -639,7 +651,19 @@ func _depot() -> void:
 	var packing := view == View.PACK
 	var stock: Dictionary = profile.archive.stock
 	total_stock = 0
-	for n in stock.values(): total_stock += n
+	unknown_keys.clear()
+	var keys: Array = []
+	for key in stock:
+		if Profile.is_known_stock_key(key):
+			total_stock += stock[key]
+			keys.append(key)
+		elif key is String:
+			unknown_keys.append(key)
+	unknown_skills.clear()
+	for id in profile.tapes:
+		if (id is StringName or id is String) and not Skills.NAMES.has(StringName(String(id))):
+			var amount = profile.tapes[id]
+			if amount is int and amount > 0: unknown_skills.append(String(id))
 	inventory_title = _label(sheet,Rect2(83,143,300,68),"库存　%d 件" % total_stock,31,Gold,true)
 	_panel(Rect2(78,233,816,583))
 	stock_grid = _grid(Rect2(100,253,787,545),3)
@@ -650,7 +674,6 @@ func _depot() -> void:
 		tab.add_theme_color_override("font_pressed_color",Gold)
 		tab.disabled = true
 		filters.append(tab)
-	var keys := stock.keys()
 	keys.sort_custom(func(a: String,b: String):
 		var id := a.get_slice("/",0)
 		var other := b.get_slice("/",0)
@@ -680,6 +703,9 @@ func _depot() -> void:
 		cards[key] = {"item":item,"button":card,"count":count,"category":category}
 		card.tooltip_text = item.inspection_note
 		card.draw.connect(_draw_stock.bind(key))
+	if not unknown_keys.is_empty() or not unknown_skills.is_empty():
+		_unknown_card()
+		filters[0].disabled = false
 	_filter_stock(stock_page if not filters[stock_page].disabled else 0)
 	if stock.is_empty():
 		var depot := Control.new()
@@ -728,11 +754,84 @@ func _depot() -> void:
 			_label(sheet,Rect2(960+i*126,607,105,41),"%d 币" % Pool.RATES[i],20,Style.QualityInk[i+1])
 		_btn(sheet,Rect2(960,703,365,73),"星轨抽取",_open.bind(View.BANNER),true,26)
 
+func _unknown_count() -> int:
+	var total := 0
+	for key in unknown_keys:
+		var count = profile.archive.stock.get(key,0)
+		if count is int: total += count
+	return total
+
+func _unknown_card() -> void:
+	var count := _unknown_count()
+	var card := _btn(stock_grid,Rect2(),"",_open_unknown,false,20)
+	card.custom_minimum_size = TileSize
+	_icon(card,preload("res://factory/art/warehouse.svg"),Rect2(16,16,110,78))
+	var top := ("× %d" % count) if count > 0 else ("技能 %d 种" % unknown_skills.size())
+	_label(card,Rect2(121,11,104,44),top,23 if count > 0 else 19,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	if count > 0 and not unknown_skills.is_empty():
+		_label(card,Rect2(121,52,104,34),"技能 %d 种" % unknown_skills.size(),18,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(card,Rect2(16,99,225,49),"未知物品包",22,Fog,true)
+	card.tooltip_text = "本版本无法识别，名称按存档原始代码显示，点击查看"
+	var summary := "%d 件" % count
+	if not unknown_skills.is_empty(): summary += "、技能 %d 种" % unknown_skills.size()
+	card.accessibility_name = "未知物品包　" + summary
+	unknown_card = card
+
+func _open_unknown() -> void:
+	unknown_return = view
+	_open(View.UNKNOWN)
+
+func _unknown_page() -> void:
+	var stock: Dictionary = profile.archive.stock
+	var keys: Array[String] = []
+	for key in stock:
+		if key is String and not Profile.is_known_stock_key(key):
+			keys.append(key)
+	keys.sort()
+	var skills: Array = []
+	for id in profile.tapes:
+		if (id is StringName or id is String) and not Skills.NAMES.has(StringName(String(id))):
+			var amount = profile.tapes[id]
+			if amount is int and amount > 0: skills.append([String(id), amount])
+	skills.sort_custom(func(a, b): return a[0] < b[0])
+	_label(sheet,Rect2(83,143,640,68),"未知物品包",31,Gold,true)
+	_label(sheet,Rect2(700,143,680,68),"来自其他版本 · 本版本不可用",22,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_panel(Rect2(78,233,1296,583))
+	var scroll := preload("res://factory/touch_scroll.gd").new()
+	scroll.position = Vector2(100,253)
+	scroll.size = Vector2(1252,545)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sheet.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation",10)
+	scroll.add_child(rows)
+	for key in keys:
+		_unknown_row(rows,key,"× %d" % stock[key])
+	if not skills.is_empty():
+		_label(rows,Rect2(0,0,1240,40),"未知技能录像带",22,Gold,true)
+		for entry in skills:
+			_unknown_row(rows,entry[0],"× %d 盘" % entry[1])
+	notice.text = "本版本没有这些物品的资料，因此显示存档中的代码名称。数据仍保留在存档中；回到原版本后可以继续使用。"
+	if keys.is_empty() and skills.is_empty():
+		_label(sheet,Rect2(102,525,1248,54),"没有未知物品或技能",30,White,true,HORIZONTAL_ALIGNMENT_CENTER)
+
+func _unknown_row(rows: VBoxContainer, id: String, amount: String) -> void:
+	var row := Panel.new()
+	row.custom_minimum_size = Vector2(0,70)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_stylebox_override("panel",Style.box(Dark,Color(Fog,.4),0,0,7))
+	rows.add_child(row)
+	_label(row,Rect2(22,0,700,70),id,23,White,true)
+	_label(row,Rect2(730,0,180,70),amount,23,Fog)
+	_label(row,Rect2(920,0,300,70),"本版本不可用",21,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+
 func _filter_stock(index: int) -> void:
 	stock_page = index
 	for i in filters.size(): filters[i].set_pressed_no_signal(i == index)
 	for entry in cards.values():
 		entry.button.visible = index == 0 or entry.category == index
+	if unknown_card: unknown_card.visible = index == 0
 	var scroll := stock_grid.get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 	Style.reveal(stock_grid)
