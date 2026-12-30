@@ -507,7 +507,7 @@ func _check_new_sites(slots) -> void:
 	p.apply_fitted_posture(p.Posture.STANDING,at)
 	body.primary_family = Binding.Family.LEATHER
 	hook.mount_height = hook.Height.HIGH
-	for kind in Binding.MOUTH_KINDS:
+	for kind in Binding.CHOICES_BY_SLOT[&"mouth"]:
 		body.equip_binding(&"mouth",kind)
 		p.marker.global_rotation = rear
 		check(not hook.available(p,&"mouth"),"face: reject rear approach")

@@ -34,7 +34,7 @@ const Models := {
 }
 
 func _fixed(item: Binding, kind: Binding.Kind) -> bool:
-	return item != null and item.kind == kind and item.family == Family.CUFF and item.has_lock and item.is_shackle and item.level == 0 and item.difficulty == 2 and not item.advanced and not item.navy
+	return item != null and item.kind == kind and item.family == Family.CUFF and item.has_lock and item.trait_of("key_only") and item.level == 0 and item.difficulty == 2 and not item.advanced and not item.navy
 
 func _pool(family: Binding.Family, point: StringName) -> void:
 	var rules := Alert.new()
@@ -154,7 +154,7 @@ func _roll_rates() -> void:
 func _legacy() -> void:
 	check(Cuff == 21 and Kind.HANDCUFFS == 5 and Kind.TOE_CUFFS == 9 and Kind.VIBRATION_EGG == 20, "stable save IDs")
 	var item := Binding.new(Kind.TOE_CUFFS)
-	check(not item.is_shackle and Catalog.make(Catalog.ids("tool")[2]).can_use_on(item) and item.allows(Method.OIL), "legacy toe cuff methods")
+	check(not item.trait_of("key_only") and Catalog.make(Catalog.ids("tool")[2]).can_use_on(item) and item.allows(Method.OIL), "legacy toe cuff methods")
 	item.set_fit(0.2)
 	check(item.allows(Method.SLIP, 10), "legacy toe cuff slip")
 	item = Binding.new(Kind.HANDCUFFS)
@@ -268,7 +268,7 @@ func _fitting(hud, kind: Binding.Kind, point: StringName, label: String) -> void
 func _rejections(p, kind: Binding.Kind, point: StringName) -> void:
 	var body: Body = p.body
 	var item := body.binding_at(point)
-	check(_fixed(item, kind) and not item.has_slip_track, "fitted locked cuffs")
+	check(_fixed(item, kind) and not item.trait_of("slip_track"), "fitted locked cuffs")
 	check(not body.take_off(point), "no bare-handed removal")
 	for way in [Method.STRUGGLE, Method.UNTIE, Method.SLIP]:
 		check(not item.allows(way, 20) and not p.escape.start(point, way), "blocked method %d" % way)

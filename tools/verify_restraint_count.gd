@@ -82,7 +82,7 @@ func _single_sites() -> void:
 			_expect(1, "cuff " + str(kind))
 			body.unlock(slot)
 			if body.is_worn(slot): body.take_off(slot)
-	for kind in Binding.MOUTH_KINDS:
+	for kind in Binding.CHOICES_BY_SLOT[&"mouth"]:
 		for variant in [false, true]:
 			if variant and not Binding.Traits.row(kind).has("dildo_name"): continue
 			body.equip_binding(&"mouth", kind, variant)

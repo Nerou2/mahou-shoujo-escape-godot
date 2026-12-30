@@ -2,6 +2,7 @@ extends SceneTree
 
 # Checks player/restraints.json against the Kind enum, and the trait list in docs/spec/restraints.md.
 # Reads the files directly, so a broken table is named here instead of failing somewhere in the game.
+# 静态检查：产品脚本不得用名单按种类判断；每个谓词要有调用者，问到的名称要登记过。
 const Binding := preload("res://player/restraint.gd")
 const Traits := preload("res://player/restraint_traits.gd")
 const RoomsCheck := preload("res://tools/verify_rooms.gd")
@@ -10,6 +11,20 @@ const DOC := "res://docs/spec/restraints.md"
 const ENTRY := "res://player/restraint_traits.gd"
 const REQUIRED := ["name", "grade", "durability", "durability_percent", "family", "traits"]
 const OPTIONAL := ["gear", "dildo_name"]
+# 这几种逃出时不计奖励，可以不写 escape_worth；别的种类漏写就拿不到奖励。
+const NO_ESCAPE_WORTH := ["GARTER", "SHOULDER_STRAP"]
+# 这些顶层目录不是产品代码。
+const NOT_PRODUCT := ["tools", "tmp", "art_source", "contrib", "third_party", "build"]
+# 按“文件＋常量名”登记的查表。槽位表（_BY_SLOT）之外只许按种类取值，不许 .has()／in 当名单。
+const TABLES := {
+	"res://player/restraint.gd": ["FACE_PINS", "ZIPPERS", "K9_IDS", "CUFFS_BY_SLOT", "CHOICES_BY_SLOT"],
+	"res://factory/body_inspector.gd": ["ModelPaths", "TAKE_OFF_WORD"],
+	"res://factory/gear_marks.gd": ["ByKind"],
+	"res://factory/guide_catalog.gd": ["BINDINGS", "GUIDE_LEVELS"],
+	"res://factory/event_log.gd": ["PUT_ON", "NAME_HAS_SITE"],
+	"res://factory/binding_audio.gd": ["SOUND"],
+	"res://factory/exhibit_view.gd": ["FRONT_VIEW"],
+}
 var failures := 0
 
 func _initialize() -> void:
@@ -72,6 +87,136 @@ func doc_problems(doc: String) -> Array[String]:
 		if id not in Traits.NAMES: found.append("文档多出谓词 " + id)
 	return found
 
+func worth_problems(table: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	for key: String in table:
+		if key not in NO_ESCAPE_WORTH and not table[key].traits.has("escape_worth"): found.append(key + " 没写 escape_worth")
+	return found
+
+func product_sources(dir := "res://") -> Dictionary:
+	var sources := {}
+	for file in DirAccess.get_files_at(dir):
+		if file.ends_with(".gd"): sources[dir.path_join(file)] = FileAccess.get_file_as_string(dir.path_join(file))
+	for child in DirAccess.get_directories_at(dir):
+		if child.begins_with(".") or (dir == "res://" and child in NOT_PRODUCT): continue
+		sources.merge(product_sources(dir.path_join(child)))
+	return sources
+
+# 去掉注释；keep_strings 为 false 时字符串内容也清空。行数不变。
+func scrub(source: String, keep_strings := false) -> String:
+	var token := RegEx.create_from_string("\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'|#[^\\n]*")
+	var parts := PackedStringArray()
+	var from := 0
+	for hit in token.search_all(source.replace("\r", "")):
+		var found := hit.get_string()
+		parts.append(source.replace("\r", "").substr(from, hit.get_start() - from))
+		if not found.begins_with("#"): parts.append(found if keep_strings else "\"\"" + "\n".repeat(found.count("\n")))
+		from = hit.get_end()
+	parts.append(source.replace("\r", "").substr(from))
+	return "".join(parts)
+
+# 括号没闭合或行尾有反斜杠的并成一句：[起始行号, 文字, 缩进]。
+func statements(source: String) -> Array:
+	var out := []
+	var buffer := ""
+	var start := 0
+	var depth := 0
+	var lines := scrub(source).split("\n")
+	for i in lines.size():
+		var line := lines[i]
+		if buffer.is_empty(): start = i + 1
+		var joined := line.strip_edges(false, true).ends_with("\\")
+		buffer += (" " if buffer else "") + (line.strip_edges(false, true).trim_suffix("\\") if joined else line)
+		for opener in ["(", "[", "{"]: depth += line.count(opener)
+		for closer in [")", "]", "}"]: depth -= line.count(closer)
+		if depth <= 0 and not joined:
+			out.append([start, buffer, buffer.length() - buffer.lstrip("\t").length()])
+			buffer = ""
+			depth = 0
+	return out
+
+func distinct(hits: Array, group := 1) -> Array:
+	var found := []
+	for hit: RegExMatch in hits:
+		if hit.get_string(group) not in found: found.append(hit.get_string(group))
+	return found
+
+# 种类名单的七种写法。判不出：隔几行才合到一起的同果分支、先存变量再比、用整数代替枚举名。
+func list_problems(sources: Dictionary) -> Array[String]:
+	var k := "(?:[A-Za-z_]\\w*\\.)*Kind\\.(%s)\\b" % "|".join(PackedStringArray(Binding.Kind.keys()))
+	var looked_up: Array = []
+	for names: Array in TABLES.values(): looked_up.append_array(names.filter(func(id: String): return not id.ends_with("_BY_SLOT")))
+	var re := func(pattern: String) -> RegEx: return RegEx.create_from_string(pattern)
+	var constant: RegEx = re.call("^const (\\w+)")
+	var array: RegEx = re.call("\\[[^\\[\\]]*\\]")
+	var kind: RegEx = re.call(k)
+	var family: RegEx = re.call("(?:[A-Za-z_]\\w*\\.)*Family\\.(\\w+)")
+	var pair: RegEx = re.call("Kind\\.\\w+\\s*:")
+	var key: RegEx = re.call(k + "\\s*:(?!=)")
+	var arm: RegEx = re.call("^(" + k + "\\s*,\\s*)+" + k + "\\s*:")
+	var compare: RegEx = re.call("((?:[A-Za-z_]\\w*(?:\\[[^\\[\\]]*\\]|\\([^()]*\\))?\\.)*[A-Za-z_]\\w*(?:\\([^()]*\\))?)\\s*(==|!=)\\s*" + k)
+	var ternary: RegEx = re.call(" if .* else .*")
+	var either: RegEx = re.call("\\bor\\b")
+	var as_list: RegEx = re.call("\\b(%s)\\.has\\(|\\bin (?:[A-Za-z_]\\w*\\.)*(%s)\\b" % ["|".join(PackedStringArray(looked_up)), "|".join(PackedStringArray(looked_up))])
+	var single: RegEx = re.call("^(?:el)?if (.*?)==\\s*" + k + "\\s*:\\s*(.*)$")
+	var found: Array[String] = []
+	for path: String in sources:
+		var all := statements(sources[path])
+		for i in all.size():
+			var s: String = all[i][1]
+			var at := "%s:%d " % [path, all[i][0]]
+			var named := constant.search(s)
+			if named and named.get_string(1) in TABLES.get(path, []): continue
+			for hit in array.search_all(s):
+				var kinds := distinct(kind.search_all(hit.get_string()))
+				if kinds.size() > 1 and not pair.search(hit.get_string()): found.append(at + "数组里列了多种种类 " + ",".join(PackedStringArray(kinds)))
+				var families := distinct(family.search_all(hit.get_string()))
+				if families.size() > 1 and not "primary" in s: found.append(at + "数组里列了多种材质 " + ",".join(PackedStringArray(families)))
+			var keys := distinct(key.search_all(s))
+			if keys.size() > 1 and "{" in s: found.append(at + "以多种种类为键的字典没有登记 " + ",".join(PackedStringArray(keys)))
+			if arm.search(s.strip_edges()): found.append(at + "match 一个分支列了多种种类")
+			var compared := {}
+			for hit in compare.search_all(s):
+				if not hit.get_string(1).ends_with("Kind"): compared.get_or_add(hit.get_string(1), []).append(hit)
+			var rest := s.strip_edges().trim_prefix("el").trim_prefix("if")
+			if not ternary.search(rest) or either.search(s):
+				for subject: String in compared:
+					var kinds := distinct(compared[subject], 3)
+					if kinds.size() > 1: found.append(at + "同一对象连比多种种类 " + subject + " " + ",".join(PackedStringArray(kinds)))
+			var table := as_list.search(s)
+			if table and not s.strip_edges().begins_with("for "): found.append(at + "拿查表当名单 " + table.get_string().strip_edges())
+			if i + 1 >= all.size() or all[i][2] != all[i + 1][2]: continue
+			var first := single.search(s.strip_edges())
+			var second := single.search(all[i + 1][1].strip_edges())
+			if first and second and first.get_string(1) == second.get_string(1) and not second.get_string(3).is_empty():
+				var body: String = first.get_string(3) if first.get_string(3) else all[i + 1][1]
+				if body == second.get_string(3): found.append(at + "相邻分支各比一种、做的事相同 %s,%s" % [first.get_string(2), second.get_string(2)])
+	return found
+
+# 登记的查表必须还在那个文件里，且有地方读它。
+func table_problems(sources: Dictionary) -> Array[String]:
+	var everything := "\n".join(PackedStringArray(sources.values().map(func(source: String): return scrub(source))))
+	var found: Array[String] = []
+	for path: String in TABLES:
+		for id: String in TABLES[path]:
+			if not RegEx.create_from_string("(?m)^const %s\\b" % id).search(sources.get(path, "").replace("\r", "")): found.append("登记的查表找不到 %s %s" % [path, id])
+			elif RegEx.create_from_string("\\b%s\\b" % id).search_all(everything).size() < 2: found.append("登记的查表没有地方读 %s %s" % [path, id])
+	return found
+
+# 谓词名在产品代码里一律写字面量，这里按字面量找调用者。
+func caller_problems(sources: Dictionary) -> Array[String]:
+	var call := RegEx.create_from_string("(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
+	var asked := {}
+	var found: Array[String] = []
+	for path: String in sources:
+		for hit in call.search_all(scrub(sources[path], true)):
+			var id := hit.get_string(1)
+			asked[id] = true
+			if id not in Traits.NAMES: found.append("%s 问了没登记的谓词 %s" % [path, id])
+	for id: String in Traits.NAMES:
+		if not asked.has(id): found.append("谓词没有调用者 " + id)
+	return found
+
 # Each edit breaks one thing. The report must name it.
 func detect(source: Dictionary, prefix: String, mutate: Callable) -> void:
 	var table := source.duplicate(true)
@@ -118,6 +263,52 @@ func guard_problems(source: String) -> Array[String]:
 	if not "push_error" in body: found.append("of() 对没登记的名字须 push_error，不能当 0")
 	return found
 
+# 名单检查的反例与正例：每种写法各造一段，前者必须点名，后者不许误报。
+func check_list_detection() -> void:
+	var here := "res://factory/probe.gd"
+	var red := {
+		"数组里列了多种种类": ["\tif item.kind in [Binding.Kind.BELT, Binding.Kind.ROPE]: pass", "\tvar a := [Kind.BELT,\n\t\tKind.ROPE]", "const CHOICES_BY_SLOT := {&\"m\": [Kind.BELT, Kind.ROPE]}"],
+		"数组里列了多种材质": ["\tif item.family in [Family.LEATHER, Family.ROPE]: pass"],
+		"以多种种类为键的字典": ["const D := {Kind.BELT: 1, Kind.ROPE: 2}"],
+		"match 一个分支列了多种种类": ["\t\tKind.BELT, Kind.ROPE: return 1"],
+		"同一对象连比多种种类": ["\tif item.kind == Kind.BELT or item.kind == Kind.ROPE: pass", "\tif item.kind != Kind.BELT and item.kind != Kind.ROPE: pass"],
+		"拿查表当名单": ["\tif Binding.ZIPPERS.has(item.kind): pass", "\tif item.kind in Gear.ByKind: pass"],
+		"相邻分支各比一种": ["\tif kind == Kind.BELT: return 1\n\tif kind == Kind.ROPE: return 1"],
+	}
+	for rule: String in red:
+		for snippet: String in red[rule]:
+			check(list_problems({here: snippet}).any(func(message: String): return rule in message), "静态检查没有指出「%s」：%s" % [rule, snippet])
+	for snippet: String in ["\tif item.kind == Kind.BELT: pass", "\tif a.kind == Kind.BELT and b.kind == Kind.ROPE: pass", "\tvar a := [Kind.BELT]",
+			"\tif item.trait_of(\"tape\"): pass", "\t# [Kind.BELT, Kind.ROPE]", "\tvar s := \"[Kind.BELT, Kind.ROPE]\"", "\tif k in [Patrol.Kind.IRON, Patrol.Kind.DRONE]: pass",
+			"\tif item.family == Family.ROPE: pass", "\tvar x = Gear.ByKind[item.kind]", "\tif kind == Kind.BELT: return 1\n\tif kind == Kind.ROPE: return 2"]:
+		check(list_problems({here: snippet}).is_empty(), "静态检查误报：" + snippet)
+	check(list_problems({"res://player/restraint.gd": "const CHOICES_BY_SLOT := {&\"m\": [Kind.BELT, Kind.ROPE]}"}).is_empty(), "登记过的查表不该判红")
+
+# 登记的查表删掉定义或没人读，都要点名。
+func check_registry_detection(sources: Dictionary) -> void:
+	var path := "res://factory/binding_audio.gd"
+	var gone := sources.duplicate()
+	gone[path] = sources[path].replace("const SOUND ", "const SOUNDS ")
+	check(table_problems(gone).any(func(message: String): return message.begins_with("登记的查表找不到") and message.ends_with("SOUND")), "登记的查表改名须判红")
+	var unread := sources.duplicate()
+	unread[path] = sources[path].replace("SOUND.get(", "OTHER.get(").replace("return sound", "return OTHER")
+	check(table_problems(unread).any(func(message: String): return message.begins_with("登记的查表没有地方读") and message.ends_with("SOUND")), "登记的查表没人读须判红")
+
+# 问了没登记的名称、谓词没人问，都要点名。
+func check_caller_detection(sources: Dictionary) -> void:
+	for asked: String in ["item.trait_of(\"tapes\")", "Binding.Traits.of(rows.get(\"kind\", -1), \"tapes\")"]:
+		var extra := sources.duplicate()
+		extra["res://factory/probe.gd"] = "\tif %s: pass" % asked
+		check(caller_problems(extra).any(func(message: String): return message.ends_with("问了没登记的谓词 tapes")), "问了没登记的名称须判红：" + asked)
+	var dropped := {}
+	for path: String in sources: dropped[path] = sources[path].replace("\"metal\"", "\"weakens\"")
+	check("谓词没有调用者 metal" in caller_problems(dropped), "没有调用者的谓词须判红")
+
+func check_worth_detection(source: Dictionary) -> void:
+	var table := source.duplicate(true)
+	table.BELT.traits.erase("escape_worth")
+	check("BELT 没写 escape_worth" in worth_problems(table), "漏写 escape_worth 须判红")
+
 # 守门本身也要能红：去掉 push_error 就抓不住了。
 func check_guard_detection(entry: String) -> void:
 	check(not guard_problems(entry.replace("push_error(", "print(")).is_empty(), "of() 去掉 push_error 须判红")
@@ -155,12 +346,12 @@ func check_traits(key: String, kind: int, row: Dictionary) -> void:
 
 # 分档前缀由代码拼，表里只写基名。
 func check_name(key: String, kind: int, row: Dictionary) -> void:
-	if not Binding.graded_name(kind): return
+	if not Binding.Traits.of(kind, "graded_name"): return
 	check(not Binding.BELT_GRADES.any(func(prefix: String): return String(row.name).begins_with(prefix)), key + " 的名字已由代码加档位前缀，表里只写基名")
 
 # 假阳具款只有口部件才有。
 func check_dildo(key: String, kind: int, row: Dictionary) -> void:
-	if row.has("dildo_name"): check(kind in Binding.MOUTH_KINDS, key + " 写了 dildo_name，却不是口部件")
+	if row.has("dildo_name"): check(Binding.Traits.of(kind, "mouth_piece"), key + " 写了 dildo_name，却不是口部件")
 
 # 写了能上锁的，戴上锁得真的存得住；锁种跟着 special_lock 走。
 func check_lock(key: String, kind: int, row: Dictionary) -> void:
@@ -178,8 +369,15 @@ func run() -> void:
 	var entry := FileAccess.get_file_as_string(ENTRY)
 	var found := problems(table) + doc_problems(doc) + guard_problems(entry)
 	if table is Dictionary: found += RoomsCheck.repeats(source)
+	var sources := product_sources()
+	for message in list_problems(sources) + table_problems(sources) + caller_problems(sources): check(false, message)
+	check_list_detection()
+	check_registry_detection(sources)
+	check_caller_detection(sources)
+	if found.is_empty(): found += worth_problems(table)
 	for message in found: check(false, message)
 	if found.is_empty():
+		check_worth_detection(table)
 		check_table_detection(table)
 		check_doc_detection(doc)
 		check_guard_detection(entry)

@@ -27,7 +27,7 @@ func run() -> void:
 	check(body.hand_capacity == 0 and body.arm_grade == 3 and body.covered_for_tools(Left), "full jacket coverage")
 	check(wrist.level == 4 and band.level == 4 and wrist.durability == 432 and band.durability == 324, "jacket tracks")
 	for part in [wrist,band]:
-		check(not part.has_slip_track and not part.allows(Method.SLIP,20) and part.allows(Method.CUT) and part.allows(Method.STRUGGLE), "methods")
+		check(not part.trait_of("slip_track") and not part.allows(Method.SLIP,20) and part.allows(Method.CUT) and part.allows(Method.STRUGGLE), "methods")
 		check(body._struggle_factor(part)==0.5,"mutual protection")
 	for pose in [0,1,2,3]:
 		for profile in [&"upper_arm",&"forearm",&"hand"]:
@@ -220,7 +220,7 @@ func run() -> void:
 		check(State.Slots._can_restore(State.capture(current_scene)),"uniform saveable")
 	rules.value = 95
 	rules.fit_uniform_piece(body,Sleeve,rng)
-	check(body.binding_at(Sleeve).kind in Binding.REINFORCED_SLEEVES and not body.jacket_upper(),"reinforced kept separate")
+	check(body.binding_at(Sleeve).trait_of("sleeve") >= 2 and not body.jacket_upper(),"reinforced kept separate")
 	body._remove_binding(Sleeve)
 	if body.is_worn(Sleeve): body._remove_binding(Sleeve)
 	body.primary_family = Binding.Family.ROPE

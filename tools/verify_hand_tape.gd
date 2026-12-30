@@ -55,7 +55,7 @@ func _ground_count(item) -> int:
 func _tape_methods(slot: StringName) -> void:
 	var p = current_scene.player
 	var item: Binding = p.body.binding_at(slot)
-	check(item.level == 2 and item.durability == 58.0 and item.max_durability == 58.0 and not item.has_slip_track,
+	check(item.level == 2 and item.durability == 58.0 and item.max_durability == 58.0 and not item.trait_of("slip_track"),
 			"tape: one level-two struggle track " + slot)
 	check(not p.body.add_lock(slot) and not p.body.take_off(slot), "tape: no lock or manual removal " + slot)
 	for method in Method.values():

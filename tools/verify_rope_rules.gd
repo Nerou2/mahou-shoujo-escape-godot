@@ -27,9 +27,9 @@ func _check_worn(body: Body) -> void:
 		if item.kind in [Kind.BELT, Kind.FINE_BELT, Kind.ROPE, Kind.FINE_ROPE]:
 			check(item.family == body.primary_family, "ordinary material at " + slot)
 		if item.family == Family.ROPE:
-			check(not item.has_lock and not item.lockable and item.lock_kind == &"", "no rope lock at " + slot)
+			check(not item.has_lock and not item.trait_of("lockable") and item.lock_kind == &"", "no rope lock at " + slot)
 		if body.primary_family == Family.ROPE:
-			check(item.family != Family.LEATHER or item.is_sleeve or item.kind in [Kind.BLINDFOLD, Kind.SHOULDER_STRAP, Kind.REINFORCEMENT_BELT], "no leather special at " + slot)
+			check(item.family != Family.LEATHER or item.trait_of("sleeve") or item.kind in [Kind.BLINDFOLD, Kind.SHOULDER_STRAP, Kind.REINFORCEMENT_BELT], "no leather special at " + slot)
 
 func _check_uniform(body: Body, rules: Alert, start: bool) -> void:
 	var sleeve := body.binding_at(&"armbinder")
@@ -37,7 +37,7 @@ func _check_uniform(body: Body, rules: Alert, start: bool) -> void:
 	if sleeve and sleeve.kind == Kind.JACKET:
 		check(body.primary_family == Family.LEATHER and rules.value < 90 and body.jacket_upper(), "uniform: two-piece jacket")
 	elif sleeve:
-		check((sleeve.kind in Binding.REINFORCED_SLEEVES if rules.value >= 90 else sleeve.kind == Kind.ARMBINDER), "uniform: sleeve grade")
+		check((sleeve.trait_of("sleeve") >= 2 if rules.value >= 90 else sleeve.kind == Kind.ARMBINDER), "uniform: sleeve grade")
 		check(sleeve.reinforcements.size() == (2 if rules.value >= 90 else 0), "uniform: bands")
 		for shoulder in Upper.SHOULDERS:
 			check(body.binding_at(shoulder).kind == Kind.SHOULDER_STRAP, "uniform: outer strap")
@@ -121,7 +121,7 @@ func _generation(family: Binding.Family) -> void:
 				if not point:
 					exhausted = true
 					break
-				if rope and point in Binding.CHEST_SLOTS and body.binding_at(point).kind not in Binding.RINGS:
+				if rope and point in Binding.CHEST_SLOTS and not body.binding_at(point).trait_of("nipple_ring"):
 					check(supported and body.binding_at(point).is_chest_rope, "chest: random rope follows the front tie")
 			check(exhausted, "random: inspection exhausts its available fittings")
 			check(body.is_worn(&"mouth") and body.is_worn(&"eyes") == (points >= 20), "random: head gear by alert in both families")

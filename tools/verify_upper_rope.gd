@@ -34,7 +34,7 @@ func _pair(body: Body, front: int, back: int, grade: int) -> void:
 	for point in sites:
 		var piece := body.binding_at(point)
 		check(piece.upper_rope == body.upper_rope and piece.level == grade and is_equal_approx(piece.durability,64.8) and is_equal_approx(piece.slip_durability,32.4), context + point)
-		check(not body.add_lock(point) and not piece.lockable and not piece.has_lock and body.allows_active(piece, Pull), context + "struggle " + point)
+		check(not body.add_lock(point) and not piece.trait_of("lockable") and not piece.has_lock and body.allows_active(piece, Pull), context + "struggle " + point)
 		check(body.allows_active(piece, Slip, 3) == (point not in secured), context + "both shoulders " + point)
 	for point in [&"palm", &"fingers"]:
 		body.equip_binding(point)
@@ -155,7 +155,7 @@ func _distribution() -> void:
 				check(body.restraint_total() == count + 6, "upper: patrol or drone places exactly one full compatible set")
 				break
 		check(body.upper_back_method == Upper.Back.JAPANESE and body.binding_at(&"below_elbow") == original, "upper: avoids occupied elbow")
-		check(body.binding_at(&"fingers").is_shackle and body.binding_at(&"wrist").is_shackle, "upper: preserves existing cuffs")
+		check(body.binding_at(&"fingers").trait_of("key_only") and body.binding_at(&"wrist").trait_of("key_only"), "upper: preserves existing cuffs")
 		body.free()
 
 func _recapture() -> void:
@@ -368,7 +368,7 @@ func _layering(p) -> void:
 		if not cuffs_first: body.equip_binding(&"wrist", Kind.HANDCUFFS)
 		var cuff := body.binding_at(&"wrist")
 		var rope := body.binding_at(Wrist)
-		check(cuff != null and cuff.is_shackle and not body.take_off(&"wrist"), "upper: locked wrist")
+		check(cuff != null and cuff.trait_of("key_only") and not body.take_off(&"wrist"), "upper: locked wrist")
 		check(not p.escape.start(Wrist, Pull) and not p.escape.start(Wrist, Slip), "upper: cuff and shoulders block direct efforts")
 		var adjacent := body.occupied_neighbors(Forearm)
 		check(adjacent.count(Wrist) == 1 and not adjacent.has(&"wrist"), "upper: wrist counted once")

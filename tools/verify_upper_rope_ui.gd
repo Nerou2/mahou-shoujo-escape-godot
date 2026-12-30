@@ -107,7 +107,7 @@ func _guide_grades() -> void:
 			check(guide.heading.text == Binding.BELT_GRADES[grade] + "胸绳" and methods["解除方式"] == "解开、切割" and
 					not methods.has("滑脱耐久"), "guide: chest rope actions and grade")
 		await _capture("chest_guide")
-	for kind in Binding.TAPE_KINDS:
+	for kind in Binding.Kind.values().filter(func(k): return Binding.Traits.of(k, "tape") > 0):
 		var index := guide.results.find_custom(func(entry): return entry.variants[0].kind == kind)
 		check(index != -1, "guide includes tape variant %d" % kind)
 		if index < 0: continue

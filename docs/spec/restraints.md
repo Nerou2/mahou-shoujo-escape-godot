@@ -79,6 +79,57 @@
 
 写了 `lockable` 的种类要真能存住锁：绳索、胶带、Ⅱ型全身衣与 K9 尾巴存不住，一律不写 `lockable`。
 
+## 判断种类
+
+产品代码不写种类名单，一律问谓词。`tools/verify_restraints.gd` 会把下面这些判红：一个数组里两种以上种类或材质（主材质 `primary` 除外）、以多种种类为键的字典、`match` 一个分支列多种、同一对象连比多种、相邻分支各比一种而做的事相同、拿查表当名单。
+它还要求每个谓词有调用者、问到的名称都登记过。
+
+槽位发哪一种、图标模型声音文字按种类取值，用查表常量。查表按“文件＋常量名”登记在 `verify_restraints.gd` 的 `TABLES`，槽位表以外只许取值。
+
+### 什么时候加谓词
+
+- 两种以上拘束具因为同一个性质走同一段逻辑，就加谓词；含义写性质本身。
+- 只有一种拘束具独有的行为，直接写 `kind == Kind.X`。
+- 问的是材质就读 `family`。“挣不动、切不断”是金属材质的性质，问 `Family.CUFF`。
+- 两个谓词眼下种类相同、含义不同时各立各的。
+
+加谓词要同批做：`restraint_traits.gd` 的 `NAMES`、`restraints.json` 各行、上面的谓词表；随状态变的在 `restraint.gd` 的 `trait_of()` 加分支。
+
+### 单种规则
+
+| 种类 | 独有什么 |
+|---|---|
+| 肛钩 | 要有挂点（项圈或腕绳）才能戴；挂点受损时带来快感；一次取出 |
+| 拉珠 | 按颗数拉出，名称带尺寸 |
+| 木枷 | 只在脚踝；不能与全身衣同戴 |
+| 贞操带 | 一件占两个部位；开锁后徒手解开 |
+| 腿环 | 戴在腿根，收纳不磨损它；不计逃出奖励 |
+| 手铐 | 腕部唯一能与腕绳并存的 |
+| 皮革踝铐 | 勒紧超过 100% 才并踝 |
+| 短链脚镣 | 戴着不并踝；其它踝部件都并踝，皮革踝铐例外 |
+| 马具口球 | 口套的底座；能固定眼罩 |
+| 口套 | 只能戴在马具口球外 |
+| 口栓、内件 | 内件单独占栏，掉了之后口栓按普通口球算 |
+| 布团 | 不顶喉咙但闷气 |
+| 铃铛环 | 会响；拉力分档 |
+| 震动乳环 | 唯一带电机的乳环 |
+| 跳蛋 | 同时最多三枚，要指定塞在哪 |
+| 震动棒 | 腿根有拘束具才能戴，随它取下；没有时先配腿环 |
+| 插入式震动棒 | 拉力按档位走 |
+| 高跟鞋 | 上锁后不能滑脱；穿上时挤掉脚趾的拘束具 |
+| 全身衣Ⅰ型 | 前后两条拉链各有一把锁 |
+| 全身衣Ⅱ型 | 刺破才能挣扎；封住口部；不能上锁 |
+| 拘束衣上衣、束带 | 分占前臂和上臂；同戴时互相减力 |
+| 背祷单手套 | 可以套在普通单手套外，记住里面那件 |
+| 背祷拘束袋 | 手臂背型不同；脱袋要用挂钩 |
+| 加固束带 | 只有腕带能滑脱，且不看灵巧 |
+| 肩带 | 随单手套走；不计逃出奖励 |
+| 普通绳 | 在胸部变成胸绳，没有滑脱 |
+| 上身绳缚 | 多段共用一套，前后绑法分开记 |
+| 铃铛项圈、电击项圈 | 一个会响，一个带电量和电击 |
+| K9 前爪、后爪、尾巴 | 前爪占手臂，后爪占腿根，尾巴占跳蛋栏；规格另存 |
+| 分缠胶带、合缠胶带 | 一对分别缠手，一条把双手缠在一起 |
+
 ## 加一种拘束具
 
 存档记 `Kind` 的数字，只能在末尾追加，发布后不得删改次序。
@@ -86,21 +137,22 @@
 必做：
 
 1. `player/restraint.gd`：`Kind` 末尾追加。
-2. `player/restraints.json`：写一行。名称要带分档前缀的，把它列进 `restraint.gd` 的 `BELT_NAMES`、`ROPE_NAMES` 或 `ACCESSORY_NAMES`。
+2. `player/restraints.json`：写一行。`traits` 按「谓词」一节逐个过一遍，除腿环、肩带这类不计奖励的件外都要写 `escape_worth`。
 3. 模型：`factory/body_inspector.gd` 的 `ModelPaths` 加一项。素材连同 `.import` 一起提交。
 4. 图标：`factory/gear_marks.gd` 的 `ByKind` 加一项。
 5. 图鉴：`factory/guide_catalog.gd` 的 `BINDINGS` 加一项。
-6. 穿法：默认种类改 `restraint.gd` 的 `kind_for()`；可选款改 `player/body_parts.gd` 的 `sample_kinds()`；镣铐改 `CUFFS_BY_SLOT`，口部件改 `MOUTH_KINDS`。
+6. 穿法：默认种类改 `restraint.gd` 的 `kind_for()`；可选款改 `player/body_parts.gd` 的 `sample_kinds()`；镣铐改 `CUFFS_BY_SLOT`；口部件、乳环和单手套栏的可选款改 `CHOICES_BY_SLOT`，次序参与抽取，只在末尾追加。
 
 逐项核对，按需改：
 
-- `player/restraint.gd`：`_init()`（练习品级、初始上锁、电机）、`allows()`、`released_by()`、`has_hand_fastening`、`has_slip_track` 等种类名单，挂钩坐标 `FACE_PINS`。
+- `player/restraint.gd`：单种规则（`_init()`、`allows()`、`released_by()`），挂钩坐标 `FACE_PINS`。
 - `player/body_parts.gd`：`allows_kind()` 的材质限制。
 - `factory/portrait_panel.gd`：立绘按部位和种类分支。`factory/exhibit_view.gd`：模型展示。
 - `factory/alert_rules.gd`：抓捕和陷阱给不给这一种。
 - `factory/save_slots.gd`：`_can_restore()` 的部位和字段校验。
 - `factory/run_state.gd`：`_binding_state()` 与读回处。这一种有自己的状态时，两头都要写，漏了读档就丢。
-- `factory/event_log.gd`：穿上、脱下的提示用语。
+- `factory/event_log.gd`：`PUT_ON` 穿上用语、`NAME_HAS_SITE`（名字自带部位的件）。
+- `factory/body_inspector.gd`：`TAKE_OFF_WORD`。`factory/exhibit_view.gd`：`FRONT_VIEW`。`factory/guide_catalog.gd`：`GUIDE_LEVELS`。
 - `factory/binding_audio.gd`：`material_for()`，不写按材质取声音。
 - `items/`：`gear` 指向的 `.tres`。
 - 译文：发布前按 `AGENTS.md`「翻译维护」处理。

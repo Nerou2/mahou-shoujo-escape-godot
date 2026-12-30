@@ -186,8 +186,8 @@ func _plug(p, panel, sheet) -> void:
 	var core = body.binding_at(Core)
 	check(plug.level == 3 and plug.durability == 108.0 and core != null, "level 3 plug with core")
 	if not core: return
-	check(core.durability == 43.0 and not core.has_slip_track and not core.lockable, "core durability")
-	check(panel.gag.texture == Art.get_frame_texture(&"plug",0) and body.breathless and plug.deep_gag, "silver plug")
+	check(core.durability == 43.0 and not core.trait_of("slip_track") and not core.trait_of("lockable"), "core durability")
+	check(panel.gag.texture == Art.get_frame_texture(&"plug",0) and body.breathless and plug.trait_of("deep_gag"), "silver plug")
 	_odds(p.UNLOCK, Spell.Method.NONE, 0)
 	for way in Method.values():
 		check(core.allows(way) == (way == Method.STRUGGLE), "core method %d" % way)
@@ -216,7 +216,7 @@ func _plug(p, panel, sheet) -> void:
 	p.escape.advance(120.0)
 	check(body.worn_restraints == worn_count, "core does not add walking penalty")
 	check(not body.is_worn(Core) and body.binding_at(Mouth) == plug and plug.durability == 108.0, "core releases alone")
-	check(panel.gag.texture == Art.get_frame_texture(&"plug",1) and not body.breathless and not plug.deep_gag, "open plug")
+	check(panel.gag.texture == Art.get_frame_texture(&"plug",1) and not body.breathless and not plug.trait_of("deep_gag"), "open plug")
 	_odds(p.UNLOCK, Spell.Method.MOUTH, 50)
 	Run._restore_actor(p,Run._actor(p))
 	check(not body.is_worn(Core) and body.binding_at(Mouth).plug_open and not body.breathless, "open plug persists")

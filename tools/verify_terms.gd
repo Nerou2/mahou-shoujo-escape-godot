@@ -160,7 +160,7 @@ func check_recapture() -> void:
 	var shoulder:=rope.binding_at(Alert.Upper.INNER_SHOULDERS[&"shoulder_left"])
 	rules.value=90
 	rules.apply_uniform(rope,roll,true)
-	check(rope.binding_at(&"armbinder").kind in Alert.Binding.REINFORCED_SLEEVES and rope.binding_at(&"armbinder").reinforcements.size()==2,"custody: automatic sleeve upgrade at 90")
+	check(rope.binding_at(&"armbinder").trait_of("sleeve") >= 2 and rope.binding_at(&"armbinder").reinforcements.size()==2,"custody: automatic sleeve upgrade at 90")
 	check(shoulder!=null and rope.binding_at(Alert.Upper.INNER_SHOULDERS[&"shoulder_left"])==shoulder,"custody: automatic upgrade keeps inner rope")
 	rope.free()
 

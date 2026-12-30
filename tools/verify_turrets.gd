@@ -24,7 +24,7 @@ func _payloads() -> void:
 				var slot := rules.add_random(body, rng, false, false, grade)
 				if not slot: break
 				var item := body.binding_at(slot)
-				if Alert.Binding.supports_advanced_belt(item.kind) or item.kind == Alert.Binding.Kind.UPPER_ROPE:
+				if item.trait_of("upgradable") or item.kind == Alert.Binding.Kind.UPPER_ROPE:
 					check(item.level==grade,"turret: grade %d applied to %s at %d" % [grade, slot, level])
 				check(slot not in [&"palm",&"fingers",&"sole",&"toes"] and body.is_worn(slot), "turret payload: legal slot")
 			check(body.is_worn(&"ankle") and body.is_worn(&"mouth"), "turret payload: ankles and head")
