@@ -294,7 +294,9 @@ func _draw_tab(index: int) -> void:
 
 func _slot_flags(record: Dictionary) -> String:
 	var flags := PackedStringArray()
-	if record.data.get("preset",false): flags.append(tr("预设局"))
+	var id := Slots.Progress.run_slot(record.data)
+	if id == 1: flags.append(tr("预设局"))
+	elif id >= 2: flags.append(tr("槽位 %d") % id)
 	if record.data.debug: flags.append("调试")
 	if record.get("backup",false): flags.append("备份")
 	return " · ".join(flags)
@@ -307,6 +309,7 @@ func _set_slot(i: int, record: Dictionary) -> void:
 		var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60] if data.has("run_seconds") else ""
 		record.data = {"time":data.time, "room":data.room, "debug":data.debug, "duration":duration, "alert":data.shift.alert}
 		if data.get("preset",false): record.data.preset = true
+		if data.has("slot"): record.data.slot = data.slot
 	records[i] = record
 	var caption: String = record.get("error","空存档")
 	if record.has("data"):
@@ -490,7 +493,7 @@ func _apply() -> void:
 	elif saving:
 		_reset("保存失败，请检查存档目录和可用空间")
 	elif not Slots.load_run(get_tree(),current.data):
-		_reset("读取失败")
+		_reset("读取失败" if Slots.Progress.owns_run(current.data) else "原档案已更换，请先恢复对应档案")
 
 func _reset(text: String) -> void:
 	delete_mode.set_pressed_no_signal(false)

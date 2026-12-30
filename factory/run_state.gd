@@ -74,7 +74,10 @@ static func capture(stage) -> Dictionary:
 		"terms":Terms.active,"term_progress":Terms.counters,"initial_alert":stage.initial_alert,"run_seconds":stage.run_seconds,"primary_family":p.body.primary_family,"binding_revision":Slots.BINDING_REVISION,
 		"room":stage.get_node("Floor").location_at(p.position),"seed":stage.run_seed,"scene_seed":stage.scene_seed,"vault_seed":stage.vault_seed,"layout_revision":stage.layout_revision,
 		"build":{"skill_revision":Slots.SKILL_REVISION,"extra_slots":p.build.extra_slots,"extra_spell_slots":p.build.extra_spell_slots,"skills":p.build.skills.duplicate(),"points":p.build.points,"exchanged":p.build.exchanged,"sensitivity":p.build.sensitivity,"spells":[]}}
-	if p.build.progress.preset: data.preset = true
+	var profile_slot: int = p.build.progress.slot
+	if profile_slot != 0: data.slot = profile_slot
+	if profile_slot == 1: data.preset = true
+	if not p.build.progress.profile_id.is_empty(): data.profile_id = p.build.progress.profile_id
 	if Terms.rank(K9Save.K.KEY):
 		data.k9 = {"version": K9Save.VERSION, "prone": p.get_meta(&"k9_prone", false), "ack": p.get_meta(&"k9_ack", false)}
 	# Keep the active rank with the run so a saved finale can resume independently.
@@ -174,8 +177,9 @@ static func prepare(stage) -> void:
 	var data: Dictionary = tree.get_meta(Slots.PENDING)
 	tree.remove_meta(Slots.PENDING)
 	# Resumed runs always credit the profile that created them.
-	Slots.Progress.active_preset = data.get("preset",false)
-	if actor.build.progress.preset != Slots.Progress.active_preset: actor.build = actor.Talents.new()
+	var want := Slots.Progress.run_slot(data)
+	Slots.Progress.active_slot = want
+	if actor.build.progress.slot != want or actor.build.progress.profile_id != data.get("profile_id",""): actor.build = actor.Talents.new()
 	stage.layout_revision = data.layout_revision
 	stage.resume_data = data
 	Terms.install(data.get("terms",{}),data.get("term_progress",{}))

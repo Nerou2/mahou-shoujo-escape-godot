@@ -16,6 +16,8 @@ const ESCAPE_XP := 1
 const IRON_COINS := 10
 # Store hundredths, so even a single low-tier file keeps its full alert bonus.
 const PER_LEVEL := 1000
+# The preset profile starts at this many levels before it is first saved.
+const STARTER_LEVELS := 17
 # Count only permanent purchases. Exchanged points can be refunded.
 const MAX_LEVEL := 1 + MAXIMUM - INITIAL
 const LIMIT := (MAX_LEVEL - 1) * PER_LEVEL
@@ -78,13 +80,77 @@ static func _profile_prefix() -> String:
 
 static var profile_prefix := _profile_prefix()
 static var storage_path := profile_prefix + "escape_progress.cfg"
-static var active_preset := false
+const MAX_SLOT := 4
+static var active_slot: int = 0
 
-# The selection follows scene changes. Each open transaction keeps its own profile.
-static func profile_path(path: String, use_preset := active_preset) -> String:
-	return path.get_basename() + "_preset.cfg" if use_preset else path
+static func saves_root() -> String:
+	return profile_prefix.get_base_dir()
 
-var preset := false
+static func slot_name(id: int) -> String:
+	if id == 0: return "个人档"
+	if id == 1: return "预设档"
+	return "槽位 %d" % id
+
+# A bool from old callers maps to 0/1. A transaction always keeps its own slot.
+static func profile_path(path: String, selected = active_slot) -> String:
+	var id: int = int(selected)
+	if id == 0: return path
+	if id == 1: return path.get_basename() + "_preset.cfg"
+	if id < 2 or id > MAX_SLOT: return ""
+	var folder: String = saves_root().path_join("slot%d" % id)
+	return folder.path_join(path.get_file())
+
+static func run_slot(data: Dictionary) -> int:
+	var id = data.get("slot", 1 if data.get("preset",false) else 0)
+	if not id is int or id < 0 or id > MAX_SLOT: return -1
+	if data.has("preset") and data.preset != (id == 1): return -1
+	return id
+
+static func owns_run(data: Dictionary) -> bool:
+	var id := run_slot(data)
+	if id < 0: return false
+	var cfg := ConfigFile.new()
+	var result := cfg.load(profile_path(storage_path,id))
+	if result == ERR_FILE_NOT_FOUND: return id < 2 and not data.has("profile_id")
+	if result != OK: return false
+	var generation = cfg.get_value("escape","profile_id","")
+	return generation is String and generation == data.get("profile_id","")
+
+static func slot_exists(id: int) -> bool:
+	if id == 0 or id == 1: return true
+	if id < 2 or id > MAX_SLOT: return false
+	var folder: String = saves_root().path_join("slot%d" % id)
+	return FileAccess.file_exists(folder.path_join(storage_path.get_file()))
+
+static func list_slots() -> Array[int]:
+	var ids: Array[int] = [0, 1]
+	for folder in DirAccess.get_directories_at(saves_root()):
+		if not folder.begins_with("slot") or folder.length() > 6: continue
+		var id: int = folder.substr(4).to_int()
+		if id >= 2 and id <= MAX_SLOT and folder == "slot%d" % id and slot_exists(id):
+			ids.append(id)
+	ids.sort()
+	return ids
+
+static func next_free_slot() -> int:
+	var root_dir: DirAccess = DirAccess.open(saves_root())
+	if not root_dir: return -1
+	for id in range(2, MAX_SLOT + 1):
+		var name: String = "slot%d" % id
+		if root_dir.file_exists(name): continue
+		if not root_dir.dir_exists(name): return id
+		if OS.has_feature("windows") and root_dir.is_link(name): continue
+		var folder: DirAccess = DirAccess.open(saves_root().path_join(name))
+		if folder:
+			folder.include_hidden = true
+			if folder.get_files().is_empty() and folder.get_directories().is_empty(): return id
+	return -1
+
+var slot: int
+# An imported profile owns a fresh generation. Restores keep the original generation.
+var profile_id := ""
+var preset: bool:
+	get: return slot == 1
 var credit := 0
 var run_id := ""
 var _awards := {}
@@ -236,8 +302,8 @@ static func xp_label(amount: int) -> String:
 static func format_credit(amount: int) -> String:
 	return String.num(amount / 100.0, 2).trim_suffix(".0")
 
-func _init(is_preset := active_preset) -> void:
-	preset = is_preset
+func _init(selected = active_slot) -> void:
+	slot = int(selected)
 	var amount := _read()
 	readable = amount >= 0
 	if readable: credit = amount
@@ -247,32 +313,122 @@ func _starter() -> void:
 	for id in Skills.UNCOMMON: tapes[id] = Skills.thresholds(id)[0]
 	archive.vouchers = 3
 	archive.coins = 80
-	credit = 17 * PER_LEVEL
+	credit = STARTER_LEVELS * PER_LEVEL
+
+# ---- Cross-revision compatibility -------------------------------------------
+# Items and skills added by other revisions stay in their original archive
+# fields so returning to that revision still finds them. This revision only
+# treats them as unreadable for its own pool; it never offers them for use.
+static func is_known_supply_id(id) -> bool:
+	if not (id is StringName or id is String): return false
+	return Pool.supply(StringName(String(id)))
+
+static func is_known_stock_key(key) -> bool:
+	return key is String and is_known_supply_id(key.get_slice("/", 0))
+
+static func _is_known_prize(id) -> bool:
+	if not (id is StringName or id is String): return false
+	var sid := StringName(String(id))
+	return Pool.supply(sid) or Skills.NAMES.has(sid) or Pool.CHOICE_GROUPS.has(sid)
+
+# Unknown stock keys and history prizes pass a structural check and stay in
+# place; the official Pool.valid() still validates every entry this revision
+# knows. Unknown entries are never offered for packing or withdrawal.
+static func valid_archive(data: Variant) -> bool:
+	if not data is Dictionary: return false
+	var stock = data.get("stock")
+	var history = data.get("history")
+	if not stock is Dictionary or not history is Array: return false
+	var known_stock := {}
+	for key in stock:
+		if not key is String or not stock[key] is int or stock[key] <= 0: return false
+		if is_known_stock_key(key): known_stock[key] = stock[key]
+	var known_history := []
+	for prize in history:
+		if not prize is Dictionary: return false
+		var id = prize.get("id")
+		if not (id is StringName or id is String) or String(id).is_empty(): return false
+		if _is_known_prize(id):
+			var known_prize: Dictionary = prize.duplicate(false)
+			known_prize["id"] = StringName(String(id))
+			known_history.append(known_prize)
+		elif prize.get("stars") not in [3, 4, 5]:
+			return false
+	var known: Dictionary = data.duplicate(true)
+	known["stock"] = known_stock
+	known["history"] = known_history
+	return Pool.valid(known)
+
+# Read-only preflight shared by _read() and the save-transfer panel: returns
+# "" when this revision can load the progress config, otherwise the reason.
+static func config_problem(cfg: ConfigFile) -> String:
+	var generation = cfg.get_value("escape","profile_id","")
+	if not generation is String or (not generation.is_empty() and (generation.length() != 32 or not generation.is_valid_hex_number())):
+		return "档案编号无效"
+	if not cfg.get_value("escape","settlements",{}) is Dictionary: return "结算记录无效"
+	var awards = cfg.get_value("escape", "awards", {})
+	if not awards is Dictionary: return "awards 字段不是字典"
+	var totals = cfg.get_value("escape", "tapes", {})
+	var history = cfg.get_value("escape", "tape_awards", {})
+	if not totals is Dictionary or not history is Dictionary: return "tapes 或 tape_awards 字段不是字典"
+	for id in totals:
+		if not totals[id] is int or totals[id] < 0: return "录像带数量无效"
+	for row in history.values():
+		if not row is Dictionary: return "录像带奖励记录无效"
+		for amount in row.values():
+			if not amount is int or amount < 0: return "录像带奖励数量无效"
+	var stored = cfg.get_value("escape", "archive", Pool.initial())
+	if stored is Dictionary:
+		if not stored.has("common_vouchers"): stored.common_vouchers = 0
+		if not stored.has("santa_hat"): stored.santa_hat = Pool.Hat.UNCLAIMED
+	if not valid_archive(stored): return "archive 字段结构或已知物品数据无效"
+	var amount = cfg.get_value("escape", "credit", -1)
+	if not amount is int or amount < 0 or amount > LIMIT: return "credit 无效或超出范围"
+	return ""
+
+# Data this revision can load but cannot use, grouped for the transfer panel
+# and the warehouse's unknown-items pack. Values are counts.
+static func compat_report(cfg: ConfigFile) -> Dictionary:
+	var report := {"stock": {}, "history": {}, "tapes": {}}
+	var archive = cfg.get_value("escape", "archive", null)
+	if archive is Dictionary:
+		var stock = archive.get("stock", {})
+		if stock is Dictionary:
+			for key in stock:
+				if key is String and stock[key] is int and not is_known_stock_key(key):
+					report.stock[key] = stock[key]
+		var history = archive.get("history", [])
+		if history is Array:
+			for prize in history:
+				if not prize is Dictionary: continue
+				var id = prize.get("id")
+				if (id is StringName or id is String) and not _is_known_prize(id):
+					var name := String(id)
+					report.history[name] = report.history.get(name, 0) + 1
+	var tapes = cfg.get_value("escape", "tapes", {})
+	if tapes is Dictionary:
+		for id in tapes:
+			if (id is StringName or id is String) and tapes[id] is int and not Skills.NAMES.has(StringName(String(id))):
+				report.tapes[String(id)] = tapes[id]
+	return report
 
 func _read() -> int:
 	var config := ConfigFile.new()
-	var error := config.load(profile_path(storage_path,preset))
+	var error := config.load(profile_path(storage_path,slot))
 	if error == ERR_FILE_NOT_FOUND:
 		# Revision players could save a build or run before their first settlement.
-		if preset or storage_path.get_file() == "v0.03_escape_progress.cfg": _starter()
+		if slot == 1 or storage_path.get_file() == "v0.03_escape_progress.cfg": _starter()
 		return credit
 	if error != OK: return -1
+	if not config_problem(config).is_empty(): return -1
+	profile_id = config.get_value("escape","profile_id","")
 	var awards = config.get_value("escape", "awards", {})
-	if not awards is Dictionary: return -1
 	var totals = config.get_value("escape","tapes",{})
 	var history = config.get_value("escape","tape_awards",{})
-	if not totals is Dictionary or not history is Dictionary: return -1
-	for id in totals:
-		if not totals[id] is int or totals[id] < 0: return -1
-	for row in history.values():
-		if not row is Dictionary: return -1
-		for amount in row.values():
-			if not amount is int or amount < 0: return -1
 	var stored = config.get_value("escape","archive",Pool.initial())
 	if stored is Dictionary:
 		if not stored.has("common_vouchers"): stored.common_vouchers = 0
 		if not stored.has("santa_hat"): stored.santa_hat = Pool.Hat.UNCLAIMED
-	if not Pool.valid(stored): return -1
 	archive = stored
 	tapes = totals
 	_tape_awards = history
@@ -287,8 +443,7 @@ func _read() -> int:
 		if hard:
 			archive.hard_medal = tier
 			archive.medal = 0
-	var amount = config.get_value("escape", "credit", -1)
-	return amount if amount is int and amount >= 0 and amount <= LIMIT else -1
+	return config.get_value("escape","credit")
 
 # Use the escape bonus first, then whole files from lowest to highest grade.
 func conversion(cargo: Cargo, alert: int) -> Array:
@@ -428,6 +583,7 @@ func withdraw(keys: Array, magic: int) -> bool:
 	if keys.is_empty() or keys.size() > Inventory.pocket_capacity(magic): return false
 	var next := archive.duplicate(true)
 	for key in keys:
+		if not is_known_stock_key(key): return false
 		if keys.count(key) > Pool.pack_limit(archive.stock,key): return false
 		next.stock[key] -= 1
 		if next.stock[key] == 0: next.stock.erase(key)
@@ -446,17 +602,18 @@ func _commit(next: Dictionary, totals: Dictionary, target := credit, awards := _
 	return true
 
 func _persist(next: Dictionary, totals: Dictionary, target: int, awards: Dictionary, history: Dictionary, records: Dictionary) -> bool:
-	var disk = get_script().new(preset)
-	if not readable or not disk.readable or disk.credit != credit or disk.archive.revision != archive.revision: return false
+	var disk = get_script().new(slot)
+	if not readable or not disk.readable or disk.profile_id != profile_id or disk.credit != credit or disk.archive.revision != archive.revision: return false
 	next.revision += 1
 	var config := ConfigFile.new()
+	if not profile_id.is_empty(): config.set_value("escape","profile_id",profile_id)
 	config.set_value("escape","credit",target)
 	config.set_value("escape","awards",awards)
 	config.set_value("escape","tapes",totals)
 	config.set_value("escape","tape_awards",history)
 	config.set_value("escape","archive",next)
 	config.set_value("escape","settlements",records)
-	var path := profile_path(storage_path,preset)
+	var path := profile_path(storage_path,slot)
 	var temp := path + ".%d.tmp" % OS.get_process_id()
 	if config.save(temp) != OK: return false
 	var written := ConfigFile.new()

@@ -213,6 +213,7 @@ static func _valid_stock(data: Dictionary) -> bool:
 
 static func _can_restore(data: Dictionary) -> bool:
 	if not data.get("preset",false) is bool: return false
+	if Progress.run_slot(data) < 0 or not data.get("profile_id","") is String: return false
 	if data.has("vault_seed") and (not data.vault_seed is int or data.vault_seed < 0): return false
 	if not is_same(data.get("binding_revision"),BINDING_REVISION): return false
 	var primary: Variant = data.get("primary_family", Binding.Family.LEATHER)
@@ -693,6 +694,7 @@ static func _replace(file: String, temp: String, current: Dictionary) -> bool:
 
 static func load_run(tree: SceneTree, data: Dictionary) -> bool:
 	if data.debug and not BuildMode.allows_tools(): return false
+	if not Progress.owns_run(data): return false
 	tree.set_meta(PENDING, data)
 	var scene: String = DEBUG_MAP if data.debug else ProjectSettings.get_setting_with_override("application/run/play_scene")
 	if tree.change_scene_to_file(scene) != OK:

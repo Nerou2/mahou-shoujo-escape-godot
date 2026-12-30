@@ -20,6 +20,7 @@ const Matte := preload("res://factory/title_character.gdshader")
 var character := Sprite2D.new()
 var hardcore := CheckButton.new()
 const AudioMenu := preload("res://factory/audio_menu.gd")
+const TransferPanel := preload("res://factory/save_transfer.gd")
 const DeviceMenu := preload("res://factory/device/device_menu.gd")
 const DisplayOptions := preload("res://factory/display_options.gd")
 const Device := preload("res://factory/input_device.gd")
@@ -269,27 +270,48 @@ func _ready() -> void:
 
 var profile_level: int
 
+func _select_profile(id: int) -> void:
+	var old: int = Build.Progress.active_slot
+	Build.Progress.active_slot = id
+	if get_tree().reload_current_scene() != OK:
+		Build.Progress.active_slot = old if Build.Progress.slot_exists(old) else 0
+		$Menu.show()
+
 func _add_profile_switch(profile: Build.Progress) -> void:
 	var button := Button.new()
 	button.name = "Profile"
 	button.position = Vector2(482,29)
 	button.size = Vector2(222,52)
 	profile_level = profile.level
-	button.tooltip_text = "切换到个人档" if profile.preset else "切换到预设档"
+	button.tooltip_text = "选择养成档案"
 	button.add_theme_font_override("font",$Menu/Location.get_theme_font("font"))
 	button.add_theme_font_size_override("font_size",20)
 	_style_button(button,false)
-	if profile.preset: button.add_theme_color_override("font_color",Night.Gold)
+	if profile.slot == 1: button.add_theme_color_override("font_color",Night.Gold)
 	for state in ["normal","hover","pressed"]:
 		button.get_theme_stylebox(state).content_margin_right = 47
 	button.draw.connect(func():
-		var ink := Night.Gold if profile.preset else Finish.Highlight
+		var ink := Night.Gold if profile.slot == 1 else Finish.Highlight
 		button.draw_polyline(PackedVector2Array([Vector2(178,21),Vector2(199,21),Vector2(193,15)]),ink,2,true)
 		button.draw_polyline(PackedVector2Array([Vector2(199,31),Vector2(178,31),Vector2(184,37)]),ink,2,true)
 	)
+	var choices := PopupMenu.new()
+	choices.name = "Profiles"
+	choices.add_theme_font_override("font", $Menu/Location.get_theme_font("font"))
+	choices.add_theme_font_size_override("font_size", 23)
+	choices.add_theme_constant_override("v_separation", 16)
+	button.add_child(choices)
+	choices.id_pressed.connect(func(id: int):
+		if id != Build.Progress.active_slot: _select_profile(id)
+	)
 	button.pressed.connect(func():
-		Build.Progress.active_preset = not profile.preset
-		if get_tree().reload_current_scene() != OK: Build.Progress.active_preset = profile.preset
+		choices.clear()
+		for id in Build.Progress.list_slots():
+			choices.add_radio_check_item(TransferPanel.slot_caption(Build.Progress.profile_prefix, id), id)
+			choices.set_item_checked(choices.item_count - 1, id == Build.Progress.active_slot)
+		var rect: Rect2 = button.get_global_rect()
+		choices.max_size = Vector2i(480, 640)
+		choices.popup(Rect2i(Vector2i(rect.position + Vector2(0, rect.size.y)), Vector2i(320, mini(640, 16 + 52 * choices.item_count))))
 	)
 	$Menu.add_child(button)
 
@@ -356,6 +378,34 @@ func _make_navigation() -> void:
 	history.pressed.connect(_open_history.bind(history))
 	$Menu.add_child(history)
 	utility_controls.append(history)
+	var transfer:= Button.new()
+	transfer.name = "SaveTransfer"
+	transfer.text = "存档管理"
+	transfer.position = Vector2(246, 426)
+	transfer.size = Vector2(200, 64)
+	transfer.add_theme_font_override("font", $Menu/Location.get_theme_font("font"))
+	transfer.add_theme_font_size_override("font_size", 22)
+	_style_button(transfer, false)
+	transfer.pressed.connect(func():
+		var panel = TransferPanel.new()
+		panel.setup($Menu/Location.get_theme_font("font"), Build.Progress.profile_prefix, Build.Progress.active_slot)
+		panel.slot_changed.connect(func(id: int):
+			panel.queue_free()
+			_select_profile(id)
+		)
+		panel.closed.connect(func():
+			# Refresh cached progress and opening rules after replacing the active profile.
+			if panel.current_replaced:
+				_select_profile(Build.Progress.active_slot)
+				return
+			$Menu.show()
+			transfer.grab_focus()
+		)
+		$Menu.hide()
+		add_child(panel)
+	)
+	$Menu.add_child(transfer)
+	utility_controls.append(transfer)
 	utility_controls.append_array([$Menu/Warehouse,$Menu/Catalog,$Menu/Help,$Menu/Audio,$Menu/MapMarker])
 	if debug_button: utility_controls.append(debug_button)
 	if $Menu/Resolution.visible: utility_controls.append($Menu/Resolution)
@@ -511,7 +561,7 @@ func _refresh_bonus() -> void:
 	$Menu/MediaBonus.text = tr("资料与录像带　罕见 +%s%%　稀有 +%s%%") % [String.num(rates.x / 100.0,2),String.num(rates.y / 100.0,2)]
 
 func _fit_captions() -> void:
-	$Menu/Profile.text = "%s    Lv.%d" % [tr("预设档" if Build.Progress.active_preset else "个人档"),profile_level]
+	$Menu/Profile.text = "%s    Lv.%d" % [tr(Build.Progress.slot_name(Build.Progress.active_slot)),profile_level]
 	# The drawn symbols reserve space even when a translated label is longer.
 	for button: Button in [start_button,abilities,$Menu/Load,$Menu/Audio,$Menu/Help,$Menu/Catalog]:
 		var points := 28 if button == start_button else 22
