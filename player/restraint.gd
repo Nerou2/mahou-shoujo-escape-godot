@@ -79,6 +79,12 @@ const CUFFS_BY_SLOT := {
 	&"ankle": [Kind.LEATHER_ANKLE_CUFFS, Kind.SHORT_ANKLE_SHACKLES, Kind.ANKLE_SHACKLES, Kind.ANKLE_STOCKS],
 	&"toes": [Kind.TOE_CUFFS],
 }
+# 可选款，排在默认款之后；口部没有默认款。次序参与抽取。
+const CHOICES_BY_SLOT := {
+	&"mouth": [Kind.BALL_GAG, Kind.HARNESS_GAG, Kind.OPENER, Kind.CLOTH_WAD, Kind.MOUTH_PLUG, Kind.BIT_GAG, Kind.CLOTH_GAG, Kind.X_GAG],
+	&"nipples": [Kind.TENSION_RING, Kind.VIBRATION_RING, Kind.BELL_RING],
+	&"armbinder": [Kind.REINFORCED_ARMBINDER, Kind.JACKET],
+}
 const BELT_GRADES := ["普通", "高级", "强化"]
 const BELT_NAMES := [Kind.BELT, Kind.FINE_BELT]
 const ACCESSORY_NAMES := [Kind.CROTCH_BELT, Kind.COLLAR, Kind.BELL_COLLAR, Kind.SHOCK_COLLAR]
@@ -237,6 +243,21 @@ var hook_assisted: bool:
 	get: return is_instance_valid(assist_hook)
 
 var suit_locks := 0
+
+# 谓词等级，算进这一件当前的状态；只看种类用 Traits.of()。名称写字面量，静态检查靠它找调用者。
+func trait_of(name: String) -> int:
+	var grade := Traits.of(kind, name)
+	match name:
+		"slip_track": return 0 if is_chest_rope or upper_band else grade
+		"catch_edge": return maxi(grade, int(has_lock))
+		"deep_gag": return 1 if dildo_gag else (0 if plug_open else grade)
+		"mouth_bound":
+			# II 型恒为表值；其余深款松脱后留出一些念咒余地。
+			if kind == Kind.LATEX_SUIT_II or not trait_of("deep_gag"): return grade
+			return 75 if state(Method.STRUGGLE) >= State.LOOSE or state(Method.SLIP) >= State.LOOSE else 100
+		"voice_strain":
+			return maxi(grade, 40 if kind == Kind.HARNESS_GAG else 30) if trait_of("deep_gag") else grade
+	return grade
 
 # Both zipper contacts address the same garment. A lock only blocks its own slider.
 static func zipper_label(slot: StringName) -> String:
