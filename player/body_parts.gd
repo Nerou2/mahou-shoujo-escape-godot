@@ -1229,7 +1229,7 @@ func erase_upper_rope(announce := false) -> void:
 		if piece and piece.upper_rope:
 			erase_equipment(point, &"", removed_set)
 			if announce:
-				binding_notice.emit(&"", piece, &"removed")
+				_notice_unsettled(&"", piece, &"removed")
 				announce = false
 
 func remove_upper_rope() -> bool:
@@ -1512,7 +1512,7 @@ func _release_layer(slot: StringName, event: StringName) -> bool:
 	bag.liner = null
 	_clear_sleeve_bands(bag)
 	_worn[slot] = inner
-	binding_notice.emit(slot, bag, event)
+	_notice_unsettled(slot, bag, event)
 	return true
 
 func _clear_sleeve_bands(item: Binding) -> void:
@@ -1558,7 +1558,7 @@ func erase_equipment(slot: StringName, event := &"removed", removed_set := false
 		if linked and linked.kind == Binding.Kind.ANAL_HOOK:
 			linked.durability *= 0.5
 	if event != &"":
-		binding_notice.emit(slot, item, event)
+		_notice_unsettled(slot, item, event)
 	if slot == &"armbinder_upper_band":
 		var pending := binding_at(&"armbinder")
 		if pending and pending.zipper_open:
@@ -1782,10 +1782,22 @@ func retighten_one() -> void:
 		settle_equipment(false)
 		return
 
+# 脱件通知在收尾之前发出：感应项圈这类听众此时收紧别的件，汇总要留给外层那次收尾，不能算在自己头上。
+var _unsettled := false
+
+func _notice_unsettled(slot: StringName, item: Binding, event: StringName) -> void:
+	var outer := _unsettled
+	_unsettled = true
+	binding_notice.emit(slot, item, event)
+	_unsettled = outer
+
 # The only way to finish a change to worn gear: recompute, then tell listeners.
 # Wearing, removing, locking and restyling are structural. Pass false for wear that
 # only moved durability: it stays a durability_changed unless a cached value moved.
 func settle_equipment(structural := true) -> void:
+	if _unsettled and not structural:
+		durability_changed.emit()
+		return
 	var before := [] if structural else _summary()
 	_recompute_equipment()
 	if structural or _summary() != before: equipment_changed.emit()
