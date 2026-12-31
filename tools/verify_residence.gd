@@ -310,6 +310,11 @@ func run() -> void:
 		p.position = hook.position + Vector2.DOWN*12
 		check(home.target() == hook and hook.mount_height == [1,2,4][i],"hook proximity %d" % i)
 		check(not hook.can_use(p),"empty hook")
+		var initial: float = hook.remaining
+		for cost in [2.0,20.0,50.0,250.0]:
+			check(not hook.spend(p,cost,cost==20.0,cost==50.0) and hook.remaining==initial,"permanent hook %d cost %s"%[i,cost])
+		check(hook.condition().ends_with("∞"),"permanent hook label %d"%i)
+	check(not home.kit.item.installable and not Catalog.make(&"picks").installable,"picks remain handheld at home and in the factory")
 	var changing: Vector2 = home.wardrobe.position + Vector2(-11,-12)
 	check(not p.test_move(Transform2D(0,Vector2(Art.RUG.x,changing.y)),Vector2(changing.x-Art.RUG.x,0)),"reach wardrobe past vanity seat")
 	p.apply_fitted_posture(Actor.Posture.STANDING,changing)
@@ -389,7 +394,7 @@ func run() -> void:
 	p.position = hook.position + Vector2.DOWN*13
 	p.marker.rotation = PI
 	home.interact()
-	check(hook.attached_to(p),"working hook")
+	check(hook.attached_to(p) and hook.remaining == hook.CAPACITY[hook.quality],"working hook without wear")
 	home.interact()
 	check(not hook.attached_to(p),"release hook")
 	const Binding := Actor.Body.Binding
@@ -480,5 +485,24 @@ func check_slots(home) -> void:
 		check(restored.body._worn.size() == worn and restored.body.is_worn(&"wrist"),"home restore equipment")
 		check(is_equal_approx(current_scene.practice_door.angle,door_angle),"restore training door")
 		check(knife_held and restored.inventory.item_at(1) != null and restored.inventory.item_at(1).enchanted and not current_scene.desk.item,"restore enchanted knife without duplication")
+		restored.body.remove_binding(&"wrist")
+		var rack = current_scene.racks[1]
+		restored.apply_fitted_posture(Actor.Posture.STANDING,rack.position+Vector2.DOWN*10)
+		restored.marker.rotation = 0.0
+		current_scene.interact()
+		check(rack.item and rack.item.enchanted and not restored.inventory.item_at(1),"mount knife before saving")
+		check(Slots.checkpoint(2,current_scene.State.capture(current_scene),{}),"save mounted knife")
+		var mounted := Slots.read(2)
+		if mounted.has("data") and Slots.load_run(self,mounted.data,2,mounted):
+			await scene_changed
+			await physics_frame
+			rack = current_scene.racks[1]
+			restored = current_scene.player
+			check(rack.item and rack.item.enchanted and rack.item.height == rack.height and not restored.inventory.item_at(1) and not current_scene.desk.item,"restore mounted knife without duplication")
+			current_scene.interact()
+			check(not rack.item and restored.inventory.item_at(1) and restored.inventory.item_at(1).enchanted,"retrieve mounted knife after loading")
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(Slots.path(2)))
+		else:
+			check(false,"load home rack save")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Slots.path(1)))
 	Slots.Progress.profile_prefix = prior

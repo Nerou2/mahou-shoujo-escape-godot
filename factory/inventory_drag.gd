@@ -108,8 +108,8 @@ func _on_ground(point: Vector2) -> bool:
 	var tray: Control = hud.console.bag.item_row
 	if tray.is_visible_in_tree() and tray.size.y > 0 and tray.get_global_rect().grow(6).has_point(point): return false
 	for control: Control in [hud.console.poses, hud.console.spell_dock, hud.door_prompt, hud.nudge_prompt, hud.pickup_list, hud.info_panel,
-			hud.get_node("MagicHUD").panel, hud.event_log.list, hud.factory.get("minimap"), hud.factory.get("mission"),
-			hud.factory.get("contents_panel")]:
+			hud.get_node("MagicHUD").panel, hud.event_log.list, hud.stage.get("minimap"), hud.stage.get("mission"),
+			hud.stage.get("contents_panel")]:
 		if control and control.is_visible_in_tree() and control.get_global_rect().has_point(point):
 			return false
 	return true
@@ -184,6 +184,11 @@ func _magic_destination(at: Vector2) -> Variant:
 			if button.is_visible_in_tree() and button.get_global_rect().has_point(screen):
 				hover_rect = button.get_global_rect()
 				return point
+	if actor.body.at_home:
+		if not source is int or not _on_ground(screen): return null
+		var rack = hud.stage.control_site(screen, true)
+		if rack: hover_rect = hud.stage.get_canvas_transform() * Rect2(rack.global_position - Vector2(5,2), Vector2(10,14))
+		return rack
 	if source is int:
 		var survey = hud.factory.perception
 		var detail = hud.get_node("MagicHUD").panel

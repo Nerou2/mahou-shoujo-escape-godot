@@ -21,8 +21,9 @@ const MAGNETIC := 3
 const CAPACITY := [80,130,200,2]
 const FINISH := ["生锈挂钩","普通挂钩","加固挂钩","磁力钩"]
 const METAL := [Color("#db936b"),Color("#b6cbe3"),Color("#87dbce"),Color("#ffc4df")]
+var unlimited := false
 var quality := 1
-var remaining := 130.0
+var remaining := float(CAPACITY[quality])
 
 func configure_quality(roll: int) -> void:
 	quality = 1 if mount_height == Height.LOW else (0 if roll < 25 else (1 if roll < 80 else 2))
@@ -31,15 +32,18 @@ func configure_quality(roll: int) -> void:
 func hook_title() -> String:
 	return tr(FINISH[quality])
 
+func wear_label() -> String:
+	return "∞" if unlimited else "%d / %d" % [ceili(remaining), CAPACITY[quality]]
+
 func condition() -> String:
-	return "%s · %d / %d" % [hook_title(), ceili(remaining), CAPACITY[quality]]
+	return "%s · %s" % [hook_title(), wear_label()]
 
 func wear_color() -> Color:
 	var ratio: float = remaining / CAPACITY[quality]
 	return Color("#ff8679") if ratio <= 0.25 else (Color("#ffd086") if ratio <= 0.5 else METAL[quality])
 
 func spend(actor, cost: float, falling := false, unzip := false) -> bool:
-	if cost <= 0.0 or remaining <= 0.0: return false
+	if unlimited or cost <= 0.0 or remaining <= 0.0: return false
 	if quality == MAGNETIC:
 		if falling: return false
 		remaining = 0.0 if unzip else remaining - 1.0
@@ -405,7 +409,7 @@ func _check_attachment() -> void:
 		release()
 
 func detail() -> Array:
-	var description := "推车边缘" if mount_height == Height.LOW else "墙面"
+	var description := "推车边缘" if mount_height == Height.LOW and not unlimited else "墙面"
 	if quality == MAGNETIC: description = tr("借力剩余 %d 次，拉开拉链后脱落。") % int(remaining)
 	return ["断裂的挂钩" if remaining <= 0.0 else condition(), "无法借力" if remaining <= 0.0 else description, Icon, "", "res://pixel_top/models/thin-hook.tscn", {"height": mount_height}]
 

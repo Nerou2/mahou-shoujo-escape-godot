@@ -45,6 +45,11 @@ static func import_profiles(imported := {}, conversion = null) -> String:
 	var file := Progress.profile_prefix + "rpg.cfg"
 	var status := index.load(file)
 	if status not in [OK,ERR_FILE_NOT_FOUND]: return "旧档案索引读取失败"
+	# SAVE_GAME stays fixed across patches. Unversioned g3 indexes already belong to 0.05.
+	if status == ERR_FILE_NOT_FOUND or index.get_value("previous","game","0.05") != Progress.SAVE_GAME:
+		if index.has_section("previous"): index.erase_section("previous")
+		index.set_value("previous","game",Progress.SAVE_GAME)
+		index.set_value("previous","done",false)
 	var sources := Progress.list_slots()
 	sources.erase(1)
 	sources.push_front(1)
@@ -71,7 +76,8 @@ static func import_profiles(imported := {}, conversion = null) -> String:
 		imported[origin] = number
 		index.set_value("sources",str(origin),signature)
 		if not _save_index(index,file): return "旧档案索引保存失败"
-	if conversion != null and not index.get_value("previous","done",false):
+	var interrupted := index.has_section_key("previous","pending")
+	if conversion != null and (interrupted or not index.get_value("previous","done",true)):
 		_convert_previous(index,file,conversion)
 	return ""
 
@@ -92,8 +98,10 @@ static func _convert_previous(index: ConfigFile, file: String, report: Dictionar
 			report.merge(pending)
 			_finish_conversion(index,file)
 			return
-	var cfg := Previous.source(_previous_run,report)
-	if not cfg: return
+	var data := Previous.source(report)
+	if data.is_empty():
+		_finish_conversion(index,file)
+		return
 	var number := first_empty()
 	var expected := {}
 	if not number and index.get_value("sources","1","-") == "":
@@ -109,10 +117,6 @@ static func _convert_previous(index: ConfigFile, file: String, report: Dictionar
 		report.error = "存档已满。请腾出一个存档位，再回到标题页。"
 		report.full = true
 		return
-	var data := Previous.convert(cfg,report)
-	if data.is_empty():
-		report.error = "旧档数据异常，原文件已保留。"
-		return
 	report.merge({"number":number,"id":data.id,"replaced":not expected.is_empty()})
 	index.set_value("previous","pending",report.duplicate())
 	if not _save_index(index,file) or not write(number,data,expected):
@@ -121,7 +125,8 @@ static func _convert_previous(index: ConfigFile, file: String, report: Dictionar
 	_finish_conversion(index,file)
 
 static func _finish_conversion(index: ConfigFile, file: String) -> void:
-	index.erase_section("previous")
+	if index.has_section_key("previous","pending"): index.erase_section_key("previous","pending")
+	index.set_value("previous","game",Progress.SAVE_GAME)
 	index.set_value("previous","done",true)
 	if not _save_index(index,file): push_warning("旧档转换标记保存失败")
 
@@ -806,20 +811,14 @@ static func _valid_residence(data: Dictionary) -> bool:
 	if not _valid_sage_cooldowns(a.values): return false
 	return _valid_bindings(a,a.wear) and preload("res://player/pleasure.gd").valid_tolerance(a.effects)
 
-# Only the conversion selector reads pre-0.05 envelopes. Their world state is never restored.
-static func _previous_run(file: String) -> Dictionary:
-	var record := _envelope(file,true)
-	if not record.has("data"): record = _envelope(file+".bak",true)
-	return record.get("data",{})
-
-static func _envelope(file: String, previous: bool) -> Dictionary:
+static func _read(file: String) -> Dictionary:
 	if not FileAccess.file_exists(file):
 		return {}
 	var f := FileAccess.open(file, FileAccess.READ)
 	if not f or f.get_length() < 41 or f.get_length() > 16777216 or f.get_buffer(4).get_string_from_ascii() != MAGIC:
 		return {"error":"存档损坏"}
 	var version := f.get_32()
-	if version not in ([3] if previous else [LEGACY_VERSION,VERSION]):
+	if version not in [LEGACY_VERSION,VERSION]:
 		return {"error":"存档版本不兼容","incompatible":true}
 	var digest := f.get_buffer(32)
 	var bytes := f.get_buffer(f.get_length() - f.get_position())
@@ -830,15 +829,8 @@ static func _envelope(file: String, previous: bool) -> Dictionary:
 		return {"error":"存档不完整"}
 	if not data.id is String or data.id.length() != 32 or not data.time is String or not data.room is String:
 		return {"error":"存档信息异常"}
-	if version in [3,VERSION] and not data.has("profile"): return {"error":"存档不完整"}
+	if version == VERSION and not data.has("profile"): return {"error":"存档不完整"}
 	if data.has("profile") and not Profiles.valid(data): return {"error":"养成数据异常"}
-	return {"data":data,"digest":digest}
-
-static func _read(file: String) -> Dictionary:
-	var record := _envelope(file,false)
-	if not record.has("data"): return record
-	var data: Dictionary = record.data
-	var digest: PackedByteArray = record.digest
 	if data.has("start"):
 		if data.start != true or not data.has("profile") or data.debug != false or Progress.run_slot(data) < 0:
 			return {"error":"存档数据异常"}

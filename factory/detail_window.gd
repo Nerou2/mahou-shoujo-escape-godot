@@ -515,7 +515,7 @@ func show_facility(info: Array, show_contents: bool, launcher: Control, site: No
 	if hook_wear:
 		caption.text = "耐久"
 		title.text = tr("断裂的挂钩") if hook_wear.remaining <= 0 else hook_wear.hook_title()
-		value.text = "%d / %d" % [ceili(hook_wear.remaining), hook_wear.CAPACITY[hook_wear.quality]]
+		value.text = hook_wear.wear_label()
 		measure.accessibility_name = caption.text + " " + value.text
 		measure.show()
 		marks.queue_redraw()

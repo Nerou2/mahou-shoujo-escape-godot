@@ -555,6 +555,27 @@ static func _binding(row: Dictionary, rope: Upper = null) -> Binding:
 	if item.shock and row.has("shock"): item.shock.restore(row.shock)
 	return item
 
+static func residence_wear(body: Body, stage := -1) -> Dictionary:
+	var data := {"family":body.primary_family}
+	_capture_wear(body,data)
+	if stage >= 0:
+		data.stage = stage
+		# Factory hooks and stored items stay behind. Do not unfasten a worn thigh strap.
+		if data.wear.has(Binding.BEADS): data.wear[Binding.BEADS].erase("bead_return")
+		if data.wear.has(&"thigh_root"): data.wear[&"thigh_root"].erase("storage_gains")
+		# At home the reinforced material term is gone. Keep the fraction left after puncturing.
+		var suit: Dictionary = data.wear.get(Binding.SUIT_FRONT,{})
+		if suit.get("leaking",false):
+			var maximum: float = Binding.Traits.row(suit.kind).durability
+			suit.durability = minf(suit.durability / suit.max_durability,Binding.FITTED_RATIO) * maximum
+			suit.max_durability = maximum
+	return data
+
+static func _capture_wear(body: Body, data: Dictionary) -> void:
+	data.wear = _bindings(body._worn,data,body.active_gear)
+	var checkpoint := body.slip_checkpoint()
+	if checkpoint: data.last_slip = checkpoint
+
 static func _actor(p) -> Dictionary:
 	var data := {"position":p.global_position,"heading":p.marker.global_rotation,"posture":p.posture,
 		"bed":p.bed.on_surface,"overdrive_left":p.overdrive_left,"energy_left":p.energy_left,"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
@@ -564,9 +585,7 @@ static func _actor(p) -> Dictionary:
 	var tolerance: Dictionary = p.pleasure.tolerance_snapshot()
 	if not tolerance.is_empty(): data.effects.tolerance = tolerance
 	if p.bells.hand >= 0: data.bell_hand = p.bells.hand
-	data.wear = _bindings(p.body._worn,data,p.body.active_gear)
-	var checkpoint: Dictionary = p.body.slip_checkpoint()
-	if checkpoint: data.last_slip = checkpoint
+	_capture_wear(p.body,data)
 	if p.brace_times: data.brace_times = p.brace_times.duplicate()
 	if p.zipper_hook:
 		data.zipper = {"slot":p.zipper_hook._slot, "index":p.hook_sources.find(p.zipper_hook), "height":p.zipper_hook.initial_height, "origin":p.zipper_hook.pull_origin,"bead_start":p.zipper_hook.bead_start}

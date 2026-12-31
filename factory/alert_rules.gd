@@ -183,7 +183,7 @@ func opening(body: Body, selection: Dictionary, run_seed: int) -> void:
 		finish_order(body, roll)
 	order={}
 
-func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false, k9_start := false) -> void:
+func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false, k9_start := false, retained := []) -> void:
 	if order.is_empty(): return
 	var original_suit:=body.binding_at(Binding.SUIT_FRONT)
 	var shoes_issued := tier == 3 and not body.sealed_suit and not shoes_pending
@@ -236,6 +236,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		fit_uniform_piece(body,Binding.SUIT_FRONT,roll)
 	if order.has("padlocks"):
 		var candidates := _lock_candidates(body,k9_start)
+		if retained: candidates = candidates.filter(func(item): return item not in retained)
 		var count: int=[0,2,4,candidates.size()][order.padlocks]
 		var locking: Array[Binding]=[]
 		for i in mini(count,candidates.size()):
@@ -581,17 +582,78 @@ func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerat
 			variant = Binding.Traits.of(kind, "ball") > 0 and (tier == 3 or (current != null and current.dildo_gag))
 	body.equip_binding(point, kind, variant, locked, uniform_grade==3, uniform_grade==4, fit, tier,false,true,rng)
 
+# Replace accessible lower grades before adding covers. A multi-site item is issued only once.
+func _upgrade_rescue_wear(body: Body, rng: RandomNumberGenerator) -> void:
+	var grade := uniform_grade
+	if body.upper_rope and body.upper_rope.grade < grade and not body.fitting_blocked(Upper.WRIST_SLOT):
+		body.refit_upper_rope(fit,false,fit,grade)
+	for slot: StringName in body._worn.keys():
+		var item := body.binding_at(slot)
+		if not item or (item.gear and slot != item.gear.covered[0]): continue
+		if body.fitting_blocked(slot) or body.blocked_by_chastity(slot): continue
+		var kind := item.kind
+		if item.trait_of("sleeve"):
+			if sleeve_kind < 0 or item.trait_of("prayer_sleeve"): continue
+			if item.trait_of("sleeve") < Binding.Traits.of(sleeve_kind,"sleeve"):
+				kind = sleeve_kind
+			elif item.level >= grade:
+				continue
+			if not body.can_wear_armbinder(kind): continue
+		elif item.level >= grade or item.trait_of("key_only"):
+			continue
+		elif slot == &"mouth":
+			if _keep_mouthpiece(item) or body.is_worn(Binding.MUZZLE): continue
+			kind = _mouth_choice(grade,rng)
+			if Binding.Traits.row(kind).grade <= item.level: continue
+		elif not item.trait_of("upgradable") and slot != &"eyes":
+			continue
+		var variant := Binding.Traits.of(kind,"ball") > 0 and (tier == 3 or item.dildo_gag)
+		body.equip_binding(slot,kind,variant,true,grade==3,grade==4,fit,tier,false,true,rng)
+
+# Rescue fills gaps without running the escort's refit, recharge or replacement steps.
+func _fit_rescue_piece(body: Body, point: StringName, rng: RandomNumberGenerator, keep_arms: bool) -> void:
+	var slot := point
+	match point:
+		PULL_FITTING: slot = Binding.BEADS
+		INSERT_FITTING: slot = Binding.INSERT
+		ROLL_SLEEVE: slot = &"armbinder"
+		&"nipples_outer": slot = body.chest_belt_slot()
+	if body.blocked_by_chastity(slot) or body.fitting_blocked(slot,false): return
+	if body.covered_by_armbinder(slot) or body.covered_by_tape(slot): return
+	if point == &"nipples":
+		if body.nipple_rings: return
+	elif point == Upper.WRIST_SLOT and body.upper_rope:
+		body.refit_upper_rope(fit,false,fit)
+		return
+	elif point not in Binding.EGG_SITES and body.is_worn(slot):
+		return
+	if slot == &"armbinder":
+		if body.wearing_jacket(): return
+		if keep_arms:
+			# Random sleeve variants may replace the wrist tie or change the rope layout.
+			if body.can_wear_armbinder(sleeve_kind):
+				body.equip_binding(slot,sleeve_kind,false,true,uniform_grade==3,uniform_grade==4,fit,tier,false,true,rng)
+			return
+	fit_uniform_piece(body,point,rng,true)
+
 static func rescue_uniform(body: Body, stage: int, rng := RandomNumberGenerator.new()) -> void:
 	var rules := new()
 	rules.value = [20,40,70,90,100,100][stage]
 	rules.order = {"padlocks":3}
 	if stage == 5: rules.order.suit = 2
+	# Adding an outer layer can move an existing piece to another slot.
+	var retained := body._worn.values()
+	var keep_arms := body.upper_rope != null or Body.ARM_COVERAGE.any(body.is_worn)
 	body.dress(func() -> void:
-		rules.apply_uniform(body,rng,true)
-		rules.finish_order(body,rng)
-		# Automatic pulses would repeatedly cancel the first sit-up on the bed.
+		rules._upgrade_rescue_wear(body,rng)
+		for point in rules.uniform_slots(body,rng,true):
+			rules._fit_rescue_piece(body,point,rng,keep_arms)
+		rules.finish_order(body,rng,false,false,retained)
+		# Leave temporary combat boosts in the factory.
 		for item: Binding in body._worn.values():
-			if item.motor: item.motor.respond_to_remote(true)
+			if item.motor:
+				item.motor.set_overdrive(false)
+				item.motor.end_combat()
 	,1.5)
 
 func apply_uniform(body: Body, rng := RandomNumberGenerator.new(), recapture := false) -> void:

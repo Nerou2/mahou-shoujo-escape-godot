@@ -97,8 +97,11 @@ static func reason(body: Body, point: StringName, entry: Dictionary) -> String:
 	if item.trait_of("k9") and not Body.K9.accepts(body,site,item,false): return "部位冲突"
 	return ""
 
-static func _wear(body: Body, point: StringName, entry: Dictionary) -> bool:
+static func _wear(body: Body, point: StringName, entry: Dictionary, mode: int) -> bool:
+	# Only the newly made device starts full. Existing gear and the collection are untouched.
 	var item := Collection.make(entry)
+	var device: Variant = item.motor if item.motor else item.shock
+	if mode != -1 and (not device or mode not in B.Motor.Mode.values()): return false
 	var site := _site(body,point,item)
 	if item.upper_rope:
 		return body.equip_upper_rope(entry.front,entry.back,entry.level)
@@ -114,14 +117,16 @@ static func _wear(body: Body, point: StringName, entry: Dictionary) -> bool:
 		return worn!=null and worn.kind==item.kind
 	elif item.trait_of("pull_out"):
 		return body.equip_beads(entry.level,false,item.kind)
-	if item.motor: item.motor.configure(clampi(item.level-1,0,3))
-	if item.shock: item.shock.configure(clampi(item.level-1,0,3))
+	if device:
+		if mode < 0: device.configure(clampi(item.level-1,0,3))
+		else: device.switch_mode(mode)
 	return body.commit_binding(site,item)
 
-func try_on(point: StringName, entry: Dictionary) -> bool:
+func try_on(point: StringName, entry: Dictionary, mode := -1) -> bool:
 	if entry not in choices.get(point,[]) or not reason(model,point,entry).is_empty(): return false
-	if not _wear(model,point,entry): return false
-	plan.append({"point":point,"entry":entry})
+	var change := {"point":point,"entry":entry,"mode":mode}
+	if not _apply(model,change): return false
+	plan.append(change)
 	return true
 
 func lock(point: StringName) -> bool:
@@ -131,7 +136,7 @@ func lock(point: StringName) -> bool:
 
 static func _apply(body: Body, change: Dictionary) -> bool:
 	if not change.has("entry"): return body.add_lock(change.point)
-	return _wear(body,change.point,change.entry)
+	return _wear(body,change.point,change.entry,change.mode)
 
 func undo(all := false) -> void:
 	if all: plan.clear()

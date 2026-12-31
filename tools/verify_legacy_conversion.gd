@@ -53,7 +53,7 @@ func boundaries() -> void:
 	for n in 8:
 		for level in [5*n+1,5*n+5]:
 			var report := {}
-			var data := Old.convert(fixture(level,999),report)
+			var data := Old.convert_profile(fixture(level,999),report)
 			var goal: int = levels[n] if level%5==0 else (1 if n==0 else levels[n-1]+1)
 			check(report.level==goal and report.coins==caps[n],"band %d"%level)
 			var e: Dictionary = data.profile.progress.escape
@@ -63,10 +63,10 @@ func boundaries() -> void:
 			check(a.shards==[6,4,2] and a.common_vouchers==3 and a.vouchers==1 and not a.five and not a.draws,"currency caps")
 			check(e.tapes=={&"home":5,&"affinity":1,&"toes":1,&"miracle":3},"skill rank floor")
 			check(a.cabinet.size()==1 and a.santa_hat==2 and not a.has("medal") and not a.has("hard_medal"),"collection without medals")
-	check(Old.convert(fixture(20,8),{}).profile.progress.escape.archive.coins==8,"no top up")
+	check(Old.convert_profile(fixture(20,8),{}).profile.progress.escape.archive.coins==8,"no top up")
 	var cfg := ConfigFile.new()
 	cfg.set_value("escape","credit",12000)
-	var minimal: Dictionary = Old.convert(cfg,{}).profile.progress.escape
+	var minimal: Dictionary = Old.convert_profile(cfg,{}).profile.progress.escape
 	check(minimal.credit==9000 and minimal.tapes.is_empty() and minimal.archive.coins==0,"early credit-only format")
 	var maxed := {}
 	var reduced := {}
@@ -75,7 +75,7 @@ func boundaries() -> void:
 			maxed[id] = P.Skills.thresholds(id)[2]
 			reduced[id] = P.Skills.thresholds(id)[1]
 	cfg.set_value("escape","tapes",maxed)
-	check(Old.convert(cfg,{}).profile.progress.escape.tapes==reduced,"all skills including miracle")
+	check(Old.convert_profile(cfg,{}).profile.progress.escape.tapes==reduced,"all skills including miracle")
 
 func boot() -> Dictionary:
 	var report := {}
@@ -99,6 +99,7 @@ func longest_only() -> void:
 	dir = folder()
 	short.save(dir.path_join("g2_escape_progress.cfg"))
 	var embedded := Slots.Profiles.entry()
+	embedded.profile.progress.escape.credit = 12000
 	embedded.profile.progress.escape["play_seconds"] = 500.0
 	var payload := var_to_bytes(embedded)
 	var file := FileAccess.open(dir.path_join("g2_run_6.sav.bak"),FileAccess.WRITE)
@@ -107,11 +108,53 @@ func longest_only() -> void:
 	file.store_buffer(Slots._hash(payload))
 	file.store_buffer(payload)
 	file.close()
-	check(boot().level==1 and Session.duration(Slots.read(1).data.profile)==500.0,"embedded backup wins by duration")
+	check(boot().level==26 and Session.duration(Slots.read(1).data.profile)==32.0,"ignore early 0.05 run backup")
+
+func version_gate() -> void:
+	var dir := folder()
+	check(boot().is_empty(),"fresh start")
+	fixture(20,40).save(dir.path_join("g2_escape_progress.cfg"))
+	check(boot().is_empty() and Slots.read(1).is_empty(),"same major never rescans stale files")
+	var index := ConfigFile.new()
+	index.load(P.profile_prefix+"rpg.cfg")
+	check(index.get_value("previous","game","")==P.SAVE_GAME,"save family recorded")
+	index.erase_section("previous")
+	index.save(P.profile_prefix+"rpg.cfg")
+	check(boot().is_empty() and Slots.read(1).is_empty(),"unversioned 0.05 index")
+	index.set_value("previous","game","0.04")
+	index.set_value("previous","done",true)
+	index.save(P.profile_prefix+"rpg.cfg")
+	check(boot().get("level")==14 and boot().is_empty(),"new major checks once")
+	dir = folder()
+	var wallet := fixture(10,25)
+	wallet.set_value("wallet","fixed",false)
+	wallet.save(dir.path_join("g2_escape_progress.cfg"))
+	fixture(12,0).save(dir.path_join("v0.03_escape_progress.cfg"))
+	index.save(dir.path_join("v0.03_rpg.cfg"))
+	check(boot().is_empty() and Slots.read(1).is_empty(),"exclude early 0.05 profiles")
+	dir = folder()
+	var empty := ConfigFile.new()
+	empty.set_value("escape","credit",900)
+	empty.set_value("escape","play_seconds",1400)
+	empty.save(dir.path_join("g2_escape_progress.cfg"))
+	var coins := ConfigFile.new()
+	coins.set_value("escape","credit",0)
+	coins.set_value("escape","archive",P.Pool.initial().merged({"coins":1},true))
+	coins.save(dir.path_join("v0.03_escape_progress.cfg"))
+	check(boot().get("coins")==1,"skip longer empty save, preserve coin-only progress")
+	dir = folder()
+	empty.save(dir.path_join("g2_escape_progress.cfg"))
+	fixture(10,25).save(dir.path_join("g2_escape_progress_preset.cfg"))
+	var bad := fixture(10,25)
+	bad.set_value("escape","credit",-1)
+	bad.save(dir.path_join("v0.03_escape_progress.cfg"))
+	change_scene_to_file("res://factory/title_screen.tscn")
+	await scene_changed
+	await process_frame
+	check(not current_scene.has_node("Conversion") and current_scene.get_node("Menu").visible and Slots.read(1).is_empty(),"no usable save opens title silently")
 
 func conflicts() -> void:
 	var path := folder().path_join("v0.03_escape_progress.cfg")
-	check(boot().is_empty(),"fresh start")
 	check(fixture(20,50).save(path)==OK,"revision profile")
 	for i in range(1,24): check(Slots.write(i,Slots.Profiles.entry(),{}),"fill %s"%i)
 	var first := Slots.read(1)
@@ -122,6 +165,7 @@ func conflicts() -> void:
 	for i in range(1,25): check(Slots.write(i,Slots.Profiles.entry(),{}),"fill all %s"%i)
 	var index := ConfigFile.new()
 	index.set_value("sources","1","")
+	index.set_value("previous","game","0.04")
 	index.save(P.profile_prefix+"rpg.cfg")
 	fixture(16,22).save(path)
 	var last := Slots.read(24)
@@ -132,10 +176,11 @@ func conflicts() -> void:
 	var broken := fixture(7,30)
 	broken.set_value("escape","credit",-1)
 	broken.save(path)
-	check(boot().has("error") and Slots.read(1).is_empty(),"invalid profile")
+	check(boot().is_empty() and Slots.read(1).is_empty(),"invalid profile")
+	path = folder().path_join("g2_escape_progress.cfg")
 	fixture(7,12).save(path)
 	var converted := boot()
-	check(converted.number==1 and Slots.read(1).data.profile.progress.escape.archive.coins==12,"repair and retry")
+	check(converted.number==1 and Slots.read(1).data.profile.progress.escape.archive.coins==12,"valid previous profile")
 	index.load(P.profile_prefix+"rpg.cfg")
 	index.erase_section("previous")
 	index.set_value("previous","pending",converted)
@@ -146,6 +191,7 @@ func run() -> void:
 	folder()
 	boundaries()
 	longest_only()
+	await version_gate()
 	conflicts()
 	var src := folder().path_join("g2_escape_progress.cfg")
 	fixture(40,520).save(src)

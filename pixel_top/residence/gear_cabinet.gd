@@ -33,6 +33,7 @@ var detail := Style.label("",18,Wood.Muted)
 var cursor := &""
 var pins := {}
 var quick_lock: Button
+var choosing_mode := false
 
 func _ready() -> void:
 	var profile = actor.build.progress
@@ -254,6 +255,9 @@ func _draw_tile(b: Button, art: Texture2D, level: int, tint: Color, worn: bool, 
 	elif b.disabled: b.draw_line(Vector2(14,66),Vector2(75,10),Color(Wood.Muted,.6),2,true)
 
 func _list_choices() -> void:
+	choosing_mode = false
+	undo.disabled = fitting.plan.is_empty()
+	accept.disabled = undo.disabled
 	detail.tooltip_text = ""
 	_clear(rows)
 	_map()
@@ -300,18 +304,58 @@ func _refresh() -> void:
 	portrait.show_equipment(fitting.model)
 	_face()
 	_list_choices()
-	undo.disabled = fitting.plan.is_empty()
 	reset.disabled = undo.disabled
-	accept.disabled = undo.disabled
 	accept.text = "确认上锁" if not undo.disabled and fitting.plan.all(func(change): return not change.has("entry")) else "确认佩戴"
 	status.text = ""
+	status.tooltip_text = ""
 	if not undo.disabled:
 		var last := fitting.plan.back() as Dictionary
 		status.text = (tr("试穿　")+tr(Room.Collection.make(last.entry).display_name)) if last.has("entry") else (_name_of(last.point)+tr("　待上锁"))
+		if last.get("mode",-1) >= 0: status.text += " · "+tr(B.Motor.NAMES[last.mode])
+		status.tooltip_text = status.text
 
 func _try(entry: Dictionary) -> void:
-	if fitting.try_on(selected,entry): _refresh()
-	else: status.text = "当前无法佩戴"
+	var item := Room.Collection.make(entry)
+	if item.motor or item.shock:
+		_choose_mode(entry,item)
+	else:
+		_fit(entry,-1)
+
+func _choose_mode(entry: Dictionary, item: B) -> void:
+	choosing_mode = true
+	accept.disabled = true
+	undo.disabled = true
+	quick_lock.hide()
+	_inspect(item,selected,"满电")
+	_clear(rows)
+	rows.get_parent().scroll_vertical = 0
+	var panel := Control.new()
+	panel.custom_minimum_size = Vector2(392,186)
+	rows.add_child(panel)
+	_place(panel,Style.label("选择档位",21,Wood.Ink,true),Rect2(0,0,242,48))
+	_button(panel,"取消",_refresh,Rect2(296,0,96,48))
+	for i in B.Motor.NAMES.size():
+		var key := _button(panel,"",_fit.bind(entry,i),Rect2(i*100,61,92,106))
+		var label := Style.label(B.Motor.NAMES[i],20,Wood.Ink,true)
+		label.mouse_filter = MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_place(key,label,Rect2(0,55,92,40))
+		key.accessibility_name = tr(B.Motor.NAMES[i])
+		key.draw.connect(_draw_mode.bind(key,i))
+
+func _draw_mode(key: Button, mode: int) -> void:
+	if mode == B.Motor.Mode.RANDOM:
+		var wave := PackedVector2Array([Vector2(21,36),Vector2(31,36),Vector2(37,20),Vector2(46,49),Vector2(53,28),Vector2(59,36),Vector2(71,36)])
+		key.draw_polyline(wave,Wood.Active,4,true)
+		return
+	for i in 3:
+		var height := 13+i*10
+		key.draw_rect(Rect2(26+i*15,49-height,10,height),Wood.Active if i <= mode else Color(Wood.Muted,.22))
+
+func _fit(entry: Dictionary, mode: int) -> void:
+	var ok := fitting.try_on(selected,entry,mode)
+	_refresh()
+	if not ok: status.text = "当前无法佩戴"
 
 func _lock_site() -> StringName:
 	if not selected: return cursor
@@ -337,7 +381,8 @@ func _confirm() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_close()
+		if choosing_mode: _refresh()
+		else: _close()
 
 func _close() -> void:
 	closed.emit()

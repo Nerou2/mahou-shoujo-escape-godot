@@ -44,6 +44,61 @@ func _layers(body: Room.Body, profile: Profile) -> void:
 	room.undo()
 	check(room.model.binding_at(B.SUIT_FRONT).locked_at(B.SUIT_BACK) and not body.is_worn(B.SUIT_FRONT),"single lock rollback")
 
+func _device_modes(home, profile: Profile) -> void:
+	var body: Room.Body = home.player.body
+	var slot := body.equip_egg(B.BEADS,1)
+	var old := body.binding_at(slot).motor
+	old.charge = 8.0
+	old.respond_to_remote(true)
+	check(body.take_off(slot),"collect depleted device")
+	slot = body.equip_egg(B.BEADS,1)
+	old = body.binding_at(slot).motor
+	old.charge = 12.0
+	old.respond_to_remote(true)
+	home.hub.cabinet()
+	var page: Cabinet = home.hub.get_child(-1)
+	page._select(B.INSERT)
+	var pattern: Dictionary = page.fitting.choices[B.INSERT][0]
+	check(not page.fitting.try_on(B.INSERT,pattern,99) and page.fitting.plan.is_empty(),"reject invalid setting")
+	page.rows.get_child(0).pressed.emit()
+	check(page.choosing_mode and page.accept.disabled and body.egg_slots().size()==1,"choose a mode before fitting")
+	if OS.has_environment("CABINET_MODE_CAPTURE"):
+		for i in 24: await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(OS.get_environment("CABINET_MODE_CAPTURE"))
+	page.rows.get_child(0).get_child(1).pressed.emit()
+	check(not page.choosing_mode and page.fitting.plan.is_empty(),"cancel mode selection")
+	for mode in [B.Motor.Mode.HIGH,B.Motor.Mode.RANDOM]:
+		page.rows.get_child(0).pressed.emit()
+		page.rows.get_child(0).get_child(2+mode).pressed.emit()
+		var preview := page.fitting.model
+		var motor := preview.binding_at(preview.egg_slots(B.INSERT).back()).motor
+		check(motor.mode==mode and motor.charge==motor.capacity and not motor.switched_off,"preview mode and full charge")
+	check(body.egg_slots().size()==1,"preview has no live side effects")
+	page.undo.pressed.emit()
+	var kept := page.fitting.model.egg_slots(B.INSERT)
+	check(kept.size()==1 and page.fitting.model.binding_at(kept[0]).motor.mode==B.Motor.Mode.HIGH,"undo restores previous mode")
+	page.rows.get_child(0).pressed.emit()
+	page.rows.get_child(0).get_child(2+B.Motor.Mode.LOW).pressed.emit()
+	page.accept.pressed.emit()
+	var slots := body.egg_slots(B.INSERT)
+	check(slots.size()==2 and body.binding_at(slots[0]).motor.mode==B.Motor.Mode.HIGH and body.binding_at(slots[1]).motor.mode==B.Motor.Mode.LOW,"each copy gets its own mode")
+	check(old.switched_off and old.charge==12.0,"existing equipment is not recharged")
+	for point in slots:
+		var motor := body.binding_at(point).motor
+		check(motor.charge==motor.capacity and not motor.switched_off,"confirmed new device starts full")
+	check(not pattern.has("mode") and profile.cabinet().has(pattern),"mode does not split the collection")
+	await process_frame
+	for point in body.egg_slots(): body.remove_binding(point)
+	var collar := Room.Collection.pattern(&"neck",B.new(B.Kind.SHOCK_COLLAR))
+	var enabled := Room.Options.shock_collar_enabled
+	Room.Options.shock_collar_enabled = true
+	var room := Room.new(body,[collar])
+	check(room.try_on(&"neck",collar,B.Motor.Mode.MEDIUM) and room.confirm(),"fit powered collar")
+	Room.Options.shock_collar_enabled = enabled
+	var worn := body.binding_at(&"neck")
+	check(worn and worn.shock.mode==B.Motor.Mode.MEDIUM and worn.shock.charge==worn.shock.capacity,"collar mode and charge")
+
 func run() -> void:
 	Profile.profile_prefix = "user://cabinet_%d_" % Time.get_ticks_usec()
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
@@ -148,6 +203,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_environment("CABINET_CAPTURE").get_basename()+"-outfits.png")
 		outfits._close()
+	await _device_modes(home,profile)
 	var scene := current_scene
 	scene.queue_free()
 	for i in 8: await process_frame

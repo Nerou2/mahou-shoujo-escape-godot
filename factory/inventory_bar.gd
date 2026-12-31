@@ -430,6 +430,10 @@ func drag_container_item(_at: Vector2, button: Button, box: Node2D, item: Actor.
 
 func drag_world_item(screen: Vector2) -> bool:
 	if not manipulate.button_pressed or get_viewport().gui_is_dragging(): return false
+	if player.body.at_home:
+		var tool = hud.stage.control_site(screen, false)
+		if not tool or not hud.stage.can_control_at(tool.interaction_point()): return false
+		return _magic_drag(tool, tool.item, null, screen) != null
 	var stage = survey.factory
 	var world: Vector2 = stage.get_canvas_transform().affine_inverse() * screen
 	var index: int = survey.tag_at(screen)
