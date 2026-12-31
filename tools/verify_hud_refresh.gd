@@ -18,6 +18,8 @@ const Terms := preload("res://factory/terms.gd")
 const Method := B.Method
 const Magnet := preload("res://factory/magnet_hook.gd")
 const Hook := preload("res://pixel_top/thin_hook.gd")
+const K9 := preload("res://mods/k9/distribution.gd")
+const K9Terms := preload("res://mods/k9/k9_terms.gd")
 const CACHED := ["blindfold_level", "hands_bound", "restraint_count", "worn_restraints", "leg_pieces", "upper_rope",
 	"upper_back_method", "ankles_together", "impairment_sources", "forefoot_binding_count", "feet_bound", "ankles_only",
 	"leg_impairment", "hand_capacity", "palm_finger_count", "arm_impairment", "arm_grade", "fully_bound", "active_effects",
@@ -282,6 +284,45 @@ func frequency() -> void:
 		check(heard == "D".repeat(60), "%s: one second sends 60 durability and no equipment changes, got %s" % [row[0], heard])
 		escape.cancel()
 
+# 感应项圈在脱件通知里同步收紧：此时只发耐久信号，汇总由外层那次收尾发。
+func sense_collar() -> void:
+	var fit_collar := func() -> B:
+		bare()
+		wear(&"neck", B.Kind.COLLAR, 0.22)
+		var item: B = body.binding_at(&"neck")
+		item.charm = B.Charm.SENSE
+		return item
+	var collar: B = fit_collar.call()
+	wear(&"wrist", B.Kind.BELT)
+	var before := collar.durability
+	var untied := func(_slot: StringName, _item: B, event: StringName) -> void:
+		if event == &"untied": heard += "|untied|"
+	body.binding_notice.connect(untied)
+	heard = ""
+	check(body.take_off(&"wrist"), "sense collar: wrist comes off")
+	body.binding_notice.disconnect(untied)
+	check(heard == "D|untied|E", "sense collar: take off signals %s, expected D|untied|E" % heard)
+	check(is_equal_approx(collar.durability, before + 5.0), "sense collar: tightened %s -> %s" % [before, collar.durability])
+	collar = fit_collar.call()
+	wear(&"mouth", B.Kind.BALL_GAG)
+	var old_gag: B = body.binding_at(&"mouth")
+	before = collar.durability
+	Terms.install({K9Terms.KEY: 1})
+	var alert = current_scene.get_node("PatrolEncounter").alert
+	alert.change(60 - alert.value, true)
+	var bare_mouth := [0]
+	var watch := func() -> void:
+		if not body.binding_at(&"mouth"): bare_mouth[0] += 1
+	body.equipment_changed.connect(watch)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	K9.fit(body, alert, rng)
+	body.equipment_changed.disconnect(watch)
+	Terms.install()
+	check(body.binding_at(&"mouth") != null and body.binding_at(&"mouth") != old_gag, "setup: K9 swaps the gag")
+	check(collar.durability > before, "setup: the collar reacted to the swap")
+	check(bare_mouth[0] == 0, "sense collar: %d equipment changes showed an empty mouth" % bare_mouth[0])
+
 func run() -> void:
 	seed(812)
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
@@ -339,5 +380,6 @@ func run() -> void:
 	settlement()
 	magnet()
 	custody_and_transform()
+	sense_collar()
 	print("HUD REFRESH ",checks," checks ",errors," errors")
 	quit(int(errors > 0))
