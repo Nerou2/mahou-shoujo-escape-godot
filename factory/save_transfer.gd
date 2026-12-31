@@ -17,6 +17,11 @@ const ZIP_NAME := "save_transfer.zip"
 const MAX_BYTES := 64 * 1024 * 1024
 const NAMES := [Profile.SAVE_PREFIX + "escape_progress.cfg", Profile.SAVE_PREFIX + "talents.cfg", Profile.SAVE_PREFIX + "talents_slots.cfg", Profile.SAVE_PREFIX + "talents_terms.cfg"]
 const PRESET := [Profile.SAVE_PREFIX + "escape_progress_preset.cfg", Profile.SAVE_PREFIX + "talents_preset.cfg", Profile.SAVE_PREFIX + "talents_preset_slots.cfg", Profile.SAVE_PREFIX + "talents_preset_terms.cfg"]
+# 0.04 exported the ordinary names even when the source was a preset.
+const OLD_NAMES := ["g2_escape_progress.cfg", "g2_talents.cfg", "g2_talents_slots.cfg", "g2_talents_terms.cfg"]
+const OLD_PRESET := ["g2_escape_progress_preset.cfg", "g2_talents_preset.cfg", "g2_talents_preset_slots.cfg", "g2_talents_preset_terms.cfg"]
+var conversion := {}
+
 enum DialogKind { NONE, DISPLAY, FILE, EMBEDDED }
 var retry_number := 0
 var alternate: Button
@@ -759,6 +764,12 @@ func _read_import(path: String, number: int) -> bool:
 		detail.append("%s  %d B" % [key, incoming[key].size()])
 	package_label.text = tr("包信息    %s    %s    共 %d 个文件\n%s") % [
 		tr(parsed["source"]), tr(parsed["time"]), incoming.size(), "    ".join(detail)]
+	if conversion:
+		package_label.text += "
+0.04 → 0.05　等级 %d → %d　魔法币 %d → %d　保留物品 %d 件、技能 %d 项" % [
+			conversion.before, conversion.level, conversion.balance, conversion.coins, conversion.items, conversion.skills]
+		package_label.text += "
+天赋、勋章、历史和保底重置。旧局内存档不转换。"
 	compat_label.text = _compat_text(import_report)
 	compat_box.visible = not compat_label.text.is_empty()
 	compat_label.visible = compat_box.visible
@@ -799,7 +810,7 @@ func _safe_member(name: String) -> bool:
 func _save_member(name: String) -> bool:
 	if name.ends_with("/") or name.begins_with("__MACOSX/"): return false
 	var leaf: String = name.get_file()
-	return leaf in NAMES or leaf in PRESET or leaf == "manifest.json"
+	return leaf in NAMES or leaf in PRESET or leaf in OLD_NAMES or leaf in OLD_PRESET or leaf == "manifest.json"
 
 func _member_sizes(data: PackedByteArray) -> Dictionary:
 	var end: int = data.size() - 22
@@ -838,7 +849,7 @@ func _member_sizes(data: PackedByteArray) -> Dictionary:
 
 func _valid_manifest(meta: Dictionary, raw: Dictionary) -> bool:
 	var version = meta.get("format")
-	if not (version is float or version is int) or version != 1 or meta.get("game") != Profile.SAVE_GAME: return false
+	if not (version is float or version is int) or version != 1 or meta.get("game") not in [Profile.SAVE_GAME, "0.04"]: return false
 	var id = meta.get("source_slot")
 	if not (id is int or id is float) or id < 0 or id > MAX_SLOT or int(id) != id: return false
 	if meta.get("source_slot_name") != slot_name(int(id)): return false
@@ -885,13 +896,15 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 		else:
 			var role: int = NAMES.find(leaf)
 			if role < 0: role = PRESET.find(leaf)
+			if role < 0: role = OLD_NAMES.find(leaf)
+			if role < 0: role = OLD_PRESET.find(leaf)
 			if role < 0 or roles.has(role):
 				_fail(tr("重复或未知的存档角色 ") + leaf)
 				return {}
 			roles[role] = leaf
 		members[leaf] = member
 	if not roles.has(0):
-		_fail("请选择 0.05 版导出的存档包")
+		_fail("缺少 0.04 或 0.05 的养成进度文件（escape_progress.cfg）")
 		return {}
 	var contents: Dictionary = {}
 	var raw: Dictionary = {}
@@ -918,17 +931,57 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 	if not members.has("manifest.json") or not _valid_manifest(meta, raw):
 		_fail("manifest.json 版本、来源、文件清单、大小或 SHA-256 不符")
 		return {}
-	if not _valid_contents(contents): return {}
+	var old: bool = meta.game == "0.04"
+	var preset: bool = roles[0] in OLD_PRESET
+	for leaf in raw:
+		if old:
+			if (preset and (meta.source_slot != 1 or leaf not in OLD_PRESET)) or (not preset and leaf not in OLD_NAMES):
+				_fail("0.04 文件名集合与来源槽位不符，不能混用预设档名和普通档名")
+				return {}
+		elif leaf not in NAMES and leaf not in PRESET:
+			_fail("0.05 清单与存档文件版本不符")
+			return {}
+	if old:
+		for extra in ignored:
+			if not extra.ends_with("/") or extra != parent:
+				_fail("0.04 包含清单外的条目 " + extra.left(80))
+				return {}
+	if not _valid_contents(contents, old): return {}
+	if old:
+		contents = _convert_previous(contents)
+		if contents.is_empty(): return {}
 	if not ignored.is_empty():
 		var sample := PackedStringArray()
 		for i in mini(ignored.size(), 5): sample.append(ignored[i].left(80))
 		_log(tr("忽略 %d 个无关文件/目录：%s%s") % [ignored.size(), ", ".join(sample), " …" if ignored.size() > 5 else ""])
 	var source: String = "预设档（旧格式）" if legacy_preset else "未知来源（旧格式）"
 	if meta.has("source_slot"): source = "养成进度" if meta.source_slot == 1 else meta.source_slot_name
+	if old: source = meta.source_slot_name
 	return {"contents": contents, "source": source,
 		"time": meta.get("exported_at", "无导出时间")}
 
-func _valid_contents(contents: Dictionary) -> bool:
+# Only run after checking every member, including the optional configs that will
+# be reset. Keep data in memory until the ordinary placement transaction runs.
+func _convert_previous(contents: Dictionary) -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.parse(contents[NAMES[0]].get_string_from_utf8()) != OK or cfg.has_section("wallet") or cfg.has_section_key("escape","balance_check"):
+		_fail("不是可转换的 0.04 成长档")
+		return {}
+	var report := {}
+	var data := Saves.Previous.convert_profile(cfg, report)
+	if data.is_empty():
+		_fail("0.04 存档无有效成长内容，无法转换")
+		return {}
+	var result := {}
+	for i in 2:
+		var config := ConfigFile.new()
+		Profile.Session.unpack(config, data.profile[["progress", "build"][i]])
+		result[NAMES[i]] = config.encode_to_text().to_utf8_buffer()
+	if not _valid_contents(result): return {}
+	conversion = report
+	return result
+
+func _valid_contents(contents: Dictionary, converting := false) -> bool:
 	if not contents.has(NAMES[0]): return _fail("缺少养成进度文件")
 	# ConfigFile may decode object/resource constructors. These profiles only store data.
 	var unsafe_value := RegEx.new()
@@ -952,7 +1005,7 @@ func _valid_contents(contents: Dictionary) -> bool:
 	if not problem.is_empty():
 		_fail(tr("此存档在当前版本中无法读取：") + tr(problem))
 		return false
-	import_report = Profile.compat_report(cfg)
+	if not converting: import_report = Profile.compat_report(cfg)
 	return true
 
 func _compat_text(report: Dictionary) -> String:
@@ -991,6 +1044,7 @@ func _reset_placement() -> void:
 	result_label.text = ""
 	incoming = {}
 	import_report = {}
+	conversion = {}
 	compat_label.text = ""
 	target_slot = -1
 	restore_box.hide()
@@ -1375,6 +1429,9 @@ func _commit_import(id: int, overwrite: bool) -> void:
 	if not overwrite and next_free_slot() == -1:
 		_fail("操作槽位已满")
 		return
+	if conversion and not Saves.first_empty():
+		_fail("0.05 读档位已满，请先腾出一个手动存档位", "读档位已满，未写入")
+		return
 	if not _replace_set(id, incoming, WriteMode.OVERWRITE if overwrite else WriteMode.NEW_SLOT): return
 	var count: int = incoming.size()
 	var message: String
@@ -1388,6 +1445,8 @@ func _commit_import(id: int, overwrite: bool) -> void:
 		if id == current_slot: current_replaced = true
 	else:
 		message = tr("已存入%s（%d 个文件）。") % [tr(slot_name(id)), count]
+	if conversion:
+		message = "0.04 已转换为 0.05。" + message + "关闭管理器后可在「读档」中继续。"
 	_log("[%d] PASS %s" % [import_number, message])
 	_status((tr("已覆盖") if overwrite else tr("已放入")) + tr(slot_name(id)))
 	_show_result(id, message + tr("\n是否切换到这个档案？"))
