@@ -177,7 +177,7 @@ static var sleeves := [paint(SLEEVE),paint(SLEEVE,PEARL)]
 
 static func paint(pattern: String, palette := {}) -> Texture2D:
 	var inks := PALETTE.merged(palette,true)
-	var lines := pattern.split("\n",false)
+	var lines := pattern.replace("\r","").split("\n",false)
 	var pixels := Image.create_empty(lines[0].length(), lines.size(), false, Image.FORMAT_RGBA8)
 	for y in lines.size():
 		for x in lines[y].length():
