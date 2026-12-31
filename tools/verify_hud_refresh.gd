@@ -298,10 +298,8 @@ func sense_collar() -> void:
 	var untied := func(_slot: StringName, _item: B, event: StringName) -> void:
 		if event == &"untied": heard += "|untied|"
 	body.binding_notice.connect(untied)
-	heard = ""
-	check(body.take_off(&"wrist"), "sense collar: wrist comes off")
+	settles("sense collar", "D|untied|E", func(): check(body.take_off(&"wrist"), "sense collar: wrist comes off"))
 	body.binding_notice.disconnect(untied)
-	check(heard == "D|untied|E", "sense collar: take off signals %s, expected D|untied|E" % heard)
 	check(is_equal_approx(collar.durability, before + 5.0), "sense collar: tightened %s -> %s" % [before, collar.durability])
 	collar = fit_collar.call()
 	wear(&"mouth", B.Kind.BALL_GAG)

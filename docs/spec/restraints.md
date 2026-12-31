@@ -144,7 +144,7 @@
 
 `install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。身体脚本之外不直接改在身实物的字段，没有合适的公开方法就在 `player/body_parts.gd` 加一个；身体脚本内部改完照样收尾，穿脱、锁、款式用 `settle_equipment()`，只动耐久一类用 `settle_equipment(false)`。后一种缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种：这些听众要整页重画，比重算贵得多。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
 
-脱件通知在收尾之前发出，听众此时收紧别的件只会发 `durability_changed`，汇总留给外层收尾。
+脱件通知若发在收尾之前，听众此时收紧别的件只会发 `durability_changed`，汇总留给外层收尾。
 
 重算写进缓存的每个值都要列进 `_summary()`。漏一个，只动耐久的那类收尾就判不出变化，旧值会留在界面上。
 
