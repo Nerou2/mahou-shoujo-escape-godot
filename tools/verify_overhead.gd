@@ -17,7 +17,8 @@ func run() -> void:
 	var script: GDScript = load(OVERHEAD)
 	# Both endings are spelled out, so the result does not depend on how Git checked this file out.
 	# The leading line break matches the triple-quoted patterns.
-	var rows := ["", ".#w", "1.z"]
+	# The trailing empty row adds a closing line break; it must not add an image row (height counts non-empty lines).
+	var rows := ["", ".#w", "1.z", ""]
 	var palette := {"1": "102030", "z": "405060"}
 	var inks: Dictionary = script.PALETTE
 	var expected := [["", inks["#"], inks["w"]], [palette["1"], "", palette["z"]]]
