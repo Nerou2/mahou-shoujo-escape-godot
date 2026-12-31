@@ -195,7 +195,7 @@ func run() -> void:
 			check(panel.belt.texture and not panel.insert_layer.texture and panel.belt.get_index() < panel.wand.get_index(),"navy belt backing stays behind wand without insert")
 			check(not b.take_off(T) and b.unlock(T) and b.is_worn(W),"wand unlock alone")
 		else:
-			check(not anchor.lockable and not b.unlock(T) and b.is_worn(W),"wand rope has no lock")
+			check(not anchor.trait_of("lockable") and not b.unlock(T) and b.is_worn(W),"wand rope has no lock")
 		check(b.take_off(T) and not b.is_worn(W),"wand release")
 	unload_current_scene()
 	await create_timer(.5).timeout

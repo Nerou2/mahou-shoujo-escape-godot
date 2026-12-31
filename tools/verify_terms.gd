@@ -28,7 +28,7 @@ func check_opening() -> void:
 	rules.finish_order(body,roll)
 	var sleeve:=body.binding_at(&"armbinder")
 	check(sleeve.kind==Alert.Binding.Kind.REINFORCED_ARMBINDER and sleeve.has_lock,"recapture upgrades sleeve")
-	body._remove_binding(&"armbinder_upper_band")
+	body.remove_binding(&"armbinder_upper_band")
 	rules.finish_order(body,roll)
 	check(body.is_worn(&"armbinder_upper_band") and body.is_worn(&"suit"),"reissue missing band under suit")
 	body.free()
@@ -160,7 +160,7 @@ func check_recapture() -> void:
 	var shoulder:=rope.binding_at(Alert.Upper.INNER_SHOULDERS[&"shoulder_left"])
 	rules.value=90
 	rules.apply_uniform(rope,roll,true)
-	check(rope.binding_at(&"armbinder").kind in Alert.Binding.REINFORCED_SLEEVES and rope.binding_at(&"armbinder").reinforcements.size()==2,"custody: automatic sleeve upgrade at 90")
+	check(rope.binding_at(&"armbinder").trait_of("sleeve") >= 2 and rope.binding_at(&"armbinder").reinforcements.size()==2,"custody: automatic sleeve upgrade at 90")
 	check(shoulder!=null and rope.binding_at(Alert.Upper.INNER_SHOULDERS[&"shoulder_left"])==shoulder,"custody: automatic upgrade keeps inner rope")
 	rope.free()
 

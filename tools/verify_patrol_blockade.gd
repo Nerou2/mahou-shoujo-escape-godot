@@ -132,7 +132,7 @@ func run() -> void:
 	encounter = current_scene.get_node("PatrolEncounter")
 	stool = current_scene.stools[0]
 	mouth = actor.global_position
-	for slot in actor.body._worn.keys(): actor.body._remove_binding(slot)
+	for slot in actor.body._worn.keys(): actor.body.remove_binding(slot)
 	for enemy in encounter.enemies: enemy.set_physics_process(false)
 	var drone = encounter._spawn(encounter.Patrol.Kind.DRONE)
 	var box = encounter._spawn(encounter.Patrol.Kind.BOX)

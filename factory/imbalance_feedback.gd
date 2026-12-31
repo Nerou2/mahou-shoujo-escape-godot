@@ -37,9 +37,9 @@ func _weight() -> float:
 	var total := 0.0
 	for point in actor.body._worn:
 		var item: Binding = actor.body._worn[point]
-		if item.is_accessory or item.kind == Binding.Kind.GARTER:
+		if item.trait_of("accessory") or item.kind == Binding.Kind.GARTER:
 			continue
-		total += Body._coverage_count(point) * float(WEIGHT[item.state()])
+		total += Body.coverage_count(point) * float(WEIGHT[item.state()])
 	return clampf(total / 12.0, 0.0, 1.0)
 
 func _set_levels() -> void:

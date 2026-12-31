@@ -47,14 +47,14 @@ func run():
 	root.add_child(stage)
 	current_scene = stage
 	await physics_frame
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.pleasure.value = 0
 	for spell in [blink,p.Talents.DAZZLE]:
 		check(spell.best_method(p.body)==p.Spell.Method.MOUTH and spell.part_chance(p.Spell.Method.HANDS,p.body)==0.0,"mouth only: "+spell.resource_name)
 	p.body.equip_binding(&"mouth",p.body.Binding.Kind.BALL_GAG,true)
 	for spell in [blink,p.Talents.DAZZLE]:
 		check(p.body.palm_finger_count==0 and spell.best_method(p.body)==p.Spell.Method.NONE,"no hand fallback: "+spell.resource_name)
-	p.body._remove_binding(&"mouth")
+	p.body.remove_binding(&"mouth")
 	p.mana = 100
 	check_exit(stage,p,blink)
 	var origin = p.global_position

@@ -518,7 +518,7 @@ func _equipment_changed() -> void:
 				break
 	portrait.show_equipment(actor.body, sheet.rope_preview)
 	# Accessories do not move focus away from a deliberately selected empty site.
-	var fallback: bool = first_worn != &"" and not sheet.displayed_binding(sheet.selected) and not actor.body.binding_at(first_worn).is_accessory
+	var fallback: bool = first_worn != &"" and not sheet.displayed_binding(sheet.selected) and not actor.body.binding_at(first_worn).trait_of("accessory")
 	if (fallback or (just_suited and actor.body.covered_by_suit(sheet.selected))) and not sheet.backdrop.visible and not sheet.field_read and not actor.casting_equipment_spell():
 		var lost_band: bool = sheet.selected in actor.body.BAND_SITES and actor.body.is_worn(&"armbinder")
 		if sheet.selected == Binding.JACKET_WRIST and actor.body.jacket_upper():
@@ -610,7 +610,7 @@ func _sync_equipment_label() -> void:
 		equipment_meta.text = "小穴外部 · 固定在大腿根" if sheet.selected == Binding.WAND else part
 		if sheet.body.suit_hand(sheet.selected):
 			equipment_meta.text = part + (tr(" · 可切割") if selected_item.leaking else tr(" · 针或锋利的铁片"))
-		elif selected_item.kind in Binding.JACKET_PARTS:
+		elif selected_item.trait_of("jacket"):
 			var belt := "手腕皮带" if selected_item.kind == Binding.Kind.JACKET else "加固皮带"
 			var both: bool = actor.body.jacket_upper() and actor.body.jacket_wrist()
 			equipment_meta.text = belt + (tr(" · 挣扎减半") if both else "") + (tr(" · 借力 ×2") if selected_item.hook_assisted else "")
@@ -619,7 +619,7 @@ func _sync_equipment_label() -> void:
 				equipment_meta.text = "变身中无法徒手解开"
 			else:
 				equipment_meta.text = "开锁后徒手解开" if selected_item.has_lock else ("可徒手解开" if actor.escape.can_untie(sheet.selected) else "行动不便需降至低")
-		elif selected_item.kind in [Binding.Kind.ANAL_HOOK, Binding.Kind.BEADS, Binding.Kind.INSERT_WAND, Binding.Kind.VIBRATION_EGG] and actor.body.inner_cover():
+		elif selected_item.trait_of("inserted") and not selected_item.trait_of("k9") and actor.body.inner_cover():
 			equipment_meta.text = tr("先解开") + tr(actor.body.inner_cover().display_name)
 		elif sheet.selected == Binding.WAND and actor.body.is_worn(Binding.CHASTITY):
 			equipment_meta.text = "贞操带 · 快感减半"

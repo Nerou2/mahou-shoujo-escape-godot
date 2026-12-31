@@ -14,7 +14,7 @@ static func add_paw(body, id: String, alert: int, iron_custody := false, locked 
 	if id == C.FRONT and (body.wearing_jacket() or body.upper_rope): return false
 	var item := B.new(B.K9_IDS.find_key(id), 0, false, spec)
 	item.has_lock = locked
-	return body._commit_binding(slot, item)
+	return body.commit_binding(slot, item)
 
 static func add_tail(body, tier: int) -> StringName:
 	if not Terms.rank(K.KEY) or body.is_worn(B.SUIT_FRONT): return &""
@@ -24,8 +24,8 @@ static func add_tail(body, tier: int) -> StringName:
 		if body.is_worn(slot): continue
 		var tail := B.new(B.Kind.K9_TAIL, clampi(tier + 1, 2, 4))
 		tail.egg_site = site
-		tail.motor.configure(body._motor_tier(tier))
-		return slot if body._commit_binding(slot, tail) else &""
+		tail.motor.configure(body.motor_tier(tier))
+		return slot if body.commit_binding(slot, tail) else &""
 	return &""
 
 # Drop only the old K9 obligations. Leave unrelated missing items for inspection.
@@ -33,11 +33,11 @@ static func retire_snapshot(patrol) -> void:
 	var body = patrol.actor.body
 	for slot in [&"armbinder", &"thigh_root"]:
 		var paw = body.binding_at(slot)
-		if paw and paw.kind in [B.Kind.K9_FRONT, B.Kind.K9_HIND]: return
+		if paw and paw.trait_of("k9_paw"): return
 	var retired := {}
 	for slot in patrol._last_loadout.keys():
 		var saved = patrol._last_loadout[slot]
-		if not B.K9_IDS.has(saved.kind): continue
+		if not saved.trait_of("k9"): continue
 		var current = body.binding_at(slot)
 		if current and current.kind == saved.kind: continue
 		retired[slot] = saved

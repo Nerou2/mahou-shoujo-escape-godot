@@ -75,7 +75,7 @@ static func _tolerance_notes() -> String:
 const SHACKLE_NOTE := "钥匙、开锁术和撬锁工具都能开锁。镣铐开锁后自动脱落。"
 const ROPE_NOTE := "切割伤害翻倍。紧勒时，完成整轮挣扎才会削减耐久。贴身后每段都能削减耐久。"
 const CHEST_ROPE := ["胸部", "正面绳缚的大臂上侧和手肘上方两段都在时才能加装。任一段脱落，胸绳随之脱落。", "无法挣扎或滑脱。可切割，切割伤害翻倍。手够得到时也能直接解开。"]
-const BINDINGS := {
+static var BINDINGS := {
 	Kind.K9_FRONT:["双臂", "K9 收押。双手无法使用道具。", "Plus 款挣扎或滑脱至 1 点耐久后，面向推车低位钩取下。有锁先解锁。"],
 	Kind.K9_HIND:["双腿", "K9 收押。无法站立，足部无法使用道具。", "Plus 款挣扎或滑脱至 1 点耐久后，背对推车低位钩取下。有锁先解锁。"],
 	Kind.K9_TAIL:["后庭", "K9 收押。占用一格震动装备栏。", "至少腾出一只手才能取下。"],
@@ -99,14 +99,14 @@ const BINDINGS := {
 	Kind.SHOCK_COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。每隔 12～20 秒随机放电。奔跑和加速跳跃累计移动 3 秒也会放电，停下保留进度。开启「挣扎检测」后，挣扎和滑脱用力共用这段时间。"], "在「社区模组」中启用。两种电击可连续触发。一档每次耗电 15，扣 5 点体力，增加摔倒阈值的 10% 和 1 点基础快感。二、三档按 2、3 倍结算。遥控器可关机或升档。关机和断电保留压迫与附魔。无锁可徒手取下，也可切断。"],
 	Kind.COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。可与呼吸不畅同时生效。"], "项圈不能挣扎或滑脱。无锁时可以徒手解开，也可以用切割降低耐久上限。"],
 	Kind.BLINDFOLD:["眼部", "视野受限，无法使用魔力控物。马具口球还会固定眼罩。", "眼罩不能靠挣扎取下。戴着马具口球时，主动滑脱眼罩的效果减半。"],
-	Kind.CLOTH_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.BIT_GAG_PENALTY_PERCENT], "取下白布口塞后，施法成功率恢复。"],
+	Kind.CLOTH_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.CLOTH_GAG, "mouth_bound")], "取下白布口塞后，施法成功率恢复。"],
 	Kind.MOUTH_PLUG:["口部", "内件装在口栓上时，效果与假阳具口球相同。", "先解锁口栓，再单独挣扎内件。内件脱落后，口栓本体保留，效果与普通口球相同。"],
 	Kind.PLUG_CORE:["口部", "口栓上锁时无法挣扎内件。", "只能挣扎。内件脱落不会损伤口栓本体。"],
 	Kind.CLOTH_WAD:["口部", "无法用嘴携带道具。口部施法基础成功率 50%。", "呼吸不畅，体力恢复速度降低 40%，高潮声降为中声。取下后恢复。"],
 	Kind.MUZZLE:["口部", "加装在马具口球上，等级随口球。松脱前体力恢复速度降低 40%，高潮声降为中声，松脱后恢复。与假阳具口球不叠加。", "紧勒时，口套和口球均无法挣扎。贴身、松脱、即将失效时，两者受到的挣扎伤害分别降低 75%、50%、25%。口套可切开，取下口球时一并脱落。"],
-	Kind.X_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.BIT_GAG_PENALTY_PERCENT], "撕下胶带后，施法成功率恢复。"],
+	Kind.X_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.X_GAG, "mouth_bound")], "撕下胶带后，施法成功率恢复。"],
 	Kind.OPENER:["口部", "无法用嘴携带道具，口部施法受干扰。", ""],
-	Kind.BIT_GAG:["口部", ["口部道具栏被封住。口部施法成功率 −%d%%。", Binding.BIT_GAG_PENALTY_PERCENT], "松脱后仍会干扰施法，取下口衔即可恢复。"],
+	Kind.BIT_GAG:["口部", ["口部道具栏被封住。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.BIT_GAG, "mouth_bound")], "松脱后仍会干扰施法，取下口衔即可恢复。"],
 	Kind.BALL_GAG:["口部", "口部道具栏被封住，口部施法受干扰。", ""],
 	Kind.HARNESS_GAG:["口部", "口部道具栏被封住，口部施法受干扰。眼罩的主动滑脱效果减半。", ""],
 	Kind.HANDCUFFS:["手腕", "基础力量 −1。手铐能和上身绳缚的腕绳同时佩戴。戴着手铐时，无法直接挣脱腕绳。", SHACKLE_NOTE],
@@ -132,26 +132,22 @@ const BINDINGS := {
 	Kind.REINFORCEMENT_BELT:["大臂上侧、手腕", "大臂加固带不能滑脱。腕带滑脱时灵巧按 0 计算。加固带和它覆盖的部位受到的挣扎伤害减半。", "选带 ★ 的部位挣扎。腕带的挣扎或滑脱耐久降到一半时，可以尝试滑脱。"]
 }
 
+# 图鉴里固定列出这几个品级的种类；0 表示默认品级。
+const GUIDE_LEVELS := {Kind.ARMBINDER: [2,3,4], Kind.REINFORCED_ARMBINDER: [2,3,4], Kind.PRAYER_ARMBINDER: [2,3,4], Kind.PRAYER_BAG: [2,3,4], Kind.REINFORCEMENT_BELT: [2,3,4], Kind.SHOULDER_STRAP: [2,3,4], Kind.UPPER_ROPE: [2,3,4], Kind.VIBRATION_RING: [2,3,4], Kind.VIBRATION_EGG: [2,3,4], Kind.BLINDFOLD: [2,3,4], Kind.HIGH_HEELS: [2,3,4], Kind.K9_TAIL: [2,3,4], Kind.BELL_RING: [0,4], Kind.WAND: [0,4]}
+
 static func _bindings() -> Array:
 	var result := []
 	for kind in BINDINGS:
 		var options := [Binding.new(kind)]
-		if kind in [Kind.K9_FRONT,Kind.K9_HIND]:
+		if Binding.Traits.of(kind, "k9_paw"):
 			for spec in [Binding.K9Catalog.LIGHT,Binding.K9Catalog.PLUS]:
 				options.append(Binding.new(kind,0,false,spec))
-		elif kind == Kind.K9_TAIL:
-			options = [Binding.new(kind,2),Binding.new(kind,3),Binding.new(kind,4)]
-		elif kind == Kind.BELL_RING:
-			options.append(Binding.new(kind,4))
-		elif kind in Binding.PULL_KINDS:
+		elif Binding.Traits.of(kind, "pull_out"):
 			options.clear()
 			for size_level in Binding.BEAD_SIZES: options.append(Binding.new(kind,size_level))
-		elif kind == Kind.WAND:
-			options.append(Binding.new(kind,4))
-		elif kind in Binding.SLEEVES or kind in [Kind.REINFORCEMENT_BELT, Kind.SHOULDER_STRAP,
-				Kind.UPPER_ROPE, Kind.VIBRATION_RING, Kind.VIBRATION_EGG, Kind.BLINDFOLD, Kind.HIGH_HEELS]:
-			options = [Binding.new(kind, 2), Binding.new(kind, 3), Binding.new(kind, 4)]
-		elif Binding.supports_advanced_belt(kind):
+		elif not GUIDE_LEVELS.get(kind, []).is_empty():
+			options = GUIDE_LEVELS[kind].map(func(level): return Binding.new(kind, level))
+		elif Binding.Traits.of(kind, "upgradable"):
 			var blue := Binding.new(kind)
 			blue.navy = true
 			options.append_array([Binding.new(kind, 0, true), blue])
@@ -176,13 +172,13 @@ static func _binding_entry(options: Array) -> Dictionary:
 	if base.kind == Kind.UPPER_ROPE:
 		impact += String(TranslationServer.translate("\n后手观音缚还剩任一段背绳时，")) + Binding.Upper.prayer_effect_text() + String(TranslationServer.translate("只影响无支撑时跳跃落地和蹲起的摔倒积蓄，以及有读条的换姿。多段背绳不叠加。"))
 	var note := _description(data[2])
-	if base.kind in [Kind.BALL_GAG,Kind.HARNESS_GAG,Kind.OPENER]:
+	if base.trait_of("ball") or base.kind == Kind.OPENER:
 		note = "呼吸不畅，体力恢复速度降低 40%。高潮声降为中声，摔倒声不变。起初无法用嘴施法。挣扎或滑脱达到「松脱」后，口部施法的基础成功率为 25%。" if base.dildo_gag else "口部施法的基础成功率为 50%。若也能用手施法，会自动选成功率更高的方式。"
 	var names := PackedStringArray()
 	for binding: Binding in options:
 		names.append(binding.display_name)
 	if base.is_chest_rope or base.kind == Kind.BELT: names.append("乳头 乳头外侧")
-	if base.kind in [Kind.BELT, Kind.ROPE] and not base.is_chest_rope:
+	if base.trait_of("plain_tie") == 2 and not base.is_chest_rope:
 		names.append("大臂 小臂 手肘 膝盖 腿根")
 	if base.family == Binding.Family.ROPE:
 		names.append("绳索 绳缚")
@@ -192,29 +188,29 @@ static func _binding_entry(options: Array) -> Dictionary:
 static func binding_facts(binding: Binding) -> Dictionary:
 	var methods := PackedStringArray()
 	if binding.allows(Method.STRUGGLE): methods.append("挣扎")
-	if binding.has_slip_track: methods.append("滑脱（仅腕带）" if binding.kind == Kind.REINFORCEMENT_BELT else "滑脱")
-	if binding.has_hand_fastening and binding.kind != Kind.WAND: methods.append("解开")
+	if binding.trait_of("slip_track") > 0: methods.append("滑脱（仅腕带）" if binding.kind == Kind.REINFORCEMENT_BELT else "滑脱")
+	if binding.trait_of("hand_fastening") and binding.kind != Kind.WAND: methods.append("解开")
 	if binding.allows(Method.CUT): methods.append("切割")
 	if binding.has_lock: methods.append("开锁")
 	if binding.kind == Kind.CHASTITY_BELT: methods = PackedStringArray(["开锁后徒手解开"])
 	if binding.kind == Kind.LATEX_SUIT_II: methods.append("刺破手部后挣扎或切割")
-	if binding.kind in Binding.ZIPPERS: methods.append("挂钩拉开拉链")
+	if binding.trait_of("zipper"): methods.append("挂钩拉开拉链")
 	if binding.kind == Kind.WAND: methods.append("取下腿环或大腿根拘束具")
-	if binding.kind in Binding.PRAYER_BAGS: methods.append("挂钩脱袋")
+	if binding.trait_of("prayer_sleeve"): methods.append("挂钩脱袋")
 	if binding.k9_spec == Binding.K9Catalog.PLUS: methods = PackedStringArray(["挣扎或滑脱至 1 点，再用低位钩"])
 	var facts := {"等级":TranslationServer.translate("%d 级") % binding.level if binding.level else "无等级",
-		"锁扣":"戴上即锁" if binding.has_lock else ("可上锁" if binding.lockable else "不可上锁")}
+		"锁扣":"戴上即锁" if binding.has_lock else ("可上锁" if binding.trait_of("lockable") > 0 else "不可上锁")}
 	if binding.kind == Kind.LATEX_SUIT: facts["锁扣"] = "前后拉链各可上锁"
-	if binding.kind in Binding.PULL_KINDS:
+	if binding.trait_of("pull_out"):
 		facts["满耐久所需力量"] = str(binding.bead_strength())
 		facts["每颗基础快感" if binding.kind==Kind.BEADS else "取出基础快感"] = str(Binding.BEAD_SIZES[binding.level].gain * (1 if binding.kind==Kind.BEADS else 5))
 	if binding.motor:
 		facts["电量上限"] = str(int(binding.motor.capacity))
-	elif binding.kind in Binding.PULL_KINDS or (not binding.is_accessory and binding.family != Binding.Family.CUFF and binding.kind not in [Kind.LATEX_SUIT,Kind.LATEX_SUIT_II]):
+	elif binding.trait_of("pull_out") or (not binding.trait_of("accessory") and binding.family != Binding.Family.CUFF and not binding.trait_of("full_suit")):
 		facts["初始耐久"] = str(int(binding.initial_for(Method.STRUGGLE)))
 	if binding.shock:
 		facts["电量上限"] = str(int(binding.shock.capacity))
-	if binding.has_slip_track:
+	if binding.trait_of("slip_track"):
 		facts["滑脱耐久"] = str(int(binding.initial_for(Method.SLIP)))
 	facts["解除方式"] = _list(methods)
 	return facts

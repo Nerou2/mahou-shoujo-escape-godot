@@ -426,7 +426,7 @@ func run() -> void:
 	var p: Actor = stage.player
 	stage.set_physics_process(false)
 	p.set_physics_process(false)
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	await refresh()
 	var hud = stage.get_node("Overlay/Location")
 	check_approach(stage,p)

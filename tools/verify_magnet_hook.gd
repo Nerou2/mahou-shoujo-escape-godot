@@ -23,7 +23,7 @@ func run() -> void:
 	var plates = stage.magnet_plates
 	var initial: int = p.hook_sources.size()
 	check(plates.wall_count>0 and plates.anchors.size()>plates.wall_count,"metal walls and cabinets")
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	for i in 4: p.inventory.remove_at(i)
 	check_foot_install(stage,initial)
 	var hook_item := Catalog.make(&"magnet_hook")
@@ -94,15 +94,15 @@ func check_foot_install(stage,initial: int) -> void:
 	p.marker.global_rotation = facing
 	p.body.equip_binding(&"toes")
 	check(p.body.is_worn(&"toes") and not stage.deployments.use(FEET) and bag.item_at(FEET)==item,"magnet: bound toes block mounting")
-	p.body._remove_binding(&"toes")
+	p.body.remove_binding(&"toes")
 	stage._use_remote()
 	check(not bag.item_at(FEET) and p.hook_sources.size()==initial+1 and p.hook_sources.back().mount_height==Hook.Height.LOW,"magnet: rank one mounts low without hands")
 	Magnet.clear(stage)
 	p.body.equip_binding(&"sole")
 	check(p.body.is_worn(&"sole") and bag.receive(item,FEET,Hook.Height.LOW) and stage.deployments.use(FEET),"magnet: sole restraint leaves skilled toes free")
 	Magnet.clear(stage)
-	p.body._remove_binding(&"sole")
-	p.body._remove_binding(Sleeve)
+	p.body.remove_binding(&"sole")
+	p.body.remove_binding(Sleeve)
 	p.body.toe_rank = rank
 
 func exercise(stage,initial: int) -> void:

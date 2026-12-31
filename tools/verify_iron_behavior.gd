@@ -387,7 +387,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	var p = s.player
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING,MID+Vector2.RIGHT*38)
 	var e = s.get_node("PatrolEncounter")
 	e.destroyed = 5

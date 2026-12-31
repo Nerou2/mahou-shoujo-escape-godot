@@ -329,6 +329,29 @@ const EquipmentEvents := {
 	&"oiled": ["给%s涂了润滑油", &"tool"],
 }
 
+# 穿戴提示的用语，没列的种类用默认句；NAME_HAS_SITE 里的名字自带部位，不再加部位前缀。
+const PUT_ON := {
+	Kind.LATEX_SUIT: "穿上了%s",
+	Kind.LATEX_SUIT_II: "穿上了%s",
+	Kind.HIGH_HEELS: "穿上了%s",
+	Kind.ARMBINDER: "套上了%s",
+	Kind.REINFORCED_ARMBINDER: "套上了%s",
+	Kind.PRAYER_ARMBINDER: "套上了%s",
+	Kind.PRAYER_BAG: "套上了%s",
+	Kind.ROPE: "绑上了%s",
+	Kind.FINE_ROPE: "绑上了%s",
+	Kind.UPPER_ROPE: "绑上了%s",
+	Kind.CROTCH_ROPE: "绑上了%s",
+	Kind.BELT: "系上了%s",
+	Kind.FINE_BELT: "系上了%s",
+	Kind.CROTCH_BELT: "系上了%s",
+	Kind.CHASTITY_BELT: "系上了%s",
+	Kind.SHOULDER_STRAP: "系上了%s",
+	Kind.REINFORCEMENT_BELT: "系上了%s",
+	Kind.VIBRATION_EGG: "放入了%s",
+}
+const NAME_HAS_SITE := {Kind.LATEX_SUIT: true, Kind.SHOULDER_STRAP: true, Kind.REINFORCEMENT_BELT: true}
+
 func _equipment_notice(point: StringName, item: Binding, event: StringName, names: Dictionary) -> void:
 	# The hook's action report includes both the pull and the final state of the garment.
 	if event == &"unzipped": return
@@ -352,18 +375,13 @@ func _equipment_notice(point: StringName, item: Binding, event: StringName, name
 		if item.kind == Kind.TAPE_TOGETHER:
 			record("双手被胶带缠在一起", &"equip", "双手缠在一起", Gear.texture(Gear.Mark.TAPE), item.has_lock)
 			return
-		if item.kind in [Kind.LATEX_SUIT, Kind.LATEX_SUIT_II, Kind.HIGH_HEELS]: template = "穿上了%s"
-		elif item.is_sleeve: template = "套上了%s"
-		elif item.family == Binding.Family.ROPE: template = "绑上了%s"
-		elif item.kind in Binding.BELT_NAMES or item.kind in [Kind.CROTCH_BELT, Kind.CHASTITY_BELT, Kind.SHOULDER_STRAP, Kind.REINFORCEMENT_BELT]:
-			template = "系上了%s"
-		elif item.kind == Kind.VIBRATION_EGG: template = "放入了%s"
-	elif event == &"removed" and item.kind in [Kind.LATEX_SUIT, Kind.LATEX_SUIT_II, Kind.HIGH_HEELS]:
+		template = PUT_ON.get(item.kind, template)
+	elif event == &"removed" and (item.trait_of("full_suit") or item.kind == Kind.HIGH_HEELS):
 		template = "脱下了%s"
 	var words := tr(template) % tr(target)
 	if event == &"equipped" and item.has_lock: words = tr("%s并上锁") % words
-	if not site.is_empty() and not item.gear and not item.upper_rope and not item.is_tape and not item.is_chest_rope and not item.is_sleeve \
-			and item.kind not in [Kind.LATEX_SUIT, Kind.SHOULDER_STRAP, Kind.REINFORCEMENT_BELT]:
+	if not site.is_empty() and not item.gear and not item.upper_rope and not item.trait_of("tape") and not item.is_chest_rope and not item.trait_of("sleeve") \
+			and not NAME_HAS_SITE.get(item.kind, false):
 		words = "%s · %s" % [tr(site), words]
 	# Keep the full sentence in history. Only the live strip uses a compact site and state.
 	if not site.is_empty() and event in [&"equipped",&"locked",&"unlocked",&"untied",&"removed",&"escaped",&"slipped",&"severed",&"unlocked_removed"]:

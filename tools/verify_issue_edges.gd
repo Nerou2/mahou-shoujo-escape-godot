@@ -128,7 +128,7 @@ func check_actions(stage) -> void:
 	check(panel.sheet.strength_readout.last_values.z == 0, "no remote screw bonus")
 	p.screw_sources.clear()
 	source.free()
-	p.body._remove_binding(&"ankle")
+	p.body.remove_binding(&"ankle")
 
 func check_security(stage) -> void:
 	var e = stage.get_node("PatrolEncounter")
@@ -193,7 +193,7 @@ func run() -> void:
 	await physics_frame
 	var stage = current_scene
 	var p = stage.player
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	check_actions(stage)
 	p.jump_preparation = true
 	var hand = p.Inventory.Slot.LEFT_HAND

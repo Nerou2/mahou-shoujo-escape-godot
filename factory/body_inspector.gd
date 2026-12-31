@@ -404,7 +404,7 @@ func _ready() -> void:
 			elif sample_type.selected >= 0 and not body.is_worn(selected):
 				var option: Dictionary = sample_type.get_item_metadata(sample_type.selected)
 				body.set_sample_worn(selected, true, option.kind, option.dildo_gag, option.advanced)
-				if selected in Binding.CHEST_SLOTS and option.kind not in Binding.RINGS and selected != body.chest_belt_slot():
+				if selected in Binding.CHEST_SLOTS and not Binding.Traits.of(option.kind, "nipple_ring") and selected != body.chest_belt_slot():
 					_select(body.chest_belt_slot())
 			else:
 				body.set_sample_worn(selected, not body.is_worn(selected))
@@ -700,7 +700,7 @@ func _refresh_equipment() -> void:
 	for tab in region_tabs.get_children(): tab.queue_redraw()
 	var reinforced := body.binding_at(&"armbinder")
 	var jacket := body.wearing_jacket()
-	points[Binding.JACKET_UPPER].get_parent().get_parent().visible = body.jacket_upper() or (reinforced != null and (reinforced.kind in Binding.REINFORCED_SLEEVES or not reinforced.reinforcements.is_empty()))
+	points[Binding.JACKET_UPPER].get_parent().get_parent().visible = body.jacket_upper() or (reinforced != null and (reinforced.trait_of("sleeve") >= 2 or not reinforced.reinforcements.is_empty()))
 	points[&"armbinder_wrist_band"].visible = not jacket
 	points[Binding.JACKET_UPPER].text = "加固皮带" if jacket else "大臂加固带"
 	points[Binding.JACKET_WRIST].text = "手腕皮带" if jacket else body.arm_cover_name()
@@ -782,13 +782,18 @@ func _refresh_slot(slot: StringName) -> void:
 		point_heights[slot] = heights
 		button.queue_redraw()
 
+# 徒手取下时用“取下”的种类，其余用“解开”。
+const TAKE_OFF_WORD := {Binding.Kind.COLLAR: "取下", Binding.Kind.BELL_COLLAR: "取下", Binding.Kind.SHOCK_COLLAR: "取下", Binding.Kind.VIBRATION_EGG: "取下", Binding.Kind.INSERT_WAND: "取下"}
+static func take_off_word(item: Binding) -> String:
+	return TAKE_OFF_WORD.get(item.kind, "解开")
+
 func hand_hint(slot: StringName) -> String:
 	if actor.escape.toe_assists(slot): return "脚趾辅助 · 基础力量、灵巧 ×2"
 	if actor.escape.toes_reach(slot) and not actor.escape.hand_reaches(slot): return "脚趾可使用道具"
 	if actor.escape.hand_assists(slot): return "手能碰到 · 基础力量、灵巧 ×2"
 	if actor.escape.can_untie(slot):
 		var item := body.binding_at(slot)
-		return "手能碰到 · 可直接取下" if item.family == Binding.Family.COLLAR or item.kind in [Binding.Kind.VIBRATION_EGG,Binding.Kind.INSERT_WAND] else "手能碰到 · 可直接解开"
+		return "手能碰到 · 可直接" + take_off_word(item)
 	return "手能碰到"
 
 func _hand_rect(slot: StringName) -> Rect2:
@@ -824,7 +829,7 @@ func _durability_changed() -> void:
 		return
 	if field_read and actor.escape.target:
 		struggle_meter.display(actor.escape.target)
-		if actor.escape.target.has_slip_track:
+		if actor.escape.target.trait_of("slip_track"):
 			slip_meter.display(actor.escape.target)
 	else:
 		_refresh_selected()
@@ -884,7 +889,7 @@ func _fill_sample_options(slot: StringName) -> void:
 	sample_type.clear()
 	for option in body.sample_options(slot):
 		var label: String = option.name
-		if option.kind in [Binding.Kind.LEATHER_ANKLE_CUFFS, Binding.Kind.CHASTITY_BELT]:
+		if Binding.Traits.of(option.kind, "upgradable") and not Binding.Traits.of(option.kind, "graded_name"):
 			if body.belt_preset.navy and option.advanced: continue
 			var grade: int = Binding.ADVANCED_BELT_LEVEL if option.advanced else Binding.Traits.row(option.kind).grade
 			label += " · %d 级" % (4 if body.belt_preset.navy else grade)
@@ -973,24 +978,25 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		name_text = option.name
 		dildo_gag = option.dildo_gag
 		level = Binding.ADVANCED_BELT_LEVEL if option.advanced else Binding.Traits.row(kind).grade
-		if Binding.supports_advanced_belt(kind) and body.belt_preset.navy:
+		if Binding.Traits.of(kind, "upgradable") and body.belt_preset.navy:
 			name_text = Binding.belt_name(kind, option.advanced, true, selected)
 			level = 4
-	if kind == Binding.Kind.MOUTH_PLUG: dildo_gag = not item or item.deep_gag
+	if kind == Binding.Kind.MOUTH_PLUG: dildo_gag = not item or item.trait_of("deep_gag") > 0
 	var template := Binding.Traits.row(kind)
 	studio.visible = item != null or show_sample
 	site_preview.visible = not studio.visible
 	if site_preview.is_visible_in_tree(): site_preview.queue_redraw()
 	if studio.is_visible_in_tree() or (studio.compact and item != null):
-		var show_sleeve := kind in Binding.SLEEVES
+		var sleeve_grade := Binding.Traits.of(kind, "sleeve")
+		var show_sleeve := sleeve_grade > 0
 		var asset := equipment_model(kind,item,body.wears_garter())
 		if not studio.compact:
 			studio.custom_minimum_size.y = 250 if show_sleeve or kind == Binding.Kind.LATEX_SUIT else 220
 		if show_sleeve:
 			var fitted := body.is_worn(&"armbinder")
 			studio.show_armbinder(body.is_worn(&"shoulder_left") if fitted else true,
-				body.is_worn(&"armbinder_upper_band") if fitted else kind in Binding.REINFORCED_SLEEVES,
-				body.is_worn(&"armbinder_wrist_band") if fitted else kind in Binding.REINFORCED_SLEEVES,asset)
+				body.is_worn(&"armbinder_upper_band") if fitted else sleeve_grade >= 2,
+				body.is_worn(&"armbinder_wrist_band") if fitted else sleeve_grade >= 2,asset)
 		else:
 			studio.show_equipment(asset,kind,level,dildo_gag,selected == Binding.SUIT_BACK)
 			if kind == Binding.Kind.SHOCK_COLLAR: studio.show_collar_lights(item.shock if item else null)
@@ -1031,19 +1037,19 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 				notes.text += tr("双手共用一个道具栏。")
 		elif kind == Binding.Kind.TAPE_TOGETHER:
 			notes.text = tr("双手共用耐久 · 无法持物")
-		elif kind in Binding.JACKET_PARTS:
+		elif Binding.Traits.of(kind, "jacket"):
 			notes.text = tr("胸下皮带 · 手腕") if kind == Binding.Kind.JACKET else tr("双肩、胸侧 · 加固皮带")
 			if body.jacket_wrist() and body.jacket_upper(): notes.text += tr(" · 挣扎伤害减半")
 			if item and item.hook_assisted: notes.text += tr("\n借力中 · 挣扎 ×2")
 			elif near_hook: notes.text += tr("\n面向挂钩借力")
-		elif kind in Binding.SLEEVES:
+		elif Binding.Traits.of(kind, "sleeve"):
 			if item and item.zipper_open:
 				notes.text = tr("拉链已开 · 解除大臂加固带")
 			elif item and not body.sleeve_allows_slip_attempt(item):
 				notes.text = tr("滑脱需先卸下肩带")
 			elif item and item.slip_floor_ratio() > 0.0 and item.slip_room() <= 0.000001:
 				notes.text = tr("滑脱需先松开加固带")
-			if kind in Binding.PRAYER_BAGS and near_hook:
+			if Binding.Traits.of(kind, "prayer_sleeve") and near_hook:
 				if body.is_worn(Binding.JACKET_UPPER): notes.text += tr("\n先解开大臂加固带")
 				elif item and item.has_lock: notes.text += tr("\n先给袋身开锁")
 				else: notes.text += tr("\n背对挂钩可脱袋")
@@ -1059,10 +1065,10 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 			notes.text += HOOK_ACTIVE if item and item.hook_assisted else shoulder_hint
 		elif kind == Binding.Kind.CHASTITY_BELT:
 			notes.text = tr("先开锁，再徒手解开") if item and item.has_lock else tr("用手解开。")
-		elif kind in Binding.SHACKLES:
+		elif Binding.Traits.of(kind, "key_only"):
 			if kind == Binding.Kind.HANDCUFFS and body.is_worn(Body.Upper.WRIST_SLOT):
 				notes.text = tr("腕绳无法挣脱 · ")
-			if kind in Binding.HEAVY_SHACKLES: notes.text += tr("基础力量 −1")
+			if Binding.Traits.of(kind, "weakens"): notes.text += tr("基础力量 −1")
 			if kind == Binding.Kind.ANKLE_STOCKS: notes.text += tr("移速、步幅和转身速率 −25%\n移动体力消耗 +25%")
 		elif kind == Binding.Kind.HIGH_HEELS:
 			notes.text += tr("\n足部栏禁用")
@@ -1088,12 +1094,10 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		elif kind == Binding.Kind.BELL_RING:
 			notes.text += tr("\n双臂自由时可用空手按住铃铛。")
 			if level == 4: notes.text += tr("铃声提高一档。")
-		elif kind == Binding.Kind.TENSION_RING:
-			notes.text += tr("双手自由可取下 · 基础快感 +%d") % Binding.RING_RELEASE_GAIN[kind]
-		elif kind == Binding.Kind.VIBRATION_RING:
-			notes.text += tr("双手自由可取下 · 基础快感 +%d") % int(Binding.Motor.RELEASE_GAIN)
-		elif kind in Binding.LIGHT_GAGS:
-			notes.text += tr("\n口部施法成功率 −%d%%") % Binding.BIT_GAG_PENALTY_PERCENT
+		elif Binding.Traits.of(kind, "release_gain"):
+			notes.text += tr("双手自由可取下 · 基础快感 +%d") % Binding.Traits.of(kind, "release_gain")
+		elif Binding.Traits.of(kind, "mouth_piece") and template.grade == 1:
+			notes.text += tr("\n口部施法成功率 −%d%%") % Binding.Traits.of(kind, "mouth_bound")
 		elif kind == Binding.Kind.PLUG_CORE:
 			notes.text += tr("\n先解锁口栓，再挣扎内件。") if body.binding_at(&"mouth").has_lock else tr("\n仅挣扎内件")
 		elif kind == Binding.Kind.MOUTH_PLUG:
@@ -1122,7 +1126,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 				notes.text += HOOK_ACTIVE if item.hook_assisted else tr("\n面向挂钩")
 		if show_hook and selected in Binding.LEG_HOOKS and item and not item.hook_target(selected).is_empty():
 			notes.text += HOOK_ACTIVE if item.hook_assisted else tr("\n面向挂钩")
-		if show_hook and selected in Binding.FOOT_HOOKS and item and item.has_slip_track:
+		if show_hook and selected in Binding.FOOT_HOOKS and item and item.trait_of("slip_track"):
 			notes.text += HOOK_ACTIVE if item.hook_assisted else tr("\n仰躺时可用中、低位挂钩")
 		if dildo_gag:
 			notes.text += tr("\n体力恢复 −40% · 松脱后口部施法基础成功率 25%")
@@ -1167,13 +1171,13 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 	notes.text = notes.text.strip_edges()
 	notes.visible = not notes.text.is_empty()
 	tracks.visible = item != null
-	struggle_meter.visible = item != null and not item.is_accessory and item.family != Binding.Family.CUFF
+	struggle_meter.visible = item != null and not item.trait_of("accessory") and item.family != Binding.Family.CUFF
 	if item:
 		if struggle_meter.visible:
 			struggle_meter.display(item)
-		if item.has_slip_track:
+		if item.trait_of("slip_track"):
 			slip_meter.display(item)
-	slip_meter.visible = item != null and item.has_slip_track
+	slip_meter.visible = item != null and item.trait_of("slip_track") > 0
 	displayed_strength = stats.x + stats.z
 	displayed_recovery = actor.recovery_stage()
 	strength_readout.display(stats.x, stats.y, stats.z)
@@ -1188,7 +1192,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 	var reading := casting or (actor.escape.target != null and actor.escape.balance == null and actor.escape.slip_round == null)
 	if trial:
 		sample_type.visible = trying and sample_type.item_count > 1 and not item
-		add_lock.visible = trying and not body.covered_for_tools(selected) and item != null and item.lockable and not item.locked_at(selected)
+		add_lock.visible = trying and not body.covered_for_tools(selected) and item != null and item.trait_of("lockable") > 0 and not item.locked_at(selected)
 		var adding_egg := selected in Binding.EGG_SITES and not item
 		equip.visible = trying and selected not in [Binding.WAND, Binding.PLUG_CORE, Binding.SUIT_BACK] and (sample_type.item_count > 0 or item != null or adding_egg)
 		equip.disabled = (not item and body.blocked_by_chastity(selected)) or body.fitting_blocked(selected) or (selected == Binding.SUIT_FRONT and not item and not body.can_wear_suit())
@@ -1203,7 +1207,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 	untie.visible = hand_removal
 	untie.disabled = not actor.escape.can_start(selected, Binding.Method.UNTIE)
 	untie.tooltip_text = ""
-	untie.accessibility_name = "取下" if item and (item.family == Binding.Family.COLLAR or item.kind in [Binding.Kind.VIBRATION_EGG,Binding.Kind.INSERT_WAND]) else "解开"
+	untie.accessibility_name = take_off_word(item) if item else "解开"
 	struggle.visible = accessible and item.allows(Binding.Method.STRUGGLE)
 	struggle.accessibility_name = "挣扎"
 	struggle.tooltip_text = CUFF_HINT if wrist_blocked else ""
@@ -1217,7 +1221,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 			struggle.tooltip_text = tr("挣扎最多再降低 %s 点耐久") % RestraintMeter.format_amount(limit) if limit > 0.0 else tr("力量不足，无法继续挣扎")
 			if limit <= 0.0:
 				struggle.accessibility_name = "挣扎 · 力量不足" if backdrop.visible else "挣扎"
-	slip.visible = accessible and item.has_slip_track
+	slip.visible = accessible and item.trait_of("slip_track") > 0
 	effort_buttons.visible = show_actions and (struggle.visible or slip.visible or untie.visible)
 	_refresh_tools(item if show_actions else null)
 	finish_bar.visible = reading
@@ -1232,7 +1236,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		slip.tooltip_text = SHOULDER_HINT
 	elif slip_factor < 1.0:
 		slip.tooltip_text = HALF_HINT + "\n" + slip.tooltip_text
-	elif item and item.is_sleeve and not body.sleeve_allows_slip_attempt(item):
+	elif item and item.trait_of("sleeve") and not body.sleeve_allows_slip_attempt(item):
 		slip.tooltip_text = "先卸下肩带"
 	elif item and item.slip_floor_ratio() > 0.0 and item.slip_room() <= 0.000001:
 		slip.tooltip_text = "需先松开加固带"

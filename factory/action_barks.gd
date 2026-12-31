@@ -388,7 +388,7 @@ static func context_for(cue: StringName, body: Body, tone: int) -> StringName:
 		return &"quiet_muffled"
 	if cue in [&"take_foot", &"hop"]:
 		var ankle := body.binding_at(&"ankle")
-		if ankle and ankle.has_slip_track and ankle.state() == Binding.State.TIGHT and ankle.state(Binding.Method.SLIP) == Binding.State.TIGHT:
+		if ankle and ankle.trait_of("slip_track") and ankle.state() == Binding.State.TIGHT and ankle.state(Binding.Method.SLIP) == Binding.State.TIGHT:
 			return &"take_ankle" if cue == &"take_foot" else &"hop_ankle"
 	if cue in [&"scoot", &"sit", &"walk"] and body.wears_tight_contact_belt():
 		match cue:

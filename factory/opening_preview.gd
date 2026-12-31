@@ -79,7 +79,7 @@ func present(rules: Alert, selection: Dictionary, run_seed: int) -> void:
 		_text(row,16,128,names.get(slot,"配件"),Style.Quiet)
 		_text(row,148,305,item.display_name,Style.Paper)
 		if grade: _text(row,458,56,"%d 级"%grade,Night.Gold)
-		if item.lockable:
+		if item.trait_of("lockable"):
 			var state: String=["未上锁","前锁","后锁","双锁"][item.suit_locks] if item.kind==Binding.Kind.LATEX_SUIT else ("已上锁" if locked else "未上锁")
 			_text(row,526,78,state,Color("#ffad98") if locked else Color("#95dfcd"))
 

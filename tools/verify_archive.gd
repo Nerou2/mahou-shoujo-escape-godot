@@ -739,7 +739,7 @@ func keycards() -> void:
 	check(bag.pockets.size() == 3 and not bag.pockets[2],"two cards leave the third pocket free")
 	if bag.pockets.slice(0,keys.size()).has(null): return
 	# Isolate the two reader scans from the random starting restraints.
-	for slot in stage.player.body._worn.keys(): stage.player.body._remove_binding(slot)
+	for slot in stage.player.body._worn.keys(): stage.player.body.remove_binding(slot)
 	stage.player.mana = stage.player.POCKET_COST*4
 	for i in keys.size():
 		var card = bag.pockets[i]
@@ -867,7 +867,7 @@ func check_previous_bag(count: int) -> void:
 	bag.pockets.fill(null)
 	for i in stock.size(): bag.pockets[i] = Loot.stocked(stock[i])
 	if count == 4:
-		for slot in actor.body._worn.keys(): actor.body._remove_binding(slot)
+		for slot in actor.body._worn.keys(): actor.body.remove_binding(slot)
 		var hand := Progress.Inventory.Slot.LEFT_HAND
 		bag.select(hand)
 		var h: int = actor.held_height(hand)

@@ -39,13 +39,13 @@ func check_route(level:int,boss:bool,mode:int):
 		var hind = b.binding_at(H)
 		var durability = hind.durability
 		var gag = b.binding_at(&"mouth").dildo_gag
-		assert(b._remove_binding(F) and b._remove_binding(&"mouth"))
+		assert(b.remove_binding(F) and b.remove_binding(&"mouth"))
 		p._inspection_result()
 		assert(p.alert.value == 12 and b.binding_at(F).k9_spec == Gear.C.LIGHT)
 		assert(hind == b.binding_at(H) and hind.has_lock)
 		assert(is_equal_approx(hind.durability,durability + hind.initial_for(B.Method.STRUGGLE)*0.2))
 		assert(b.binding_at(&"mouth").kind == B.Kind.HARNESS_GAG and b.binding_at(&"mouth").dildo_gag == gag)
-		assert(b._remove_binding(F) and b._remove_binding(H))
+		assert(b.remove_binding(F) and b.remove_binding(H))
 		p._inspection_result()
 		assert(p.alert.value < 12 and not A.front(b) and not A.hind(b) and A.present(b))
 		print("K9 INSPECTION PASS")

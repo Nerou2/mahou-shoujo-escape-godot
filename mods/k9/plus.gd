@@ -64,7 +64,7 @@ static func candidate(hook, actor) -> StringName:
 static func finish(hook, actor, slot: StringName) -> bool:
 	if not can_finish(hook,actor,slot): return false
 	var item = actor.body.binding_at(slot)
-	if not actor.body._remove_binding(slot,&"removed"): return false
+	if not actor.body.remove_binding(slot,&"removed"): return false
 	var brief: String = item.display_name + "脱落"
 	actor.report_action("借低位挂钩卸下了" + item.display_name, &"open", item, brief)
 	if not hook.spend(actor,HOOK_COST):

@@ -40,11 +40,11 @@ func _pool() -> void:
 					for slot in slots:
 						var item := body.binding_at(slot)
 						if item.level != 2 or item.has_lock or item.initial_for(Pull) != 58.0 or not is_equal_approx(item.remaining_ratio(Pull),rules.fit): valid = false
-						body._remove_binding(slot)
+						body.remove_binding(slot)
 				elif site != &"":
-					body._remove_binding(site)
+					body.remove_binding(site)
 					if site == Binding.JACKET_WRIST and body.jacket_upper():
-						body._remove_binding(Binding.JACKET_UPPER)
+						body.remove_binding(Binding.JACKET_UPPER)
 			check(valid and seen.has_all(expected) and seen.size() == expected.size(),
 					"tape: one draw per form at alert %d, drone %s" % [points, drone])
 	body.free()
@@ -55,7 +55,7 @@ func _ground_count(item) -> int:
 func _tape_methods(slot: StringName) -> void:
 	var p = current_scene.player
 	var item: Binding = p.body.binding_at(slot)
-	check(item.level == 2 and item.durability == 58.0 and item.max_durability == 58.0 and not item.has_slip_track,
+	check(item.level == 2 and item.durability == 58.0 and item.max_durability == 58.0 and not item.trait_of("slip_track"),
 			"tape: one level-two struggle track " + slot)
 	check(not p.body.add_lock(slot) and not p.body.take_off(slot), "tape: no lock or manual removal " + slot)
 	for method in Method.values():

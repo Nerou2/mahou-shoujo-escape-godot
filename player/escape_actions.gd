@@ -68,7 +68,7 @@ func _refresh_balance_region() -> void:
 		if body.binding_at(point) == target: slot = point
 	# A released QTE target belongs to the scoring callback until it publishes the result.
 	var settling := (balance != null or slip_round != null) and target.released_by(method)
-	var displaced := (chest or target.is_tape) and (body.binding_at(slot) != target or body.covered_by_suit(slot))
+	var displaced := (chest or target.trait_of("tape") > 0) and (body.binding_at(slot) != target or body.covered_by_suit(slot))
 	if body.covered_by_tape(slot) or (displaced and not settling):
 		cancel()
 		return
@@ -86,7 +86,7 @@ func can_untie(point: StringName) -> bool:
 func reachable_fastening(point: StringName) -> Binding:
 	var item := body.effective_binding_at(point)
 	if item and item.kind == Binding.Kind.K9_TAIL and body.hand_capacity == 0: return null
-	if body.arm_grade > 1 or not item or not item.has_hand_fastening or not hand_reaches(point):
+	if body.arm_grade > 1 or not item or not item.trait_of("hand_fastening") or not hand_reaches(point):
 		return null
 	return item
 
@@ -426,8 +426,8 @@ func advance(delta: float) -> void:
 			cancel()
 			var worn := body.binding_at(point)
 			var removed := body.take_off(point)
-			if removed and worn.kind in Binding.RINGS:
-				actor.pleasure.gain(body.vibration_gain(Binding.RING_RELEASE_GAIN[worn.kind]))
+			if removed and worn.trait_of("release_gain"):
+				actor.pleasure.gain(body.vibration_gain(worn.trait_of("release_gain")))
 			actor.action_resolved.emit(removed)
 		return
 	if _body_action(slot, target, method, true) != Action.CHANNEL:

@@ -145,7 +145,7 @@ func _muzzle(p, panel, sheet) -> void:
 		check(body.active_effects.count(Effect) == 1 and body.breathless, "single breathing penalty")
 		check(body.allows_active(cover,Method.CUT) and not body.allows_active(cover,Method.STRUGGLE), "tight muzzle allows cutting only vs struggle")
 		cover.slip_durability = cover.initial_for(Method.SLIP)*0.5
-		body._finish_durability_change()
+		body.settle_equipment(false)
 		check(body.muzzle_factor() == 0.5 and body.breathless == variant and (Effect in body.active_effects) == variant, "slip loosens muzzle independently")
 		for i in 4:
 			body.set_sample_fit(Cover, 100 - i*25)
@@ -186,8 +186,8 @@ func _plug(p, panel, sheet) -> void:
 	var core = body.binding_at(Core)
 	check(plug.level == 3 and plug.durability == 108.0 and core != null, "level 3 plug with core")
 	if not core: return
-	check(core.durability == 43.0 and not core.has_slip_track and not core.lockable, "core durability")
-	check(panel.gag.texture == Art.get_frame_texture(&"plug",0) and body.breathless and plug.deep_gag, "silver plug")
+	check(core.durability == 43.0 and not core.trait_of("slip_track") and not core.trait_of("lockable"), "core durability")
+	check(panel.gag.texture == Art.get_frame_texture(&"plug",0) and body.breathless and plug.trait_of("deep_gag"), "silver plug")
 	_odds(p.UNLOCK, Spell.Method.NONE, 0)
 	for way in Method.values():
 		check(core.allows(way) == (way == Method.STRUGGLE), "core method %d" % way)
@@ -197,7 +197,7 @@ func _plug(p, panel, sheet) -> void:
 	check(body.add_lock(Mouth) and not p.escape.can_start(Core,Method.STRUGGLE) and sheet.struggle.disabled, "lock blocks core")
 	check(body.unlock(Mouth) and p.escape.can_start(Core,Method.STRUGGLE), "unlock restores core")
 	core.receive_escape_damage(28.8, Method.STRUGGLE, true)
-	body._finish_durability_change()
+	body.settle_equipment(false)
 	check(body.add_lock(Mouth), "lock loose core")
 	var data := Run._actor(p)
 	check(Slots._valid_bindings(data,data.wear), "plug save")
@@ -216,7 +216,7 @@ func _plug(p, panel, sheet) -> void:
 	p.escape.advance(120.0)
 	check(body.worn_restraints == worn_count, "core does not add walking penalty")
 	check(not body.is_worn(Core) and body.binding_at(Mouth) == plug and plug.durability == 108.0, "core releases alone")
-	check(panel.gag.texture == Art.get_frame_texture(&"plug",1) and not body.breathless and not plug.deep_gag, "open plug")
+	check(panel.gag.texture == Art.get_frame_texture(&"plug",1) and not body.breathless and not plug.trait_of("deep_gag"), "open plug")
 	_odds(p.UNLOCK, Spell.Method.MOUTH, 50)
 	Run._restore_actor(p,Run._actor(p))
 	check(not body.is_worn(Core) and body.binding_at(Mouth).plug_open and not body.breathless, "open plug persists")
@@ -243,7 +243,7 @@ func _random_gear() -> void:
 			body.equip_binding(Mouth)
 			check(rules.add_random(body, rng, true) == Alert.Binding.TAPE_OUTER, "drone fills the high-alert outer wrap")
 			body.equip_binding(&"armbinder")
-			body._remove_binding(Mouth)
+			body.remove_binding(Mouth)
 		check(rules.add_random(body, rng, true) == Mouth, "drone fills vacant mouth %d" % alert)
 		var gag := body.binding_at(Mouth)
 		if alert < 40:
@@ -252,7 +252,7 @@ func _random_gear() -> void:
 			check(gag.kind == Kind.HARNESS_GAG or (gag.kind == Kind.BALL_GAG and gag.dildo_gag), "medium drone gag")
 		else:
 			check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag, "high drone gag")
-		body._remove_binding(&"eyes")
+		body.remove_binding(&"eyes")
 		var site := rules.add_random(body, rng, true)
 		if alert < 20:
 			check(site == &"", "no drone blindfold below 20")
@@ -260,13 +260,13 @@ func _random_gear() -> void:
 		else:
 			check(site == &"eyes" and body.binding_at(site).level == (4 if alert >= 70 else (3 if alert >= 40 else 2)), "drone blindfold grade")
 		check(rules.add_random(body, rng, true) == &"" and body.binding_at(Mouth) == gag, "drone skips occupied sites")
-		body._remove_binding(Mouth)
+		body.remove_binding(Mouth)
 		var kinds := {}
 		for i in 32:
 			if rules.add_random(body, rng, false) != Mouth: break
 			var item := body.binding_at(Mouth)
 			kinds[item.kind] = item.level
-			body._remove_binding(Mouth)
+			body.remove_binding(Mouth)
 		if alert < 40:
 			check(kinds == {Kind.BALL_GAG: 2, Kind.BIT_GAG: 1, Kind.CLOTH_GAG: 1, Kind.X_GAG: 1, Kind.CLOTH_WAD: 2}, "basic random mouth pieces %d" % alert)
 		else:
@@ -349,7 +349,7 @@ func _interference(p) -> void:
 	var strip = current_scene.get_node("Overlay/Location/BodyInspector").effects
 	var body = p.body
 	body.set_sample_worn(Suit, false)
-	body._remove_binding(Mouth)
+	body.remove_binding(Mouth)
 	body.equip_binding(Suit, Kind.LATEX_SUIT_II)
 	strip._hover(strip.Id.INTERFERENCE, true)
 	_hint(strip, Sealed, "suit II alone")
@@ -373,7 +373,7 @@ func _interference(p) -> void:
 	current_scene.miracle.finish()
 	strip._hover(strip.Id.INTERFERENCE, true)
 	_hint(strip, Dildo, "after transformation")
-	body._remove_binding(Mouth)
+	body.remove_binding(Mouth)
 	check(not strip.caption.visible, "interference closes when gag removed")
 	strip._hover(strip.Id.INTERFERENCE, false)
 

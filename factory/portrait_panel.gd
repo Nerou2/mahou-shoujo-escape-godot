@@ -488,7 +488,7 @@ func show_equipment(body: Body, rope: UpperRope = null) -> void:
 	blindfold.texture = preload("res://factory/art/suit_ii_blindfold.png") if body.sealed_suit else Face.get_frame_texture(&"blindfold", int(harness))
 	# Type II uses its own canvas and has no pose deformation.
 	blindfold.surface.material = null if body.sealed_suit else cloth_material
-	gag.visible = shared_plates and mouth != null and mouth.kind in Body.Binding.MOUTH_KINDS
+	gag.visible = shared_plates and mouth != null and mouth.trait_of("mouth_piece") > 0
 	blindfold.visible = (shared_plates or figure.texture == SuitIIArt) and eyes != null and eyes.kind == Body.Binding.Kind.BLINDFOLD
 	collar.visible = standard_front and (body.shows_collar() or (reveal and neck != null and not body.wearing_jacket()))
 	eye_expression.visible = shared_plates and not _eyes_hidden()
@@ -502,7 +502,7 @@ func show_equipment(body: Body, rope: UpperRope = null) -> void:
 	for i in (Body.LIMBS[1].size() if shared_plates else 0):
 		var point: StringName = Body.LIMBS[1][i]
 		var leg := body.binding_at(point)
-		if leg and leg.kind not in [Body.Binding.Kind.GARTER, Body.Binding.Kind.ANKLE_STOCKS] and (reveal or not body.covered_by_suit(point)):
+		if leg and not leg.trait_of("accessory") and leg.kind != Body.Binding.Kind.ANKLE_STOCKS and (reveal or not body.covered_by_suit(point)):
 			worn |= 1 << i
 			if leg.family == Body.Binding.Family.ROPE: rope_slots |= 1 << i
 			if leg.navy: navy_slots |= 1 << i

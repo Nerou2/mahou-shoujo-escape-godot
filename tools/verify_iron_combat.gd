@@ -567,7 +567,7 @@ func _legacy_transfer(s,p,b) -> void:
 	check(not p.body.sealed_suit and p.body.binding_at(&"suit").has_lock,"interrupted escort retains original suit")
 	p.voluntary_action.emit()
 	var body = p.body
-	body._remove_binding(&"suit")
+	body.remove_binding(&"suit")
 	body.primary_family = body.Binding.Family.ROPE
 	check(body.equip_upper_rope(body.Upper.Front.BOX,body.Upper.Back.JAPANESE),"incompatible rear rope")
 	var shoulder = body.binding_at(&"shoulder_left")
@@ -682,7 +682,7 @@ func run() -> void:
 	current_scene = s
 	await physics_frame
 	await physics_frame
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING,p.position)
 	var e = s.get_node("PatrolEncounter")
 	e.destroyed = 4

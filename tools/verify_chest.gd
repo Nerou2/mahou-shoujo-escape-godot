@@ -138,7 +138,7 @@ func _chest_rope(player) -> void:
 			var wrap = body.binding_at(Outer)
 			check(wrap and wrap.is_chest_rope and body.active_gear.has(wrap), "chest: supported outer rope")
 			if not wrap: return
-			check(not wrap.has_slip_track and wrap.slip_durability == 0.0 and not wrap.lockable, "chest: no slip or lock")
+			check(not wrap.trait_of("slip_track") and wrap.slip_durability == 0.0 and not wrap.trait_of("lockable"), "chest: no slip or lock")
 			for method in Method.values():
 				check(wrap.allows(method, 20) == (method in [Method.UNTIE, Method.CUT]), "chest: method %d" % method)
 			check(not player.escape.start(Outer, Method.STRUGGLE) and not player.escape.start(Outer, Method.SLIP), "chest: reject QTEs")
@@ -191,7 +191,7 @@ func _chest_rope(player) -> void:
 	body.set_sample_worn(Chest, false)
 	body.set_sample_worn(Chest, true, Binding.Kind.BELT)
 	var leather = body.binding_at(Chest)
-	check(not leather.is_chest_rope and leather.has_slip_track and leather.allows(Method.STRUGGLE) and
+	check(not leather.is_chest_rope and leather.trait_of("slip_track") and leather.allows(Method.STRUGGLE) and
 			player.escape.can_untie(Chest) == player.escape.hand_reaches(Chest), "chest: same site keeps ordinary belt methods")
 	body.set_sample_worn(Chest, true, Binding.Kind.ROPE)
 	chest = body.binding_at(Chest)
@@ -313,7 +313,7 @@ func run() -> void:
 	var ring = body.binding_at(site)
 	check(ring.kind == kind and not body.motor and body.binding_at(&"nipples_outer") == belt, "silver rings fit under existing belt")
 	check(body.active_effects.has(body.Status.Id.TINGLE) and body.decay_factor() == 1.0, "passive at zero sensitivity")
-	check(not ring.has_slip_track and not ring.lockable and not ring.allows(method.STRUGGLE) and not ring.allows(method.CUT), "ring removal methods")
+	check(not ring.trait_of("slip_track") and not ring.trait_of("lockable") and not ring.allows(method.STRUGGLE) and not ring.allows(method.CUT), "ring removal methods")
 	check(is_equal_approx(body._pulse_damage(ring),0.2), "silver ring base")
 	sheet._select(site)
 	check(not sheet.motor_label.visible and not sheet.nipple_rings.disabled and not sheet.struggle_meter.visible and sheet.notes.text.contains("牵扯"), "passive ring UI")

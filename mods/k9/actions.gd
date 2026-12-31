@@ -41,8 +41,8 @@ static func blocks(body, slot: StringName, restoring := false) -> bool:
 static func accepts(body, slot: StringName, item: B, restoring: bool) -> bool:
 	if blocks(body, slot, restoring): return false
 	if item.kind == B.Kind.UPPER_ROPE and front(body): return false
-	if item.kind in [B.Kind.LATEX_SUIT, B.Kind.LATEX_SUIT_II] and present(body): return false
-	if not B.K9_IDS.has(item.kind): return true
+	if item.trait_of("full_suit") and present(body): return false
+	if not item.trait_of("k9"): return true
 	if not body.allows_kind(item.kind) or body.is_worn(B.SUIT_FRONT) or body.is_worn(slot): return false
 	match item.kind:
 		B.Kind.K9_FRONT:

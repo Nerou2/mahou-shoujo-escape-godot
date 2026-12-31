@@ -76,7 +76,7 @@ func check_miracle_escape():
 	var menu = stage.get_node("Overlay/Location/PauseMenu")
 	var panel = stage.get_node("Overlay/Location").console
 	var gate := Gate.new()
-	for slot in body._worn.keys(): body._remove_binding(slot)
+	for slot in body._worn.keys(): body.remove_binding(slot)
 	# This fixture needs two leather belts even if the generated run uses rope.
 	body.primary_family = Bonus.Binding.Family.LEATHER
 	patrol.alert.value = 100
@@ -157,7 +157,7 @@ func run():
 	var balance: int = p.build.progress.archive.coins
 	var body=p.body
 	body.primary_family=Bonus.Binding.Family.LEATHER
-	for slot in body._worn.keys(): body._remove_binding(slot)
+	for slot in body._worn.keys(): body.remove_binding(slot)
 	check(Bonus.new(p,100,true).coins==0,"unbound")
 	body.equip_binding(&"mid_thigh",Kind.BELT)
 	var item=body.binding_at(&"mid_thigh")

@@ -37,7 +37,7 @@ func run_scene(scenario: String):
 		for i in 2:
 			var expected = not b.feet_bound and not b.ankles_together
 			assert((rules.status(rules.Rule.FREE_FEET,a,p,&"")==rules.Status.PASS)==expected)
-			for slot in b._worn.keys(): b._remove_binding(slot)
+			for slot in b._worn.keys(): b.remove_binding(slot)
 		print("K9 VANILLA GATE PASS")
 	elif scenario == "devices":
 		devices(stage,a,b,p)
@@ -59,7 +59,7 @@ func devices(stage,a,b,p):
 		if place(a,fixture,50):
 			arm = fixture
 			break
-	assert(arm and b._remove_binding(H))
+	assert(arm and b.remove_binding(H))
 	assert(rules.status(rules.Rule.FREE_FEET,a,p,&"")==rules.Status.PASS)
 	var front = b.binding_at(F)
 	for i in 450:
@@ -75,7 +75,7 @@ func devices(stage,a,b,p):
 	magic.activate()
 	assert(not a.capture_arm and b.miracle_rank == 2 and not A.active(b))
 	assert(rules.status(rules.Rule.FREE_FEET,a,p,&"")==rules.Status.PASS)
-	assert(b._remove_binding(F))
+	assert(b.remove_binding(F))
 	assert(p.alert.add_random(b,p.rng,false)==&"" and not A.front(b))
 	a.apply_fitted_posture(a.Posture.STANDING,a.global_position)
 	assert(is_equal_approx(a.miracle_time,12.5))
@@ -107,7 +107,7 @@ func devices(stage,a,b,p):
 		if u.kind == p.Patrol.Kind.DRONE:
 			drone = u
 			break
-	assert(drone and b._remove_binding(H))
+	assert(drone and b.remove_binding(H))
 	p.alert.value = 49
 	a.stamina = 10
 	var ammo = drone.stock
@@ -127,7 +127,7 @@ func devices(stage,a,b,p):
 	print("K9 GATE PASS")
 	# Isolate the two paws to make the base game's random finale deterministic.
 	for slot in b._worn.keys():
-		if slot not in [F,H]: b._remove_binding(slot)
+		if slot not in [F,H]: b.remove_binding(slot)
 	if b.binding_at(F).has_lock: assert(b.unlock(F))
 	if not b.binding_at(H).has_lock: b.add_lock(H)
 	a.build.rank_choices[&"miracle"] = 3
@@ -184,7 +184,7 @@ func long_route(a,b,p,scenario:String):
 		assert(p.support.fighters.has(box) and p.support.fighters.has(drone))
 		a.stamina = 30
 		a.mana = 0
-		assert(b._remove_binding(H))
+		assert(b.remove_binding(H))
 		if simultaneous:
 			for i in 300:
 				if not p._pending_defeat.is_empty(): break

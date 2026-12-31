@@ -19,11 +19,11 @@ func _init():
 	run.call_deferred()
 
 func clear_body(body: Body):
-	for point in body._worn.keys(): body._remove_binding(point)
+	for point in body._worn.keys(): body.remove_binding(point)
 
 func fitting():
 	var body := Body.new()
-	body._refresh_equipment()
+	body.settle_equipment()
 	Terms.install({"k9_mode":3})
 	var old: Dictionary[StringName, B] = {}
 	old[FRONT] = B.new(B.Kind.PRAYER_ARMBINDER)
@@ -31,10 +31,10 @@ func fitting():
 	old[HIND] = B.new(B.Kind.BELT)
 	old[B.SUIT_FRONT] = B.new(B.Kind.LATEX_SUIT)
 	old[&"eyes"] = B.new(B.Kind.BLINDFOLD)
-	assert(body._commit_binding(FRONT, old[FRONT]))
+	assert(body.commit_binding(FRONT, old[FRONT]))
 	assert(not Gear.add_paw(body,C.FRONT,50))
 	var liner = old[FRONT].liner
-	assert(body._remove_binding(FRONT) and body.binding_at(FRONT) == liner)
+	assert(body.remove_binding(FRONT) and body.binding_at(FRONT) == liner)
 	assert(not Gear.add_paw(body,C.FRONT,50))
 	clear_body(body)
 	body.equip_binding(&"palm")
@@ -57,7 +57,7 @@ func fitting():
 	for slot in [FRONT,HIND,&"wrist",&"mid_calf",&"armbinder_upper_band",B.TAPE_OUTER,B.Upper.SHOULDERS[0],B.SUIT_FRONT]:
 		assert(body.fitting_blocked(slot))
 		body.equip_binding(slot,-1,false,false,false,false,1.0)
-	assert(not body._install_binding(FRONT, B.new(B.Kind.JACKET)))
+	assert(not body.install_binding(FRONT, B.new(B.Kind.JACKET)))
 	body.fit_iron_suit()
 	body.restore_missing(old)
 	assert(body.binding_at(FRONT) == front and body.binding_at(HIND) == hind)
@@ -74,7 +74,7 @@ func fitting():
 	assert(accessory.durability == accessory.initial_for(M.STRUGGLE) and not accessory.has_lock)
 	clear_body(body)
 	assert(Gear.add_paw(body,C.HIND,50) and body.equip_wand(2))
-	assert(body._remove_binding(HIND) and not body.is_worn(B.WAND))
+	assert(body.remove_binding(HIND) and not body.is_worn(B.WAND))
 	body.primary_family = B.Family.ROPE
 	assert(body.equip_upper_rope(B.Upper.Front.BOX,B.Upper.Back.STRAIGHT))
 	assert(not Gear.add_paw(body,C.FRONT,70) and body.upper_rope != null)
@@ -149,7 +149,7 @@ func escapes(p: Actor):
 		assert(p.escape.can_start(slot,M.STRUGGLE) and not p.escape.can_start(slot,M.UNTIE))
 		b.apply_tool(slot,M.CUT,10.0,true)
 		assert(b.is_worn(slot) and not b.take_off(slot))
-		b._remove_binding(slot)
+		b.remove_binding(slot)
 	print("K9 ESCAPE PASS 8")
 
 func run():
@@ -170,7 +170,7 @@ func run():
 	assert(not Gear.add_paw(b,C.HIND,70) and not Gear.add_paw(b,C.FRONT,50))
 	b.equip_binding(FRONT,B.Kind.REINFORCED_ARMBINDER)
 	assert(b.in_armbinder_contest(FRONT) and b.is_worn(B.JACKET_UPPER))
-	assert(b._remove_binding(FRONT) and not b.is_worn(B.JACKET_UPPER))
+	assert(b.remove_binding(FRONT) and not b.is_worn(B.JACKET_UPPER))
 	Terms.install({"k9_mode":3})
 	print("K9 MODE ZERO PASS")
 	speeds(p)
@@ -207,14 +207,14 @@ func run():
 	p._land_fall(P.SITTING,false)
 	assert(p.k9_prone)
 	b.miracle_rank = 2
-	b._refresh_equipment()
+	b.settle_equipment()
 	assert(not p.k9_prone and p.inventory.feet_enabled and p.inventory.hand_capacity == 2)
 	assert(Gear.add_tail(b,2) == &"")
 	p.apply_fitted_posture(P.STANDING,p.global_position)
 	assert(p.techniques.allowed(p.Techniques.Move.KICK))
 	assert(p.movement_speed(true,120) == 120)
 	b.miracle_rank = 0
-	b._refresh_equipment()
+	b.settle_equipment()
 	assert(p.posture == P.SITTING and b.is_worn(FRONT) and b.is_worn(HIND))
 	var tail := Gear.add_tail(b,2)
 	assert(tail != &"" and not p.escape.can_untie(tail))
@@ -230,8 +230,8 @@ func run():
 		assert(inspector.selected == slot)
 	inspector.backdrop.hide()
 	print("K9 INSPECTOR PASS")
-	assert(b._remove_binding(FRONT) and p.escape.can_untie(tail))
-	assert(b._remove_binding(HIND))
+	assert(b.remove_binding(FRONT) and p.escape.can_untie(tail))
+	assert(b.remove_binding(HIND))
 	panel._refresh_actions()
 	assert(not panel.k9_down.visible and panel.buttons[P.STANDING].visible)
 	p.set_posture(P.SUPINE)

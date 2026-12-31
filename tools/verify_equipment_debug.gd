@@ -90,7 +90,7 @@ func _all_rows() -> void:
 		check(button.button_pressed and item and item.kind == kind and item.dildo_gag == key[2], "equip " + str(key))
 		if kind == Kind.PRAYER_ARMBINDER:
 			check(not body.take_off(slot) and not body.open_zipper(slot) and body.wearing_prayer_sleeve(), "debug: protected shell remains locked in gameplay")
-		if kind in Binding.RINGS or kind == Kind.LATEX_SUIT:
+		if Binding.Traits.of(kind, "nipple_ring") or kind == Kind.LATEX_SUIT:
 			check(menu.fit_empty.visible and (not menu.fit_rows.has(slot) or not menu.fit_rows[slot].row.visible),
 					"no fit slider for fixed or decorative piece " + slot)
 		await _click(button)
@@ -191,7 +191,7 @@ func _chastity_belt() -> void:
 	check(worn.kind == Kind.CHASTITY_BELT and worn.display_name == "贞操带" and belt.button_pressed and
 			body.binding_at(Binding.CHASTITY_BACK) == worn and body.active_gear.keys() == [original] and
 			body.restraint_count == 4 and body.worn_restraints == 2, "chastity: two shared layers")
-	check(worn.is_shackle and worn.has_lock and not worn.has_slip_track and not worn.allows(Method.CUT) and
+	check(worn.trait_of("key_only") and worn.has_lock and not worn.trait_of("slip_track") and not worn.allows(Method.CUT) and
 			not worn.allows(Method.STRUGGLE) and not body.take_off(Site), "chastity: lock required")
 	var layer := panel.chastity_belt
 	check(panel.belt.texture and layer.texture == load("res://factory/art/portrait_chastity_belt.tres") and

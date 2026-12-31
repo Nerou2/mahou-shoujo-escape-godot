@@ -26,7 +26,7 @@ func run() -> void:
 	for prop in current_scene.scenery:
 		if prop is Prop and prop.has_leverage(): objects[prop.kind] = prop
 	check(objects.size() == Prop.Surface.FACES.size(), "all room fixtures present")
-	for key in b._worn.keys(): b._remove_binding(key)
+	for key in b._worn.keys(): b.remove_binding(key)
 	b.primary_family = B.Family.LEATHER
 	p.build.points = Vector3i(4,0,0)
 	p.build.skills = {}
@@ -71,7 +71,7 @@ func run() -> void:
 	trial._close()
 	p.marker.global_rotation = 0
 	foot.set_fit(.4)
-	b._finish_durability_change()
+	b.settle_equipment(false)
 	var worn := foot.slip_durability
 	check(p.escape.start(point,Method.SLIP), "loose channel")
 	p.escape.advance(.1)
@@ -108,7 +108,7 @@ func run() -> void:
 		check(p.struggle_strength_at(&"wrist") >= p.personal_strength_at(&"wrist",true)+spec[1], "effective strength")
 		p.global_position = site-Vector2.DOWN*face.normal*10
 		check(p.surface_bonus_at(&"wrist") == Vector2i.ZERO, "far face "+str(spec))
-	for slot in Points: b._remove_binding(slot)
+	for slot in Points: b.remove_binding(slot)
 	b.primary_family = B.Family.ROPE
 	b.equip_binding(&"wrist")
 	b.equip_binding(point)

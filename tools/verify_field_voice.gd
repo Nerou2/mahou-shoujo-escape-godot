@@ -60,7 +60,7 @@ func check_hook(stage, hud) -> void:
 		check(trial.finished and heard==[&"hooked"],"say once after hook contact")
 		if not trial.finished: trial._close()
 	hook.release()
-	p.body._remove_binding(&"toes")
+	p.body.remove_binding(&"toes")
 	p.apply_fitted_posture(p.Posture.STANDING,at)
 
 const SuitI := State.Binding.Kind.LATEX_SUIT
@@ -83,7 +83,7 @@ func speech_stage():
 func dress(stage, gear: Dictionary, transformed: bool) -> void:
 	var p = stage.player
 	stage.miracle.finish()
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING, p.position)
 	for slot in gear: p.body.equip_binding(slot, gear[slot])
 	if p.body.needs_puncture(&"palm"): p.body.pierce_suit(&"palm")
@@ -249,7 +249,7 @@ func check_interference_icon() -> void:
 		check(icon.is_visible_in_tree() and strip.hovered == strip.Id.INTERFERENCE and strip.caption.visible, row[0] + ": hover shows caption")
 		check(words.contains(p.body.binding_at(row[2]).display_name) and words.ends_with(row[3]), "%s: caption %s" % [row[0], words])
 		if row[4] == &"transform": stage.miracle.transform_now(true)
-		else: p.body._remove_binding(row[4])
+		else: p.body.remove_binding(row[4])
 		await process_frame
 		if row[5]:
 			words = strip.caption.text
@@ -269,7 +269,7 @@ func check_fitting_voice() -> void:
 	var encounter = stage.get_node("PatrolEncounter")
 	var gag: int = body.default_kind(&"mouth")
 	var wear := func(slot, kind): body.equip_binding(slot, kind)
-	var remove := func(slot, _kind): body._remove_binding(slot)
+	var remove := func(slot, _kind): body.remove_binding(slot)
 	# Hiding the trial drops queued lines in the same frame as the release.
 	var trial = stage.get_node("Overlay/Location/StruggleTrial")
 	var free := func(slot, _kind):
@@ -277,7 +277,7 @@ func check_fitting_voice() -> void:
 		trial.inspector.struggle.pressed.emit()
 		check(trial.live and trial.shade.visible, "fitting trial opens")
 		silence(v)
-		body._remove_binding(slot)
+		body.remove_binding(slot)
 		trial._close()
 	var toggle := func(slot, kind):
 		check(menu.open_menu(), "fitting menu opens")
@@ -525,7 +525,7 @@ func run() -> void:
 	p.body.equip_binding(&"mouth")
 	quiet(v)
 	check(v.moment(&"hooked") and v.stream.resource_path.contains("/reaction/gag_"),"muffled reaction")
-	p.body._remove_binding(&"mouth")
+	p.body.remove_binding(&"mouth")
 	await unload_fixture()
 	await check_trial_speech()
 	await check_wave_speech()

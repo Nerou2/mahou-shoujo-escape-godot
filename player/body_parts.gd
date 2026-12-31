@@ -73,12 +73,12 @@ const ForefootEffects := {&"sole":Status.Id.SOLE,&"toes":Status.Id.TOES}
 var nipple_rings: bool:
 	get:
 		var item := binding_at(&"nipples")
-		return item != null and item.kind in Binding.RINGS
+		return item != null and item.trait_of("nipple_ring") > 0
 	set(worn):
 		if covered_by_suit(&"nipples"): return
 		if (worn and motor) or (not worn and not nipple_rings): return
 		if worn: equip_binding(&"nipples", Binding.Kind.VIBRATION_RING)
-		else: _remove_binding(&"nipples")
+		else: remove_binding(&"nipples")
 
 var motor: Binding.Motor:
 	get:
@@ -99,7 +99,7 @@ func bell_ring() -> Binding:
 	return ring if ring and ring.kind == Binding.Kind.BELL_RING else null
 
 func can_fit_ring(kind: Binding.Kind) -> bool:
-	return not covered_by_suit(&"nipples") and (not nipple_rings or (kind in [Binding.Kind.VIBRATION_RING, Binding.Kind.BELL_RING] and binding_at(&"nipples").kind == Binding.Kind.TENSION_RING))
+	return not covered_by_suit(&"nipples") and (not nipple_rings or Binding.Traits.of(kind, "nipple_ring") > binding_at(&"nipples").trait_of("nipple_ring"))
 
 func _sensitivity_bonus(site: StringName) -> float:
 	var rate := 0.05 if _sensitivity_site(site) == &"vagina" else 0.025
@@ -131,8 +131,8 @@ func equip_egg(site: StringName, alert_tier := -1, controlled := false) -> Strin
 		if not is_worn(point):
 			var item := Binding.new(Binding.Kind.VIBRATION_EGG, maxi(2,alert_tier+1))
 			item.egg_site = site
-			item.motor.configure(_motor_tier(alert_tier))
-			return point if _commit_binding(point,item) else &""
+			item.motor.configure(motor_tier(alert_tier))
+			return point if commit_binding(point,item) else &""
 	return &""
 
 func hook_anchor(slot: StringName, item: Binding) -> bool:
@@ -152,12 +152,12 @@ func _anchor_damage(slot: StringName, item: Binding, loss: float) -> void:
 		bead_pulses.emit(0, _pulse_damage(hook))
 
 func equip_beads(level := 3, controlled := false, kind := Binding.Kind.BEADS) -> bool:
-	if kind not in Binding.PULL_KINDS or (kind == Binding.Kind.ANAL_HOOK and not has_hook_anchor()): return false
+	if not Binding.Traits.of(kind, "pull_out") or (kind == Binding.Kind.ANAL_HOOK and not has_hook_anchor()): return false
 	if not controlled and blocked_by_chastity(Binding.BEADS): return false
 	if level not in Binding.BEAD_SIZES: return false
 	if covered_by_suit(Binding.BEADS) or is_worn(Binding.BEADS): return false
 	var item := Binding.new(kind,level)
-	if not _commit_binding(Binding.BEADS,item): return false
+	if not commit_binding(Binding.BEADS,item): return false
 	_bead_feedback(item,item.bead_count())
 	return true
 
@@ -174,7 +174,7 @@ func refill_beads() -> void:
 	if not item or item.durability >= 100.0: return
 	var missing := 0 if item.kind == Binding.Kind.ANAL_HOOK else 10 - item.bead_count()
 	item.durability = 100.0
-	durability_changed.emit()
+	settle_equipment(false)
 	_bead_feedback(item,missing)
 
 func pull_beads(damage: float, manual := false) -> bool:
@@ -187,9 +187,9 @@ func pull_beads(damage: float, manual := false) -> bool:
 	if manual and damage > 0.0 and crossed == 0:
 		pull_tension.emit(item)
 	if item.durability <= 0.0:
-		_remove_binding(Binding.BEADS, &"detached")
+		remove_binding(Binding.BEADS, &"detached")
 	else:
-		durability_changed.emit()
+		settle_equipment(false)
 	_bead_feedback(item,crossed,extra)
 	return true
 
@@ -197,20 +197,20 @@ func equip_insert(alert_tier := -1, controlled := false) -> bool:
 	if not controlled and blocked_by_chastity(Binding.INSERT): return false
 	if is_worn(Binding.INSERT) or covered_by_suit(Binding.INSERT): return false
 	var device := Binding.new(Binding.Kind.INSERT_WAND)
-	device.motor.configure(_motor_tier(alert_tier))
-	return _commit_binding(Binding.INSERT,device)
+	device.motor.configure(motor_tier(alert_tier))
+	return commit_binding(Binding.INSERT,device)
 
 func equip_wand(alert_tier := -1, level := 0, controlled := false) -> bool:
 	if miracle_rank >= 2: return false
 	if not controlled and blocked_by_chastity(Binding.WAND): return false
 	if is_worn(Binding.WAND) or covered_for_tools(&"thigh_root"): return false
-	var tier := _motor_tier(alert_tier)
+	var tier := motor_tier(alert_tier)
 	var device := Binding.new(Binding.Kind.WAND,clampi(level if level else tier+1,3,4))
 	device.motor.configure(tier)
 	if not is_worn(&"thigh_root") and not wear_garter(tier): return false
-	return _commit_binding(Binding.WAND,device)
+	return commit_binding(Binding.WAND,device)
 
-func _motor_tier(tier: int) -> int:
+func motor_tier(tier: int) -> int:
 	if tier >= 0: return tier
 	var patrol := get_node_or_null("../../PatrolEncounter") if is_inside_tree() else null
 	return patrol.alert.tier if patrol else 0
@@ -253,16 +253,16 @@ func can_wear_garter() -> bool:
 
 func wear_garter(alert_tier := -1) -> bool:
 	if not can_wear_garter(): return false
-	return _commit_binding(&"thigh_root", Binding.new(Binding.Kind.GARTER,clampi(_motor_tier(alert_tier)+1,2,4)))
+	return commit_binding(&"thigh_root", Binding.new(Binding.Kind.GARTER,clampi(motor_tier(alert_tier)+1,2,4)))
 
 func set_thigh_load(count: int) -> void:
 	var root := binding_at(&"thigh_root")
 	if not root or root.kind == Binding.Kind.GARTER or root.storage_gains.size() == count: return
 	root.set_storage_load(count)
-	if root.durability <= 0.0 or (root.has_slip_track and root.slip_durability <= 0.0):
-		_remove_binding(&"thigh_root")
+	if root.durability <= 0.0 or (root.trait_of("slip_track") and root.slip_durability <= 0.0):
+		remove_binding(&"thigh_root")
 	else:
-		durability_changed.emit()
+		settle_equipment(false)
 
 const LOCAL_BELT_SITES := [&"thigh_root", &"sole", &"toes"]
 var toe_rank := 0
@@ -324,7 +324,7 @@ func _sync_local_belt(site: StringName, item: Binding) -> void:
 func wears_tight_contact_belt() -> bool:
 	if miracle_rank: return false
 	var belt := binding_at(&"vagina_outer")
-	if belt and belt.kind in Binding.CROTCH_KINDS and belt.state() == Binding.State.TIGHT:
+	if belt and belt.trait_of("crotch") and belt.state() == Binding.State.TIGHT:
 		return true
 	for site: StringName in LOCAL_BELT_SITES:
 		var item := binding_at(site)
@@ -346,7 +346,7 @@ func _pulse_damage(item: Binding) -> float:
 		if item.kind == Binding.Kind.ANAL_HOOK: return gear.base_pleasure * scale
 		if item.kind == Binding.Kind.BEADS: return gear.base_pleasure * scale * item.bead_count() / 10.0
 		# Rings have no adjustable tightness.
-		return gear.base_pleasure * scale * (1.0 if item.kind in Binding.PASSIVE_RINGS or item.kind == Binding.Kind.INSERT_WAND else multiplier)
+		return gear.base_pleasure * scale * (1.0 if (item.trait_of("nipple_ring") and not item.trait_of("motor")) or item.kind == Binding.Kind.INSERT_WAND else multiplier)
 	var amount := gear.base_pleasure
 	for point in gear.stimulated:
 		amount += sensitivity(point) * gear.TIMED_SENSITIVITY_FACTORS.get(point, 1.0)
@@ -404,7 +404,7 @@ func update_wet_ropes(delta: float, touches_water: Callable) -> void:
 		var wet := item.wet_left > 0.0
 		_has_wet_ropes = _has_wet_ropes or wet
 		changed = changed or was_wet != wet
-	if changed: durability_changed.emit()
+	if changed: settle_equipment(false)
 
 var collar_charm: Binding.Charm:
 	get:
@@ -417,7 +417,7 @@ func tighten_collar() -> void:
 	var cap := minf(neck.max_durability, neck.initial_for(Binding.Method.STRUGGLE) * Binding.FITTED_RATIO)
 	if neck.durability < cap:
 		neck.durability = minf(cap, neck.durability + 5.0)
-		_finish_durability_change()
+		settle_equipment(false)
 
 var miracle_rank := 0
 var blindfold_level := 0
@@ -443,16 +443,9 @@ func effective_gag() -> Binding:
 func gag_pressure() -> float:
 	var gag := effective_gag()
 	if not gag: return 0.0
-	if gag.kind in Binding.LIGHT_GAGS: return 0.04
-	match gag.kind:
-		Binding.Kind.OPENER: return 0.08
-		Binding.Kind.CLOTH_WAD: return 0.16
-		Binding.Kind.HARNESS_GAG:
-			var cover := 0.08 if muzzle_state() < Binding.State.LOOSE else 0.0
-			return (0.40 if gag.deep_gag else 0.20) + cover
-		Binding.Kind.LATEX_SUIT_II: return 0.40
-	# With its core removed, the plug behaves like a regular ball gag.
-	return 0.30 if gag.deep_gag else 0.12
+	# 塞芯掉了的口栓按普通口球算，由 voice_strain 归零深喉表达。口套是另一件实物，加成留在这里。
+	var cover := 0.08 if gag.kind == Binding.Kind.HARNESS_GAG and muzzle_state() < Binding.State.LOOSE else 0.0
+	return gag.trait_of("voice_strain") / 100.0 + cover
 
 func suit_hand(point: StringName) -> bool:
 	return sealed_suit and point in Binding.SUIT_HANDS
@@ -464,7 +457,7 @@ func pierce_suit(point: StringName) -> bool:
 	if not needs_puncture(point): return false
 	var suit := binding_at(Binding.SUIT_FRONT)
 	if not suit.puncture(): return false
-	_refresh_equipment()
+	settle_equipment()
 	binding_notice.emit(Binding.SUIT_FRONT,suit,&"punctured")
 	return true
 
@@ -479,7 +472,7 @@ var breathless: bool:
 	get:
 		if miracle_rank: return false
 		var gag := binding_at(&"mouth")
-		return sealed_suit or muzzle_state() < Binding.State.LOOSE or (gag != null and (gag.deep_gag or gag.kind == Binding.Kind.CLOTH_WAD))
+		return sealed_suit or muzzle_state() < Binding.State.LOOSE or (gag != null and (gag.trait_of("deep_gag") > 0 or gag.kind == Binding.Kind.CLOTH_WAD))
 var restraint_count := 0
 var worn_restraints := 0
 var impairment_sources := 0
@@ -566,12 +559,10 @@ func can_wear_suit() -> bool:
 func fit_iron_suit() -> void:
 	if K9.present(self): return
 	if sealed_suit: return
-	if is_worn(Binding.SUIT_FRONT): _remove_binding(Binding.SUIT_FRONT)
-	if wearing_stocks: _remove_binding(&"ankle")
+	if is_worn(Binding.SUIT_FRONT): remove_binding(Binding.SUIT_FRONT)
+	if wearing_stocks: remove_binding(&"ankle")
 	if not can_wear_suit():
-		# Straight binding accepts all existing rear rope sites, including partial sets.
-		upper_rope.back = Upper.Back.STRAIGHT
-		_refresh_equipment()
+		straighten_upper_rope()
 	equip_binding(Binding.SUIT_FRONT, Binding.Kind.LATEX_SUIT_II, false, false, false, false, 0.0, -1, false, true)
 
 func jacket_upper() -> bool:
@@ -611,7 +602,7 @@ func wearing_prayer_sleeve() -> bool:
 func _prepare_sleeve(item: Binding) -> void:
 	if item.kind == Binding.Kind.PRAYER_ARMBINDER:
 		for point in ARM_COVERAGE:
-			_erase_equipment(point, &"")
+			erase_equipment(point, &"")
 	elif upper_rope:
 		# Both sleeve poses accept every rear rope site. Keep the surviving pieces and their wear.
 		upper_rope.back = Binding.sleeve_back(item.kind)
@@ -720,7 +711,7 @@ func shackle_strength_penalty() -> int:
 	var penalty := 0
 	for slot in [&"wrist", &"ankle"]:
 		var piece := effective_binding_at(slot)
-		if piece and piece.kind in Binding.HEAVY_SHACKLES: penalty += 1
+		if piece and piece.trait_of("weakens"): penalty += 1
 	return penalty
 
 func has_harness_gag() -> bool:
@@ -730,7 +721,7 @@ func has_harness_gag() -> bool:
 func face_hook_exposed(slot: StringName) -> bool:
 	if slot == &"mouth" and is_worn(Binding.MUZZLE): return false
 	var item := binding_at(slot)
-	return item != null and Binding.FACE_PINS.has(item.kind) and not covered_for_tools(slot)
+	return item != null and not item.hook_target(slot).is_empty() and not covered_for_tools(slot)
 
 func muzzle_state() -> int:
 	var cover := binding_at(Binding.MUZZLE)
@@ -777,26 +768,26 @@ func other_restraint_levels(point: StringName) -> int:
 	var total := 0
 	for slot in _worn:
 		var item := binding_at(slot)
-		if slot != point and slot not in [&"footwear", &"armbinder"] and not item.is_accessory and not item.gear and contact_profile(slot) == region:
+		if slot != point and slot not in [&"footwear", &"armbinder"] and not item.trait_of("accessory") and not item.gear and contact_profile(slot) == region:
 			total += item.difficulty
 	return total
 
 func allows_active(item: Binding, method: Binding.Method, dexterity := 0, check_fit := true) -> bool:
-	if item.kind in [Binding.Kind.ANAL_HOOK, Binding.Kind.BEADS, Binding.Kind.INSERT_WAND, Binding.Kind.VIBRATION_EGG, Binding.Kind.K9_TAIL] and inner_cover(): return false
+	if item.trait_of("inserted") and inner_cover(): return false
 	if is_worn(Binding.SUIT_FRONT) or is_worn(Binding.TAPE_OUTER):
 		var point = _worn.find_key(item)
 		if point != null and (covered_by_suit(point) or covered_by_tape(point)): return false
 	if item.kind == Binding.Kind.PLUG_CORE:
 		var plug := binding_at(&"mouth")
 		return plug != null and plug.kind == Binding.Kind.MOUTH_PLUG and not plug.has_lock and item.allows(method)
-	if method == Binding.Method.STRUGGLE and item.kind in [Binding.Kind.HARNESS_GAG, Binding.Kind.MUZZLE] and muzzle_factor() == 0.0:
+	if method == Binding.Method.STRUGGLE and item.trait_of("under_muzzle") and muzzle_factor() == 0.0:
 		return false
 	if method == Binding.Method.STRUGGLE and cuffed_wrist(item):
 		return false
 	if method == Binding.Method.STRUGGLE and item.gear and item.gear.struggle_requires_palm_and_fingers and palm_finger_count > 0:
 		return false
 	if method == Binding.Method.SLIP:
-		if item.is_sleeve and not sleeve_allows_slip_attempt(item): return false
+		if item.trait_of("sleeve") and not sleeve_allows_slip_attempt(item): return false
 		if upper_slip_factor(item) == 0.0: return false
 	return item.allows(method, dexterity, check_fit)
 
@@ -804,11 +795,10 @@ func default_kind(slot: StringName) -> Binding.Kind:
 	return Binding.kind_for(slot, primary_family)
 
 func allows_kind(kind: Binding.Kind) -> bool:
-	if Binding.K9_IDS.has(kind): return Terms.rank("k9_mode") > 0
+	if Binding.Traits.of(kind, "k9"): return Terms.rank("k9_mode") > 0
 	if kind == Binding.Kind.PRAYER_BAG: return primary_family == Binding.Family.ROPE
-	# Both uniforms share the eye mask and standard sleeve assembly.
-	if kind in [Binding.Kind.BLINDFOLD, Binding.Kind.ARMBINDER, Binding.Kind.REINFORCED_ARMBINDER,
-			Binding.Kind.SHOULDER_STRAP, Binding.Kind.REINFORCEMENT_BELT]: return true
+	# 不挑主材质的件两套装束通用：眼罩和标准单手套组件。
+	if Binding.Traits.of(kind, "any_material"): return true
 	var material: int = Binding.Traits.row(kind).family
 	return material not in [Binding.Family.LEATHER, Binding.Family.ROPE] or material == primary_family
 
@@ -821,7 +811,7 @@ func sample_kinds(slot: StringName, full_catalog := false) -> Array:
 	if slot == Binding.MUZZLE:
 		return [Binding.Kind.MUZZLE] if not filtered or has_harness_gag() else []
 	if slot == &"mouth":
-		return Binding.MOUTH_KINDS.duplicate()
+		return Binding.CHOICES_BY_SLOT[slot].duplicate()
 	var kind := default_kind(slot)
 	if slot in Binding.TAPE_SLOTS:
 		return [kind] if not filtered or can_equip_tape(kind) else []
@@ -833,13 +823,13 @@ func sample_kinds(slot: StringName, full_catalog := false) -> Array:
 		options.append(Binding.Kind.BELL_COLLAR)
 		if preload("res://factory/display_options.gd").shock_collar_enabled: options.append(Binding.Kind.SHOCK_COLLAR)
 	if slot == Binding.SUIT_FRONT and BuildMode.allows_tools(): options.append(Binding.Kind.LATEX_SUIT_II)
-	if (Binding.is_ordinary(kind) or kind in Binding.CROTCH_KINDS) and BuildMode.allows_tools():
+	if (Binding.Traits.of(kind, "plain_tie") or Binding.Traits.of(kind, "crotch")) and BuildMode.allows_tools():
 		var other := Binding.Family.LEATHER if primary_family == Binding.Family.ROPE else Binding.Family.ROPE
 		options.append(Binding.kind_for(slot, other))
 	match slot:
-		&"nipples": options.append_array(Binding.RINGS)
+		&"nipples": options.append_array(Binding.CHOICES_BY_SLOT[slot])
 		&"armbinder":
-			options.append_array([Binding.Kind.REINFORCED_ARMBINDER, Binding.Kind.JACKET])
+			options.append_array(Binding.CHOICES_BY_SLOT[slot])
 			if not filtered or (allows_kind(Binding.Kind.PRAYER_ARMBINDER) and not upper_rope):
 				options.append(Binding.Kind.PRAYER_ARMBINDER)
 			if not filtered or (upper_rope and allows_kind(Binding.Kind.PRAYER_BAG)):
@@ -857,7 +847,7 @@ func sample_options(slot: StringName, full_catalog := false) -> Array[Dictionary
 		var template := Binding.Traits.row(kind)
 		var label: String = Binding.belt_name(kind, false, false, slot)
 		options.append({"kind": kind, "advanced": false, "dildo_gag": false, "name": label})
-		if Binding.supports_advanced_belt(kind):
+		if Binding.Traits.of(kind, "upgradable"):
 			options.append({"kind": kind, "advanced": true, "dildo_gag": false, "name": Binding.belt_name(kind, true, false, slot)})
 		if template.has("dildo_name"):
 			options.append({"kind": kind, "advanced": false, "dildo_gag": true, "name": template.dildo_name})
@@ -865,7 +855,7 @@ func sample_options(slot: StringName, full_catalog := false) -> Array[Dictionary
 
 # Count each layer's restricted sites. Upper ropes, straps and reinforcement
 # bands already have one slot per surviving piece. Zippers are not extra sites.
-static func _coverage_count(point: StringName) -> int:
+static func coverage_count(point: StringName) -> int:
 	if point == Binding.CHASTITY: return 2
 	if point == Binding.CHASTITY_BACK: return 0
 	if point == &"footwear" or point == Binding.SUIT_BACK: return 0
@@ -894,7 +884,7 @@ static func missing_inspection_site(previous: Dictionary, current: Dictionary) -
 static func inspection_total(slots: Dictionary) -> int:
 	var total := 0
 	for point in slots:
-		total += _coverage_count(point)
+		total += coverage_count(point)
 	return total
 
 func restraint_total() -> int:
@@ -985,12 +975,12 @@ func restore_missing(snapshot: Dictionary[StringName, Binding]) -> void:
 			points.push_front(point)
 	if snapshot.has_all(Binding.TAPE_HANDS) and can_equip_tape(Binding.Kind.TAPE_SEPARATE):
 		for point in Binding.TAPE_HANDS:
-			_install_binding(point, snapshot[point])
+			install_binding(point, snapshot[point])
 			restored.append(point)
 	for point in points:
 		var saved := snapshot[point]
 		# Inspections count the player's garter but cannot mint another copy of it.
-		if saved.kind == Binding.Kind.GARTER or Binding.K9_IDS.has(saved.kind): continue
+		if saved.kind == Binding.Kind.GARTER or saved.trait_of("k9"): continue
 		if K9.blocks(self, point) or (saved.upper_rope and K9.front(self)): continue
 		if saved.kind == Binding.Kind.ANAL_HOOK and not has_hook_anchor(): continue
 		if point == Binding.WAND and not is_worn(&"thigh_root"): continue
@@ -1009,7 +999,7 @@ func restore_missing(snapshot: Dictionary[StringName, Binding]) -> void:
 			if not is_worn(&"armbinder") or wearing_jacket(): continue
 		if point != &"armbinder" and (wearing_jacket() or wearing_prayer_sleeve()) and covered_by_armbinder(point): continue
 		var target: StringName = point
-		if point in Binding.CHEST_SLOTS and saved.kind not in Binding.RINGS: target = chest_belt_slot()
+		if point in Binding.CHEST_SLOTS and not saved.trait_of("nipple_ring"): target = chest_belt_slot()
 		if saved.upper_rope:
 			if wearing_prayer_sleeve(): continue
 			if is_worn(&"armbinder") and saved.upper_rope.back != Binding.sleeve_back(binding_at(&"armbinder").kind): continue
@@ -1020,32 +1010,33 @@ func restore_missing(snapshot: Dictionary[StringName, Binding]) -> void:
 			if is_worn(&"armbinder"): target = Upper.INNER_SHOULDERS.get(point, point)
 			elif point in Upper.INNER_SHOULDERS.values(): target = Upper.INNER_SHOULDERS.find_key(point)
 		var current := binding_at(target)
-		if saved.kind in Binding.RINGS:
+		if saved.trait_of("nipple_ring"):
 			if not can_fit_ring(saved.kind): continue
 			if not nipple_rings: current = null
 		if current:
-			if current.is_shackle or current.upper_rope or current.kind == saved.kind:
+			if current.trait_of("key_only") or current.upper_rope or current.kind == saved.kind:
 				continue
 			if saved.kind == Binding.Kind.PRAYER_ARMBINDER and current.kind == Binding.Kind.ARMBINDER:
 				saved.liner = current
 			else:
-				_erase_equipment(target)
-		if saved.is_sleeve:
+				erase_equipment(target)
+		if saved.trait_of("sleeve"):
 			_prepare_sleeve(saved)
 		elif target == Binding.SUIT_FRONT and not wearing_stocks and not can_wear_suit():
 			# A suit can also have been issued without a sleeve.
+			# Straighten in place: straighten_upper_rope() settles, and this restore settles once at the end.
 			upper_rope.back = Upper.Back.STRAIGHT
-		if _install_binding(target, saved):
+		if install_binding(target, saved):
 			restored.append(point)
 	if restored.is_empty():
 		return
 	var sleeve := binding_at(&"armbinder")
-	if sleeve and sleeve.is_sleeve:
+	if sleeve and sleeve.trait_of("sleeve"):
 		sleeve.reinforcements.clear()
 		for band in BAND_SITES:
 			if is_worn(band):
 				sleeve.reinforcements.append(binding_at(band))
-	_refresh_equipment()
+	settle_equipment()
 	for point in restored:
 		if point != &"shoulder_right" or snapshot[point].upper_rope:
 			binding_equipped.emit(snapshot[point])
@@ -1053,7 +1044,7 @@ func restore_missing(snapshot: Dictionary[StringName, Binding]) -> void:
 
 func _restore_fit(item: Binding) -> bool:
 	var fit := item.worn_fit
-	if not item.has_slip_track: fit.y = 0.0
+	if not item.trait_of("slip_track"): fit.y = 0.0
 	# Vector2 stores the original fit at single precision. Rounding is not escape wear.
 	var loose := item.durability < fit.x and not is_equal_approx(item.durability,fit.x)
 	var slipping := item.slip_durability < fit.y and not is_equal_approx(item.slip_durability,fit.y)
@@ -1066,40 +1057,40 @@ func _restore_fit(item: Binding) -> bool:
 
 func retighten_site(slot: StringName) -> bool:
 	var item := binding_at(slot)
-	if not item or item.is_shackle or item.is_accessory or item.is_tape or item.zipper_open: return false
+	if not item or item.trait_of("key_only") or item.trait_of("accessory") or item.trait_of("tape") or item.zipper_open: return false
 	if slot in [Binding.SUIT_FRONT, Binding.SUIT_BACK] or covered_for_tools(slot) or blocked_by_chastity(slot): return false
 	if not _restore_fit(item): return false
-	_finish_durability_change()
+	settle_equipment(false)
 	return true
 
 func upgrade_site(slot: StringName, ceiling: int) -> bool:
 	var item := binding_at(slot)
-	if not item or not Binding.supports_advanced_belt(item.kind) or item._practice_level > 0: return false
+	if not item or not item.trait_of("upgradable") or item._practice_level > 0: return false
 	if item.level >= ceiling or item.level not in [2,3] or covered_for_tools(slot) or blocked_by_chastity(slot): return false
 	# Preserve the worn instance, both escape tracks and the original fitting.
 	if item.level == 2: item.advanced = true
 	else: item.navy = true
-	equipment_changed.emit()
+	settle_equipment()
 	return true
 
 func retighten_tension() -> int:
 	if miracle_rank: return 0
 	var changed := 0
 	for item: Binding in active_gear:
-		if item.is_accessory or not active_gear[item].has_tension: continue
+		if item.trait_of("accessory") or not active_gear[item].has_tension: continue
 		if _restore_fit(item): changed += 1
-	if changed: _finish_durability_change()
+	if changed: settle_equipment(false)
 	return changed
 
 func reinforce_all() -> void:
 	if miracle_rank: return
 	var seen := {}
 	for item in _worn.values():
-		if seen.has(item) or item.is_accessory: continue
+		if seen.has(item) or item.trait_of("accessory"): continue
 		seen[item] = true
 		item.receive_escape_damage(-0.2 * item.initial_for(Binding.Method.STRUGGLE), Binding.Method.STRUGGLE, true)
-		if item.lockable: item.has_lock = true
-	_refresh_equipment()
+		if item.trait_of("lockable"): item.has_lock = true
+	settle_equipment()
 
 func apply_belt_preset(advanced: bool, navy := false) -> void:
 	if not BuildMode.allows_tools(): return
@@ -1108,16 +1099,16 @@ func apply_belt_preset(advanced: bool, navy := false) -> void:
 	belt_preset.set_navy(navy)
 	for slot in _worn:
 		var item := _worn[slot]
-		if not Binding.supports_advanced_belt(item.kind) or (item.gear and slot != item.gear.covered[0]): continue
+		if not item.trait_of("upgradable") or (item.gear and slot != item.gear.covered[0]): continue
 		# A loaded or patrol-equipped blue item can differ from the saved preset.
 		item.set_belt_grade(item.advanced if navy else advanced, navy)
-	equipment_changed.emit()
+	settle_equipment()
 
 func set_sample_fit(slot: StringName, percent: int) -> void:
 	if not BuildMode.allows_tools() or percent < 1 or percent > roundi(Binding.MAX_TIGHTEN_RATIO * 100):
 		return
 	var item := binding_at(slot)
-	if not item or item.is_accessory or covered_by_suit(slot) or covered_by_tape(slot) or slot in Binding.SUIT_ZIPS: return
+	if not item or item.trait_of("accessory") or covered_by_suit(slot) or covered_by_tape(slot) or slot in Binding.SUIT_ZIPS: return
 	fit_site(slot, percent / 100.0, true)
 
 # Re-fit a worn piece and settle whatever depends on how tight it is.
@@ -1125,14 +1116,14 @@ func fit_site(slot: StringName, ratio: float, keep_modifiers := false) -> void:
 	var item := binding_at(slot)
 	if not item: return
 	item.set_fit(ratio, keep_modifiers)
-	_finish_durability_change()
+	settle_equipment(false)
 
 func set_sample_worn(slot: StringName, worn: bool, kind := -1, dildo_gag := false, advanced := belt_preset.black) -> void:
 	if not BuildMode.allows_tools(): return
 	if not worn and kind == Binding.Kind.JACKET and wearing_jacket() and not covered_by_suit(slot):
-		_erase_equipment(Binding.JACKET_UPPER)
-		_erase_equipment(Binding.JACKET_WRIST)
-		_refresh_equipment()
+		erase_equipment(Binding.JACKET_UPPER)
+		erase_equipment(Binding.JACKET_WRIST)
+		settle_equipment()
 		return
 	if fitting_blocked(slot) or slot == Binding.SUIT_BACK:
 		return
@@ -1142,14 +1133,14 @@ func set_sample_worn(slot: StringName, worn: bool, kind := -1, dildo_gag := fals
 		var item := binding_at(slot)
 		if kind != -1 and (not item or item.kind != kind or item.dildo_gag != dildo_gag):
 			return
-		if _erase_equipment(slot): _refresh_equipment()
+		if erase_equipment(slot): settle_equipment()
 
 func remove_sample_tape_pair() -> void:
 	if not BuildMode.allows_tools() or covered_for_tools(Binding.TAPE_HANDS[0]): return
 	if not Binding.has_separate_tape(_worn): return
 	for slot in Binding.TAPE_HANDS:
-		_erase_equipment(slot)
-	_refresh_equipment()
+		erase_equipment(slot)
+	settle_equipment()
 
 func can_equip_upper_rope(back: int, sample := false, replace_wrist := false) -> bool:
 	if K9.front(self): return false
@@ -1188,8 +1179,8 @@ func equip_upper_rope(front: int, back: int, grade := 2, fit := 1.0, sample := f
 		return false
 	if not can_equip_upper_rope(back, sample, replace_wrist):
 		return false
-	# Replace the whole set before refreshing held items and emitting notices.
-	_erase_upper_rope()
+	# Replace the whole set before settling and emitting notices.
+	erase_upper_rope()
 	_fit_upper_rope(Upper.new(front, back, grade), fit, true, wrist_fit)
 	return true
 
@@ -1203,8 +1194,8 @@ func can_set_sample_upper_piece(slot: StringName, worn: bool) -> bool:
 
 func set_sample_upper_piece(slot: StringName, worn: bool) -> bool:
 	if not can_set_sample_upper_piece(slot, worn): return false
-	if not worn: return _remove_binding(slot)
-	return _commit_binding(slot, _upper_piece(upper_rope, 1.0))
+	if not worn: return remove_binding(slot)
+	return commit_binding(slot, _upper_piece(upper_rope, 1.0))
 
 func _upper_piece(combo: Upper, fit: float) -> Binding:
 	var piece := Binding.new(Binding.Kind.UPPER_ROPE, combo.grade)
@@ -1217,33 +1208,34 @@ func _fit_upper_rope(combo: Upper, fit: float, replace: bool, wrist_fit: float) 
 	for point in Upper.slots_for(combo.back, is_worn(&"armbinder")):
 		if is_worn(point):
 			if not replace: continue
-			_erase_equipment(point, &"")
+			erase_equipment(point, &"")
 		if point == Upper.WRIST_SLOT and not _wrist_accepts_rope():
 			if not replace: continue
-			_erase_equipment(&"wrist", &"")
+			erase_equipment(&"wrist", &"")
 		var use_wrist_fit: bool = point == Upper.WRIST_SLOT and wrist_fit > 0.0 and not is_worn(&"wrist")
 		var piece := _upper_piece(combo, wrist_fit if use_wrist_fit else fit)
 		_wear_new(point, piece)
 		if not first: first = piece
-	_refresh_equipment()
+	settle_equipment()
 	binding_equipped.emit(first)
 	binding_notice.emit(&"", first, &"equipped" if replace else &"restored")
 
-func _erase_upper_rope(announce := false) -> void:
+# Strip the rope set without settling: call settle_equipment() afterwards.
+func erase_upper_rope(announce := false) -> void:
 	if not upper_rope: return
 	var removed_set := announce
 	for point in Upper.slots_for(upper_rope.back, is_worn(&"armbinder")):
 		var piece := binding_at(point)
 		if piece and piece.upper_rope:
-			_erase_equipment(point, &"", removed_set)
+			erase_equipment(point, &"", removed_set)
 			if announce:
-				binding_notice.emit(&"", piece, &"removed")
+				_notice_unsettled(&"", piece, &"removed")
 				announce = false
 
 func remove_upper_rope() -> bool:
 	if is_worn(Binding.SUIT_FRONT) or is_worn(&"armbinder") or not BuildMode.allows_tools() or not upper_rope: return false
-	_erase_upper_rope(true)
-	_refresh_equipment()
+	erase_upper_rope(true)
+	settle_equipment()
 	return true
 
 func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := false, advanced := false, navy := false, fit := 0.0, alert_tier := -1, sample := false, controlled := false, charm_rng: RandomNumberGenerator = null) -> void:
@@ -1263,7 +1255,7 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 			var other := Binding.new(tape_kind)
 			if fit > 0.0: other.set_fit(fit)
 			_wear_new(Binding.TAPE_HANDS[1], other)
-		_commit_binding(first, tape)
+		commit_binding(first, tape)
 		return
 	if slot == Binding.SUIT_FRONT and (not can_wear_suit() or is_worn(slot)): return
 	if kind == Binding.Kind.INSERT_WAND:
@@ -1272,17 +1264,17 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 	if kind in [-1,Binding.Kind.VIBRATION_EGG] and slot in Binding.EGG_SITES:
 		equip_egg(slot, alert_tier,controlled)
 		return
-	if slot in Binding.CHEST_SLOTS and kind in [-1,Binding.Kind.BELT,Binding.Kind.ROPE]:
+	if slot in Binding.CHEST_SLOTS and (kind == -1 or Binding.Traits.of(kind, "plain_tie") == 2):
 		slot = chest_belt_slot()
 	if slot != &"armbinder" and covered_by_armbinder(slot) and (wearing_jacket() or wearing_prayer_sleeve() or fit <= 0.0):
 		return
 	var current := binding_at(slot)
-	if kind in Binding.RINGS and slot == &"nipples" and current:
-		if current.kind not in Binding.RINGS:
+	if Binding.Traits.of(kind, "nipple_ring") and slot == &"nipples" and current:
+		if not current.trait_of("nipple_ring"):
 			current = null
 		elif current.kind != kind and not can_fit_ring(kind):
 			return
-	if current and (current.is_shackle or current.upper_rope) and not (sample and BuildMode.allows_tools()):
+	if current and (current.trait_of("key_only") or current.upper_rope) and not (sample and BuildMode.allows_tools()):
 		return
 	if current and current.kind != Binding.Kind.GARTER and kind == -1 and fit <= 0.0:
 		return
@@ -1295,24 +1287,23 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 	if desired == Binding.Kind.JACKET and upper_rope: return
 	if slot == Binding.JACKET_WRIST and wearing_jacket() and desired != Binding.Kind.JACKET:
 		if fit <= 0.0 and not sample: return
-		_erase_equipment(Binding.JACKET_UPPER, &"")
-		_erase_equipment(Binding.JACKET_WRIST, &"")
+		erase_equipment(Binding.JACKET_UPPER, &"")
+		erase_equipment(Binding.JACKET_WRIST, &"")
 		current = null
 	if slot == Binding.MUZZLE and current: return
-	var swap_wrap := sample and current != null and current.kind != desired and current.kind in Binding.CROTCH_KINDS and desired in Binding.CROTCH_KINDS
-	if current and (current.kind == Binding.Kind.GARTER or fit > 0.0 or swap_wrap or (slot == &"neck" and current.kind != desired) or (desired in Binding.RINGS and current.kind != desired)):
-		_erase_equipment(slot, &"")
+	var swap_wrap := sample and current != null and current.kind != desired and current.trait_of("crotch") > 0 and Binding.Traits.of(desired, "crotch") > 0
+	if current and (current.kind == Binding.Kind.GARTER or fit > 0.0 or swap_wrap or (slot == &"neck" and current.kind != desired) or (Binding.Traits.of(desired, "nipple_ring") and current.kind != desired)):
+		erase_equipment(slot, &"")
 		current = null
 	if current and current.kind == desired:
-		var want_advanced := advanced and Binding.supports_advanced_belt(desired)
+		var want_advanced := advanced and Binding.Traits.of(desired, "upgradable") > 0
 		if current.dildo_gag != dildo_gag or current.advanced != want_advanced or current.navy != navy:
 			current.dildo_gag = dildo_gag
 			current.set_belt_grade(want_advanced, navy)
-			if slot == &"mouth": _rebuild_effects()
-			equipment_changed.emit()
+			settle_equipment()
 		return
 	var level := 0
-	if fit > 0.0 and not Binding.supports_advanced_belt(desired) and Binding.Traits.row(desired).grade > 0:
+	if fit > 0.0 and not Binding.Traits.of(desired, "upgradable") and Binding.Traits.row(desired).grade > 0:
 		level = 4 if navy else (3 if advanced else 2)
 	if slot == Binding.MUZZLE:
 		level = binding_at(&"mouth").level
@@ -1321,24 +1312,24 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 	var item := Binding.new(desired, level, advanced)
 	item.navy = navy
 	if slot == &"neck" and charm_rng: item.roll_charm(charm_rng)
-	if item.motor: item.motor.configure(_motor_tier(alert_tier))
-	if item.shock: item.shock.configure(_motor_tier(alert_tier))
+	if item.motor: item.motor.configure(motor_tier(alert_tier))
+	if item.shock: item.shock.configure(motor_tier(alert_tier))
 	if fit > 0.0: item.set_fit(fit)
 	item.dildo_gag = dildo_gag
 	if desired == Binding.Kind.JACKET:
-		if current: _erase_equipment(slot, &"")
+		if current: erase_equipment(slot, &"")
 		# The jacket replaces the arm assembly, including the inner wrist and hand bindings.
 		for point in ARM_COVERAGE + SHOULDERS:
-			_erase_equipment(point, &"")
+			erase_equipment(point, &"")
 		var band := Binding.new(Binding.Kind.JACKET_BAND)
 		if fit > 0.0: band.set_fit(fit)
 		band.has_lock = locked
 		_wear_new(Binding.JACKET_UPPER, band)
-	if item.is_sleeve:
+	if item.trait_of("sleeve"):
 		if current:
-			_erase_equipment(slot)
+			erase_equipment(slot)
 		_prepare_sleeve(item)
-		if desired in Binding.REINFORCED_SLEEVES:
+		if Binding.Traits.of(desired, "sleeve") >= 2:
 			for band in BAND_SITES:
 				var belt := Binding.new(Binding.Kind.REINFORCEMENT_BELT, item.level)
 				if fit > 0.0: belt.set_fit(fit)
@@ -1351,64 +1342,67 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 			if fit > 0.0: strap.set_fit(fit)
 			_wear_new(shoulder, strap)
 	if desired == Binding.Kind.HIGH_HEELS:
-		_erase_equipment(&"toes")
+		erase_equipment(&"toes")
 		# Uniform fittings retain the outer wrap. Heel traps still strip both layers.
-		if not controlled: _erase_equipment(&"sole")
-	if locked and item.lockable:
+		if not controlled: erase_equipment(&"sole")
+	if locked and item.trait_of("lockable"):
 		item.has_lock = true
-	_commit_binding(slot,item)
+	commit_binding(slot,item)
 
 # Restores and inspection snapshots bypass first-wear bonuses.
 func _wear_new(slot: StringName, item: Binding) -> bool:
-	if not _install_binding(slot,item): return false
-	if item.has_slip_track and slip_head_start.is_valid():
+	if not install_binding(slot,item): return false
+	if item.trait_of("slip_track") and slip_head_start.is_valid():
 		var ratio: float = slip_head_start.call()
 		item.receive_escape_damage(item.initial_for(Binding.Method.SLIP)*ratio,Binding.Method.SLIP,false)
 	# Capture the actual fitting after the first-wear skill, before any later damage.
 	item.worn_fit = Vector2(item.durability,item.slip_durability)
 	return true
 
-func _commit_binding(slot: StringName, item: Binding) -> bool:
+# Wear a prepared piece and settle.
+func commit_binding(slot: StringName, item: Binding) -> bool:
 	if not _wear_new(slot, item):
 		return false
 	# Controlled fittings publish the final locked assembly without exposing an empty slot.
 	if blocked_by_chastity(slot):
 		binding_at(Binding.CHASTITY).has_lock = true
 	if item.kind == Binding.Kind.MOUTH_PLUG:
-		_install_binding(Binding.PLUG_CORE, Binding.new(Binding.Kind.PLUG_CORE))
-	_refresh_equipment()
+		install_binding(Binding.PLUG_CORE, Binding.new(Binding.Kind.PLUG_CORE))
+	settle_equipment()
 	binding_equipped.emit(item)
 	binding_notice.emit(slot, item, &"equipped")
 	return true
 
-func _install_binding(slot: StringName, item: Binding, restoring := false) -> bool:
+# Place a piece without settling, for loads and whole sets: call settle_equipment() afterwards.
+func install_binding(slot: StringName, item: Binding, restoring := false) -> bool:
 	if not K9.accepts(self, slot, item, restoring): return false
 	if miracle_rank >= 2 and item.kind != Binding.Kind.GARTER and not restoring: return false
 	if item.kind == Binding.Kind.ANKLE_STOCKS and (slot != &"ankle" or is_worn(Binding.SUIT_FRONT)): return false
 	if slot == Binding.SUIT_FRONT and wearing_stocks: return false
 	if (slot in Binding.ChastityGear.covered) != (item.kind == Binding.Kind.CHASTITY_BELT): return false
-	if item.is_tape != (slot in Binding.TAPE_SLOTS) or (item.is_tape and item.kind != default_kind(slot)): return false
+	var tape := item.trait_of("tape") > 0
+	if tape != (slot in Binding.TAPE_SLOTS) or (tape and item.kind != default_kind(slot)): return false
 	item.upper_band = slot == &"armbinder_upper_band"
 	if (slot == Binding.PLUG_CORE) != (item.kind == Binding.Kind.PLUG_CORE): return false
 	if slot == Binding.PLUG_CORE:
 		var plug := binding_at(&"mouth")
 		if not plug or plug.kind != Binding.Kind.MOUTH_PLUG or item.has_lock or is_worn(slot): return false
 	if slot == &"mouth" and is_worn(Binding.PLUG_CORE):
-		_erase_equipment(Binding.PLUG_CORE, &"detached")
+		erase_equipment(Binding.PLUG_CORE, &"detached")
 	if (slot == Binding.MUZZLE) != (item.kind == Binding.Kind.MUZZLE): return false
 	if slot == Binding.MUZZLE and (not has_harness_gag() or item.level != binding_at(&"mouth").level): return false
 	if slot == &"mouth" and item.kind != Binding.Kind.HARNESS_GAG and is_worn(Binding.MUZZLE):
-		_erase_equipment(Binding.MUZZLE, &"detached")
+		erase_equipment(Binding.MUZZLE, &"detached")
 	if (slot == Binding.INSERT) != (item.kind == Binding.Kind.INSERT_WAND): return false
 	if slot == Binding.INSERT and is_worn(slot): return false
-	if (slot == Binding.BEADS) != (item.kind in Binding.PULL_KINDS): return false
+	if (slot == Binding.BEADS) != (item.trait_of("pull_out") > 0): return false
 	if slot == Binding.BEADS and is_worn(slot): return false
 	if (item.kind == Binding.Kind.WAND) != (slot == Binding.WAND): return false
 	if slot == Binding.WAND and (item.level not in [3,4] or is_worn(slot) or not is_worn(&"thigh_root")): return false
-	if (item.kind in [Binding.Kind.VIBRATION_EGG, Binding.Kind.K9_TAIL]) != (slot in Binding.EGG_SLOTS): return false
+	if (item.trait_of("egg_slot") > 0) != (slot in Binding.EGG_SLOTS): return false
 	if slot in Binding.EGG_SLOTS and (is_worn(slot) or not Binding.EGG_SITES.has(item.egg_site)): return false
-	if item.kind in Binding.RINGS and (slot != &"nipples" or nipple_rings): return false
-	if item.kind in Binding.RINGS and is_worn(&"nipples"):
+	if item.trait_of("nipple_ring") and (slot != &"nipples" or nipple_rings): return false
+	if item.trait_of("nipple_ring") and is_worn(&"nipples"):
 		_worn[&"nipples_outer"] = _worn[&"nipples"]
 	item.is_chest_rope = Binding.is_chest_rope_at(slot, item.kind)
 	if item.gear:
@@ -1422,7 +1416,7 @@ func _install_binding(slot: StringName, item: Binding, restoring := false) -> bo
 		var previous := binding_at(slot)
 		_worn[slot] = item
 		# Switching belt material replaces its effect. Fitting a ring only moves the belt.
-		if previous and Binding.is_ordinary(item.kind) and active_gear.has(previous):
+		if previous and item.trait_of("plain_tie") and active_gear.has(previous):
 			_set_active_gear(previous, null)
 		if slot == Binding.INSERT:
 			var effect := Binding.SensitiveEquipment.new()
@@ -1436,9 +1430,9 @@ func _install_binding(slot: StringName, item: Binding, restoring := false) -> bo
 			_set_active_gear(item,beads)
 		elif slot in LOCAL_BELT_SITES:
 			_sync_local_belt(slot, item)
-		elif slot in Binding.CHEST_SLOTS and item.kind in [Binding.Kind.BELT, Binding.Kind.ROPE, Binding.Kind.TENSION_RING, Binding.Kind.BELL_RING]:
+		elif slot in Binding.CHEST_SLOTS and (item.trait_of("plain_tie") == 2 or (item.trait_of("nipple_ring") and not item.trait_of("motor"))):
 			var chest := Binding.SensitiveEquipment.new()
-			chest.base_pleasure = chest.RING_BASE if item.kind in Binding.PASSIVE_RINGS else chest.CHEST_BASE
+			chest.base_pleasure = chest.RING_BASE if item.trait_of("nipple_ring") else chest.CHEST_BASE
 			if item.kind == Binding.Kind.BELL_RING: chest.base_pleasure = Binding.BELL_PULL[item.level]
 			chest.stimulated.assign([&"nipples"])
 			_set_active_gear(item, chest)
@@ -1447,11 +1441,11 @@ func _install_binding(slot: StringName, item: Binding, restoring := false) -> bo
 func add_lock(slot: StringName, custody_collar := false) -> bool:
 	if miracle_rank >= 2: return false
 	var item := binding_at(slot)
-	if not item or not item.lockable or item.locked_at(slot): return false
+	if not item or not item.trait_of("lockable") or item.locked_at(slot): return false
 	if covered_for_tools(slot) and not (custody_collar and slot == &"neck" and item.shock):
 		return false
 	item.set_locked_at(slot, true)
-	equipment_changed.emit()
+	settle_equipment()
 	binding_notice.emit(slot, item, &"locked")
 	return true
 
@@ -1460,9 +1454,9 @@ func unlock(slot: StringName) -> bool:
 	if covered_by_suit(slot) or covered_by_tape(slot) or not item or not item.locked_at(slot):
 		return false
 	item.set_locked_at(slot, false)
-	if item.family == Binding.Family.CUFF and not item.has_hand_fastening:
-		return _remove_binding(slot, &"unlocked_removed")
-	equipment_changed.emit()
+	if item.family == Binding.Family.CUFF and not item.trait_of("hand_fastening"):
+		return remove_binding(slot, &"unlocked_removed")
+	settle_equipment()
 	binding_notice.emit(slot, item, &"unlocked")
 	return true
 
@@ -1471,12 +1465,12 @@ func open_zipper(slot: StringName) -> bool:
 	if covered_by_suit(slot) or not item or not item.can_unzip(slot):
 		return false
 	if item.kind == Binding.Kind.LATEX_SUIT:
-		if not _remove_binding(Binding.SUIT_FRONT, &""): return false
+		if not remove_binding(Binding.SUIT_FRONT, &""): return false
 	else:
 		item.zipper_open = true
 		if is_worn(Binding.ZIPPERS[item.kind].blocker):
-			durability_changed.emit()
-		elif not _remove_binding(slot, &""):
+			settle_equipment(false)
+		elif not remove_binding(slot, &""):
 			return false
 	# The hook reports the pull and its outcome together. Preserve the actual contact in the equipment event.
 	binding_notice.emit(slot, item, &"unzipped")
@@ -1489,22 +1483,22 @@ func take_off(slot: StringName) -> bool:
 	if slot == Binding.BEADS: return pull_beads(100.0)
 	if slot in [Binding.WAND, Binding.PLUG_CORE]: return false
 	var item := binding_at(slot)
-	if item and item.kind in Binding.JACKET_PARTS: return false
-	if item and item.kind in Binding.PRAYER_BAGS and not can_unhook_bag(): return false
-	if covered_by_suit(slot) or covered_by_tape(slot) or not item or item.is_tape or slot in Binding.SUIT_ZIPS or item.has_lock or egg_blocked(slot):
+	if item and item.trait_of("jacket"): return false
+	if item and item.trait_of("prayer_sleeve") and not can_unhook_bag(): return false
+	if covered_by_suit(slot) or covered_by_tape(slot) or not item or item.trait_of("tape") or slot in Binding.SUIT_ZIPS or item.has_lock or egg_blocked(slot):
 		return false
-	return _remove_binding(slot, &"untied" if item.family == Binding.Family.ROPE or item.kind in Binding.BELT_NAMES else &"removed")
+	return remove_binding(slot, &"untied" if item.family == Binding.Family.ROPE or item.trait_of("plain_tie") else &"removed")
 
-func _remove_binding(slot: StringName, event := &"removed") -> bool:
+func remove_binding(slot: StringName, event := &"removed") -> bool:
 	if not _release_layer(slot, event):
 		return false
-	_refresh_equipment()
+	settle_equipment()
 	return true
 
 # Replacements and console resets erase the full assembly. Gameplay removes one layer.
 func _release_layer(slot: StringName, event: StringName) -> bool:
 	if slot != Binding.JACKET_WRIST or not wearing_prayer_sleeve():
-		return _erase_equipment(slot, event)
+		return erase_equipment(slot, event)
 	var bag := binding_at(slot)
 	var inner: Binding = bag.liner
 	if not inner:
@@ -1518,7 +1512,7 @@ func _release_layer(slot: StringName, event: StringName) -> bool:
 	bag.liner = null
 	_clear_sleeve_bands(bag)
 	_worn[slot] = inner
-	binding_notice.emit(slot, bag, event)
+	_notice_unsettled(slot, bag, event)
 	return true
 
 func _clear_sleeve_bands(item: Binding) -> void:
@@ -1526,7 +1520,8 @@ func _clear_sleeve_bands(item: Binding) -> void:
 		_worn.erase(band)
 	item.reinforcements.clear()
 
-func _erase_equipment(slot: StringName, event := &"removed", removed_set := false) -> bool:
+# Strip a whole assembly without settling: call settle_equipment() afterwards.
+func erase_equipment(slot: StringName, event := &"removed", removed_set := false) -> bool:
 	var item := binding_at(slot)
 	if not item:
 		return false
@@ -1534,10 +1529,11 @@ func _erase_equipment(slot: StringName, event := &"removed", removed_set := fals
 		var sleeve := binding_at(&"armbinder")
 		if sleeve:
 			sleeve.reinforcements.erase(item)
-	if item.is_sleeve or item.kind == Binding.Kind.SHOULDER_STRAP:
+	var sleeve_piece := item.trait_of("sleeve") > 0
+	if sleeve_piece or item.kind == Binding.Kind.SHOULDER_STRAP:
 		for shoulder in SHOULDERS:
 			_worn.erase(shoulder)
-		if item.is_sleeve:
+		if sleeve_piece:
 			_clear_sleeve_bands(item)
 			_worn.erase(slot)
 			_move_shoulder_ropes(false)
@@ -1549,12 +1545,12 @@ func _erase_equipment(slot: StringName, event := &"removed", removed_set := fals
 		else:
 			_worn.erase(slot)
 	if slot == &"mouth" and is_worn(Binding.PLUG_CORE):
-		_erase_equipment(Binding.PLUG_CORE, &"detached")
+		erase_equipment(Binding.PLUG_CORE, &"detached")
 	if slot == &"mouth" and is_worn(Binding.MUZZLE):
-		_erase_equipment(Binding.MUZZLE, &"detached")
+		erase_equipment(Binding.MUZZLE, &"detached")
 	if slot == &"thigh_root" and is_worn(Binding.WAND) and event != &"":
-		_erase_equipment(Binding.WAND, &"detached")
-	if item.kind in Binding.RINGS and is_worn(&"nipples_outer"):
+		erase_equipment(Binding.WAND, &"detached")
+	if item.trait_of("nipple_ring") and is_worn(&"nipples_outer"):
 		_worn[&"nipples"] = _worn[&"nipples_outer"]
 		_worn.erase(&"nipples_outer")
 	if (event != &"" or removed_set) and hook_anchor(slot,item):
@@ -1562,11 +1558,11 @@ func _erase_equipment(slot: StringName, event := &"removed", removed_set := fals
 		if linked and linked.kind == Binding.Kind.ANAL_HOOK:
 			linked.durability *= 0.5
 	if event != &"":
-		binding_notice.emit(slot, item, event)
+		_notice_unsettled(slot, item, event)
 	if slot == &"armbinder_upper_band":
 		var pending := binding_at(&"armbinder")
 		if pending and pending.zipper_open:
-			_erase_equipment(&"armbinder", event if event == &"" else &"detached")
+			erase_equipment(&"armbinder", event if event == &"" else &"detached")
 	return true
 
 func occupied_neighbors(slot: StringName, method := Binding.Method.STRUGGLE) -> Array[StringName]:
@@ -1623,8 +1619,8 @@ func struggle_power() -> float:
 func _struggle_factor(target: Binding) -> float:
 	var power := struggle_power()
 	if target.hook_assisted: power *= 2.0
-	if (target.kind == Binding.Kind.JACKET and jacket_upper()) or (target.kind == Binding.Kind.JACKET_BAND and jacket_wrist()): power *= 0.5
-	if target.kind in [Binding.Kind.HARNESS_GAG, Binding.Kind.MUZZLE]: power *= muzzle_factor()
+	if target.trait_of("jacket") and jacket_wrist() and jacket_upper(): power *= 0.5
+	if target.trait_of("under_muzzle"): power *= muzzle_factor()
 	if target.has_lock:
 		return 0.5 * power if target.family == Binding.Family.LEATHER else power
 	return power
@@ -1654,7 +1650,7 @@ func resolve_escape(slot: StringName, method: Binding.Method, strength_at: Calla
 		if slip_grade != Slip.Grade.CLEAN:
 			if loss < 0.0:
 				target.receive_escape_damage(loss, method, true)
-				_finish_durability_change()
+				settle_equipment(false)
 			return true
 	else:
 		return false
@@ -1685,7 +1681,7 @@ func advance_loose_escape(slot: StringName, method: Binding.Method, strength_at:
 		rate *= direct_factor
 	var remaining := target.remaining_for(method)
 	var cap := minf(remaining, limit) if struggle else target.slip_room()
-	if struggle and is_inf(limit) and target.has_slip_track and target.slip_floor_ratio() <= 0.0 and upper_slip_factor(target) > 0.0:
+	if struggle and is_inf(limit) and target.trait_of("slip_track") and target.slip_floor_ratio() <= 0.0 and upper_slip_factor(target) > 0.0:
 		cap = minf(cap, target.slip_max_durability * Binding.STRUGGLE_SCALE)
 	# Integrate rate * (0.5 + progress) * (1 + bonus * progress) up to the
 	# removal or lock limit, so both damage and stamina are frame independent.
@@ -1749,7 +1745,7 @@ func _apply_escape_wear(slot: StringName, method: Binding.Method, damage: float,
 		if is_inf(neighbor_limit) and _released_by(item, method):
 			_release_layer(neighbor, event)
 			removed = true
-	_finish_durability_change(removed)
+	settle_equipment(removed)
 	# Resolve the whole action before a broken hook can interrupt its owner.
 	if is_instance_valid(hook) and dealt > 0.0:
 		hook.spend(get_parent(), dealt * (0.4 if method == Binding.Method.STRUGGLE else 0.3))
@@ -1769,7 +1765,7 @@ func apply_tool(slot: StringName, method: Binding.Method, fraction: float, reach
 	var removed := broken and (cut or upper_slip_factor(binding) > 0.0) and _release_layer(slot, &"severed" if cut else &"slipped")
 	if not removed:
 		binding_notice.emit(slot, binding, &"cut" if cut else &"oiled")
-	_finish_durability_change(removed)
+	settle_equipment(removed)
 
 func _ankles_drawn_together() -> bool:
 	if is_worn(Binding.SUIT_FRONT): return true
@@ -1780,22 +1776,65 @@ func _ankles_drawn_together() -> bool:
 
 func retighten_one() -> void:
 	for item: Binding in _worn.values():
-		if item.is_accessory or item.durability>=item.max_durability or item.durability<=0: continue
+		if item.trait_of("accessory") or item.durability>=item.max_durability or item.durability<=0: continue
 		if not Terms.use("retighten"): return
 		item.durability=minf(item.max_durability,item.durability+item.max_durability*.05)
-		_finish_durability_change()
+		settle_equipment(false)
 		return
 
-func _finish_durability_change(removed := false) -> void:
-	if removed or ankles_together != _ankles_drawn_together():
-		_refresh_equipment()
-	else:
-		if (is_worn(Binding.MUZZLE) and breathless != active_effects.has(Status.Id.BREATHLESS)) or (stamina_cost_factor > 1.0) != active_effects.has(Status.Id.NECK_PRESSURE):
-			_rebuild_effects()
-			equipment_changed.emit()
-		durability_changed.emit()
+# 脱件通知在收尾之前发出：感应项圈这类听众此时收紧别的件，汇总要留给外层那次收尾，不能算在自己头上。
+var _unsettled := false
 
-func _refresh_equipment() -> void:
+func _notice_unsettled(slot: StringName, item: Binding, event: StringName) -> void:
+	var outer := _unsettled
+	_unsettled = true
+	binding_notice.emit(slot, item, event)
+	_unsettled = outer
+
+# The only way to finish a change to worn gear: recompute, then tell listeners.
+# Wearing, removing, locking and restyling are structural. Pass false for wear that
+# only moved durability: it stays a durability_changed unless a cached value moved.
+func settle_equipment(structural := true) -> void:
+	if _unsettled and not structural:
+		durability_changed.emit()
+		return
+	var before := [] if structural else _summary()
+	# Only ankle tension changes the movement projection without adding or removing gear.
+	if structural or ankles_together != (not miracle_rank and _ankles_drawn_together()):
+		_recompute_equipment()
+	else:
+		_rebuild_effects()
+	if structural or _summary() != before: equipment_changed.emit()
+	# Kept after equipment_changed: the inspector's live meter and the bead view only follow this one.
+	if not structural: durability_changed.emit()
+
+# Fit a whole set as one change. Every piece still settles as it goes on, because the
+# next pick reads coverage and restrictions left by the one before; only signals wait.
+func dress(outfit: Callable) -> void:
+	set_block_signals(true)
+	outfit.call()
+	set_block_signals(false)
+	settle_equipment()
+
+# Dispatch padlocks skip add_lock()'s reach and notice rules. A kind without a lock ignores them.
+func padlock(items: Array[Binding]) -> void:
+	for item in items: item.has_lock = true
+	settle_equipment()
+
+# A hook only marks the piece it pulls. The caller settles once it is fully attached or gone.
+func set_assist_hook(item: Binding, hook: Node2D) -> void:
+	item.assist_hook = hook
+
+# Straight binding accepts all existing rear rope sites, including partial sets.
+func straighten_upper_rope() -> void:
+	upper_rope.back = Upper.Back.STRAIGHT
+	settle_equipment()
+
+# Wear can change ankle posture and active effects. Structural changes always notify.
+func _summary() -> Array:
+	return [ankles_together, active_effects.duplicate()]
+
+func _recompute_equipment() -> void:
 	var hook := binding_at(Binding.BEADS)
 	if hook and hook.kind == Binding.Kind.ANAL_HOOK:
 		var effect := active_gear[hook]
@@ -1809,7 +1848,7 @@ func _refresh_equipment() -> void:
 	var chest_slot := chest_belt_slot()
 	var chest := binding_at(chest_slot)
 	if chest and chest.is_chest_rope and not Binding.chest_rope_supported(_worn):
-		_erase_equipment(chest_slot, &"detached")
+		erase_equipment(chest_slot, &"detached")
 	var blindfold := binding_at(&"eyes")
 	blindfold_level = blindfold.level if blindfold else 0
 	var suited := is_worn(Binding.SUIT_FRONT)
@@ -1841,8 +1880,8 @@ func _refresh_equipment() -> void:
 			if point in Upper.BACK_SLOTS:
 				upper_back_method = upper_rope.back
 		if item.kind == Binding.Kind.GARTER: continue
-		if not item.is_accessory:
-			restraint_count += _coverage_count(point)
+		if not item.trait_of("accessory"):
+			restraint_count += coverage_count(point)
 			# Walking counts actual pieces, not the number of body sites they cover.
 			if point != Binding.PLUG_CORE and (not item.gear or point == item.gear.covered[0]):
 				worn_restraints += 1
@@ -1854,7 +1893,7 @@ func _refresh_equipment() -> void:
 			&"forearm": forearm = true
 			&"hand": hands_bound = true
 	var ankle := binding_at(&"ankle")
-	var cuffed := ankle != null and ankle.kind in [Binding.Kind.LEATHER_ANKLE_CUFFS, Binding.Kind.SHORT_ANKLE_SHACKLES]
+	var cuffed := ankle != null and ankle.trait_of("hobbles") > 0
 	ankles_together = _ankles_drawn_together()
 	impairment_sources = int(thigh) + int(calf or cuffed) + int(upper_arm) + int(forearm)
 	forefoot_binding_count = 2 if sealed_suit else int(is_worn(&"sole")) + int(is_worn(&"toes"))
@@ -1889,7 +1928,6 @@ func _refresh_equipment() -> void:
 		feet_bound = false
 		fully_bound = false
 	_rebuild_effects()
-	equipment_changed.emit()
 
 func leg_grade() -> int:
 	return 3 if fully_bound else leg_impairment

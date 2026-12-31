@@ -74,7 +74,7 @@ func _legs(body: Actor.Body) -> bool:
 func _metal_cuffs(body: Actor.Body) -> bool:
 	for point in Binding.CUFFS_BY_SLOT:
 		var piece := body.binding_at(point)
-		if piece and piece.kind in Binding.METAL_CUFFS: return true
+		if piece and piece.trait_of("metal"): return true
 	return false
 
 func _cargo(rule: int, bag: Inventory, code: StringName) -> bool:

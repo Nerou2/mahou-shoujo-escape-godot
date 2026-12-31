@@ -28,7 +28,7 @@ func run():
 	root.add_child(stage)
 	current_scene = stage
 	await physics_frame
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.pleasure.value = 0
 	p.mana = 19
 	check(p.cast_spell(spell)==p.Spell.Result.NO_MANA and p.mana==19 and p.cooldown_left(spell)==0,"reject below 20 mana")

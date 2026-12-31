@@ -73,7 +73,7 @@ func run():
 		print("K9 CLEAR MARK PASS")
 		var old = b.inspection_snapshot()
 		assert(not b.missing_inspection_site(old,b.inspection_locks()))
-		assert(b._remove_binding(H))
+		assert(b.remove_binding(H))
 		assert(b.missing_inspection_site(old,b.inspection_locks()))
 		p._awaken()
 		var boss = p.iron_unit

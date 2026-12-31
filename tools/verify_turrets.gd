@@ -25,7 +25,7 @@ func _payloads() -> void:
 				var slot := rules.add_random(body, rng, false, false, grade)
 				if not slot: break
 				var item := body.binding_at(slot)
-				if Alert.Binding.supports_advanced_belt(item.kind) or item.kind == Alert.Binding.Kind.UPPER_ROPE:
+				if item.trait_of("upgradable") or item.kind == Alert.Binding.Kind.UPPER_ROPE:
 					check(item.level==grade,"turret: grade %d applied to %s at %d" % [grade, slot, level])
 				check(slot not in [&"palm",&"fingers",&"sole",&"toes"] and body.is_worn(slot), "turret payload: legal slot")
 			check(body.is_worn(&"ankle") and body.is_worn(&"mouth"), "turret payload: ankles and head")
@@ -88,7 +88,7 @@ func _shoot(stage, e, live: int, heading: Vector2) -> void:
 	var near_door: Vector2 = door.to_global(Vector2(-4, -12 * side))
 	var inside: Vector2 = door.to_global(Vector2(-4, 19 * side))
 	var start := gun.global_position
-	for key in p.body._worn.keys(): p.body._remove_binding(key)
+	for key in p.body._worn.keys(): p.body.remove_binding(key)
 	p.global_position = inside
 	p.spend_stamina(p.stamina_limit*2.)
 	check(p.exhausted and not e._recovering,"turret: voluntary exhaustion outside combat")

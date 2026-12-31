@@ -283,7 +283,7 @@ func run() -> void:
 	await physics_frame
 	bind_stage()
 	for slot in p.body._worn.keys():
-		p.body._remove_binding(slot)
+		p.body.remove_binding(slot)
 	p.pleasure.value = 0
 	p.mana = 100
 	check(Cloak.best_method(p.body) == Spell.Method.BOTH, "both parts required")

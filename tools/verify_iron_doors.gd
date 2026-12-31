@@ -9,7 +9,7 @@ func run() -> void:
 	var s = current_scene
 	var e = s.get_node("PatrolEncounter")
 	var p = e.actor
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	e.destroyed = 5
 	e._check_iron()
 	var b = e.iron_unit

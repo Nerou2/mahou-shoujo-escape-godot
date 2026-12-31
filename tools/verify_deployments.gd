@@ -31,7 +31,7 @@ func run():
 func inspect():
 	var stage = current_scene
 	var actor = stage.player
-	for slot in actor.body._worn.keys(): actor.body._remove_binding(slot)
+	for slot in actor.body._worn.keys(): actor.body.remove_binding(slot)
 	actor.inventory.confiscate()
 	actor.invisible_left = 90.0
 	var base := stage.stools.size() as int
@@ -103,7 +103,7 @@ func inspect():
 	wedge = stage.stools.back()
 	check(wedge.position.is_equal_approx(copy),"deployment: preserve pushed position")
 	check(stage.surface_bonus(&"wrist",actor.body.binding_at(&"wrist")).y==2,"deployment: restored mat")
-	actor.body._remove_binding(&"wrist")
+	actor.body.remove_binding(&"wrist")
 	actor.apply_fitted_posture(actor.Posture.STANDING,actor.position)
 	patch = stage.deployments.placed.keys().filter(func(n): return n is Deployments.Mat).front()
 	check(stage.try_interact(patch,&"interact") and not stage._nearby().surfaces.has(patch),"deployment: roll up mat")

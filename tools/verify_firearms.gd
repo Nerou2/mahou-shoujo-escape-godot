@@ -141,7 +141,7 @@ func test_rank(rank: int) -> void:
 	current_scene = stage
 	await physics_frame
 	await physics_frame
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING,p.position)
 	var m = p.techniques
 	var bar = stage.get_node("Overlay/Location/TechniqueBar")
@@ -162,7 +162,7 @@ func test_rank(rank: int) -> void:
 		var guide = stage.get_node("SniperSight")
 		guide._physics_process(0)
 		check(not guide.visible,"bound hands hide sight")
-	p.body._remove_binding(&"wrist")
+	p.body.remove_binding(&"wrist")
 	check(m.ready_for(m.Move.PUNCH),"free hands")
 	var count: int = m.rounds
 	p.mana = 0.0
@@ -220,7 +220,7 @@ func test_rank(rank: int) -> void:
 	p.body.equip_binding(&"wrist")
 	tap(m)
 	check(not m.rounds and p.mana>1.25,"bound hands block reload")
-	p.body._remove_binding(&"wrist")
+	p.body.remove_binding(&"wrist")
 	bar.punch.button_down.emit()
 	bar.punch.button_up.emit()
 	m.advance(.01,true)

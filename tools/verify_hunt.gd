@@ -117,7 +117,7 @@ func run() -> void:
 	var before: int = e.alert.value
 	var at: Vector2 = p.global_position
 	var worn = p.body.inspection_snapshot()
-	p.body._remove_binding(&"mouth")
+	p.body.remove_binding(&"mouth")
 	e._place_decoy()
 	p.global_position = stage._tool_duct[1].landing(p)
 	visit()

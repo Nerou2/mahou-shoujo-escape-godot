@@ -10,7 +10,7 @@ func run() -> void:
 	var p = current_scene.player
 	var gate = current_scene.cell_gate
 	for slot in p.body._worn.keys():
-		p.body._remove_binding(slot)
+		p.body.remove_binding(slot)
 	p.body.equip_binding(Thigh, State.Binding.Kind.BELT)
 	var outward: Vector2 = gate.face_normal()
 	var along := Vector2.RIGHT.rotated(gate.global_rotation)

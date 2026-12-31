@@ -202,7 +202,7 @@ func run():
 	current_scene = stage
 	await physics_frame
 	bind_stage()
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	sense()
 	knife()
 	p.build.exchange(1)

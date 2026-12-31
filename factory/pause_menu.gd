@@ -315,7 +315,7 @@ func _sample_switch(slot: StringName, label: String, option: Dictionary) -> Chec
 
 func _sample_slot(check: CheckBox) -> StringName:
 	var slot: StringName = check.get_meta(&"slot")
-	if slot == &"nipples" and check.get_meta(&"kind") not in Binding.RINGS:
+	if slot == &"nipples" and not Binding.Traits.of(check.get_meta(&"kind"), "nipple_ring"):
 		return inspector.body.chest_belt_slot()
 	return slot
 
@@ -360,7 +360,7 @@ func _sync_fit() -> void:
 	var empty := true
 	for slot: StringName in inspector.points:
 		var item: Binding = inspector.body.binding_at(slot)
-		if not item or item.is_accessory or item.kind == Binding.Kind.CHASTITY_BELT or slot in Binding.SUIT_ZIPS or inspector.body.covered_by_suit(slot) or inspector.body.covered_by_tape(slot) or (item.gear and slot != item.gear.covered[0]):
+		if not item or item.trait_of("accessory") or item.kind == Binding.Kind.CHASTITY_BELT or slot in Binding.SUIT_ZIPS or inspector.body.covered_by_suit(slot) or inspector.body.covered_by_tape(slot) or (item.gear and slot != item.gear.covered[0]):
 			if fit_rows.has(slot): fit_rows[slot].row.hide()
 			continue
 		empty = false
@@ -425,7 +425,7 @@ func _sync(opening := false) -> void:
 			worn = worn or other
 		check.icon = Style.LockIcon if worn and item and item.has_lock else null
 		check.tooltip_text = "已上锁" if check.icon else ""
-		if Binding.supports_advanced_belt(kind):
+		if Binding.Traits.of(kind, "upgradable"):
 			var belt_name: String = item.display_name if worn else Binding.belt_name(kind, advanced, navy, slot)
 			var part: String = inspector.names_by_point[slot] if slot in Binding.CHEST_SLOTS else check.get_meta(&"part_label")
 			check.text = "%s　%s" % [part, belt_name]
@@ -448,7 +448,7 @@ func _sync(opening := false) -> void:
 			blocked = "先戴上马具口球"
 		elif not worn and kind not in available[slot]:
 			blocked = "当前绑法下无法加装"
-		elif kind in Binding.RINGS and not worn and not inspector.body.can_fit_ring(kind):
+		elif Binding.Traits.of(kind, "nipple_ring") and not worn and not inspector.body.can_fit_ring(kind):
 			blocked = "先取下" + item.display_name
 		check.disabled = not blocked.is_empty()
 		if check.disabled: check.tooltip_text = blocked

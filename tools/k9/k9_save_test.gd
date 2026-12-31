@@ -21,7 +21,7 @@ func run():
 	assert(B.Kind.CLOTH_GAG == 30 and B.Kind.CHASTITY_BELT == 31 and B.Kind.WAND == 32 and B.Kind.PRAYER_BAG == 49)
 	assert(B.Kind.values().all(func(kind): return not B.Traits.row(kind).is_empty()))
 	var probe := Body.new()
-	probe._refresh_equipment()
+	probe.settle_equipment()
 	probe.primary_family = B.Family.ROPE
 	assert(not Gear.add_paw(probe,C.FRONT,99,true))
 	assert(Gear.add_tail(probe,3) == &"")
@@ -40,7 +40,7 @@ func run():
 					assert(paw.has_lock and paw.family == B.Family.LEATHER)
 					assert(paw.durability == base*2 and paw.slip_durability == base)
 					assert(not Gear.add_paw(probe,id,alert))
-					probe._remove_binding(slot)
+					probe.remove_binding(slot)
 	Terms.install({"k9_mode":3,"tough":1})
 	assert(Gear.add_paw(probe,C.FRONT,70))
 	assert(probe.binding_at(&"armbinder").durability == 840)
@@ -73,8 +73,8 @@ func run():
 		assert(stage.get_node("PatrolEncounter")._last_loadout[&"armbinder"].k9_spec == C.PLUS)
 		assert(Terms.rank("k9_mode")==3)
 		var patrol = stage.get_node("PatrolEncounter")
-		actor.body._remove_binding(&"armbinder")
-		actor.body._remove_binding(&"thigh_root")
+		actor.body.remove_binding(&"armbinder")
+		actor.body.remove_binding(&"thigh_root")
 		var before = patrol.alert.value
 		patrol._inspection_result()
 		assert(patrol.alert.value < before)
@@ -95,7 +95,7 @@ func run():
 	var body = actor.body
 	var patrol = stage.get_node("PatrolEncounter")
 	assert(Terms.rank("k9_mode")==3)
-	for slot in body._worn.keys(): body._remove_binding(slot)
+	for slot in body._worn.keys(): body.remove_binding(slot)
 	body.equip_binding(&"toes")
 	assert(body.is_worn(&"toes"))
 	assert(Gear.add_paw(body,C.FRONT,99,true,true))

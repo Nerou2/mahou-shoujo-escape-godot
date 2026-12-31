@@ -119,7 +119,7 @@ func run() -> void:
 	use_key()
 	check(a.switched_off and b.switched_off, "common shutdown after restart")
 	check(collar.switched_off,"10 percent shutdown includes collar")
-	actor.body._remove_binding(&"neck")
+	actor.body.remove_binding(&"neck")
 	var third=actor.body.equip_egg(&"anus_inner")
 	var c=actor.body.binding_at(third).motor
 	bag.move_pocket_item(right,bag.Slot.size(),1)

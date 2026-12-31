@@ -93,7 +93,7 @@ func test_full_suits() -> void:
 	}
 	for outfit in outfits:
 		for slot in p.body._worn.keys():
-			if p.body.is_worn(slot): p.body._remove_binding(slot)
+			if p.body.is_worn(slot): p.body.remove_binding(slot)
 		outfits[outfit][0].call()
 		check(p.body._worn.is_empty() == (outfit == "bare"), "wear " + outfit)
 		for i in Parts.size():

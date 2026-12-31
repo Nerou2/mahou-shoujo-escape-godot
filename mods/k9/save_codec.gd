@@ -7,7 +7,7 @@ const K = preload("res://mods/k9/k9_terms.gd")
 const VERSION := 1
 
 static func tag(row: Dictionary, item) -> void:
-	if not B.K9_IDS.has(item.kind): return
+	if not item.trait_of("k9"): return
 	row.k9_id = B.K9_IDS[item.kind]
 	if item.kind != B.Kind.K9_TAIL: row.k9_spec = item.k9_spec
 
@@ -20,10 +20,10 @@ static func _rows(rows, mode: int) -> bool:
 		if not slot is StringName and not slot is String: return false
 		if not row is Dictionary or not row.get("kind") is int: return false
 		if not row.has("k9_id"):
-			if B.K9_IDS.has(row.kind) or row.has("k9_spec"): return false
+			if B.Traits.of(row.kind, "k9") or row.has("k9_spec"): return false
 			if row.has("liner"):
 				var inner = row.liner
-				if not inner is Dictionary or inner.has("k9_id") or inner.has("k9_spec") or B.K9_IDS.has(inner.get("kind")): return false
+				if not inner is Dictionary or inner.has("k9_id") or inner.has("k9_spec") or (inner.get("kind") is int and B.Traits.of(inner.kind, "k9")): return false
 			continue
 		if mode == 0 or row.has("liner") or rows.has(B.SUIT_FRONT): return false
 		var id = row.k9_id
@@ -47,7 +47,7 @@ static func _rows(rows, mode: int) -> bool:
 			if row.has("motor") or row.level < 1 or row.level > B.MAX_LEVEL: return false
 		row.kind = B.K9_IDS.find_key(id)
 	for point in [&"armbinder", &"thigh_root"]:
-		if rows.has(point) and B.K9_IDS.has(rows[point].kind) and Actions.conflicts(rows[point].kind, rows): return false
+		if rows.has(point) and B.Traits.of(rows[point].kind, "k9") and Actions.conflicts(rows[point].kind, rows): return false
 	return true
 
 static func decode(data: Dictionary) -> bool:

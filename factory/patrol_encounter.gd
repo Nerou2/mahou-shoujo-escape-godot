@@ -322,11 +322,10 @@ func start_shift(point: Vector2, initial_alert: int, debug_factory := false, res
 	alert.change(initial_alert)
 	_update_roster()
 	# Starting gear is one snapshot, not a sequence of hits and floating labels.
-	actor.body.set_block_signals(true)
-	alert.opening(actor.body,Terms.active,get_parent().run_seed)
-	_record_custody(false)
-	actor.body.set_block_signals(false)
-	actor.body.equipment_changed.emit()
+	actor.body.dress(func() -> void:
+		alert.opening(actor.body,Terms.active,get_parent().run_seed)
+		_record_custody(false)
+	)
 
 func _ambush_sites() -> PackedVector2Array:
 	var floor_map := $"../Floor"

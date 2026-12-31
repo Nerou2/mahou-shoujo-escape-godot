@@ -27,7 +27,7 @@ static func opening(rules, body, rng: RandomNumberGenerator) -> void:
 	Gear.add_paw(body,C.HIND,rules.value)
 	var gag := B.new(B.Kind.HARNESS_GAG)
 	gag.dildo_gag = mode == 3 and rng.randi_range(0,1) == 1
-	body._commit_binding(&"mouth",gag)
+	body.commit_binding(&"mouth",gag)
 	_accessories(body,rules.tier,rng,true)
 	rules.finish_order(body,rng,false,true)
 	# The base game gives each device its own random stream. Seed those too,
@@ -46,7 +46,7 @@ static func _accessories(body, tier: int, rng: RandomNumberGenerator, start: boo
 	if not body.is_worn(&"eyes"):
 		var mask := B.new(B.Kind.BLINDFOLD)
 		mask.has_lock = rng.randi_range(0,1) == 1 if start else tier == 3
-		body._commit_binding(&"eyes",mask)
+		body.commit_binding(&"eyes",mask)
 	Gear.add_tail(body,tier)
 	if body.egg_slots(&"vagina_inner").is_empty() and not body.is_worn(&"vagina_inner"):
 		body.equip_egg(&"vagina_inner",tier)
@@ -62,12 +62,12 @@ static func eligible(body, alert: int) -> bool:
 
 static func _clear_front(body, full: bool) -> void:
 	# A prayer sleeve can carry a liner. Remove the whole conflicting stack.
-	body._erase_upper_rope(true)
-	body._erase_equipment(FRONT)
+	body.erase_upper_rope(true)
+	body.erase_equipment(FRONT)
 	for slot in B.Upper.SHOULDERS + B.Upper.INNER_SHOULDERS.values() + B.SLEEVE_BANDS.keys() + A.HAND:
-		body._erase_equipment(slot)
+		body.erase_equipment(slot)
 	if full:
-		for slot in ARMS: body._erase_equipment(slot)
+		for slot in ARMS: body.erase_equipment(slot)
 
 static func _fit_paw(body, front: bool, alert: int, full: bool, plus: bool) -> StringName:
 	var slot := FRONT if front else HIND
@@ -79,8 +79,8 @@ static func _fit_paw(body, front: bool, alert: int, full: bool, plus: bool) -> S
 	if front:
 		_clear_front(body,full)
 	else:
-		for point in A.LEGS: body._erase_equipment(point)
-	body._refresh_equipment()
+		for point in A.LEGS: body.erase_equipment(point)
+	body.settle_equipment()
 	return slot if Gear.add_paw(body,C.FRONT if front else C.HIND,alert,plus,locked) else &""
 
 # A single remaining paw keeps the set eligible for repair even below 50.
@@ -100,19 +100,19 @@ static func fit(body, rules, rng: RandomNumberGenerator, custody := false, plus 
 		if added == &"": added = other
 	if first:
 		var current = body.binding_at(&"mouth")
-		if not (current and current.dildo_gag and current.kind in [B.Kind.BALL_GAG,B.Kind.HARNESS_GAG]):
-			body._erase_equipment(&"mouth")
+		if not (current and current.dildo_gag and current.trait_of("ball")):
+			body.erase_equipment(&"mouth")
 			var gag := B.new(B.Kind.BALL_GAG if rng.randi_range(0,1) == 0 else B.Kind.BIT_GAG)
 			gag.has_lock = rules.tier == 3
-			body._commit_binding(&"mouth",gag)
+			body.commit_binding(&"mouth",gag)
 	_accessories(body,rules.tier,rng,false)
 	return added
 
 static func _remove_k9(body) -> void:
 	for slot in [FRONT,HIND] + B.EGG_SLOTS:
 		var item = body.binding_at(slot)
-		if item and B.K9_IDS.has(item.kind): body._erase_equipment(slot)
-	body._refresh_equipment()
+		if item and item.trait_of("k9"): body.erase_equipment(slot)
+	body.settle_equipment()
 
 # Called after the custody alert increase, before constructing the fitting queue.
 static func prepare_custody(body, rules, rng: RandomNumberGenerator, iron: bool) -> void:
@@ -121,12 +121,11 @@ static func prepare_custody(body, rules, rng: RandomNumberGenerator, iron: bool)
 	if mode and rules.value == 100 and not (iron and mode == 3):
 		if A.present(body): _remove_k9(body)
 		if not iron and not body.is_worn(B.SUIT_FRONT):
-			if body.wearing_stocks: body._remove_binding(&"ankle")
+			if body.wearing_stocks: body.remove_binding(&"ankle")
 			if not body.can_wear_suit() and body.upper_rope:
-				body.upper_rope.back = B.Upper.Back.STRAIGHT
-				body._refresh_equipment()
+				body.straighten_upper_rope()
 	elif mode == 3 and rules.value >= 50:
-		if body.is_worn(B.SUIT_FRONT): body._remove_binding(B.SUIT_FRONT)
+		if body.is_worn(B.SUIT_FRONT): body.remove_binding(B.SUIT_FRONT)
 		fit(body,rules,rng,true,iron)
 		return
 	elif mode and A.front(body) != A.hind(body):

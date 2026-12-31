@@ -10,7 +10,7 @@ func check_collars(p, panel, cues: Array) -> void:
 	const Neck := &"neck"
 	const Effect := preload("res://player/status_effect.gd").Id
 	var b = p.body
-	b._remove_binding(&"nipples")
+	b.remove_binding(&"nipples")
 	p.stamina = 5
 	p.recover_stamina(0.1)
 	var normal: float = p.stamina - 5
@@ -35,12 +35,12 @@ func check_collars(p, panel, cues: Array) -> void:
 			var expected := [Cue.BELL_MEDIUM if grade==4 else Cue.BELL_SMALL] if kind==Kind.BELL_COLLAR else []
 			check(cues==expected,"collar sound by grade")
 			if kind==Kind.BELL_COLLAR: check(panel.bell_speed!=0,"collar swing")
-	b._remove_binding(&"mouth")
+	b.remove_binding(&"mouth")
 	b.add_lock(Neck)
 	p.bells.toggle(Left)
 	var saved := State._actor(p)
 	check(State.Slots._valid_bindings(saved,saved.wear) and not State.Slots._valid_bindings({}, {&"wrist":saved.wear[Neck]}),"bell collar save slot")
-	b._remove_binding(Neck)
+	b.remove_binding(Neck)
 	check(p.bells.hand==-1 and not b.active_effects.has(Effect.NECK_PRESSURE),"removed collar")
 	State._restore_actor(p,saved)
 	p.bells.restore(saved.get("bell_hand",-1))
@@ -50,8 +50,8 @@ func check_collars(p, panel, cues: Array) -> void:
 	cues.clear()
 	p.bells.ring(0)
 	check(cues==[Cue.BELL_MEDIUM] and panel.rings.texture==panel.BellArt and panel.collar.texture==panel.BellCollar,"single loudest bell event")
-	b._remove_binding(&"nipples")
-	b._remove_binding(Neck)
+	b.remove_binding(&"nipples")
+	b.remove_binding(Neck)
 
 func check_pool() -> void:
 	var rules := Alert.new()
@@ -180,7 +180,7 @@ func run() -> void:
 				count += 1
 				check(ring.level == rules.tier + 1,"bell level")
 				check(is_equal_approx(b.active_gear[ring].base_pleasure,0.3 if alert == 40 else 0.5),"pull")
-			b._remove_binding(&"nipples")
+			b.remove_binding(&"nipples")
 		check(count == 0 if alert == 20 else count > 0 and count < 24,"random pool")
 	var cues := []
 	p.noise_made.connect(func(cue,_pos): cues.append(cue))
@@ -193,7 +193,7 @@ func run() -> void:
 	b.primary_family = State.Binding.Family.LEATHER
 	b.equip_binding(&"nipples_outer",Kind.BELT,false,false,false,true)
 	check(panel.bell_mount.current == panel.ChestLayers.get_frame_texture(&"tension_rings", panel.RingFrame.BELT) and panel.ring_material.get_shader_parameter("pendant_only"),"belt cutout with swinging bells")
-	b._remove_binding(&"nipples_outer")
+	b.remove_binding(&"nipples_outer")
 	b.primary_family = family
 	check(not panel.bell_mount.current and not panel.ring_material.get_shader_parameter("pendant_only"),"restore standalone bells after belt removal")
 	p.bells.walk(50.0,false,1.0)
@@ -217,7 +217,7 @@ func run() -> void:
 	check(inv.hold_handle(Left) and p.bells.hand == -1,"release for handle")
 	inv.release_handle()
 	p.bells.toggle(Left)
-	b._remove_binding(&"nipples")
+	b.remove_binding(&"nipples")
 	check(p.bells.hand == -1,"release on removal")
 	b.equip_binding(&"nipples",Kind.BELL_RING,false,false,false,true,1.2,3)
 	cues.clear()

@@ -13,7 +13,7 @@ func setup_stage() -> void:
 	actor = stage.player
 	panel = stage.contents_panel
 	hud = stage.get_node("Overlay/Location")
-	for part in actor.body._worn.keys(): actor.body._remove_binding(part)
+	for part in actor.body._worn.keys(): actor.body.remove_binding(part)
 	actor.inventory.select(Slots.LEFT_HAND)
 	check(not actor.body.has_bindings(), "quick open: free actor")
 

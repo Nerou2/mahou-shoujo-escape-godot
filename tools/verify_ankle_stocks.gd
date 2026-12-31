@@ -36,8 +36,8 @@ func _check_portrait(panel: Portrait, body: Rules.Body) -> void:
 	panel.show_equipment(stale)
 	check(panel.figure.texture == Portrait.SuitIIArt and not panel.ankle_stocks.surface.texture, "type II canvas rejects stale stocks")
 	stale.free()
-	body._remove_binding(Suit)
-	body._remove_binding(&"eyes")
+	body.remove_binding(Suit)
+	body.remove_binding(&"eyes")
 	check(panel.figure.texture == Portrait.UnboundArt and not panel.ankle_stocks.surface.texture, "unbound after removing type II")
 
 func _rolls() -> void:
@@ -125,7 +125,7 @@ func run() -> void:
 	check(is_equal_approx(p.hop_distance(),leap*0.75) and is_equal_approx(p._hop_cost(false),cost*1.25), "hop distance and stamina")
 	b.equip_binding(&"footwear",Kind.HIGH_HEELS)
 	check(b.wearing_stocks and b.wearing_heels and not p.inventory.slot_enabled(Feet), "heels still block feet with stocks")
-	b._remove_binding(&"footwear")
+	b.remove_binding(&"footwear")
 	check(p.inventory.slot_enabled(Feet), "removing heels restores feet while wearing stocks")
 	for suit in [Kind.LATEX_SUIT, Kind.LATEX_SUIT_II]:
 		var stored := b.inspection_snapshot()
@@ -138,7 +138,7 @@ func run() -> void:
 		b.restore_missing(stored)
 		check(b.is_worn(Suit) and not b.is_worn(Ankle), "suit excludes stocks including inspection")
 		var invalid := State.capture(current_scene)
-		b._remove_binding(Suit)
+		b.remove_binding(Suit)
 		b.restore_missing(stored)
 		invalid.actor.wear[Ankle] = State.capture(current_scene).actor.wear[Ankle]
 		check(not Slots._can_restore(invalid), "invalid combined save")

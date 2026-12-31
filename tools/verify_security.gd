@@ -144,7 +144,7 @@ func run() -> void:
 	bind_stage()
 	check(stage.custody_count == 0,"custody: opening is not a capture")
 	stage.player.invisible_left = 90.0
-	for slot in stage.player.body._worn.keys(): stage.player.body._remove_binding(slot)
+	for slot in stage.player.body._worn.keys(): stage.player.body.remove_binding(slot)
 	e.change_alert(19)
 	stage.player.invisible_left = 0.0
 	e.units[0].begin_chase(false)

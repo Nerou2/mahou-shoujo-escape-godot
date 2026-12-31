@@ -118,7 +118,7 @@ func run() -> void:
 	var view = Book.Exhibit.new()
 	root.add_child(view)
 	view.size=Vector2(300,240)
-	for kind in Binding.REINFORCED_SLEEVES:
+	for kind in Binding.Kind.values().filter(func(k): return Binding.Traits.of(k, "sleeve") >= 2):
 		for mask in 8:
 			view.show_armbinder(bool(mask&1),bool(mask&2),bool(mask&4),Inspector.equipment_model(kind,null))
 			var seen := {}

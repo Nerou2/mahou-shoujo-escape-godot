@@ -45,7 +45,7 @@ func walking(p):
 	p.stamina = 45.0
 	p._update_motion(0.1)
 	check(is_equal_approx(p.stamina,45.35), "stationary recovery")
-	for slot in b._worn.keys(): b._remove_binding(slot)
+	for slot in b._worn.keys(): b.remove_binding(slot)
 	check(b.worn_restraints == 0,"removed gear")
 	Input.action_press("move_north")
 	Input.action_press("sprint")
@@ -95,7 +95,7 @@ func spells(p):
 			check(spell.cooldown > 0 and is_equal_approx(p.cooldown_left(spell),spell.cooldown),"cooldown " + name)
 		var paid = p.mana
 		check(p.cast_spell(spell,slot,null,&"",origin) == p.Spell.Result.INTERRUPTED and p.mana == paid, "repeat " + name)
-		if slot != &"": p.body._remove_binding(slot)
+		if slot != &"": p.body.remove_binding(slot)
 	var saved = current_scene.RunState.capture(current_scene)
 	p._advance_cooldowns(0.6)
 	check(p.cooldown_left(p.BOLT) == 0 and p.cooldown_left(p.PERCEPTION) > 0,"independent timers")

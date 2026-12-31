@@ -36,7 +36,7 @@ func check_original_pages() -> void:
 				check(facts["电量上限"]==str(int(binding.motor.capacity)), "guide battery: "+entry.title)
 			if binding.kind==Guide.Kind.WAND:
 				check(not facts["解除方式"].contains("解开"), "guide mounted wand cannot be unfastened directly")
-			if binding.kind in Guide.Binding.ZIPPERS:
+			if binding.trait_of("zipper"):
 				check("拉链" in facts["解除方式"], "guide zipper: "+entry.title)
 	for kind in Guide.Kind.values():
 		check(kinds.has(kind), "guide missing binding: "+str(kind))
@@ -74,7 +74,7 @@ func run() -> void:
 	for tab in book.tabs:
 		check(tab.get_global_rect().end.x <= book.back.global_position.x,"guide navigation width")
 	check_original_pages()
-	for kind in Guide.Binding.SLEEVES + [Guide.Kind.REINFORCEMENT_BELT,Guide.Kind.SHOULDER_STRAP,
+	for kind in Guide.Binding.Kind.values().filter(func(k): return Guide.Binding.Traits.of(k, "sleeve") > 0) + [Guide.Kind.REINFORCEMENT_BELT,Guide.Kind.SHOULDER_STRAP,
 			Guide.Kind.VIBRATION_EGG,Guide.Kind.VIBRATION_RING,Guide.Kind.BLINDFOLD,Guide.Kind.HIGH_HEELS]:
 		var row := book.results.find_custom(func(e):return e.variants[0].kind==kind)
 		book._select(row)

@@ -1042,10 +1042,10 @@ func surface_bonus(part:StringName, item:Actor.Body.Binding)->Vector2i:
 			SceneFurnishing.Surface.PAD:
 				if not water_contact(part):result.y=maxi(result.y,2)
 			SceneFurnishing.Surface.LIP:
-				if item.has_catch_edge():result.y=3
-	if result.x and (not item.can_abrade() or not player.body.allows_active(item,item.Method.STRUGGLE)):result.x=0
+				if item.trait_of("catch_edge"):result.y=3
+	if result.x and (not item.trait_of("abrades") or not player.body.allows_active(item,item.Method.STRUGGLE)):result.x=0
 	# The bonus changes the fit threshold itself. Other restrictions still apply.
-	if result.y and (not item.has_slip_track or item.hook_assisted or item.action_dexterity(result.y)==0 or not player.body.allows_active(item,item.Method.SLIP,0,false)):
+	if result.y and (not item.trait_of("slip_track") or item.hook_assisted or item.action_dexterity(result.y)==0 or not player.body.allows_active(item,item.Method.SLIP,0,false)):
 		result.y=0
 	return result
 

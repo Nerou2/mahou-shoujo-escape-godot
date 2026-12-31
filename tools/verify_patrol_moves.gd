@@ -95,7 +95,7 @@ func run():
 	current_scene=s
 	await physics_frame
 	var p = s.player
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	var e = s.get_node("PatrolEncounter")
 	for enemy in e.enemies: enemy.set_physics_process(false)
 	var drone = e._spawn(e.Patrol.Kind.DRONE)

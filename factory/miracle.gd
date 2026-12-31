@@ -99,7 +99,7 @@ func transform_now(first: bool) -> void:
 	p.starlight = 0
 	p.body.miracle_rank = 1 if first else p.build.skill(&"miracle")
 	p.miracle_time = duration
-	p.body._refresh_equipment()
+	p.body.settle_equipment()
 	p.stamina = p.stamina_limit
 	p.mana = p.mana_limit
 	p.exhausted = false
@@ -127,11 +127,11 @@ func finish(custody := false, natural := false) -> void:
 		p.miracle_time = 0
 		p.finale_time = 0
 		p.body.miracle_rank = 0
-		p.body._refresh_equipment()
+		p.body.settle_equipment()
 		if not custody:
 			var restored := false
 			for item in p.body._worn.values():
-				if item.is_accessory: continue
+				if item.trait_of("accessory"): continue
 				hud.binding_audio.on_equipped(item)
 				restored = true
 			if restored: hud.hero_voice.bindings_returned()
@@ -149,8 +149,8 @@ func _cleanse() -> void:
 	while remaining > 0 and not candidates.is_empty():
 		var slot = candidates.pop_at(p.spell_rng.randi_range(0,candidates.size()-1))
 		var item = p.body.binding_at(slot)
-		if item and not item.has_lock and not item.is_accessory and not item.locked_at(slot) and not p.body.covered_for_tools(slot):
-			if p.body._remove_binding(slot): remaining -= 1
+		if item and not item.has_lock and not item.trait_of("accessory") and not item.locked_at(slot) and not p.body.covered_for_tools(slot):
+			if p.body.remove_binding(slot): remaining -= 1
 
 func _beam(delta: float) -> void:
 	var before: float = p.finale_time

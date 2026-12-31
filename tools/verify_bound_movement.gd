@@ -227,7 +227,7 @@ func run() -> void:
 	var p: Actor = stage.player
 	stage.set_physics_process(false)
 	p.set_physics_process(false)
-	for part in p.body._worn.keys(): p.body._remove_binding(part)
+	for part in p.body._worn.keys(): p.body.remove_binding(part)
 	p.body.equip_binding(&"sole")
 	p.stamina = p.stamina_limit
 	await refresh()

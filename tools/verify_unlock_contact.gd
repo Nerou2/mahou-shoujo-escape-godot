@@ -34,7 +34,7 @@ func check_contact() -> void:
 	check(actor.body.blindfold_level > 0 and actor.unlock_cost(Advanced, &"", gate) == 30, "contact: no sight needed")
 	actor.body.equip_binding(&"fingers", State.Binding.Kind.FINGER_CUFFS)
 	check(actor.unlock_cost(Advanced, &"", gate) == actor.LockBlock.BLINDFOLD, "range: blindfold at arm's length")
-	actor.body._remove_binding(&"eyes")
+	actor.body.remove_binding(&"eyes")
 	actor.mana = 100
 	check(actor.cast_spell(actor.UNLOCK, &"", gate) == Spell.Result.NO_TARGET and actor.mana == 100, "contact: finger cuffs block door")
 	check(actor.unlock_cost(Advanced, &"", gate) == 48, "range: round up at 0.3 m")
@@ -43,11 +43,11 @@ func check_contact() -> void:
 	actor.body.equip_binding(&"eyes")
 	if actor.casting: actor._advance_cast(10)
 	check(not actor.casting and actor.body.is_worn(&"fingers") and actor.mana == 55, "range: blindfold interrupts self cast without refund")
-	actor.body._remove_binding(&"eyes")
+	actor.body.remove_binding(&"eyes")
 	check(actor.cast_spell(Advanced, &"fingers") == Spell.Result.STARTED, "range: restart self unlock")
 	stage.get_node("Overlay/Location/BodyInspector")._cancel_action()
 	check(not actor.casting and actor.mana == 32.5 and actor.body.is_worn(&"fingers"), "range: manual equipment cancel refunds half of 45")
-	actor.body._remove_binding(&"fingers")
+	actor.body.remove_binding(&"fingers")
 
 func check_range() -> void:
 	place(160)
@@ -132,7 +132,7 @@ func run() -> void:
 	await scene_changed
 	await physics_frame
 	bind_stage()
-	for part in actor.body._worn.keys(): actor.body._remove_binding(part)
+	for part in actor.body._worn.keys(): actor.body.remove_binding(part)
 	gate.has_lock = true
 	await check_contact()
 	await check_range()

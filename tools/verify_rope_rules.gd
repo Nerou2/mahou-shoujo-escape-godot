@@ -9,6 +9,8 @@ const Upper := Body.Upper
 const Slots := preload("res://factory/save_slots.gd")
 const Chest := &"nipples"
 const Outer := &"nipples_outer"
+# 轻口塞：1 级口部件。捕获时的轻口塞抽取池就是这三种；普通口球与布团另算。
+const LIGHT_GAGS := [Kind.BIT_GAG, Kind.CLOTH_GAG, Kind.X_GAG]
 
 func _body(family: Binding.Family) -> Body:
 	var body := Body.new()
@@ -27,9 +29,9 @@ func _check_worn(body: Body) -> void:
 		if item.kind in [Kind.BELT, Kind.FINE_BELT, Kind.ROPE, Kind.FINE_ROPE]:
 			check(item.family == body.primary_family, "ordinary material at " + slot)
 		if item.family == Family.ROPE:
-			check(not item.has_lock and not item.lockable and item.lock_kind == &"", "no rope lock at " + slot)
+			check(not item.has_lock and not item.trait_of("lockable") and item.lock_kind == &"", "no rope lock at " + slot)
 		if body.primary_family == Family.ROPE:
-			check(item.family != Family.LEATHER or item.is_sleeve or item.kind in [Kind.BLINDFOLD, Kind.SHOULDER_STRAP, Kind.REINFORCEMENT_BELT], "no leather special at " + slot)
+			check(item.family != Family.LEATHER or item.trait_of("sleeve") or item.kind in [Kind.BLINDFOLD, Kind.SHOULDER_STRAP, Kind.REINFORCEMENT_BELT], "no leather special at " + slot)
 
 func _check_uniform(body: Body, rules: Alert, start: bool) -> void:
 	var sleeve := body.binding_at(&"armbinder")
@@ -37,7 +39,7 @@ func _check_uniform(body: Body, rules: Alert, start: bool) -> void:
 	if sleeve and sleeve.kind == Kind.JACKET:
 		check(body.primary_family == Family.LEATHER and rules.value < 90 and body.jacket_upper(), "uniform: two-piece jacket")
 	elif sleeve:
-		check((sleeve.kind in Binding.REINFORCED_SLEEVES if rules.value >= 90 else sleeve.kind == Kind.ARMBINDER), "uniform: sleeve grade")
+		check((sleeve.trait_of("sleeve") >= 2 if rules.value >= 90 else sleeve.kind == Kind.ARMBINDER), "uniform: sleeve grade")
 		check(sleeve.reinforcements.size() == (2 if rules.value >= 90 else 0), "uniform: bands")
 		for shoulder in Upper.SHOULDERS:
 			check(body.binding_at(shoulder).kind == Kind.SHOULDER_STRAP, "uniform: outer strap")
@@ -108,7 +110,7 @@ func _custody_variants(family: Binding.Family) -> void:
 				rules.apply_uniform(body,rng,true)
 			var mouth := body.binding_at(&"mouth")
 			mouths[mouth.kind] = true
-			if mouth.kind in Binding.LIGHT_GAGS: light += 1
+			if mouth.kind in LIGHT_GAGS: light += 1
 			check(body.is_worn(Binding.PLUG_CORE) == (mouth.kind == Kind.MOUTH_PLUG),"custody: plug core belongs to plug only")
 			if body.nipple_rings: rings[body.binding_at(Chest).kind] = true
 			var fitted := legs.filter(body.is_worn)
@@ -127,7 +129,7 @@ func _custody_variants(family: Binding.Family) -> void:
 			body.free()
 		var expected: int = [2,5,20 if family == Family.LEATHER else 5][band]
 		check(variants.size() == expected,"custody: all limb layouts at tier %d" % band)
-		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else Binding.LIGHT_GAGS + [Kind.BALL_GAG,Kind.CLOTH_WAD]
+		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else LIGHT_GAGS + [Kind.BALL_GAG,Kind.CLOTH_WAD]
 		check(mouths.size() == pool.size() and pool.all(mouths.keys().has),"custody: mouthpiece pool by alert")
 		if band < 2: check((light > 96) == (band == 0),"custody: light items favored only below 20")
 		var ring_pool: Array = [[],[Kind.TENSION_RING],[Kind.BELL_RING,Kind.VIBRATION_RING]][band]
@@ -139,7 +141,7 @@ func _custody_variants(family: Binding.Family) -> void:
 		body.equip_binding(&"mouth",Kind.BALL_GAG,false,true)
 		rules.fit_uniform_piece(body,&"mouth",rng,true)
 		var gag := body.binding_at(&"mouth")
-		check(gag.has_lock and gag.kind not in Binding.LIGHT_GAGS,"custody: no downgrade of locked ball gag")
+		check(gag.has_lock and gag.kind not in LIGHT_GAGS,"custody: no downgrade of locked ball gag")
 		if points >= 70:
 			check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag,"custody: high alert preset")
 		body.free()
@@ -189,7 +191,7 @@ func _generation(family: Binding.Family) -> void:
 				if not point:
 					exhausted = true
 					break
-				if rope and point in Binding.CHEST_SLOTS and body.binding_at(point).kind not in Binding.RINGS:
+				if rope and point in Binding.CHEST_SLOTS and not body.binding_at(point).trait_of("nipple_ring"):
 					check(supported and body.binding_at(point).is_chest_rope, "chest: random rope follows the front tie")
 			check(exhausted, "random: inspection exhausts its available fittings")
 			check(body.is_worn(&"mouth") and body.is_worn(&"eyes") == (points >= 20), "random: head gear by alert in both families")
@@ -241,7 +243,7 @@ func _generation(family: Binding.Family) -> void:
 	body.reinforce_all()
 	_check_worn(body)
 	var snapshot := body.inspection_snapshot()
-	body._remove_binding(&"ankle")
+	body.remove_binding(&"ankle")
 	body.restore_missing(snapshot)
 	check(body.binding_at(&"ankle").kind == snapshot[&"ankle"].kind, "inspection restores the same ankle roll")
 	body.free()
@@ -279,7 +281,7 @@ func _tools() -> void:
 func _cut_in_game(actor) -> void:
 	var body: Body = actor.body
 	for point in body._worn.keys():
-		body._remove_binding(point)
+		body.remove_binding(point)
 	body.equip_binding(&"mid_thigh",Kind.ROPE,false,true)
 	var item := body.binding_at(&"mid_thigh")
 	check(not body.add_lock(&"mid_thigh") and not body.unlock(&"mid_thigh"), "lock actions blocked")
@@ -423,11 +425,11 @@ func _inspection_saves() -> void:
 	patrol._remember_loadout()
 	# The inspector saw three items. The decoy has only two, but covers more sites.
 	for point in Binding.TAPE_HANDS:
-		body._remove_binding(point)
+		body.remove_binding(point)
 	body.equip_binding(&"footwear",Kind.HIGH_HEELS)
 	body.equip_binding(Binding.SUIT_FRONT,Kind.LATEX_SUIT)
 	patrol._place_decoy()
-	body._remove_binding(Binding.SUIT_FRONT)
+	body.remove_binding(Binding.SUIT_FRONT)
 	body.equip_binding(&"above_knee")
 	body.equip_binding(&"below_knee")
 	var data := State.capture(current_scene)
@@ -488,7 +490,7 @@ func _bag_fittings() -> void:
 	check(bags >= 96 and bags <= 160, "terms: actual bag rate at zero alert " + str(bags))
 	var partial := _body(Family.ROPE)
 	partial.equip_upper_rope(Upper.Front.BOX,Upper.Back.STRAIGHT,3)
-	for point in Upper.BACK_SLOTS: partial._remove_binding(point)
+	for point in Upper.BACK_SLOTS: partial.remove_binding(point)
 	var front := partial.binding_at(&"mid_upper_arm")
 	front.durability = 17
 	var rng := RandomNumberGenerator.new()
@@ -497,7 +499,7 @@ func _bag_fittings() -> void:
 	for i in 32:
 		rules.fit_uniform_piece(partial,&"armbinder",rng)
 		if partial.wearing_prayer_bag(): break
-		partial._remove_binding(&"armbinder")
+		partial.remove_binding(&"armbinder")
 	check(partial.wearing_prayer_bag() and partial.upper_back_method == Upper.Back.PRAYER and Upper.BACK_SLOTS.all(partial.is_worn), "bag: missing rear refitted")
 	check(partial.binding_at(&"mid_upper_arm") == front and front.durability == 17, "bag: front wear retained")
 	partial.free()
@@ -531,7 +533,7 @@ func _inspection_rear(rear: int, sleeve_kind: int) -> void:
 	body.equip_binding(Binding.SUIT_FRONT,Kind.LATEX_SUIT)
 	patrol._remember_loadout()
 	check(body.is_worn(&"armbinder") and body.open_zipper(Binding.SUIT_FRONT), context+"open suit")
-	check(body._remove_binding(&"armbinder") and body.remove_upper_rope(), context+"remove sleeve and ropes")
+	check(body.remove_binding(&"armbinder") and body.remove_upper_rope(), context+"remove sleeve and ropes")
 	check(body.equip_upper_rope(Upper.Front.BOX,rear,3), context+"change rear between visits")
 	var front := body.binding_at(&"mid_upper_arm")
 	var wrist := body.binding_at(Upper.WRIST_SLOT)
@@ -629,7 +631,7 @@ func _custody_layers() -> void:
 	body.primary_family = Family.ROPE
 	body.equip_binding(&"sole")
 	patrol._remember_loadout()
-	body._remove_binding(&"sole")
+	body.remove_binding(&"sole")
 	body.equip_binding(&"eyes")
 	patrol._decoy_count = body.restraint_total()
 	patrol._decoy_locks = body.inspection_locks()
@@ -637,7 +639,7 @@ func _custody_layers() -> void:
 	check(patrol._last_count == patrol._decoy_count and not patrol._last_locks[&"sole"],"custody: equal counts with an unlocked sole rope")
 	patrol._inspection_result(true)
 	check(patrol.alert.value == 42 and not body.is_worn(&"sole"),"custody: missing layer on decoy detected without changing actor")
-	body._remove_binding(&"eyes")
+	body.remove_binding(&"eyes")
 	body.equip_binding(&"mouth",Kind.HARNESS_GAG)
 	body.equip_binding(Binding.MUZZLE)
 	body.equip_binding(&"neck",Kind.BELL_COLLAR,false,true,true)
@@ -660,7 +662,7 @@ func _custody_layers() -> void:
 	current_scene._seize(false)
 	patrol._inspection_result()
 	check(patrol._passed_last_check,"custody: untouched equipment passes inspection")
-	body._remove_binding(&"sole")
+	body.remove_binding(&"sole")
 	patrol._inspection_result()
 	check(not patrol._passed_last_check and body.is_worn(&"sole"),"custody: missing outer sole rope gets restored")
 	Body.Terms.install()

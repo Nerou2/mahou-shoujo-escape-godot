@@ -152,7 +152,7 @@ func _enemy_pool() -> void:
 				rng.state = before
 				var site := rules._try_accessory(body,rng,true)
 				check((site != &"") == (roll < row[3]),"equipment draw boundary %d / %d" % [rules.value,roll])
-				if site: body._remove_binding(site)
+				if site: body.remove_binding(site)
 				if seen.size() == 2 or row[3] == 0: break
 			check(seen.size() == (1 if row[3] == 0 else 2),"both boundary rolls exercised")
 			for i in 48:
@@ -190,7 +190,7 @@ func _enemy_actions() -> void:
 	var wrap := body.binding_at(&"nipples")
 	for i in 48:
 		if not rules.add_random(body,encounter.rng,true): break
-	body._remove_binding(&"nipples")
+	body.remove_binding(&"nipples")
 	var stock: int = drone.stock
 	p.stamina = p.stamina_limit * 0.5
 	drone._drone_action()
@@ -205,17 +205,17 @@ func _enemy_actions() -> void:
 	check((body.motor != null or body.bell_ring() != null) and body.binding_at(&"nipples_outer") == wrap,"random upgrade keeps outer layer")
 	# The remaining checks require a battery even if the random draw selected bells.
 	if body.bell_ring():
-		body._remove_binding(&"nipples")
+		body.remove_binding(&"nipples")
 		rules._equip_ring(body)
 	check(body.motor != null and body.binding_at(&"nipples_outer") == wrap,"upgrade keeps outer layer")
 	if not body.motor: return
 	var motor := body.motor
 	motor.charge = 12.0
-	body._remove_binding(Eggs[1])
+	body.remove_binding(Eggs[1])
 	var remaining_egg := body.binding_at(Eggs[0]).motor
 	remaining_egg.charge = 0.0
 	encounter._remember_loadout()
-	body._remove_binding(&"above_knee")
+	body.remove_binding(&"above_knee")
 	encounter._inspection_result()
 	check(rules.value == 42 and body.is_worn(&"above_knee") and body.egg_slots().size() == 2,
 			"inspection restores missing gear then adds an egg")

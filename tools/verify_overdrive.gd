@@ -37,7 +37,7 @@ func _stimulus() -> void:
 		for item in first.values():
 			check(item in body._worn.values() or (item.kind == Binding.Kind.TENSION_RING and body.nipple_rings), "only passive rings can be upgraded")
 		body.free()
-	check(seen.has_all(Binding.CROTCH_KINDS + [Binding.Kind.CHASTITY_BELT,Binding.Kind.VIBRATION_EGG,Binding.Kind.TENSION_RING,Binding.Kind.VIBRATION_RING,Binding.Kind.BELT]), "both materials, chest wrap, ring variants and egg")
+	check(seen.has_all(Binding.Kind.values().filter(func(k): return Binding.Traits.of(k, "crotch") > 0) + [Binding.Kind.CHASTITY_BELT,Binding.Kind.VIBRATION_EGG,Binding.Kind.TENSION_RING,Binding.Kind.VIBRATION_RING,Binding.Kind.BELT]), "both materials, chest wrap, ring variants and egg")
 
 func _step(stage, kind: int) -> void:
 	var traps = stage.traps

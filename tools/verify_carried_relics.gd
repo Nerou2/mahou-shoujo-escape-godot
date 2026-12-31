@@ -205,7 +205,7 @@ func run() -> void:
 	await scene_changed
 	await physics_frame
 	bind_stage()
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	for i in Actor.Inventory.Slot.size(): p.inventory.remove_at(i)
 	p.pleasure.value = 0
 	check_watch()

@@ -137,7 +137,7 @@ func clear_equipment(body) -> void:
 	var slots: Array = body._worn.keys()
 	slots.reverse()
 	for slot in slots:
-		body._remove_binding(slot)
+		body.remove_binding(slot)
 	check(not body.has_bindings(), "clear equipment before fitting")
 
 # Measure the visible text, not just the control's accessible name or the font's line padding.
@@ -202,7 +202,7 @@ func check_unlock_row(stage, panel) -> void:
 	await touch_layout(panel)
 	check_caption(sheet.unlock_spell, sheet.unlock_title, actor.unlock_spell())
 	for hand in hands: actor.inventory.remove_at(hand)
-	actor.body._remove_binding(&"mid_calf")
+	actor.body.remove_binding(&"mid_calf")
 	actor.body.primary_family = previous
 	await settle()
 
@@ -420,14 +420,14 @@ func check_unlock_hud(stage, hud) -> void:
 		p.body.equip_binding(&"eyes", Binding.Kind.BLINDFOLD)
 		await settle()
 		check(magic.unlock.disabled and sheet.unlock_spell.disabled and prompt._unlock_cost == p.LockBlock.BLINDFOLD, "blindfold blocks all remote routes")
-		p.body._remove_binding(&"eyes")
+		p.body.remove_binding(&"eyes")
 	else:
 		check(magic.unlock.disabled and prompt._unlock_cost == p.LockBlock.FINGERS, "basic bar and door reject bound fingers")
 		await check_hover(panel, sheet.unlock_spell)
 		check(panel.preview.reason.text == p.unlock_reason(p.LockBlock.FINGERS) and not "-" in panel.preview.tag.text, "unreachable lock hover explains restriction without a negative price")
 		await tap(magic.unlock)
 		check(not p.casting and hud.event_log.entries.back().brief == p.unlock_reason(p.LockBlock.FINGERS), "disabled basic slot reports touch restriction")
-	p.body._remove_binding(&"fingers")
+	p.body.remove_binding(&"fingers")
 	await settle()
 	check(not magic.unlock.disabled and prompt._unlock_cost == spell.mana_cost and p.inventory.selected == p.Inventory.Slot.MOUTH, "touch price returns without changing inventory selection")
 	prompt.present(hud.input_device,"移到身侧",true)

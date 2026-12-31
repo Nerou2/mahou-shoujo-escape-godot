@@ -12,7 +12,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	var p = stage.get_node("Player")
-	for slot in p.body._worn.keys(): p.body._remove_binding(slot)
+	for slot in p.body._worn.keys(): p.body.remove_binding(slot)
 	p.apply_fitted_posture(p.Posture.STANDING,MID+Vector2(38,0))
 	var e = stage.get_node("PatrolEncounter")
 	e.destroyed = 5
@@ -219,7 +219,7 @@ func _cuff_tighten(stage,p,b) -> void:
 		alert.value = row[0]
 		var cuffs = null
 		for roll in 2000:
-			for slot in body._worn.keys(): body._remove_binding(slot)
+			for slot in body._worn.keys(): body.remove_binding(slot)
 			b.encounter.rng.seed = roll
 			b._fit(false)
 			var item = body.binding_at(&"ankle")
@@ -232,7 +232,7 @@ func _cuff_tighten(stage,p,b) -> void:
 		check(body.ankles_together == row[2],label+": ankles together")
 		check(body.movement_penalty(true) == row[3],label+": walking penalty "+str(body.movement_penalty(true)))
 		check((strip.Id.ANKLE in body.active_effects) == row[2] and strip.buttons[strip.Id.ANKLE].visible == row[2],label+": status effect")
-	for slot in body._worn.keys(): body._remove_binding(slot)
+	for slot in body._worn.keys(): body.remove_binding(slot)
 	alert.value = before[0]
 	body.primary_family = before[1]
 	b.upgrade = before[2]

@@ -306,7 +306,7 @@ func run() -> void:
 	b.bead_pulses.connect(func(n,g): hits.append([n,g]))
 	check(b.equip_beads() and not b.equip_beads(),"only one")
 	var item = b.binding_at(Site)
-	check(item.max_durability == 100 and not item.lockable and not item.has_slip_track and hits[0][0]==10,"fixed durability")
+	check(item.max_durability == 100 and not item.trait_of("lockable") and not item.trait_of("slip_track") and hits[0][0]==10,"fixed durability")
 	check(view.visible and view.opened,"closeup open")
 	check_view(hud.console)
 	view.zoom.pressed.emit()
