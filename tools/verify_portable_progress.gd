@@ -19,11 +19,11 @@ func _run() -> void:
 		quit(1)
 		return
 	var p := Progress.new(home)
-	var path := home.path_join("g2_escape_progress.cfg")
+	var path := home.path_join("g3_escape_progress.cfg")
 	var other := home.path_join("display.cfg")
-	var slot := home.path_join("g2_run_24.sav")
-	var talents := home.path_join("g2_talents.cfg")
-	var preset := home.path_join("g2_talents_preset.cfg")
+	var slot := home.path_join("g3_run_24.sav")
+	var talents := home.path_join("g3_talents.cfg")
+	var preset := home.path_join("g3_talents_preset.cfg")
 	var document := home.path_join("progress.json")
 	var a := "[escape]\ncredit=17800\n".to_utf8_buffer()
 	var b := "[escape]\ncredit=24000\n".to_utf8_buffer()
@@ -33,7 +33,7 @@ func _run() -> void:
 	check(p.backup(2) != "" and p.restore(2) != "" and p.undo() != "", "empty actions")
 	check(p.backup(-1) != "" and p.restore(5) != "" and p.erase(0) != "", "range")
 	check(p._write_bytes(other, b) and p._write_bytes(path, a) and p._write_bytes(talents, skills), "fixtures")
-	check(p._write_bytes(home.path_join("g2_talents_slots.cfg"), empty), "empty preset")
+	check(p._write_bytes(home.path_join("g3_talents_slots.cfg"), empty), "empty preset")
 	check(p._write_bytes(preset, skills), "preset")
 	check(p.summary().points == "天赋 30 点 · 剩余 13 点" and p.summary().detail.ends_with("含预设档"), "summary")
 	for i in range(1, 5):
@@ -59,7 +59,7 @@ func _run() -> void:
 	var err := p.import_file(document)
 	check(err == "" and p._read_bytes(path) == a and p._read_bytes(preset) == skills, "import " + err)
 	check(p.undo() == "" and p._read_bytes(path) == b and not FileAccess.file_exists(preset), "undo import")
-	for invalid in [original.replace("escape_progress.cfg", "../display.cfg"), original.replace("0.04", "0.05"), original.left(-7), original + "{}", original.replace(FileAccess.get_sha256(talents), "c".repeat(64))]:
+	for invalid in [original.replace("escape_progress.cfg", "../display.cfg"), original.replace("0.05", "0.04"), original.left(-7), original + "{}", original.replace(FileAccess.get_sha256(talents), "c".repeat(64))]:
 		p._write_bytes(document, invalid.to_utf8_buffer())
 		check(p.import_file(document) != "" and p._read_bytes(path) == b, "malformed archive")
 	check(p._read_bytes(other) == b, "unrelated unchanged")
@@ -91,10 +91,12 @@ func _run() -> void:
 	check(p._write_bytes(p._marker(), PackedByteArray([1])) and not Progress.new(home).startup_error().is_empty(), "lost journal blocks launch")
 	var legacy_home := home.path_join("legacy")
 	DirAccess.make_dir_recursive_absolute(legacy_home)
-	var legacy := legacy_home.path_join("v0.03_")
-	p._write_bytes(legacy + "talents.cfg", skills)
+	p._write_bytes(legacy_home.path_join("v0.03_talents.cfg"), skills)
+	p._write_bytes(legacy_home.path_join("g2_escape_progress.cfg"), a)
 	var q := Progress.new(legacy_home)
-	check(q.summary().points == "天赋 30 点 · 剩余 13 点", "legacy starter allowance")
+	check(not q.summary().exists, "earlier profiles must stay out of backups")
+	var legacy := legacy_home.path_join("g3_")
+	p._write_bytes(legacy + "talents.cfg", skills)
 	p._write_bytes(legacy + "escape_progress.cfg", a)
 	p._write_bytes(legacy + "escape_progress_preset.cfg", b)
 	p._write_bytes(legacy + "talents_preset.cfg", skills)
@@ -128,7 +130,7 @@ func _run() -> void:
 	for key in q._keys:
 		check(q._read_bytes(q._file(legacy_home, key)) == dest._read_bytes(dest._file(dest._home, key)), "byte roundtrip " + key)
 	check(dest.import_file(old_path) != "" and dest.can_undo(), "legacy import protects extra profiles")
-	var last := Progress.Transfer.slot_files(dest._home.path_join("g2_"),4)[0]
+	var last := Progress.Transfer.slot_files(dest._home.path_join("g3_"),4)[0]
 	check(dest._read_bytes(last) == a, "extra profile mapped to real slot")
 	check(dest.undo() == "" and not FileAccess.file_exists(last) and not dest.summary().exists, "undo first import into empty profile")
 	p._write_bytes(legacy + "escape_progress.cfg", "[escape]\ncredit=300\ntapes={\"id\": -1}\n".to_utf8_buffer())
@@ -164,7 +166,7 @@ func _run() -> void:
 	var build = preload("res://player/talent_build.gd")
 	var real_home := home.path_join("profiles")
 	var live := Progress.new(real_home)
-	profile.profile_prefix = real_home.path_join("g2_")
+	profile.profile_prefix = real_home.path_join("g3_")
 	profile.storage_path = profile.profile_prefix + "escape_progress.cfg"
 	build.storage_path = profile.profile_prefix + "talents.cfg"
 	for id in [0,1,3]:
@@ -177,7 +179,7 @@ func _run() -> void:
 	var migrated_home := home.path_join("migrated")
 	var new_device := Progress.new(migrated_home)
 	check(new_device.import_file(document).is_empty(), "restore actual profiles")
-	profile.profile_prefix = migrated_home.path_join("g2_")
+	profile.profile_prefix = migrated_home.path_join("g3_")
 	profile.storage_path = profile.profile_prefix + "escape_progress.cfg"
 	build.storage_path = profile.profile_prefix + "talents.cfg"
 	for id in [0,1,3]:

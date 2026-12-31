@@ -6,7 +6,7 @@ const Transfer := preload("res://factory/save_transfer.gd")
 const Profile := preload("res://player/escape_progress.gd")
 const Slots := preload("res://factory/save_slots.gd")
 const FORMAT := "moonlight.progress"
-const GAME := "0.04"
+const GAME := Profile.SAVE_GAME
 const MAX_DOCUMENT := 64 * 1024 * 1024
 const MAX_FILE := 16 * 1024 * 1024
 const INVALID := "进度文件不完整、已损坏或与当前版本不兼容。"
@@ -17,18 +17,18 @@ const NO_SLOT := "请选择第 1 至 4 栏。"
 
 var _home: String
 var _vault: String
-var _prefix := "g2_"
+var _prefix := Profile.SAVE_PREFIX
 var _folders := {}
 var _keys: Array[String] = []
 var _fault := ""
 
 func _init(home: String = "user://") -> void:
 	_home = home
-	_vault = home.path_join("moon_progress")
+	_vault = home.path_join("moon_progress_g3")
 	# Only names derived from the game's slot registry may reach disk.
 	for id in range(Transfer.MAX_SLOT + 1):
-		for path in Transfer.slot_files("user://g2_", id):
-			var key := path.get_file().trim_prefix("g2_")
+		for path in Transfer.slot_files("user://" + Profile.SAVE_PREFIX, id):
+			var key := path.get_file().trim_prefix(Profile.SAVE_PREFIX)
 			if id >= 2:
 				var folder := path.get_base_dir().get_file()
 				_folders[folder + "_" + key] = folder
@@ -158,7 +158,7 @@ func _undo_image() -> Dictionary:
 	var data := _load_meta(_vault.path_join("before"))
 	if data.is_empty() or not data.get("target") is float or data.target not in [0.0, 1.0, 2.0, 3.0, 4.0]:
 		return {}
-	if data.get("prefix") not in ["g2_", "v0.03_"] or not data.get("after") is Dictionary:
+	if data.get("prefix") != Profile.SAVE_PREFIX or not data.get("after") is Dictionary:
 		return {}
 	return data
 
@@ -340,7 +340,7 @@ func _points(directory: String, files: Dictionary) -> String:
 	var build := "talents" + suffix
 	if not files.has(progress) and not files.has(build):
 		return "天赋点未知"
-	var credit := Profile.STARTER_LEVELS * Profile.PER_LEVEL if preset or _prefix == "v0.03_" else 0
+	var credit := Profile.STARTER_LEVELS * Profile.PER_LEVEL if preset else 0
 	if files.has(progress):
 		var cfg := _config(_read_bytes(_file(directory, progress)))
 		if not cfg:
@@ -406,7 +406,7 @@ func summary(slot: int = 0) -> Dictionary:
 		result.detail += tr(" · 含预设档")
 	var extra := 0
 	for id in range(2, Transfer.MAX_SLOT + 1):
-		if files.has("slot%d_escape_progress.cfg" % id): extra += 1
+		if files.has((Profile.SLOT_FOLDER % id) + "_escape_progress.cfg"): extra += 1
 	if extra: result.detail += tr(" · 额外档案 %d 个") % extra
 	var local_epoch := updated + int(Time.get_time_zone_from_system().bias) * 60
 	result.time = Time.get_datetime_string_from_unix_time(local_epoch, true).left(16)

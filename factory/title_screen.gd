@@ -55,7 +55,7 @@ func _ready() -> void:
 	var previous: Slots.Session = Slots.Session.current
 	Slots.Session.current = null
 	Build.Progress.active_slot = 0
-	if not FileAccess.file_exists("user://moon_progress/pending"):
+	if not FileAccess.file_exists("user://moon_progress_g3/pending"):
 		var problem := Slots.import_profiles()
 		if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
 	if previous:

@@ -24,7 +24,7 @@ func title_from_pause(menu) -> void:
 func run() -> void:
 	var folder := "user://auto_test_%d_%d" % [OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_absolute(folder)
-	Progress.profile_prefix = folder.path_join("g2_")
+	Progress.profile_prefix = folder.path_join("g3_")
 	Progress.storage_path = Progress.profile_prefix+"escape_progress.cfg"
 	Build.storage_path = Progress.profile_prefix+"talents.cfg"
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))

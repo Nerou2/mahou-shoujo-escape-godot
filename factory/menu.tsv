@@ -4553,7 +4553,7 @@ ZIP 目录不一致或文件重名	ZIP directory mismatch or duplicate file name
 存档文件和 manifest.json 必须同在根目录或同一个一级子目录	Save files and manifest.json must be together at the root or in the same top-level folder.	セーブファイルとmanifest.jsonは、すべてルート直下か同じ第1階層のフォルダーに置いてください
 重复的 manifest.json	Duplicate manifest.json	manifest.jsonが重複しています
 重复或未知的存档角色 	Duplicate or unknown save file role: 	セーブファイルの役割が重複または不明です：
-缺少 g2_escape_progress.cfg 或对应的预设档进度文件	Missing g2_escape_progress.cfg or its preset profile equivalent	g2_escape_progress.cfgまたは対応するプリセット進捗ファイルがありません
+请选择 0.05 版导出的存档包	Select a save exported from version 0.05.	バージョン0.05で書き出したセーブデータを選んでください。
 解压字节数不符 	Uncompressed size mismatch: 	展開後のサイズが一致しません：
 manifest.json 解析失败	Can’t parse manifest.json	manifest.jsonを解析できません
 manifest.json 版本、来源、文件清单、大小或 SHA-256 不符	manifest.json mismatch in version, source, file list, size or SHA-256	manifest.jsonのバージョン、出所、ファイル一覧、サイズ、SHA-256のいずれかが一致しません

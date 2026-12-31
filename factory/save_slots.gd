@@ -25,8 +25,8 @@ const BEAD_PULL := ["bead_steps","bead_effort","bead_chain","bead_elapsed"]
 const SLIDE := ["dexterity","lead","held","phase","pose","origin","return_to","released_in_margin","reset_required",
 	"feedback","last_grade","displayed_durability","exhausted","_zone_stage","green","safe","dwell","hold_factor","_base_hold"]
 
-const LEGACY_VERSION := 2
-const VERSION := 3
+const LEGACY_VERSION := 4
+const VERSION := 5
 const LAYOUT := preload("res://search_floor.gd").LAYOUT_REVISION
 const SKILL_REVISION := 2
 const BINDING_REVISION := 3

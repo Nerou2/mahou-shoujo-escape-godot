@@ -21,16 +21,16 @@ func _check_portable() -> void:
 	var home := "user://prefix_test_%d_%d" % [OS.get_process_id(),Time.get_ticks_usec()]
 	var folder := home.path_join("Saves")
 	DirAccess.make_dir_absolute(home)
-	check(Progress.windows_prefix(home,folder) == home.path_join("g2_"),"new user keeps default path")
+	check(Progress.windows_prefix(home,folder) == home.path_join("g3_"),"new user keeps default path")
 	DirAccess.make_dir_absolute(folder)
-	check(Progress.windows_prefix(home,folder) == folder.path_join("g2_"),"empty portable folder on fresh install")
-	var files := ["v0.03_talents.cfg","v0.03_run_1.sav","v0.03_run_1.sav.bak","v0.03_escape_progress_preset.cfg"]
+	check(Progress.windows_prefix(home,folder) == folder.path_join("g3_"),"empty portable folder on fresh install")
+	var files := ["g3_talents.cfg","g3_run_1.sav","g3_run_1.sav.bak","g3_escape_progress_preset.cfg"]
 	for name in files:
 		var f := FileAccess.open(home.path_join(name),FileAccess.WRITE)
 		f.store_string(name)
 		f.close()
-	var old := home.path_join("v0.03_")
-	var moved := folder.path_join("v0.03_")
+	var old := home.path_join("g3_")
+	var moved := folder.path_join("g3_")
 	check(Progress.windows_prefix(home,folder) == old,"empty Saves cannot hide existing progress")
 	check(Progress.windows_prefix(home,folder,func(dir): return dir == folder) == moved,"read-only home moves to portable storage")
 	for name in files:
@@ -54,8 +54,8 @@ func _load(number: int) -> void:
 
 func run() -> void:
 	_check_portable()
-	check(Progress.select_prefix(["g2_run_24.sav","v0.03_talents.cfg"]) == "user://g2_", "prefer published saves")
-	check(Progress.select_prefix(["v0.03_run_5.sav.bak"]) == "user://v0.03_", "revision fallback")
+	check(Progress.select_prefix(["g2_run_24.sav","v0.03_talents.cfg"],"user://","").is_empty(), "ignore prior save generations")
+	check(Progress.select_prefix(["v0.03_run_5.sav.bak"]) == "user://g3_", "revision backup starts fresh")
 	var prefix := "user://preset_test_%d_%d_" % [OS.get_process_id(),Time.get_ticks_usec()]
 	Progress.profile_prefix = prefix
 	Build.storage_path = prefix + "talents.cfg"

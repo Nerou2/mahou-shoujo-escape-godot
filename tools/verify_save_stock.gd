@@ -198,8 +198,18 @@ func check_custody() -> void:
 	same(direct[1], arrest(stage), "second custody")
 
 func write_legacy() -> void:
-	var file := FileAccess.open(Slots.path(1), FileAccess.WRITE)
-	file.store_buffer(Marshalls.base64_to_raw(LEGACY).decompress(LEGACY_BYTES, FileAccess.COMPRESSION_DEFLATE))
+	var bytes := Marshalls.base64_to_raw(LEGACY).decompress(LEGACY_BYTES, FileAccess.COMPRESSION_DEFLATE)
+	var path := Slots.path(1)
+	for version in [2,3]:
+		bytes.encode_u32(4,version)
+		var old := FileAccess.open(path,FileAccess.WRITE)
+		old.store_buffer(bytes)
+		old.close()
+		check(Slots._read(path).get("incompatible",false) and FileAccess.get_file_as_bytes(path)==bytes,"reject old save generation %d without writing" % version)
+	# Exercise stock reconstruction with the historical layout inside a current test record.
+	bytes.encode_u32(4,Slots.LEGACY_VERSION)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(bytes)
 	file.close()
 
 func check_legacy() -> void:

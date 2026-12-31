@@ -30,17 +30,16 @@ const STARTER_LEVELS := 17
 # Count only permanent purchases. Exchanged points can be refunded.
 const MAX_LEVEL := 1 + MAXIMUM - INITIAL
 const LIMIT := (MAX_LEVEL - 1) * PER_LEVEL
-# 0.03 shipped with g2_. Some local revision builds used v0.03_ instead.
+# Keep the save generation independent of patch versions and UI settings.
+const SAVE_PREFIX := "g3_"
+const SLOT_FOLDER := SAVE_PREFIX + "slot%d"
+const SAVE_GAME := "0.05"
 static func _save_file(file: String) -> bool:
 	return file.ends_with(".cfg") or file.ends_with(".sav") or file.ends_with(".sav.bak")
 
-static func select_prefix(files: PackedStringArray, folder := "user://", fallback := "g2_") -> String:
-	var revision := false
+static func select_prefix(files: PackedStringArray, folder := "user://", fallback := SAVE_PREFIX) -> String:
 	for file in files:
-		if not _save_file(file): continue
-		if file.begins_with("g2_"): return folder.path_join("g2_")
-		if file.begins_with("v0.03_"): revision = true
-	if revision: return folder.path_join("v0.03_")
+		if file.begins_with(SAVE_PREFIX) and _save_file(file): return folder.path_join(SAVE_PREFIX)
 	return "" if fallback.is_empty() else folder.path_join(fallback)
 
 static func _writable(folder: String) -> bool:
@@ -72,14 +71,14 @@ static func windows_prefix(home: String, folder: String, writable := _writable) 
 	var has_folder := DirAccess.dir_exists_absolute(folder)
 	var portable := select_prefix(DirAccess.get_files_at(folder),folder,"") if has_folder else ""
 	if not portable.is_empty() and writable.call(folder): return portable
-	var local := home.path_join("g2_") if existing.is_empty() else existing
+	var local := home.path_join(SAVE_PREFIX) if existing.is_empty() else existing
 	if not existing.is_empty() and writable.call(home): return existing
 	if not portable.is_empty(): return portable
 	if not has_folder:
 		if existing.is_empty() and writable.call(home): return local
 		if DirAccess.make_dir_absolute(folder) != OK: return local
 	if not writable.call(folder): return local
-	if existing.is_empty(): return folder.path_join("g2_")
+	if existing.is_empty(): return folder.path_join(SAVE_PREFIX)
 	return folder.path_join(existing.get_file()) if _copy_profile(files,existing,folder) else existing
 
 static func _profile_prefix() -> String:
@@ -112,7 +111,7 @@ static func profile_path(path: String, selected = active_slot) -> String:
 	if id == 0: return path
 	if id == 1: return path.get_basename() + "_preset.cfg"
 	if id < 2 or id > MAX_SLOT: return ""
-	var folder: String = saves_root().path_join("slot%d" % id)
+	var folder: String = saves_root().path_join(SLOT_FOLDER % id)
 	return folder.path_join(path.get_file())
 
 static func run_slot(data: Dictionary) -> int:
@@ -134,24 +133,20 @@ static func owns_run(data: Dictionary) -> bool:
 static func slot_exists(id: int) -> bool:
 	if id == 0 or id == 1: return true
 	if id < 2 or id > MAX_SLOT: return false
-	var folder: String = saves_root().path_join("slot%d" % id)
+	var folder: String = saves_root().path_join(SLOT_FOLDER % id)
 	return FileAccess.file_exists(folder.path_join(storage_path.get_file()))
 
 static func list_slots() -> Array[int]:
 	var ids: Array[int] = [0, 1]
-	for folder in DirAccess.get_directories_at(saves_root()):
-		if not folder.begins_with("slot") or folder.length() > 6: continue
-		var id: int = folder.substr(4).to_int()
-		if id >= 2 and id <= MAX_SLOT and folder == "slot%d" % id and slot_exists(id):
-			ids.append(id)
-	ids.sort()
+	for id in range(2, MAX_SLOT + 1):
+		if slot_exists(id): ids.append(id)
 	return ids
 
 static func next_free_slot() -> int:
 	var root_dir: DirAccess = DirAccess.open(saves_root())
 	if not root_dir: return -1
 	for id in range(2, MAX_SLOT + 1):
-		var name: String = "slot%d" % id
+		var name: String = SLOT_FOLDER % id
 		if root_dir.file_exists(name): continue
 		if not root_dir.dir_exists(name): return id
 		if OS.has_feature("windows") and root_dir.is_link(name): continue
@@ -499,7 +494,7 @@ func _read() -> int:
 	var error := _ledger.load_config(config)
 	if error == ERR_FILE_NOT_FOUND or (error == OK and not config.has_section("escape") and config.get_value("wallet","fixed",false)==true):
 		# Revision players could save a build or run before their first settlement.
-		if preset or (not _ledger.session and storage_path.get_file() == "v0.03_escape_progress.cfg"): _starter()
+		if preset: _starter()
 		if error == OK: _ledger.mark()
 		return credit
 	if error != OK: return -1

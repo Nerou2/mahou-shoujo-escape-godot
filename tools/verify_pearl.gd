@@ -182,7 +182,7 @@ func run() -> void:
 	const Progress := preload("res://player/escape_progress.gd")
 	var folder := "user://pearl_%d_%d" % [OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_absolute(folder)
-	Progress.profile_prefix = folder.path_join("g2_")
+	Progress.profile_prefix = folder.path_join("g3_")
 	Progress.storage_path = Progress.profile_prefix+"escape_progress.cfg"
 	preload("res://player/talent_build.gd").storage_path = Progress.profile_prefix+"talents.cfg"
 	Options.settings_path = "user://outfit-test-%s-%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]

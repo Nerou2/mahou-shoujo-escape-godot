@@ -43,7 +43,7 @@ func _ready() -> void:
 	var title = get_parent()
 	menu = title.get_node("Menu")
 	entry = menu.get_node("SaveTransfer")
-	var recovering := FileAccess.file_exists("user://moon_progress/pending")
+	var recovering := FileAccess.file_exists("user://moon_progress_g3/pending")
 	vault = Progress.new()
 	if recovering and vault.startup_error().is_empty():
 		# Cached profile and preset objects may predate the recovered files.

@@ -36,13 +36,20 @@ func restore(index: int) -> void:
 func run() -> void:
 	var folder := "user://rpg_test_%d_%d" % [OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_absolute(folder)
-	Progress.profile_prefix = folder.path_join("g2_")
+	var old := folder.path_join("g2_escape_progress.cfg")
+	var prior := ConfigFile.new()
+	prior.set_value("escape","credit",12000)
+	check(prior.save(old)==OK,"seed previous profile")
+	var digest := FileAccess.get_sha256(old)
+	Progress.profile_prefix = Progress.select_prefix(DirAccess.get_files_at(folder),folder)
 	Progress.storage_path = Progress.profile_prefix+"escape_progress.cfg"
 	Build.storage_path = Progress.profile_prefix+"talents.cfg"
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	var title = current_scene
 	check(title.start_button.text=="新游戏" and title.get_node("Menu/Load").text=="读取存档","entry labels")
+	check(Progress.profile_prefix.ends_with("g3_") and FileAccess.get_sha256(old)==digest,"ignore and preserve previous profile")
+	DirAccess.remove_absolute(old)
 	var preset := Slots.read(24)
 	check(preset.has("data") and preset.data.slot==1 and Slots.read(1).is_empty(),"fresh preset in 24 only")
 	title.start_button.pressed.emit()

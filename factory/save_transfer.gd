@@ -10,13 +10,13 @@ const RUN_BASE := 1000
 const Profile := preload("res://player/escape_progress.gd")
 const MAX_SLOT := Profile.MAX_SLOT
 var previous_dir: String:
-	get: return saves_root().path_join("save_backups/personal_previous")
+	get: return saves_root().path_join("save_backups_g3/personal_previous")
 const FULL_MESSAGE := "槽位 2–4 已满，可删除或覆盖旧档。"
 const ROOT := "user://save_transfer/"
 const ZIP_NAME := "save_transfer.zip"
 const MAX_BYTES := 64 * 1024 * 1024
-const NAMES := ["g2_escape_progress.cfg", "g2_talents.cfg", "g2_talents_slots.cfg", "g2_talents_terms.cfg"]
-const PRESET := ["g2_escape_progress_preset.cfg", "g2_talents_preset.cfg", "g2_talents_preset_slots.cfg", "g2_talents_preset_terms.cfg"]
+const NAMES := [Profile.SAVE_PREFIX + "escape_progress.cfg", Profile.SAVE_PREFIX + "talents.cfg", Profile.SAVE_PREFIX + "talents_slots.cfg", Profile.SAVE_PREFIX + "talents_terms.cfg"]
+const PRESET := [Profile.SAVE_PREFIX + "escape_progress_preset.cfg", Profile.SAVE_PREFIX + "talents_preset.cfg", Profile.SAVE_PREFIX + "talents_preset_slots.cfg", Profile.SAVE_PREFIX + "talents_preset_terms.cfg"]
 enum DialogKind { NONE, DISPLAY, FILE, EMBEDDED }
 var retry_number := 0
 var alternate: Button
@@ -32,7 +32,7 @@ var console := RichTextLabel.new()
 var actions: Array[Button] = []
 var picker: FileDialog
 var slot_picker: OptionButton
-var base_prefix: String = "user://g2_"
+var base_prefix: String = "user://" + Profile.SAVE_PREFIX
 var current_slot: int = 0
 var pending: int = 0
 var log_error: bool = false
@@ -73,9 +73,9 @@ var delete_slot: int = -1
 var delete_snapshot: Dictionary = {}
 var delete_runs: Dictionary = {}
 
-func setup(font: Font, prefix: String = "user://g2_", selected: int = 0) -> void:
+func setup(font: Font, prefix: String = "user://" + Profile.SAVE_PREFIX, selected: int = 0) -> void:
 	face = font
-	base_prefix = "user://g2_" if prefix.is_empty() else prefix
+	base_prefix = "user://" + Profile.SAVE_PREFIX if prefix.is_empty() else prefix
 	current_slot = selected if selected >= 0 and selected <= MAX_SLOT else 0
 
 static func slot_name(id: int) -> String:
@@ -84,11 +84,11 @@ static func slot_name(id: int) -> String:
 static func slot_files(prefix: String, id: int) -> Array[String]:
 	var result: Array[String] = []
 	if id < 0 or id > MAX_SLOT: return result
-	if prefix.is_empty(): prefix = "user://g2_"
+	if prefix.is_empty(): prefix = "user://" + Profile.SAVE_PREFIX
 	var folder: String = prefix.get_base_dir()
-	if id >= 2: folder = folder.path_join("slot%d" % id)
+	if id >= 2: folder = folder.path_join(Profile.SLOT_FOLDER % id)
 	for key in (PRESET if id == 1 else NAMES):
-		result.append(folder.path_join(prefix.get_file() + String(key).trim_prefix("g2_")))
+		result.append(folder.path_join(prefix.get_file() + String(key).trim_prefix(Profile.SAVE_PREFIX)))
 	return result
 
 func saves_root() -> String:
@@ -96,19 +96,15 @@ func saves_root() -> String:
 
 func list_slots() -> Array[int]:
 	var ids: Array[int] = [0, 1]
-	for folder in DirAccess.get_directories_at(saves_root()):
-		if not folder.begins_with("slot") or folder.length() > 6: continue
-		var id: int = folder.substr(4).to_int()
-		if id >= 2 and id <= MAX_SLOT and folder == "slot%d" % id and FileAccess.file_exists(slot_files(base_prefix, id)[0]):
-			ids.append(id)
-	ids.sort()
+	for id in range(2, MAX_SLOT + 1):
+		if FileAccess.file_exists(slot_files(base_prefix, id)[0]): ids.append(id)
 	return ids
 
 func next_free_slot() -> int:
 	var root_dir: DirAccess = DirAccess.open(saves_root())
 	if not root_dir: return -1
 	for id in range(2, MAX_SLOT + 1):
-		var name: String = "slot%d" % id
+		var name: String = Profile.SLOT_FOLDER % id
 		if root_dir.file_exists(name): continue
 		if not root_dir.dir_exists(name): return id
 		if OS.has_feature("windows") and root_dir.is_link(name): continue
@@ -547,7 +543,7 @@ func _sha(data: PackedByteArray) -> String:
 	return ctx.finish().hex_encode()
 
 func _manifest(kind: String) -> PackedByteArray:
-	var text := "type=%s\ngame=0.04\n" % kind
+	var text := "type=%s\ngame=%s\n" % [kind, Profile.SAVE_GAME]
 	text += "godot=%s\nos=%s\ntime=%s\n" % [
 		Engine.get_version_info()["string"], OS.get_name(), Time.get_datetime_string_from_system()]
 	return text.to_utf8_buffer()
@@ -690,7 +686,7 @@ func _write_export(path: String, number: int) -> bool:
 	if files.is_empty(): return _fail(label + tr(" 为空，没有可导出的文件"))
 	if not entries.has(NAMES[0]): return _fail("尚无养成进度，暂时无法导出")
 	var manifest: Dictionary = {
-		"format": 1, "game": "0.04", "source_slot": id, "source_slot_name": slot_name(id),
+		"format": 1, "game": Profile.SAVE_GAME, "source_slot": id, "source_slot_name": slot_name(id),
 		"exported_at": Time.get_datetime_string_from_system(), "godot": Engine.get_version_info()["string"],
 		"os": OS.get_name(), "files": files,
 	}
@@ -842,7 +838,7 @@ func _member_sizes(data: PackedByteArray) -> Dictionary:
 
 func _valid_manifest(meta: Dictionary, raw: Dictionary) -> bool:
 	var version = meta.get("format")
-	if not (version is float or version is int) or version != 1 or meta.get("game") != "0.04": return false
+	if not (version is float or version is int) or version != 1 or meta.get("game") != Profile.SAVE_GAME: return false
 	var id = meta.get("source_slot")
 	if not (id is int or id is float) or id < 0 or id > MAX_SLOT or int(id) != id: return false
 	if meta.get("source_slot_name") != slot_name(int(id)): return false
@@ -895,7 +891,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 			roles[role] = leaf
 		members[leaf] = member
 	if not roles.has(0):
-		_fail("缺少 g2_escape_progress.cfg 或对应的预设档进度文件")
+		_fail("请选择 0.05 版导出的存档包")
 		return {}
 	var contents: Dictionary = {}
 	var raw: Dictionary = {}
@@ -919,7 +915,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 		var leaf: String = roles[role]
 		if leaf in PRESET: legacy_preset = true
 		contents[NAMES[role]] = raw[leaf]
-	if members.has("manifest.json") and not _valid_manifest(meta, raw):
+	if not members.has("manifest.json") or not _valid_manifest(meta, raw):
 		_fail("manifest.json 版本、来源、文件清单、大小或 SHA-256 不符")
 		return {}
 	if not _valid_contents(contents): return {}
@@ -1244,7 +1240,7 @@ func _discard_backup(folder: String) -> void:
 func _backup_personal(expected: Dictionary) -> bool:
 	if expected.is_empty(): return true
 	var root := DirAccess.open(saves_root())
-	if not root or (root.dir_exists("save_backups") and root.is_link("save_backups")):
+	if not root or (root.dir_exists("save_backups_g3") and root.is_link("save_backups_g3")):
 		return _fail("备份目录不可用")
 	if not _mkdir(previous_dir.get_base_dir()): return false
 	var parent := DirAccess.open(previous_dir.get_base_dir())
