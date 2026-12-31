@@ -26,6 +26,7 @@ var shown_build: Actor.Talents
 var actions := HBoxContainer.new()
 const HEIGHTS := [Item.Height.LOW,Item.Height.MEDIUM,Item.Height.HIGH]
 @onready var player: Actor = $Player
+var spell_fx := preload("res://factory/spell_fx.gd").new()
 var racks: Array[Fixed] = []
 var seats: Array[Stool] = []
 var desk := Desk.new()
@@ -77,6 +78,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	player.body.at_home = true
+	player.escape.telekinesis = preload("res://factory/telekinesis.gd").new(self)
+	add_child(spell_fx)
+	spell_fx.bind(player)
 	for key in Rooms.with("residence"):
 		names[Rooms.info(key).residence] = key
 	$Floor.texture = $Art.get_texture()
@@ -327,6 +331,31 @@ func _setup_tool(source: Desk, at: Vector2, key: StringName) -> void:
 	source.item.reusable = true
 	source.item.height = Item.Height.MEDIUM
 	add_child(source)
+
+func can_control_at(point: Vector2) -> bool:
+	if not Field.rect(get_viewport_rect().size).has_point(get_canvas_transform() * point): return false
+	var ray := PackedVector2Array([player.global_position, point])
+	var bounds := Rect2(player.global_position, point - player.global_position).abs()
+	for wall: Rect2 in Art.WALLS:
+		if bounds.intersects(wall, true) and not Geometry2D.intersect_polyline_with_polygon(ray, Door.SightShapes.rectangle(wall)).is_empty(): return false
+	for panel: Door in [door, practice_door]:
+		if not Geometry2D.intersect_polyline_with_polygon(ray, panel.sight_leaf()).is_empty(): return false
+	return true
+
+# The three mounts are closer together than their tool icons are wide.
+func control_site(screen: Vector2, mounting: bool) -> Node2D:
+	var world := get_canvas_transform().affine_inverse() * screen
+	var nearest: Node2D
+	var distance := 10.0
+	for site in racks if mounting else [desk,kit] + racks:
+		if not mounting and not site.item: continue
+		var center: Vector2 = site.global_position
+		if site is Fixed: center.y += 5
+		var gap := center.distance_to(world)
+		if gap < distance:
+			distance = gap
+			nearest = site
+	return nearest
 
 func _worksite() -> Node2D:
 	var rack := _nearest_rack()
@@ -609,6 +638,7 @@ func _attach_controls() -> void:
 	hud.event_log.attach(hud.console.map_header,null,hud.console.tab)
 	hud.console.run_clock.hide()
 	hud.console.bag.throw_button.hide()
+	hud.console.bag.manipulate.show()
 	hud.add_child(prompt)
 	hud.move_child(prompt,0)
 	$Overlay.add_child(stick)
@@ -665,8 +695,12 @@ func leave_residence() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if release.backdrop.visible or getting_up: return
 	if player.restraint_controls: return
-	if event is InputEventScreenTouch or event is InputEventScreenDrag:
-		stick.touch(event)
+	if event is InputEventMouseButton and event.is_action_pressed("move_to_pointer"):
+		if hud.console.bag.drag_world_item(event.position):
+			stick.clear()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if not get_viewport().gui_is_dragging(): stick.touch(event)
 	elif event.is_action_pressed("interact"):
 		interact()
 

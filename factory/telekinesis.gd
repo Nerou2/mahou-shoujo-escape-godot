@@ -7,13 +7,23 @@ const WallCrevice := preload("res://factory/wall_crevice.gd")
 const Fixture := preload("res://search_fixture.gd")
 const UNITS_PER_MANA := 24.0
 const SLOTS := Actor.Inventory.Slot
+var stage
 var survey
 var actor: Actor
 var origin: Variant
 
-func _init(perception) -> void:
+func _init(scene, perception = null) -> void:
+	stage = scene
 	survey = perception
-	actor = survey.factory.player
+	actor = scene.player
+
+func _can_see(point: Vector2) -> bool:
+	if survey: return survey.sight.can_see(point, false, true)
+	return stage.can_control_at(point)
+
+func _busy() -> bool:
+	if survey: return stage.hold_target != null or stage.aimed_spell != null or stage.channel != null
+	return stage.getting_up or stage.hub.visible
 
 # A source is an exact inventory slot, pickup or open container. Never resolve by name.
 func _source_error(source: Variant, item: Actor.Item) -> String:
@@ -33,7 +43,7 @@ func _source_error(source: Variant, item: Actor.Item) -> String:
 		if source.door.has_lock or not source.door.opened: return "先打开箱柜"
 	elif not source is Pickup or source.item != item or (source is Ground and not source.settled):
 		return "物品已移走"
-	if not survey.sight.can_see(source.interaction_point(), false, true): return "目标不在视野内"
+	if not _can_see(source.interaction_point()): return "目标不在视野内"
 	return ""
 
 func _cost(source: Variant, destination := Vector2.INF) -> int:
@@ -60,14 +70,13 @@ func _tool_error(item: Actor.Item, point: StringName, source: Variant) -> String
 	return ""
 
 func offer(source: Variant, item: Actor.Item, destination: Variant) -> Dictionary:
-	var stage = survey.factory
 	var bag := actor.inventory
 	var reason := _source_error(source, item)
 	if not reason.is_empty(): return {"reason":reason}
 	if actor.recovery_stage() < Actor.Recovery.ACTIVE: return {"reason":actor.recovery_block(Actor.Recovery.ACTIVE)}
-	if actor.busy_for_spell() or actor.restraint_controls or actor.transfer_destination >= 0 or stage.hold_target or stage.aimed_spell or stage.channel:
+	if actor.busy_for_spell() or actor.restraint_controls or actor.transfer_destination >= 0 or _busy():
 		return {"reason":"动作进行中"}
-	if destination is Vector2 and (not source is Ground or not destination.is_finite()): return {}
+	if destination is Vector2 and (not survey or not source is Ground or not destination.is_finite()): return {}
 	var cost := _cost(source, destination if destination is Vector2 else Vector2.INF)
 	var label := "取用"
 	var extra := 0
@@ -86,8 +95,8 @@ func offer(source: Variant, item: Actor.Item, destination: Variant) -> Dictionar
 	elif destination is WallCrevice:
 		if not source is int or source >= SLOTS.size() or not item.installable: reason = "从道具栏拖出工具"
 		elif not bag.can_install(source): reason = "脚趾受限"
-		elif destination.item: reason = "墙缝已有工具"
-		elif not survey.sight.can_see(destination.global_position, false, true): reason = "目标不在视野内"
+		elif destination.item: reason = "墙缝已有工具" if survey else "固定架已有工具"
+		elif not _can_see(destination.global_position): reason = "目标不在视野内"
 		cost = _cost(destination)
 		label = "安装"
 	elif destination is int:
@@ -115,7 +124,6 @@ func offer(source: Variant, item: Actor.Item, destination: Variant) -> Dictionar
 func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 	var action := offer(source, item, destination)
 	if action.is_empty() or not action.reason.is_empty(): return false
-	var stage = survey.factory
 	if destination is StringName:
 		origin = source
 		var sheet = stage.get_node("Overlay/Location/BodyInspector")
@@ -123,7 +131,7 @@ func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 		if not actor.escape.start_remote(destination, item): return false
 		sheet.begin_field_read()
 		sheet._refresh_selected()
-		survey.close_detail()
+		if survey: survey.close_detail()
 		return true
 	if destination is Vector2:
 		var from: Vector2 = source.global_position
@@ -150,12 +158,12 @@ func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 	actor.start_control_cooldown()
 	actor.mana -= action.cost
 	actor.voluntary_action.emit()
-	survey.close_detail()
+	if survey: survey.close_detail()
 	return true
 
 func _remove(source: Variant, item: Actor.Item, consumed := false) -> void:
 	if source is Fixture:
-		survey.factory.finish_box_pickup(source, item, consumed)
+		stage.finish_box_pickup(source, item, consumed)
 	else:
 		source.finish_remote_pickup()
 
@@ -169,21 +177,21 @@ func spend(item: Actor.Item) -> void:
 	if origin is int:
 		actor.inventory.use_held(origin)
 	else:
-		survey.factory.spell_fx.transfer(origin.interaction_point(), actor.global_position)
+		stage.spell_fx.transfer(origin.interaction_point(), actor.global_position)
 		item.use_once()
 		if item.remaining_uses <= 0: _remove(origin, item, true)
 
-func restore_origin(stage, item: Actor.Item) -> void:
+func restore_origin(scene, item: Actor.Item) -> void:
 	origin = null
 	for slot in SLOTS.size() + actor.inventory.pockets.size():
 		if actor.inventory.drag_item(slot) == item:
 			origin = slot
 			return
-	for pickup in stage.pickups:
+	for pickup in scene.pickups:
 		if pickup.item == item:
 			origin = pickup
 			return
-	for box in stage.containers:
+	for box in scene.containers:
 		if box.loot.has(item):
 			origin = box
 			return

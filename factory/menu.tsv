@@ -5687,3 +5687,4 @@ K9 已覆盖该部位	K9 already covers this slot	この部位はK9が使用中
 存档已满。请腾出一个存档位，再回到标题页。	All slots are full. Free up a slot, then return to the title screen.	空きがありません。スロットを1つ空けてタイトルに戻ってください。
 旧档转换保存失败，请检查存储空间和存档目录权限。	Couldn’t save. Check free space and folder permissions.	保存できませんでした。空き容量と書き込み権限を確認してください。
 　警戒 %s	　Alert %s	　警戒度 %s
+固定架已有工具	Mount occupied	固定具は使用中

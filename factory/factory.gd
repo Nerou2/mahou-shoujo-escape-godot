@@ -130,7 +130,7 @@ func _ready() -> void:
 		unit.status_changed.connect(_patrol_changed.bind(unit))
 	player.bed = bed
 	player.escape.find_installation = nearby_crevice
-	player.escape.telekinesis = preload("res://factory/telekinesis.gd").new(perception)
+	player.escape.telekinesis = preload("res://factory/telekinesis.gd").new(self, perception)
 	openables.assign($Doors.get_children())
 	if locker:
 		openables.append(locker)
