@@ -5222,7 +5222,7 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 %s%d号保险柜钥匙	%s Safe No. %d Key	%s%d号金庫の鍵
 自救提示	Escape tips	脱出のヒント
 用书桌上的附魔小刀刺破手部。	Use the enchanted knife on the desk to pierce the glove.	机の魔法のナイフで手袋に穴を開けよう。
-投降后本局不结算。回到卧室时，收押装备升一档，能上锁的都会上锁。解开全部拘束具后才能出门。	Surrendering ends the run without rewards. Back in your bedroom, your restraints go up one tier and all available locks engage. Remove every restraint before leaving.	降参すると報酬なしで終了。寝室に戻ると収容時の装備が1段階強化され、施錠できるものはすべて施錠されます。外に出るには拘束具をすべて外してください。
+投降后本局不结算。回家时按高一档警戒补齐空位、替换低级装备。新装备能上锁的都会上锁，没换的保留脱困进度。震动装备会充满电并开启。解开全部拘束具后才能出门。	Surrender ends the run without rewards. At home, the next alert tier determines which restraints fill empty slots or replace lower-grade gear. New restraints lock where possible. You keep your escape progress on unchanged gear. Vibrating gear recharges fully and switches on. Remove all restraints before leaving.	降参すると報酬なしで終了。帰宅時に警戒度が1段階高いときの基準で空き部位に拘束具が追加され、低ランクの装備は交換されます。新しい装備は施錠できるものだけ施錠され、交換されなかった装備の解除進度は残ります。振動装備は満充電で作動します。外に出るには拘束具をすべて外してください。
 本局不结算	No rewards for this run	今回の報酬はありません
 投降	Surrender	降参
 先解开拘束具	Remove your restraints first	先に拘束具を外そう
@@ -5421,6 +5421,8 @@ JSON 备份包含全部档案、天赋和局内存档。导入将替换全部进
 确认佩戴	Equip	装着する
 分缠胶带	Split tape	個別巻き
 躯干	Torso	胴体
+满电	Fully charged	満充電
+选择档位	Select mode	モード選択
 柜子是空的	Empty cabinet	棚は空です
 暂无可上锁的装备	Nothing to lock	施錠できる装備はありません
 在家完整取下的装备会收进柜子。	Gear removed intact at home goes here.	自宅で壊さずに外した装備はここに入ります。
@@ -5682,8 +5684,6 @@ K9 已覆盖该部位	K9 already covers this slot	この部位はK9が使用中
 技能降低 1 级，最低保留 1 级。天赋点可重新分配。\n勋章、历史危险值、预设和局内进度已重置。	Skills drop one level, down to level 1.\nYou can reassign talent points. Medals, peak danger,\npresets and run progress have been reset.	スキルは1段階下がります（最低レベル1）。\n才能ポイントは再配分できます。勲章、最高危険度、\nプリセットとプレイ中の進行状況はリセットされました。
 原存档已保留。	Your original save is unchanged.	元のセーブデータは残っています。
 查看存档	View saves	セーブ一覧
-旧档读取失败，原文件已保留。	Couldn’t read the old save. The original file is unchanged.	旧データを読み込めませんでした。元のファイルは残っています。
 存档已满。请腾出一个存档位，再回到标题页。	All slots are full. Free up a slot, then return to the title screen.	空きがありません。スロットを1つ空けてタイトルに戻ってください。
-旧档数据异常，原文件已保留。	Invalid save data. The original file is unchanged.	旧データに問題があります。元のファイルは残っています。
 旧档转换保存失败，请检查存储空间和存档目录权限。	Couldn’t save. Check free space and folder permissions.	保存できませんでした。空き容量と書き込み権限を確認してください。
 　警戒 %s	　Alert %s	　警戒度 %s

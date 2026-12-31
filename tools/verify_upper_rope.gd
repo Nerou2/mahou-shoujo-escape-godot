@@ -265,6 +265,7 @@ func _hand_reach(p) -> void:
 	body.equip_binding(Arm)
 	body.equip_binding(Site)
 	var console = current_scene.get_node("Overlay/Location").console
+	console._peek(true)
 	sheet._select(Site)
 	check(not sheet.backdrop.visible and console.reach_hint.is_visible_in_tree() and console.reach_tint == console.Style.Gold and sheet.untie.visible, "reach HUD: direct removal without opening inspector")
 	for pose in p.Posture.values():

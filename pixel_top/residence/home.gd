@@ -194,6 +194,7 @@ func _ready() -> void:
 		trip.actor.bed = false
 		player.k9_prone = trip.prone
 		State._restore_actor(player,trip.actor)
+		player.body.start_home_motors()
 		player.techniques.cancel_input()
 		player.finale_time = 0.0
 		if player.miracle_time > 0.0:
@@ -212,8 +213,11 @@ func _ready() -> void:
 		if rescue.has("wear"):
 			State.restore_wear(player.body,rescue)
 			player.body.settle_equipment()
-		else:
+		if rescue.has("stage"):
+			# Only the trip from the factory carries a stage. Re-entry restores the bedroom as left.
 			Alert.rescue_uniform(player.body,rescue.stage)
+			player.recharge_equipment(true)
+			tree.set_meta(Passage.rescue_key(),State.residence_wear(player.body))
 		player.body.equipment_changed.connect(_check_freed)
 	player.body.binding_notice.connect(_collect_release)
 	_layout()
@@ -653,9 +657,7 @@ func leave_residence() -> void:
 		hud.get_node("PauseMenu").heading.text = tr(error)
 		return
 	if not hub.can_depart():
-		var rescue := {"family":player.body.primary_family}
-		rescue.wear = State._bindings(player.body._worn,rescue,player.body.active_gear)
-		get_tree().set_meta(Passage.rescue_key(),rescue)
+		get_tree().set_meta(Passage.rescue_key(),State.residence_wear(player.body))
 	var tree := get_tree()
 	if await Passage.change(tree,ProjectSettings.get_setting("application/run/main_scene")) == OK:
 		tree.paused = false

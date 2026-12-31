@@ -221,6 +221,11 @@ func equip_wand(alert_tier := -1, level := 0, controlled := false) -> bool:
 	if not is_worn(&"thigh_root") and not wear_garter(tier): return false
 	return commit_binding(Binding.WAND,device)
 
+# A return trip also covers devices hidden by a transformation. Leave their batteries intact.
+func start_home_motors() -> void:
+	for item: Binding in _worn.values():
+		if item.motor: item.motor.switch_on()
+
 func motor_tier(tier: int) -> int:
 	if tier >= 0: return tier
 	var patrol := get_node_or_null("../../PatrolEncounter") if is_inside_tree() else null
@@ -1193,14 +1198,17 @@ func remove_sample_tape_pair() -> void:
 		erase_equipment(slot)
 	settle_equipment()
 
-func can_equip_upper_rope(back: int, sample := false, replace_wrist := false) -> bool:
+func can_equip_upper_rope(back: int, sample := false, replace_wrist := false, upgrade_to := 0) -> bool:
 	if K9.front(self): return false
 	if is_worn(Binding.SUIT_FRONT) or back not in Upper.Back.values(): return false
 	if wearing_jacket() or wearing_prayer_sleeve(): return false
 	if is_worn(&"armbinder") and (sample or back != Binding.sleeve_back(binding_at(&"armbinder").kind)): return false
 	if sample: return BuildMode.allows_tools()
 	if not allows_kind(Binding.Kind.UPPER_ROPE): return false
-	if upper_rope and (back != Upper.Back.STRAIGHT or upper_rope.back == back): return false
+	if upper_rope:
+		if upper_rope.back == back:
+			if upgrade_to <= upper_rope.grade: return false
+		elif back != Upper.Back.STRAIGHT: return false
 	if not replace_wrist and not _wrist_accepts_rope(): return false
 	for point in Upper.slots_for(back, is_worn(&"armbinder")):
 		if is_worn(point) and not binding_at(point).upper_rope: return false
@@ -1218,9 +1226,14 @@ func can_refit_upper_rope(wrist_will_be_cuffed := false, sample := false) -> boo
 			return true
 	return false
 
-func refit_upper_rope(fit: float, sample := false, wrist_fit := 0.0) -> bool:
-	if not can_refit_upper_rope(false, sample) or not is_finite(fit) or fit <= 0.0 or fit > Binding.MAX_TIGHTEN_RATIO:
-		return false
+func refit_upper_rope(fit: float, sample := false, wrist_fit := 0.0, upgrade_to := 0) -> bool:
+	if not is_finite(fit) or fit <= 0.0 or fit > Binding.MAX_TIGHTEN_RATIO: return false
+	if upper_rope and upgrade_to > upper_rope.grade:
+		# The new set must fit without removing a separate wrist restraint or changing the pose.
+		if upgrade_to > 4 or miracle_rank >= 2 or not can_equip_upper_rope(upper_rope.back,false,false,upgrade_to): return false
+		_fit_upper_rope(Upper.new(upper_rope.front,upper_rope.back,upgrade_to),fit,true,wrist_fit)
+		return true
+	if not can_refit_upper_rope(false,sample): return false
 	_fit_upper_rope(upper_rope, fit, false, wrist_fit)
 	return true
 

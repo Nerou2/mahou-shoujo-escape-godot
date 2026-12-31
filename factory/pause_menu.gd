@@ -632,7 +632,7 @@ func _draw_heading() -> void:
 func _surrender() -> void:
 	var tree := get_tree()
 	var alert = hud.factory.get_node("PatrolEncounter").alert
-	var rescue := {"stage":alert.security_stage, "family":hud.player.body.primary_family}
+	var rescue := SaveMenu.State.residence_wear(hud.player.body,alert.security_stage)
 	if await Passage.change(tree,Passage.HOME,Passage.Journey.RESCUE) == OK:
 		tree.set_meta(Passage.rescue_key(),rescue)
 		tree.paused = false

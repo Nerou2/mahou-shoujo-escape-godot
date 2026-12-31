@@ -5,6 +5,7 @@ const Alert := preload("res://factory/alert_rules.gd")
 const Actor := preload("res://player/player.gd")
 const Binding := Actor.Body.Binding
 const Catalog := preload("res://items/catalog.gd")
+const State := preload("res://factory/run_state.gd")
 var failures := 0
 var checks := 0
 
@@ -111,8 +112,104 @@ func cut(home) -> void:
 	check(not p.body.sealed_suit and knife.uses_spent==0 and p.body.has_bindings(),"cut only outer layer")
 	home.release._close()
 
+func carried_layers() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 998
+	var body := Actor.Body.new()
+	body.equip_binding(&"armbinder",Binding.Kind.ARMBINDER,false,false,false,false,0.6)
+	var old_sleeve := body.binding_at(&"armbinder")
+	check(old_sleeve.level == 2,"lower grade sleeve in the factory")
+	Alert.rescue_uniform(body,2,rng)
+	var new_sleeve := body.binding_at(&"armbinder")
+	check(new_sleeve != old_sleeve and new_sleeve.level == 4 and new_sleeve.kind == Binding.Kind.ARMBINDER and new_sleeve.has_lock,"upgrade a lower grade of the same sleeve")
+	body.free()
+
+	var top := Alert.new()
+	top.value = 70
+	for seed_value in 64:
+		rng.seed = seed_value
+		if Alert._mouth_choice(4,rng) != Binding.Kind.HARNESS_GAG: continue
+		body = Actor.Body.new()
+		body.equip_binding(&"mouth",Binding.Kind.BALL_GAG)
+		rng.seed = seed_value
+		top._upgrade_rescue_wear(body,rng)
+		var gag := body.binding_at(&"mouth")
+		check(gag.kind == Binding.Kind.HARNESS_GAG and gag.dildo_gag and gag.has_lock,"top harness variant on replacement")
+		body.free()
+		break
+
+	body = Actor.Body.new()
+	body.primary_family = Binding.Family.ROPE
+	var front := Alert.Upper.Front.BOX
+	var back := Alert.Upper.Back.JAPANESE
+	check(body.equip_upper_rope(front,back,2,0.6),"lower grade rope")
+	Alert.rescue_uniform(body,1,rng)
+	check(body.upper_rope.grade == 3 and body.upper_rope.front == front and body.upper_rope.back == back,"replace the complete set in the same pose")
+	for point in Alert.Upper.slots_for(back):
+		var piece := body.binding_at(point)
+		check(piece and piece.upper_rope == body.upper_rope and piece.level == 3 and not piece.has_lock,"shared rope grade at "+String(point))
+	var copy := State.residence_wear(body)
+	check(State.Slots._valid_bindings(copy,copy.wear),"upgraded rope can be saved")
+	body.free()
+
+	body = Actor.Body.new()
+	body.equip_binding(&"nipples",Binding.Kind.BELT,false,false,false,true,0.5)
+	var chest := body.binding_at(&"nipples")
+	body.equip_binding(&"armbinder",Binding.Kind.ARMBINDER)
+	Alert.rescue_uniform(body,3,rng)
+	check(body.nipple_rings and body.binding_at(&"nipples_outer")==chest and not chest.has_lock,"keep belt when ring moves its slot")
+	var sleeve := body.binding_at(&"armbinder")
+	check(sleeve and sleeve.kind == Binding.Kind.REINFORCED_ARMBINDER and sleeve.has_lock and sleeve.reinforcements.size()==2,"replace plain sleeve with reinforced sleeve")
+	check(body.unlock(&"armbinder") and body.open_zipper(&"armbinder"),"open zipper before the band")
+	body.remove_binding(&"armbinder_wrist_band")
+	Alert.rescue_uniform(body,3,rng)
+	check(body.binding_at(&"armbinder")==sleeve and sleeve.zipper_open and not sleeve.has_lock and sleeve.reinforcements.size()==1,"no duplicate sleeve or missing band reset")
+	body.free()
+
+	body = Actor.Body.new()
+	body.equip_binding(Binding.JACKET_WRIST,Binding.Kind.JACKET)
+	body.remove_binding(Binding.JACKET_WRIST)
+	var band := body.binding_at(Binding.JACKET_UPPER)
+	Alert.rescue_uniform(body,4,rng)
+	check(band and body.binding_at(Binding.JACKET_UPPER)==band and not body.is_worn(Binding.JACKET_WRIST),"partial jacket retained")
+	body.free()
+
+	body = Actor.Body.new()
+	check(body.equip_beads() and body.pull_beads(40.0),"partial pull")
+	body.remember_bead_hook(body.binding_at(Binding.BEADS),Vector2(100,60),Vector2.ZERO)
+	body.equip_binding(&"thigh_root",Binding.Kind.BELT,false,false,false,true)
+	body.set_thigh_load(1)
+	body.fit_site(&"thigh_root",0.1)
+	var trip := State.residence_wear(body,2)
+	body.free()
+	body = Actor.Body.new()
+	State.restore_wear(body,trip)
+	body.settle_equipment()
+	Alert.rescue_uniform(body,trip.stage,rng)
+	var pulled := body.binding_at(Binding.BEADS)
+	check(pulled and pulled.durability==60.0 and pulled.bead_return==Binding.NO_BEAD_RETURN,"keep pull progress without the old map hook")
+	var thigh := body.binding_at(&"thigh_root")
+	check(thigh and not thigh.has_lock and thigh.storage_gains.is_empty() and is_equal_approx(thigh.remaining_ratio(Binding.Method.STRUGGLE),0.1),"weak strap stays when inventory is left behind")
+	body.free()
+
+	body = Actor.Body.new()
+	State.Terms.install({"tough":1})
+	body.equip_binding(Binding.SUIT_FRONT,Binding.Kind.LATEX_SUIT_II,false,false,false,false,1.0,3,false,true)
+	check(body.pierce_suit(&"wrist"),"puncture thick type II")
+	trip = State.residence_wear(body,5)
+	State.Terms.install()
+	State.restore_wear(body,trip)
+	body.settle_equipment()
+	Alert.rescue_uniform(body,trip.stage,rng)
+	var suit := body.binding_at(Binding.SUIT_FRONT)
+	check(suit.leaking and is_equal_approx(suit.remaining_ratio(Binding.Method.STRUGGLE),Binding.FITTED_RATIO),"preserve puncture progress without material modifier")
+	copy = State.residence_wear(body)
+	check(State.Slots._valid_bindings(copy,copy.wear),"punctured suit can be saved")
+	body.free()
+
 func run() -> void:
 	uniforms()
+	carried_layers()
 	for stage in [4,5]:
 		set_meta(Passage.rescue_key(),{"stage":stage,"family":Binding.Family.LEATHER})
 		change_scene_to_file(Passage.HOME)
@@ -129,6 +226,11 @@ func run() -> void:
 		home.interact()
 		for i in 60: await physics_frame
 		check(not p.bed.on_surface and p.posture==Actor.Posture.SITTING,"leave bed")
+		# Isolate the two tool interactions from random motor interruptions after the bed test.
+		# verify_surrender_wear exercises powered devices, charge and the real bed transfer.
+		if p.has_motors():
+			check(p.apply_remote(true,RandomNumberGenerator.new()),"switch off devices before tool tests")
+		p.clear_pleasure_interrupts()
 		var panel = home.release
 		panel._open()
 		panel._select(Binding.SUIT_FRONT if stage==4 else &"wrist")

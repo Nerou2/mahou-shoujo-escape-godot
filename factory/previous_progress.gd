@@ -13,42 +13,32 @@ const STOCK := [[3,1,0],[5,2,1],[7,3,1],[9,4,2],[11,5,2],[13,6,3],[15,7,3],[18,8
 const SHARDS := [6,4,2]
 
 # The 0.03/0.04 run timer is not a profile clock. Ties keep the first personal file.
-static func source(read_run: Callable, report: Dictionary) -> ConfigFile:
+static func source(report: Dictionary) -> Dictionary:
 	var roots := [Progress.saves_root()]
 	if OS.has_feature("windows") and OS.has_feature("public_release"):
 		roots = [OS.get_executable_path().get_base_dir().path_join("Saves"),"user://"]
-	var best: ConfigFile
+	var best := {}
 	var longest := -1.0
-	var found := false
 	for folder: String in roots:
-		if not DirAccess.dir_exists_absolute(folder): continue
-		var files := DirAccess.get_files_at(folder)
 		for prefix in ["g2_","v0.03_"]:
+			# Early 0.05 builds reused these prefixes for indexed saves and wallets.
+			if FileAccess.file_exists(folder.path_join(prefix+"rpg.cfg")): continue
 			for origin in range(Progress.MAX_SLOT+1):
 				if origin == 1: continue
 				var dir := folder if not origin else folder.path_join("slot%d"%origin)
 				var path := dir.path_join(prefix+"escape_progress.cfg")
 				if not FileAccess.file_exists(path): continue
-				found = true
 				var cfg := ConfigFile.new()
-				if cfg.load(path) != OK or not Progress.config_problem(cfg,true).is_empty(): continue
+				if cfg.load(path) != OK: continue
+				if cfg.has_section("wallet") or cfg.has_section_key("escape","balance_check"): continue
 				var seconds := Session.played(cfg)
-				if seconds > longest:
-					best = cfg
-					longest = seconds
-			# Transitional builds stored the personal profile inside the run itself.
-			for number in range(1,Session.AUTO+1):
-				var name := "%srun_%d.sav"%[prefix,number]
-				if name not in files and name+".bak" not in files: continue
-				var data: Dictionary = read_run.call(folder.path_join(name))
-				if data.get("debug") != false or Progress.run_slot(data) in [-1,1]: continue
-				var cfg := ConfigFile.new()
-				Session.unpack(cfg,data.profile.progress)
-				var seconds := Session.played(cfg)
-				if seconds > longest:
-					best = cfg
-					longest = seconds
-	if not best and found: report.error = "旧档读取失败，原文件已保留。"
+				if seconds <= longest: continue
+				var details := {}
+				var data := convert_profile(cfg,details)
+				if data.is_empty(): continue
+				best = data
+				longest = seconds
+				report.merge(details,true)
 	return best
 
 static func _stock(stock: Dictionary, band: int) -> Dictionary:
@@ -77,7 +67,7 @@ static func _stock(stock: Dictionary, band: int) -> Dictionary:
 			left[row.grade] -= extra
 	return result
 
-static func convert(cfg: ConfigFile, report: Dictionary) -> Dictionary:
+static func convert_profile(cfg: ConfigFile, report: Dictionary) -> Dictionary:
 	# Isolate wallet normalization from both the original file and the active game.
 	var prior: Session = Session.current
 	Session.current = Session.new(0,{"progress":Session.pack(cfg)})
@@ -88,8 +78,9 @@ static func convert(cfg: ConfigFile, report: Dictionary) -> Dictionary:
 	var band := floori((level-1)/5.0)
 	var target := level if level <= 5 else 5+ceili((level-5)*3.0/5)
 	var archive := Pool.initial()
-	for key in ["skins","santa_hat","cabinet"]:
-		if old.archive.has(key): archive[key] = old.archive[key]
+	archive.santa_hat = old.archive.santa_hat
+	for key in ["skins","cabinet"]:
+		if not old.archive.get(key,[]).is_empty(): archive[key] = old.archive[key]
 	archive.coins = mini(old.archive.coins,COINS[band])
 	archive.common_vouchers = mini(old.archive.common_vouchers,3)
 	archive.vouchers = mini(old.archive.vouchers,1)
@@ -100,6 +91,8 @@ static func convert(cfg: ConfigFile, report: Dictionary) -> Dictionary:
 		for id in group:
 			var rank := old.skill_level(id)
 			if rank > 0: tapes[id] = Skills.thresholds(id)[maxi(0,rank-2)]
+	# Ignore time, reset-only fields and incomplete levels that would yield a fresh start.
+	if target == 1 and tapes.is_empty() and archive == Pool.initial(): return {}
 	var data := Profiles.entry()
 	if data.is_empty(): return {}
 	archive.draw_id = data.id
