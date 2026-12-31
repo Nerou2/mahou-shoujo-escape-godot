@@ -200,7 +200,7 @@ func _plug(p, panel, sheet, kind: int, grade: int) -> void:
 	check(plug.level == grade and plug.durability == 108.0 and core != null, "level %d plug with core" % grade)
 	if not core: return
 	check(core.durability == 43.0 and not core.trait_of("slip_track") and not core.trait_of("lockable"), "core durability")
-	check(panel.gag.texture == art.get_frame_texture(&"plug",0) and bool(body.trait_of("breathless")) and plug.trait_of("deep_gag"), "silver plug")
+	check(panel.gag.texture == art.get_frame_texture(&"plug",0) and body.trait_of("breathless") > 0 and plug.trait_of("deep_gag") > 0, "silver plug")
 	_odds(p.UNLOCK, Spell.Method.NONE, 0)
 	for way in Method.values():
 		check(core.allows(way) == (way == Method.STRUGGLE), "core method %d" % way)
@@ -228,10 +228,10 @@ func _plug(p, panel, sheet, kind: int, grade: int) -> void:
 	p.escape.advance(120.0)
 	check(body.worn_restraints == worn_count, "core does not add walking penalty")
 	check(not body.is_worn(Core) and body.binding_at(Mouth) == plug and plug.has_lock and plug.durability == 108.0, "core releases alone with exterior still locked")
-	check(panel.gag.texture == art.get_frame_texture(&"plug",1) and not bool(body.trait_of("breathless")) and not plug.trait_of("deep_gag"), "open plug")
+	check(panel.gag.texture == art.get_frame_texture(&"plug",1) and body.trait_of("breathless") == 0 and plug.trait_of("deep_gag") == 0, "open plug")
 	_odds(p.UNLOCK, Spell.Method.MOUTH, 50)
 	Run._restore_actor(p,Run._actor(p))
-	check(not body.is_worn(Core) and body.binding_at(Mouth).plug_open and body.binding_at(Mouth).has_lock and not bool(body.trait_of("breathless")), "open plug persists with exterior locked")
+	check(not body.is_worn(Core) and body.binding_at(Mouth).plug_open and body.binding_at(Mouth).has_lock and body.trait_of("breathless") == 0, "open plug persists with exterior locked")
 	check(not body.take_off(Mouth) and body.unlock(Mouth), "plug: outer lock still holds after the core is removed")
 	body.take_off(Mouth)
 	body.equip_binding(Mouth,kind)

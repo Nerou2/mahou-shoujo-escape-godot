@@ -55,7 +55,7 @@ func run() -> void:
 	p.apply_fitted_posture(p.Posture.STANDING,ORIGIN)
 	stage._relocate_player(ORIGIN)
 	p.force_update_transform()
-	check(not f.sheltered() and not p.body.trait_of("arm_bound") and not p.body.trait_of("leg_bound"),"outside the cell and mobile")
+	check(not f.sheltered() and p.body.trait_of("arm_bound") == 0 and p.body.trait_of("leg_bound") == 0,"outside the cell and mobile")
 	p.body.equip_binding(&"armbinder", Field.Binding.Kind.ARMBINDER)
 	var prior := Field.restrictions(p.body)
 	stage.miracle.transform_now(true)

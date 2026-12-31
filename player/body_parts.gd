@@ -353,7 +353,7 @@ func vibration_pull(item: Binding, band: int) -> float:
 
 func _pulse_damage(item: Binding) -> float:
 	var gear := active_gear[item]
-	if item.trait_of("insert_pulse"):
+	if item.trait_of("insert_pulse") > 0:
 		return gear.base_pleasure * (1.0 + sensitivity(Binding.INSERT) * item.trait_of("pull_sensitivity") * 0.01)
 	var multiplier: float = Binding.SensitiveEquipment.STATE_MULTIPLIERS[item.state()]
 	if gear.has_tension:
@@ -1429,7 +1429,7 @@ func install_binding(slot: StringName, item: Binding, restoring := false) -> boo
 	if (slot == Binding.PLUG_CORE) != (item.kind == Binding.Kind.PLUG_CORE): return false
 	if slot == Binding.PLUG_CORE:
 		var plug := binding_at(&"mouth")
-		if not plug or not plug.trait_of("plug_socket") or item.has_lock or is_worn(slot): return false
+		if not plug or plug.trait_of("plug_socket") == 0 or item.has_lock or is_worn(slot): return false
 	if slot == &"mouth" and is_worn(Binding.PLUG_CORE):
 		erase_equipment(Binding.PLUG_CORE, &"detached")
 	if (slot == Binding.MUZZLE) != (item.kind == Binding.Kind.MUZZLE): return false
