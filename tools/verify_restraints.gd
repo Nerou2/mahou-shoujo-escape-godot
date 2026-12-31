@@ -112,10 +112,15 @@ func retired_problems(sources: Dictionary) -> Array[String]:
 	var gone := "|".join(PackedStringArray(RETIRED.filter(func(id: String): return id not in Traits.BODY_NAMES)))
 	var used := RegEx.create_from_string("\\b(%s)\\b" % alt)
 	var named := RegEx.create_from_string("[\"'](%s)[\"']" % gone)
+	# 与新谓词同名的旧属性：只在按名取值的写法里算旧名（get、set、call、call_deferred、set_deferred、has_method 的第一个参数，或下标）。
+	var same := "|".join(PackedStringArray(RETIRED.filter(func(id: String): return id in Traits.BODY_NAMES)))
+	var fetched := RegEx.create_from_string("(?:\\b(?:get|set|call|call_deferred|set_deferred|has_method)\\(\\s*&?|[\\w)\\]]\\[&?)(?:\"(%s)\"|'(%s)')" % [same, same])
 	var found: Array[String] = []
 	for path: String in sources:
 		for hit in used.search_all(scrub(sources[path])) + named.search_all(scrub(sources[path], true)):
 			found.append("%s 用了换掉的旧名称 %s" % [path, hit.get_string(1)])
+		for hit in fetched.search_all(scrub(sources[path], true)):
+			found.append("%s 用了换掉的旧名称 %s" % [path, hit.get_string(1) + hit.get_string(2)])
 	return found
 
 func worth_problems(table: Dictionary) -> Array[String]:
@@ -304,17 +309,17 @@ func table_problems(sources: Dictionary) -> Array[String]:
 			elif RegEx.create_from_string("\\b%s\\b" % id).search_all(everything).size() < 2: found.append("登记的查表没有地方读 %s %s" % [path, id])
 	return found
 
-# 谓词名在产品代码里一律写字面量，这里按字面量找调用者。
+# 谓词名在产品代码里一律写字面量（双引号或单引号，须成对），这里按字面量找调用者。
 # 接收者名字以 body 结尾（身体脚本里不写接收者也算）的问全身表，其余问单件表。body_inspector 的 _trait(item, kind, "名") 也问单件表。
 func caller_problems(sources: Dictionary) -> Array[String]:
-	var call := RegEx.create_from_string("(?:\\b([A-Za-z_]\\w*)(?:\\([^()\\n]*\\)|\\[[^\\[\\]\\n]*\\])?\\s*\\.\\s*)?(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*|\\b_trait\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
+	var call := RegEx.create_from_string("(?:\\b([A-Za-z_]\\w*)(?:\\([^()\\n]*\\)|\\[[^\\[\\]\\n]*\\])?\\s*\\.\\s*)?(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*|\\b_trait\\([^\\n]*?,\\s*)(?:\"(\\w+)\"|'(\\w+)')\\s*\\)")
 	var asked := {}
 	var asked_body := {}
 	var found: Array[String] = []
 	for path: String in sources:
 		for hit in call.search_all(scrub(sources[path], true)):
 			var receiver := hit.get_string(1)
-			var id := hit.get_string(2)
+			var id := hit.get_string(2) + hit.get_string(3)
 			var whole_body := receiver.to_lower().ends_with("body") or (path == BODY and receiver in ["", "self"])
 			(asked_body if whole_body else asked)[id] = true
 			if id not in (Traits.BODY_NAMES if whole_body else Traits.NAMES): found.append("%s 问了没登记的%s %s" % [path, "全身谓词" if whole_body else "谓词", id])
@@ -426,17 +431,20 @@ func check_registry_detection(sources: Dictionary) -> void:
 
 # 问了没登记的名称、谓词没人问，都要点名。
 func check_caller_detection(sources: Dictionary) -> void:
-	for asked: String in ["item.trait_of(\"tapes\")", "Binding.Traits.of(rows.get(\"kind\", -1), \"tapes\")", "_trait(item, kind, \"tapes\")"]:
+	for asked: String in ["item.trait_of(\"tapes\")", "Binding.Traits.of(rows.get(\"kind\", -1), \"tapes\")", "_trait(item, kind, \"tapes\")", "item.trait_of('tapes')", "Binding.Traits.of(rows.get('kind', -1), 'tapes')", "_trait(item, kind, 'tapes')"]:
 		check(caller_problems(with_probe(sources, asked)).any(func(message: String): return message.ends_with("问了没登记的谓词 tapes")), "问了没登记的名称须判红：" + asked)
+	check(not caller_problems(with_probe(sources, "item.trait_of(\"tapes')")).any(func(message: String): return message.ends_with("tapes")), "引号不成对不算字面量")
 	var dropped := {}
 	for path: String in sources: dropped[path] = sources[path].replace("\"metal\"", "\"weakens\"")
 	check("谓词没有调用者 metal" in caller_problems(dropped), "没有调用者的谓词须判红")
 	check("谓词没有调用者 metal" not in caller_problems(with_probe(dropped, "_trait(item, kind, \"metal\")")), "_trait 形态须算作调用者")
-	for asked: String in ["actor.body.trait_of(\"arm_grade\")", "body.trait_of(\"tape\")"]:
+	check("谓词没有调用者 metal" not in caller_problems(with_probe(dropped, "item.trait_of('metal')")), "单引号的合法谓词须算作调用者")
+	for asked: String in ["actor.body.trait_of(\"arm_grade\")", "body.trait_of(\"tape\")", "body.trait_of('sighted')"]:
 		check(caller_problems(with_probe(sources, asked)).any(func(message: String): return "问了没登记的全身谓词" in message), "问全身没登记的名称须判红：" + asked)
 	var mute := {}
 	for path: String in sources: mute[path] = sources[path].replace("body.trait_of(\"hands_bound\")", "body.trait_of(\"feet_bound\")")
 	check("全身谓词没有调用者 hands_bound" in caller_problems(mute), "没有调用者的全身谓词须判红")
+	check("全身谓词没有调用者 hands_bound" not in caller_problems(with_probe(mute, "body.trait_of('hands_bound')")), "单引号的合法全身谓词须算作调用者")
 
 # 把一句探针放进假文件，其余来源不变。
 func with_probe(sources: Dictionary, asked: String) -> Dictionary:
@@ -445,10 +453,15 @@ func with_probe(sources: Dictionary, asked: String) -> Dictionary:
 	return extra
 
 # 旧名称写成字段、局部名或按名字取值都要点名；注释、同形的谓词名字符串和带下划线的缓存不算。
+# 与新谓词同名的四个，只有 get、set、call、call_deferred、set_deferred、has_method 的第一个参数与下标要点名；trait_of 问谓词、数组字面量、match 分支、资源路径不算。
 func check_retired_detection() -> void:
-	for snippet: String in ["\tif body.arm_grade > 0: pass", "\tvar breathless := true", "\tbody.get(\"blindfold_level\")", "\tif p.body.ankles_together: pass"]:
+	for snippet: String in ["\tif body.arm_grade > 0: pass", "\tvar breathless := true", "\tbody.get(\"blindfold_level\")", "\tif p.body.ankles_together: pass",
+			"\tbody.get(\"hands_bound\")", "\tbody.get(&\"breathless\")", "\tbody.get('breathless')", "\tbody.set(\"feet_bound\", true)", "\tbody.set(&\"hands_bound\", true)",
+			"\tbody.call(\"breathless\")", "\tbody.call_deferred(\"breathless\")", "\tbody.set_deferred(\"feet_bound\", true)", "\tbody.has_method(\"breathless\")",
+			"\tbody[\"ankles_together\"]", "\tbody['hands_bound']", "\tbody[&\"breathless\"]"]:
 		check(not retired_problems({PROBE: snippet}).is_empty(), "旧名称须判红：" + snippet)
-	for snippet: String in ["\t# arm_grade", "\tif body.trait_of(\"breathless\"): pass", "\t_ankles_together = true", "\tvar s := \"res://breathless.svg\""]:
+	for snippet: String in ["\t# arm_grade", "\tif body.trait_of(\"breathless\"): pass", "\t_ankles_together = true", "\tvar s := \"res://breathless.svg\"",
+			"\tvar names := [\"breathless\", \"hands_bound\"]", "\t\t\"breathless\": return _breathless"]:
 		check(retired_problems({PROBE: snippet}).is_empty(), "旧名称检查误报：" + snippet)
 
 func check_mouth_detection(source: Dictionary) -> void:
