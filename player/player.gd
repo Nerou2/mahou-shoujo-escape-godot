@@ -1176,10 +1176,11 @@ func _destination_grade(source: int, destination: int) -> int:
 			if not escape.foot_in_reach(&"toes"): return -1
 		elif posture != Posture.SITTING:
 			return -1
-	if body.trait_of("arm_bound") < 2:
+	var arm := body.trait_of("arm_bound")
+	if arm < 2:
 		return 0
 	if involves_feet and (Inventory.is_hand(source) or Inventory.is_hand(destination)) and inventory.has_empty_slot():
-		return maxi(body.trait_of("arm_bound"), body.trait_of("leg_bound"))
+		return maxi(arm, body.trait_of("leg_bound"))
 	return -1
 
 func _thigh_hand_block(hand: int) -> String:
@@ -1569,16 +1570,18 @@ func _advance_posture(delta: float) -> void:
 	if _heels_block_rising(target) or (needs_support and not _has_rise_support(target, braced)):
 		_fail_posture_change()
 		return
-	var grade: int = body.trait_of("leg_bound")
+	var leg := body.trait_of("leg_bound")
+	var arm := body.trait_of("arm_bound")
+	var grade: int = leg
 	var seconds := 1.0
-	var rate: float = 1.0 + 0.5 * body.trait_of("arm_bound")
+	var rate: float = 1.0 + 0.5 * arm
 	if posture == Posture.SUPINE:
-		grade = maxi(grade, body.trait_of("arm_bound"))
+		grade = maxi(grade, arm)
 		seconds = 1.6
 		rate = 1.5
 	elif target == Posture.STANDING:
 		seconds = 2.0
-		rate = 2.5 + body.trait_of("arm_bound")
+		rate = 2.5 + arm
 	if posture == Posture.CROUCHING or target == Posture.CROUCHING:
 		seconds *= 0.5
 	if _quick_rise and free_to_open():
@@ -1586,8 +1589,8 @@ func _advance_posture(delta: float) -> void:
 		seconds *= 0.45
 		rate /= 0.45
 	if direct_rise(target):
-		rate = 1.5 + body.trait_of("leg_bound")
-		grade = body.trait_of("leg_bound")
+		rate = 1.5 + leg
+		grade = leg
 	seconds *= action_time_factor() * (1.0 + 0.4 * grade) * (1.0 - 0.006 * (REFERENCE_STRENGTH + current_dexterity))
 	if body.wearing_heels:
 		seconds *= 2.0
@@ -1796,12 +1799,13 @@ func _in_contact_area(profile: StringName, point: Vector2, on_ground: bool) -> b
 	# Subtract world positions before rotating to preserve the cone boundary on distant walls.
 	var offset := marker.global_transform.affine_inverse().basis_xform(point - marker.global_position)
 	if profile == &"hand" and not offset.is_zero_approx():
+		var arm := body.trait_of("arm_bound")
 		var rim := marker.radius_toward(posture, point - global_position)
-		var reach: float = rim + HAND_EXTENSION[body.trait_of("arm_bound")]
+		var reach: float = rim + HAND_EXTENSION[arm]
 		var distance := offset.length()
 		if distance > reach and not is_equal_approx(distance, reach):
 			return false
-		if not body.wearing_jacket() and absf(Vector2.DOWN.angle_to(offset)) > HAND_HALF_ANGLE[body.trait_of("arm_bound")] + 0.00001:
+		if not body.wearing_jacket() and absf(Vector2.DOWN.angle_to(offset)) > HAND_HALF_ANGLE[arm] + 0.00001:
 			return false
 	return Contact.in_area(profile, posture, offset, on_ground, body.upper_back_method)
 

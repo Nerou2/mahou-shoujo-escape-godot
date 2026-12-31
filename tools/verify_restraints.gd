@@ -305,9 +305,9 @@ func table_problems(sources: Dictionary) -> Array[String]:
 	return found
 
 # 谓词名在产品代码里一律写字面量，这里按字面量找调用者。
-# 接收者名字以 body 结尾（身体脚本里不写接收者也算）的问全身表，其余问单件表。
+# 接收者名字以 body 结尾（身体脚本里不写接收者也算）的问全身表，其余问单件表。body_inspector 的 _trait(item, kind, "名") 也问单件表。
 func caller_problems(sources: Dictionary) -> Array[String]:
-	var call := RegEx.create_from_string("(?:\\b([A-Za-z_]\\w*)(?:\\([^()\\n]*\\)|\\[[^\\[\\]\\n]*\\])?\\s*\\.\\s*)?(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
+	var call := RegEx.create_from_string("(?:\\b([A-Za-z_]\\w*)(?:\\([^()\\n]*\\)|\\[[^\\[\\]\\n]*\\])?\\s*\\.\\s*)?(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*|\\b_trait\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
 	var asked := {}
 	var asked_body := {}
 	var found: Array[String] = []
@@ -363,13 +363,26 @@ func check_doc_detection(doc: String) -> void:
 	check("文档缺少全身谓词 blinded" in doc_problems(doc.replace("| `blinded` |", "| blinded |")), "文档漏列全身谓词须判红")
 	check("文档多出全身谓词 sighted" in doc_problems(doc.replace("| `blinded` |", "| `sighted` | 多余 |\n| `blinded` |")), "文档多列全身谓词须判红")
 
-# 未登记的谓词名不能当 0 悄悄用掉（契约第 3 节）。守住 of() 和身体 trait_of() 里的那段判断。
-func guard_problems(source: String, head := "func of(", test := "name not in NAMES") -> Array[String]:
-	var body := source.replace("\r", "").get_slice(head, 1).get_slice("\nfunc ", 0).get_slice("\nstatic func ", 0)
-	if body.is_empty(): return ["找不到 " + head]
+# 未登记的谓词名不能当 0 悄悄用掉（契约第 3 节）。守住 of() 里的那段判断。
+func guard_problems(source: String) -> Array[String]:
+	var body := source.replace("\r", "").get_slice("func of(", 1).get_slice("\nstatic func ", 0)
+	if body.is_empty(): return ["restraint_traits.gd 里找不到 of()"]
 	var found: Array[String] = []
-	if not test in body: found.append(head + " 须先核对名字是否登记")
-	if not "push_error" in body: found.append(head + " 对没登记的名字须 push_error，不能当 0")
+	if not "name not in NAMES" in body: found.append("of() 须先把名字和 NAMES 比一遍")
+	if not "push_error" in body: found.append("of() 对没登记的名字须 push_error，不能当 0")
+	return found
+
+# 全身谓词的登记表与 trait_of() 的分支须一致：登记了没分支、有分支没登记都判红；默认分支须 push_error 并返回 0。
+func body_match_problems(names: Array, source: String) -> Array[String]:
+	var body := source.replace("\r", "").get_slice("\nfunc trait_of(", 1).get_slice("\nfunc ", 0)
+	var found: Array[String] = []
+	if body.is_empty(): return ["找不到 func trait_of("]
+	var arms: Array = RegEx.create_from_string("(?m)^\t\t\"(\\w+)\"\\s*:").search_all(scrub(body, true)).map(func(hit: RegExMatch): return hit.get_string(1))
+	for id: String in names:
+		if id not in arms: found.append("全身谓词 %s 登记了但 trait_of() 没有分支" % id)
+	for id: String in arms:
+		if id not in names: found.append("trait_of() 有分支 %s 但没登记" % id)
+	if not RegEx.create_from_string("(?m)^\t\t_:\n\t\t\tpush_error\\(.*\n\t\t\treturn 0$").search(body): found.append("trait_of() 的 _ 分支须 push_error 并返回 0")
 	return found
 
 # 名单检查的反例与正例：每种写法各造一段，前者必须点名，后者不许误报。别名、三元、match 相邻分支、名字写的名单都在这里。
@@ -413,20 +426,23 @@ func check_registry_detection(sources: Dictionary) -> void:
 
 # 问了没登记的名称、谓词没人问，都要点名。
 func check_caller_detection(sources: Dictionary) -> void:
-	for asked: String in ["item.trait_of(\"tapes\")", "Binding.Traits.of(rows.get(\"kind\", -1), \"tapes\")"]:
-		var extra := sources.duplicate()
-		extra[PROBE] = "\tif %s: pass" % asked
-		check(caller_problems(extra).any(func(message: String): return message.ends_with("问了没登记的谓词 tapes")), "问了没登记的名称须判红：" + asked)
+	for asked: String in ["item.trait_of(\"tapes\")", "Binding.Traits.of(rows.get(\"kind\", -1), \"tapes\")", "_trait(item, kind, \"tapes\")"]:
+		check(caller_problems(with_probe(sources, asked)).any(func(message: String): return message.ends_with("问了没登记的谓词 tapes")), "问了没登记的名称须判红：" + asked)
 	var dropped := {}
 	for path: String in sources: dropped[path] = sources[path].replace("\"metal\"", "\"weakens\"")
 	check("谓词没有调用者 metal" in caller_problems(dropped), "没有调用者的谓词须判红")
+	check("谓词没有调用者 metal" not in caller_problems(with_probe(dropped, "_trait(item, kind, \"metal\")")), "_trait 形态须算作调用者")
 	for asked: String in ["actor.body.trait_of(\"arm_grade\")", "body.trait_of(\"tape\")"]:
-		var extra := sources.duplicate()
-		extra[PROBE] = "\tif %s: pass" % asked
-		check(caller_problems(extra).any(func(message: String): return "问了没登记的全身谓词" in message), "问全身没登记的名称须判红：" + asked)
+		check(caller_problems(with_probe(sources, asked)).any(func(message: String): return "问了没登记的全身谓词" in message), "问全身没登记的名称须判红：" + asked)
 	var mute := {}
 	for path: String in sources: mute[path] = sources[path].replace("body.trait_of(\"hands_bound\")", "body.trait_of(\"feet_bound\")")
 	check("全身谓词没有调用者 hands_bound" in caller_problems(mute), "没有调用者的全身谓词须判红")
+
+# 把一句探针放进假文件，其余来源不变。
+func with_probe(sources: Dictionary, asked: String) -> Dictionary:
+	var extra := sources.duplicate()
+	extra[PROBE] = "\tif %s: pass" % asked
+	return extra
 
 # 旧名称写成字段、局部名或按名字取值都要点名；注释、同形的谓词名字符串和带下划线的缓存不算。
 func check_retired_detection() -> void:
@@ -515,8 +531,15 @@ func check_worth_detection(source: Dictionary) -> void:
 # 守门本身也要能红：去掉 push_error 就抓不住了。
 func check_guard_detection(entry: String) -> void:
 	check(not guard_problems(entry.replace("push_error(", "print(")).is_empty(), "of() 去掉 push_error 须判红")
-	var body := FileAccess.get_file_as_string(BODY)
-	check(not guard_problems(body.replace("push_error(\"Unknown body trait", "print(\"Unknown body trait"), "func trait_of(", "id not in Binding.Traits.BODY_NAMES").is_empty(), "身体 trait_of() 去掉 push_error 须判红")
+
+# 全身谓词的登记表与 trait_of() 的分支对不上、默认分支不报错，都要点名。
+func check_body_match_detection(body: String) -> void:
+	var names: Array = Traits.BODY_NAMES
+	check(body_match_problems(names, body).is_empty(), "全身登记与分支一致时不许判红")
+	check(body_match_problems(names + ["sighted"], body).any(func(message: String): return "sighted" in message), "登记了没有分支的全身谓词须判红")
+	check(body_match_problems(names.filter(func(id: String): return id != "blinded"), body).any(func(message: String): return "blinded" in message), "有分支却没登记的全身谓词须判红")
+	check(body_match_problems(names, body.replace("\t\t\"blinded\": return _blinded", "\t\t\"sighted\": return 0\n\t\t\"blinded\": return _blinded")).any(func(message: String): return "sighted" in message), "多出分支须判红")
+	check(body_match_problems(names, body.replace("push_error(\"Unknown body trait: \" + id)", "print(\"Unknown body trait: \" + id)")).any(func(message: String): return "push_error" in message), "默认分支去掉 push_error 须判红")
 
 # 游戏读到的行须与文件相同。读不到的种类只报它自己，不再逐条往下比。
 func check_entry(table: Dictionary) -> void:
@@ -675,7 +698,7 @@ func run() -> void:
 	var found := problems(table) + doc_problems(doc) + guard_problems(entry)
 	if table is Dictionary: found += RoomsCheck.repeats(source)
 	var sources := product_sources()
-	found += guard_problems(FileAccess.get_file_as_string(BODY), "func trait_of(", "id not in Binding.Traits.BODY_NAMES")
+	found += body_match_problems(Traits.BODY_NAMES, FileAccess.get_file_as_string(BODY))
 	for message in list_problems(sources) + table_problems(sources) + caller_problems(sources) + funnel_problems(sources) + retired_problems(sources): check(false, message)
 	check_retired_detection()
 	check_funnel_detection()
@@ -692,6 +715,7 @@ func run() -> void:
 		check_table_detection(table)
 		check_doc_detection(doc)
 		check_guard_detection(entry)
+		check_body_match_detection(FileAccess.get_file_as_string(BODY))
 		check_entry(table)
 		check_state_names()
 		check_mouth_detection(table)

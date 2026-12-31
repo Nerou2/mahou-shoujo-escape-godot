@@ -486,8 +486,9 @@ func _update_caption() -> void:
 	elif named >= first_spell:
 		count = _spell_count(SpellBuffs[named - first_spell])
 	elif named == Id.INTERFERENCE:
-		if actor.body.trait_of("mouth_bound") == 0: return
-		count = 100 - actor.body.trait_of("mouth_bound")
+		var bound: int = actor.body.trait_of("mouth_bound")
+		if bound == 0: return
+		count = 100 - bound
 	elif named == Id.NECK_PRESSURE:
 		count = actor.body.trait_of("neck_pressure")
 	elif named == Id.EXHAUSTED:
@@ -580,7 +581,8 @@ func _update_caption() -> void:
 		detail = "拉链已勾住" if actor.zipper_hook.mount_height != actor.Item.Height.LOW else "拉链已勾住 · 低位"
 	elif named == Id.THIN_HOOK:
 		var part = actor.body.binding_at(_assisted_slot())
-		var actions: String = "挣扎和滑脱" if part.allows(part.Method.STRUGGLE) and part.trait_of("slip_track") > 0 else ("挣扎" if not part.trait_of("slip_track") else "滑脱")
+		var slips: int = part.trait_of("slip_track")
+		var actions: String = "挣扎和滑脱" if part.allows(part.Method.STRUGGLE) and slips > 0 else ("挣扎" if slips == 0 else "滑脱")
 		detail = "%s · %s伤害 ×2" % [sheet.names_by_point.get(_assisted_slot(), ""), actions]
 	elif named == Id.TINGLE:
 		detail = "快感自然消退速度 -%d%%" % count if count else "乳头敏感度每增加 1 点，快感自然消退速度降低 10%。"

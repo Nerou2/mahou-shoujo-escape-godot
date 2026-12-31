@@ -27,7 +27,8 @@ func view() -> Rect2:
 	return room.view()
 
 func _radius(rect: Rect2) -> float:
-	var fraction: float=RADII[actor.body.trait_of("blinded")] if actor.body.trait_of("blinded") > 0 else 0.5
+	var blindfold: int = actor.body.trait_of("blinded")
+	var fraction: float=RADII[blindfold] if blindfold > 0 else 0.5
 	return minf(rect.size.x, rect.size.y)*fraction*(1.0-Terms.factor("dark"))
 
 func sync_exploration(viewport := view()) -> void:
@@ -142,20 +143,21 @@ func visible_anchor(bounds: Rect2, outline := PackedVector2Array(), ignore_blind
 			return Vector2.INF
 	if not test_center:
 		sync_exploration(viewport)
+	var unblinded: bool = actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")
 	for i in room.exposed.size():
 		if not window.intersects(room.exposed_bounds[i]):
 			continue
 		var part := Shapes.intersection(room.exposed[i], shape)
 		if part.is_empty():
 			continue
-		if ignore_blindfold or (actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")):
+		if ignore_blindfold or unblinded:
 			return Shapes.center(part)
 		var nearest := Shapes.closest(part, actor.global_position)
 		if actor.global_position.distance_to(nearest) <= _radius(viewport):
 			return nearest
 	if ignore_blindfold:
 		return Vector2.INF
-	if (actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")):
+	if unblinded:
 		return room.memory.anchor(shape)
 	for i in _nearby_restored(viewport):
 		if not window.intersects(_restored_bounds[i]):
