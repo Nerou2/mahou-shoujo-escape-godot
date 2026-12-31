@@ -40,12 +40,12 @@ func _choose(kind: String, source: String) -> void:
 	_kind = kind
 	_source = source
 	var saving := kind == "export"
-	var title := "导出进度" if saving else "导入进度"
+	var title := tr("导出进度" if saving else "导入进度")
 	var filename := ""
 	if saving:
-		filename = "游戏进度-" + Time.get_datetime_string_from_system(false, true).replace(":", "-") + ".json"
+		filename = tr("游戏进度-") + Time.get_datetime_string_from_system(false, true).replace(":", "-") + ".json"
 	if OS.has_feature("android"):
-		var filters := PackedStringArray(["*.json;进度;application/json"]) if saving else PackedStringArray()
+		var filters := PackedStringArray([tr("*.json;进度;application/json")]) if saving else PackedStringArray()
 		var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if saving else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE
 		if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) or DisplayServer.file_dialog_show(title, "", filename, false, mode, filters, _picked) != OK:
 			_finish("无法打开系统文件选择器")
@@ -54,7 +54,7 @@ func _choose(kind: String, source: String) -> void:
 	_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if saving else FileDialog.FILE_MODE_OPEN_FILE
 	_dialog.title = title
-	_dialog.filters = PackedStringArray(["*.json;进度"])
+	_dialog.filters = PackedStringArray([tr("*.json;进度")])
 	_dialog.current_file = filename
 	_dialog.file_selected.connect(func(path: String): _picked(true, PackedStringArray([path]), 0))
 	_dialog.canceled.connect(func(): _picked(false, PackedStringArray(), 0))

@@ -99,6 +99,17 @@ func local(kind: String, room: String, rarity: int) -> Array:
 		if pool.is_empty(): return [&"knife", &"oil"]
 	return pool
 
+# Legacy inventories are reconstructed from the original draws, including danger above 100.
+func rarity_rates(tier: int, lucky: bool, alert: int, score: int) -> Vector2i:
+	var odds: Array = ODDS[tier-1]
+	var steps := floori(maxi(0,score)/5.0)
+	var rare: int = odds[2]*100 + 2*clampi(alert,0,100) + (500 if lucky else 0) + steps*150
+	for threshold in [4,8,12,16,20]:
+		rare += maxi(0,steps-threshold)*50
+	rare = mini(5000,rare)
+	var uncommon := clampi(odds[1]*100 + 4*clampi(alert,0,100) + steps*300,3000,8000-rare)
+	return Vector2i(uncommon,rare)
+
 func common_media(alert: int) -> Vector2:
 	return Catalog.common_media(alert, COMMON_MEDIA) if layout >= MEDIA_LAYOUT else Vector2.ZERO
 

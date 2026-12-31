@@ -38,8 +38,24 @@ func _check_qte(p, seed_value: int) -> void:
 	motor.clip = 0
 	trial._set_input(0,&"key",true)
 	trial._set_input(1,&"mouse",true)
+	# Start, high pulses and the stamina roll are independent ways to lose a held input.
+	p.pleasure.calm(p.Talents.CALM.duration, p.Talents.CALM.retain)
+	p.pleasure.rng.seed = seed_value
+	motor.rng.seed = seed_value
+	var old_rng: int = motor.rng.state
+	var meter_rng: int = p.pleasure.rng.state
+	p._motor_started(motor)
+	p._vibration_pulse(3,Slot)
+	var stamina: float = p.stamina
+	p.escape._pay_qte(1.0)
+	check(game.held.all(func(held): return held) and trial.live and p.qte_interrupt_left == 0.0, "calm: both grips survive startup, pulse and stamina")
+	check(p.stamina < stamina and p.pleasure.value == 75 and p.pleasure.rng.state == meter_rng and motor.rng.state == old_rng, "calm: effort still costs stamina without rolling an interruption")
+	p.pleasure.advance(p.pleasure.calm_left)
+	p.pleasure.value = 75
 	p._advance_vibration(0.01)
 	check(trial.live and p.escape.balance == game and not game.held.has(true) and not p.locked, "QTE startup releases both sides without exit")
+	check(hud.interruption.visible and hud.interruption.cause==p.Disruption.MOTOR_RELEASE and trial.recoil.min()>0,"QTE startup shows only released inputs")
+	hud.interruption.clear()
 	check(is_equal_approx(p.qte_interrupt_left,2.0), "QTE cooldown set at current value")
 	check(State.capture(current_scene).actor.values.qte_interrupt_left == p.qte_interrupt_left, "QTE shared cooldown saved")
 	trial._set_input(0,&"key",true)
@@ -50,10 +66,12 @@ func _check_qte(p, seed_value: int) -> void:
 	p.pleasure.rng.seed = seed_value
 	p.escape._pay_qte(1.0)
 	check(game.held[0], "QTE vibration blocks pleasure interruption")
+	check(not hud.interruption.visible, "QTE shared cooldown suppresses release feedback")
 	p._advance_vibration(2.0)
 	p.pleasure.rng.seed = seed_value
 	p.escape._pay_qte(1.0)
 	check(not game.held[0] and p.qte_interrupt_left > 0.0, "QTE pleasure releases after shared cooldown")
+	check(hud.interruption.visible and hud.interruption.cause==p.Disruption.RELEASE,"QTE lost grip is distinct from vibration")
 	trial._close()
 	item.durability = item.max_durability * 0.4
 	sheet._act(Method.SLIP)
@@ -84,6 +102,7 @@ func _check_qte(p, seed_value: int) -> void:
 	p.answer_balance(KEY_D)
 	check(not p.balance.checking(), "QTE balance resumes")
 	p._advance_vibration(3.0)
+	hud.interruption.clear()
 	var lock = State.PickTrial.begin(p,item,1.0,func(_result): pass,&"ankle")
 	lock.ready_in = 0.0
 	lock.phase = lock.zones[0].x + 0.01
@@ -96,6 +115,7 @@ func _check_qte(p, seed_value: int) -> void:
 	lock.phase = lock.zones[1].x + 0.01
 	lock.strike()
 	check(paused and motor.elapsed > 0 and p.qte_input_left > 0 and lock.hits == 1 and lock.misses == 0, "QTE pick clock and blocked input")
+	check(lock.interruption.visible and not hud.interruption.visible,"lockpick feedback uses only the active canvas")
 	var menu = hud.get_node("PauseMenu")
 	menu.pause_trial(lock)
 	var elapsed: float = motor.elapsed
@@ -132,6 +152,7 @@ func _check_qte(p, seed_value: int) -> void:
 	var before: float = attempt.x
 	attempt._process(0.02)
 	check(not attempt.finished and not attempt._down(1) and attempt.x == before, "QTE hook releases without exit")
+	check(hud.interruption.visible and hud.interruption.cause==p.Disruption.MOTOR_RELEASE,"hook release feedback")
 	finger(7,pos,false)
 	finger(7,pos,true)
 	check(attempt._down(1), "QTE hook accepts fresh touch")
@@ -248,6 +269,49 @@ func _check_song(p, number: int) -> void:
 				"clip %d " % number + "ends with audio and light off")
 		check(is_equal_approx(p.pleasure.value - initial, (tier + 1) * 12 * Motor.RING_BASE), "clip %d " % number + "player total " + str(tier))
 
+func _check_protection(p) -> void:
+	var b = p.body
+	b.nipple_rings = true
+	var motor: Motor = b.motor
+	motor.switch_mode(Motor.Mode.LOW)
+	motor.offset = 5000.0
+	p.advance_condition(p.VIBRATION_PAUSE_SECONDS)
+	p.pleasure.value = 90.0
+	p.pleasure.calm(0.1,0.2)
+	motor.switch_mode(Motor.Mode.LOW)
+	motor.offset = 0.0
+	motor.clip = 0
+	motor.start_interrupt_cd = 0.0
+	var charge := motor.charge
+	check(p.escape.start(Slot,Method.UNTIE), "calm: start an action")
+	p.advance_condition(0.1)
+	check(p.escape.target != null and not p.locked and motor.start_interrupt_cd == 0.0, "calm: startup during last protected tick does not cancel an action")
+	check(is_equal_approx(p.pleasure.value,18.0) and motor.charge < charge and p.motor_channels[Slot].playing, "calm: uninterrupted decay with normal battery and sound")
+	motor.switch_mode(Motor.Mode.LOW)
+	motor.offset = 50.0
+	motor.clip = 0
+	p.pleasure.calm(0.05,0.2)
+	p.advance_condition(0.1)
+	check(p.escape.target == null and p.locked and motor.start_interrupt_cd > 0.0, "calm: a startup after expiry in the same tick interrupts normally")
+	p.qte_input_left = 0.1
+	p.qte_interrupt_left = 1.0
+	current_scene.miracle.transform_now(true)
+	check(not p.locked and not p.qte_input_left and not p.qte_interrupt_left, "transformation clears prior vibration pauses")
+	var saved := motor.snapshot()
+	var before: float = p.pleasure.value
+	p._motor_started(motor)
+	p._vibration_pulse(3,Slot)
+	p._advance_vibration(0.2)
+	check(not p.has_motors() and not p.locked and p.pleasure.value == before and motor.snapshot() == saved, "transformation ignores even stale motor callbacks")
+	p.pleasure.value = 90.0
+	check(b.equip_beads(2) and p.pleasure.value == 90 and not p.locked and not p.bead_pending, "transformation ignores immediate feedback from new equipment")
+	current_scene.miracle.finish()
+	check(b.effective_binding_at(b.Binding.BEADS) != null, "transformation restores the new equipment")
+	p.pleasure.value = before
+	check(p.has_motors() and b.motor == motor and motor.snapshot() == saved, "transformation restores the original motor")
+	p._vibration_pulse(1,Slot)
+	check(p.pleasure.value > before, "transformation: vibration resumes on expiry")
+
 func run() -> void:
 	_check_library()
 	for mode in 4:
@@ -300,6 +364,7 @@ func run() -> void:
 	await physics_frame
 	_check_song(current_scene.player, 15)
 	_check_song(current_scene.player, 16)
+	_check_protection(current_scene.player)
 	change_scene_to_file(preload("res://factory/save_slots.gd").DEBUG_MAP)
 	await scene_changed
 	await physics_frame
@@ -325,6 +390,9 @@ func run() -> void:
 	check(p.escape.start(Slot,Method.UNTIE),"start untie")
 	p._advance_vibration(0.05)
 	check(not p.escape.target and b.motor.start_interrupt_cd > 0 and b.motor.light > 0 and p.motor_channels[Slot].playing,"start interrupts untie and plays")
+	var ghost = current_scene.get_node("Overlay/Location").interruption
+	check(ghost.visible and ghost.cause==p.Disruption.MOTOR,"startup snapshots an active action")
+	ghost.clear()
 	var copy := Motor.new(2)
 	copy.restore(b.motor.snapshot())
 	check(copy.snapshot()==b.motor.snapshot(),"snapshot")
@@ -333,6 +401,7 @@ func run() -> void:
 	check(p.escape.start(Slot,Method.UNTIE),"retry untie")
 	p._motor_started(b.motor)
 	check(p.escape.target != null and not p.locked,"startup cooldown")
+	check(not ghost.visible,"motor cooldown has no break feedback")
 	p.pleasure.lock_left = 1
 	b.motor.start_interrupt_cd = 0
 	p._motor_started(b.motor)
@@ -348,6 +417,8 @@ func run() -> void:
 	b.motor.start_interrupt_cd = 2
 	p._vibration_pulse(3,Slot)
 	check(p.escape.target == null and b.motor.pulse_interrupt_cd > 0 and p.locked,"high pulse independent")
+	check(ghost.visible and ghost.cause==p.Disruption.MOTOR,"high pulse snapshots an interrupted action")
+	ghost.clear()
 	p.advance_condition(p.VIBRATION_PAUSE_SECONDS)
 	check(not p.locked, "high pulse releases controls")
 	p.pleasure.value = 0
@@ -387,7 +458,13 @@ func run() -> void:
 	var panel = current_scene.get_node("Overlay/Location/BodyInspector")
 	panel._select(Slot)
 	await process_frame
-	check(panel.motor_label.visible and panel.motor_label.text.contains("电量") and not panel.struggle_meter.visible,"equipment charge readout")
+	check(panel.motor_label.visible and panel.ratings.visible and panel.ratings.percent == ceili(100.0*b.motor.charge/b.motor.capacity) and panel.ratings.rows.has("剩余电量") and not panel.motor_label.text.contains("电量") and not panel.struggle_meter.visible,"equipment charge readout")
+	var original_charge: float = b.motor.charge
+	for sample in [[100,5],[57,3],[40,2],[1,1],[0,0]]:
+		b.motor.charge = b.motor.capacity * sample[0] / 100.0
+		panel._motor_readout()
+		check(panel.ratings.rows["剩余电量"] == sample[1] and panel.ratings.percent == sample[0], "live battery %d" % sample[0])
+	b.motor.charge = original_charge
 	panel.motor_mode.item_selected.emit(3)
 	check(b.motor.mode == 3, "whitebox mode picker")
 	await _check_qte(p,seed_value)

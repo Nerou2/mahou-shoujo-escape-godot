@@ -25,6 +25,7 @@ func _click(button: Button) -> void:
 func _check_terms(active: bool) -> void:
 	var menu := Menu.new()
 	menu.build = Build.new()
+	menu.alert = 90
 	menu.selected = {Terms.K9Terms.KEY:2,"shock_detection":1}
 	menu.presets = preload("res://factory/terms_presets.gd").new()
 	root.add_child(menu)
@@ -33,7 +34,20 @@ func _check_terms(active: bool) -> void:
 	assert(menu.options.has(Terms.K9Terms.KEY) == active)
 	assert(menu.selected.has(Terms.K9Terms.KEY) == active)
 	assert(menu.options.has("shock_detection") == active)
-	assert(menu.selected.has("shock_detection") == active)
+	# K9 tier 2 uses its own starting kit without the shock collar.
+	assert(not menu.selected.has("shock_detection"))
+	if active:
+		assert(menu.options.shock_detection.more.disabled)
+		menu.toggle(Terms.K9Terms.KEY,1)
+		menu.toggle("shock_detection",1)
+		assert(menu.selected.has("shock_detection"))
+	menu.set_alert(0)
+	assert(not menu.selected.has("shock_detection"))
+	if active:
+		assert(menu.options.shock_detection.more.disabled)
+		menu.set_alert(90)
+		menu.toggle("shock_detection",1)
+		assert(menu.selected.has("shock_detection"))
 	var rules := preload("res://factory/alert_rules.gd").new()
 	rules.value = 90
 	var body := preload("res://player/body_parts.gd").new()

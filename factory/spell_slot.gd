@@ -167,7 +167,7 @@ func set_remaining(left: float, full: float, charges: bool) -> void:
 
 func remaining_hint() -> String:
 	if _remaining <= 0.0: return ""
-	return ("剩余 %d 次" if _charges else "剩余 %d 秒") % ceili(_remaining)
+	return tr("剩余 %d 次" if _charges else "剩余 %d 秒") % ceili(_remaining)
 
 func pulse() -> void:
 	if _cast_tween: _cast_tween.kill()

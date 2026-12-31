@@ -70,7 +70,13 @@ func display(encounter, debug: bool, found: int, total: int) -> void:
 		_visit = "等待巡逻"
 	_fraction = float(found)/maxi(total,1)
 	_progress = "%d / %d" % [found,total]
-	text = "%s  %s · %s  %s · 已开箱  %s" % [_alert, _value, _visit_title, _visit, _progress]
+	_refresh_text()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready(): _refresh_text()
+
+func _refresh_text() -> void:
+	text = tr("%s  %s · %s  %s · 已开箱  %s") % [tr(_alert), _value, tr(_visit_title), tr(_visit), _progress]
 	accessibility_name = text
 	queue_redraw()
 
@@ -80,8 +86,6 @@ func _draw() -> void:
 	var expanded := has_focus() or get_viewport().gui_get_hovered_control() == self
 	var tone: Color = Tones[_stage]
 	var clock := Color("#ffb47c") if _urgent else Style.Highlight
-	Night.wash(self, Rect2(Vector2.ZERO, size), Night.Ink, Color("#1e1f3f"))
-	draw_rect(Rect2(0, size.y - 1, size.x, 1), Style.Rim)
 	for i in 3:
 		draw_rect(Rect2(roundf(i * column), middle - 15, 1, 30), Style.Rim)
 		var signal_color: Color = [tone,clock,Style.Mint][i]
@@ -96,10 +100,14 @@ func _draw() -> void:
 				draw_rect(Rect2(2*column+1,0,column-2,size.y),Color(Style.Mint,.2*_pulse))
 				Style.spark(self,rail.end-Vector2(0,3),6*_pulse,Style.Paper)
 		var show_label := expanded or (i == 1 and _suspended)
-		var value: String = [_value, _visit, _progress][i]
-		var points := 20 if FontBody.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x <= column - 48 else 16
+		var value: String = [_value, tr(_visit), _progress][i]
+		var title := tr([_alert, _visit_title, "已开箱"][i]) if show_label else ""
+		var points := 20
+		while points > 13 and FontBody.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > column - 44:
+			points -= 1
 		var span := FontBody.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
-		var offset := 30.0 if show_label else (span+10.0)*.5
+		if show_label: span = maxf(span,FontBody.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
+		var offset := minf((span+10.0)*.5, column*.5-16.0)
 		var origin := Vector2(roundf((i + .5) * column - offset), middle)
 		draw_set_transform(origin)
 		match i:
@@ -126,7 +134,6 @@ func _draw() -> void:
 				draw_rect(Rect2(-3, -4, 6, 6), Style.Mint)
 				draw_rect(Rect2(-7, 5, 14, 1), Style.Mint.darkened(.45))
 		if show_label:
-			var title: String = [_alert, _visit_title, "已开箱"][i]
 			draw_string(FontBody, Vector2(22, -4), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.Quiet)
 		var tint := tone if i == 0 else (clock if i == 1 and _urgent else Style.Print)
 		if i==2: tint = tint.lerp(Style.Mint,_pulse)

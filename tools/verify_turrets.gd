@@ -162,8 +162,8 @@ func _shoot(stage, e, live: int, heading: Vector2) -> void:
 	bolt.direction = p.global_position.direction_to(start)
 	bolt.launch(p, stage.get_node("Sight"), start)
 	check(bolt._hit_patrol, "turret: player bolt hits recessed mount")
-	check(gun.health == 5 and gun.collision_layer != 0, "turret: survives 18 cumulative damage")
-	gun.take_hit(5,false)
+	check(gun.health == 17 and gun.collision_layer != 0, "turret: survives 18 cumulative damage")
+	gun.take_hit(17,false)
 	check(gun.health == 0 and gun.collision_layer == 0 and e.alert.value == 4, "turret: permanent shutdown")
 	for row in [[20,5,132],[40,6,144],[70,8,162],[90,9,174],[100,10,180]]:
 		if row[0] == 70: _independent_range(stage, e, live, heading)
@@ -212,7 +212,7 @@ func run() -> void:
 	stage.player.global_position = spare
 	e.deploy_iron_turret(e._mount_sites[9])
 	var first: Turret = e.iron_mounts.front()
-	check(first.health==12 and first.max_health==12 and e.turrets[0].health==23, "only Iron mounts have half health rounded up")
+	check(first.health==18 and first.max_health==18 and e.turrets[0].health==35, "only Iron mounts have half health rounded up")
 	check(first.stock == 4 and first.view_distance == 120 and first in e.enemies, "counter uses current alert")
 	for level in [1,19,20,39,40,20,40,69,70,89,90,99,100]:
 		e.change_alert(level - e.alert.value)
@@ -231,10 +231,10 @@ func run() -> void:
 	check(first.is_queued_for_deletion() and first not in e.enemies and first.collision_layer == 0, "replace oldest live turret")
 	check(e.iron_mounts.size() == 3 and e.turrets.size() == 9, "three counters independent of six fixed mounts")
 	var survivor: Turret = e.iron_mounts[0]
-	e.iron_mounts[1].take_hit(11, false)
-	check(e.iron_mounts[1].health==1, "counter survives eleven damage")
+	e.iron_mounts[1].take_hit(17, false)
+	check(e.iron_mounts[1].health==1, "counter survives seventeen damage")
 	e.iron_mounts[1].take_hit(1, false)
-	check(e.iron_mounts[1].health==0, "counter falls at twelve damage")
+	check(e.iron_mounts[1].health==0, "counter falls at eighteen damage")
 	e.deploy_iron_turret(e._mount_sites[9])
 	check(e.iron_mounts[0] == survivor and e.iron_mounts[1].global_position == e._mount_sites[6], "a wreck frees a place before oldest live mount")
 	survivor.take_hit(4,false)
@@ -262,8 +262,8 @@ func run() -> void:
 	await physics_frame
 	e = current_scene.get_node("PatrolEncounter")
 	check(e.mount_indices.size() == 6 and PackedVector2Array(e.turrets.map(func(gun): return gun.global_position)) == positions, "turret: same mounts in same order on reload")
-	check(e.iron_mounts.size()==3 and e.iron_mounts[0].health==8 and e.iron_mounts[0].max_health==12, "counter damage restored")
-	check(e.iron_mounts.back().health==12 and e.turrets[0].max_health==23, "deployment clamped without touching fixed guns")
+	check(e.iron_mounts.size()==3 and e.iron_mounts[0].health==14 and e.iron_mounts[0].max_health==18, "counter damage restored")
+	check(e.iron_mounts.back().health==18 and e.turrets[0].max_health==35, "deployment clamped without touching fixed guns")
 	e.deploy_iron_turret(spare)
 	check(e.iron_mounts.size()==3 and e.iron_mounts[0].global_position==positions[7] and e.iron_mounts.back().global_position==spare, "counter age order survives reload")
 	if not State.Slots.load_run(self, fresh):

@@ -159,10 +159,21 @@ func run():
 			check(contacts.any(func(hit):return hit.collider is StaticBody2D),"socket inside fixture "+arm.room)
 		for door in stage.alarm_gates:check(door.global_position.distance_to(arm.global_position)>32,"gate safe")
 	for slot in p.body._worn.keys():p.body.remove_binding(slot)
-	for row in [[39,0,12,80],[40,1,18,100],[89,1,18,100],[90,2,24,120],[0,0,12,80]]:
+	for row in [[39,0,10,80],[40,1,15,100],[89,1,15,100],[90,2,20,120],[0,0,10,80]]:
 		a.encounter.alert.value=row[0]
 		a._grade()
 		check(a.tier==row[1] and a.hp==row[2] and a.reach==row[3],"threshold "+str(row[0]))
+		var legacy:=a.snapshot()
+		legacy.erase("max_hp")
+		legacy.hp=[12.0,18.0,24.0][a.tier]
+		check(Arm.valid_snapshots({a.position:legacy}),"legacy full health accepted")
+		legacy.hp*=0.5
+		a.restore(legacy)
+		check(a.hp==row[2]*0.5,"legacy damage ratio preserved")
+		legacy.hp*=2.0
+		a.restore(legacy)
+		legacy.hp+=0.1
+		check(not Arm.valid_snapshots({a.position:legacy}),"legacy health capped by tier")
 	var spot:=Vector2(53,0)
 	place(spot)
 	p.invisible_left=2.0
@@ -222,6 +233,7 @@ func run():
 	var g=a.controls.game
 	check(g!=null,"touch to start")
 	if not g:quit(1);return
+	check(is_equal_approx(g.hold_factor,0.8*p.attribute_time_factor(p.current_strength)),"shortened target hold time")
 	State.Terms.install({"shock_detection":1})
 	p.body.equip_binding(&"neck",State.Binding.Kind.SHOCK_COLLAR)
 	var collar = p.shock_collar()
@@ -237,10 +249,10 @@ func run():
 	State.Terms.install()
 	for i in 270:
 		await physics_frame
-		if a.hp<12:break
+		if a.hp<10:break
 	hold_side(side,false,touch,true)
 	print("first zone ",a.hp," strength ",g.strength," stamina ",p.stamina)
-	check(a.hp<12 and p.stamina<before,"score pays stamina and hits")
+	check(a.hp<10 and p.stamina<before,"score pays stamina and hits")
 	var hp:=a.hp
 	var remaining:=a.left
 	paused=true
@@ -248,6 +260,11 @@ func run():
 	check(a.left==remaining,"pause freezes timer")
 	var saved=State.capture(stage)
 	var bad=saved.duplicate(true)
+	bad.world.arms[a.position].hp=10.1
+	check(not Slots._can_restore(bad),"reject excess health in current snapshot")
+	bad.world.arms[a.position].max_hp=12.0
+	check(not Slots._can_restore(bad),"reject wrong tier maximum")
+	bad=saved.duplicate(true)
 	bad.world.arms[a.position].pull.round.erase("zones")
 	check(not Slots._can_restore(bad),"reject incomplete round")
 	bad=saved.duplicate(true)

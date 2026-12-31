@@ -7,7 +7,7 @@ var face := Control.new()
 var gloss := ShaderMaterial.new()
 var animated := false
 var hard := false
-var score := 0
+var score := 0.0
 var diameter := 0.0
 var elapsed := 0.0
 var tint := Color.WHITE
@@ -34,7 +34,7 @@ func attach(parent: Control, center: Vector2, span: float) -> void:
 func _paint_face() -> void:
 	paint(face,Vector2.ZERO,diameter,score)
 
-func show_score(value: int, hardcore: bool, active := true) -> void:
+func show_score(value: float, hardcore: bool, active := true) -> void:
 	score = value
 	animated = active
 	hard = hardcore
@@ -42,12 +42,12 @@ func show_score(value: int, hardcore: bool, active := true) -> void:
 	visible = tier>=0
 	if tier>=0:
 		tint = Color(Stones[tier])
-		power = tier*.1 + .2*(1.0-exp(-maxf(0,score-100)/80.0))
-		trails = 1+int(score>=50)+int(score>=80)+int(score>=120)
+		power = tier*.1 + .2*(1.0-exp(-maxf(0,score-Progress.MEDALS.back())/80.0))
+		trails = 1+int(tier>=3)+int(tier>=6)+int(score>=Progress.MEDALS.back()+20)
 		sparks = 7+roundi(power*25)
 		gloss.set_shader_parameter("phase",tier*.23)
 		gloss.set_shader_parameter("intensity",power if hard else 0.0)
-		gloss.set_shader_parameter("rank",Progress.MEDALS[tier])
+		gloss.set_shader_parameter("rank",Progress.MEDAL_IDS[tier])
 		face.material = gloss if animated else null
 		face.queue_redraw()
 		queue_redraw()
@@ -136,7 +136,7 @@ static func _draw_plate(c: CanvasItem, center: Vector2, diameter: float, tier: i
 	c.draw_texture_rect_region(texture,Rect2(top.x,top.y+start+band,width,diameter-start-band),Rect2(0,y+12,size.x,size.y-y-12))
 	return Vector2(center.x,top.y+start+band*.5)
 
-static func paint(c: CanvasItem, center: Vector2, diameter: float, score: int) -> void:
+static func paint(c: CanvasItem, center: Vector2, diameter: float, score: float) -> void:
 	var tier := Progress.MEDALS.find(Progress.medal_tier(score))
 	if tier<0:
 		c.draw_circle(center,diameter*.28,Color("#1a2141"))
@@ -146,7 +146,7 @@ static func paint(c: CanvasItem, center: Vector2, diameter: float, score: int) -
 	var base := _draw_plate(c,center,diameter,tier)
 	var scale_factor := diameter/Plates[tier].get_height()
 	var points := maxi(17,roundi(39*scale_factor))
-	var label := str(score)
+	var label := Progress.Terms.score_text(score)
 	var font := Style.Display
 	var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
 	var space := 138.0*scale_factor

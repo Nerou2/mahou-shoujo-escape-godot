@@ -32,6 +32,10 @@ func run() -> void:
 	panel.setup(ThemeDB.fallback_font,Profile.profile_prefix,0)
 	root.add_child(panel)
 	await process_frame
+	panel.slot_picker.select(panel.slot_picker.get_item_index(1))
+	panel._press(2)
+	check(panel.pending == 0 and "预设档" in panel.status.text and "保存" in panel.status.text, "empty preset identifies the missing progress before export")
+	panel.slot_picker.select(panel.slot_picker.get_item_index(0))
 	var zip := ProjectSettings.globalize_path(folder.path_join("export.zip"))
 	check(panel._export_zip(zip,1),"export")
 	check(panel._import_zip(zip,2),"import")

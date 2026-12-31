@@ -39,7 +39,7 @@ func _ready() -> void:
 func _watch() -> void:
 	if not is_inside_tree() or not Terms.rank("k9_mode"): return
 	var panel = actor.get_parent().get_node_or_null("Overlay/Location/CommandPanel")
-	if panel and panel.get("portrait"):
+	if panel and panel.get("portrait") and not panel.portrait.fixed_outfit:
 		var card = preload("res://mods/k9/portrait.gd").new()
 		card.panel = panel
 		card.actor = actor
@@ -88,9 +88,9 @@ func _build() -> void:
 	column.add_theme_constant_override("separation",14)
 	card.add_child(column)
 	column.add_child(Style.label("K9   /   特殊结局",18,Night.Gold))
-	column.add_child(Style.label("要在这里结束本局吗？",26,Style.Paper,true))
-	column.add_child(Style.label("特殊口球、前爪套和后爪套都已上锁。\n继续游戏后，只有重新满足条件才会再次提示。",18))
-	note = Style.label("返回标题不计撤离，不会自动存档。已有存档保留。",15,Night.Violet)
+	column.add_child(Style.label("结束本局？",26,Style.Paper,true))
+	column.add_child(Style.label("特殊口球和前后爪套都已上锁。",18))
+	note = Style.label("返回标题不计撤离，游戏不会自动存档。",15,Night.Violet)
 	column.add_child(note)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
@@ -103,7 +103,7 @@ func _build() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Night.action(button,button==resume)
 	resume.text = "继续游戏"
-	finish.text = "结束并返回标题"
+	finish.text = "返回标题"
 	resume.focus_next = resume.get_path_to(finish)
 	resume.focus_previous = resume.focus_next
 	finish.focus_next = finish.get_path_to(resume)

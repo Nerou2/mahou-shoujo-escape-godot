@@ -2,6 +2,7 @@ extends Node
 
 const Style := preload("res://factory/interface_finish.gd")
 const Options := preload("res://factory/display_options.gd")
+const Rooms := preload("res://factory/rooms.gd")
 const Codes := ["zh_CN", "en", "ja"]
 const Names := ["简体中文", "English", "日本語"]
 static var _loaded := {}
@@ -38,6 +39,14 @@ static func apply(code: String) -> void:
 		_read(table, "res://contrib/l10n/data/terms.tsv")
 		_read(table, "res://factory/menu.tsv")
 		_read(table, "res://contrib/l10n/data/zh-%s.tsv" % code)
+		# Keys and cards retain the room's source name in saved runs.
+		for room: String in Rooms.with("stock") + [Rooms.GATE]:
+			var translated := String(table.get_message(room))
+			if translated.is_empty(): continue
+			for pattern in ["%s钥匙","%s钥匙卡","%s密码卡","%s电子保险箱"]:
+				var key: String = pattern % room
+				if table.get_message(key) == &"":
+					table.add_message(key, String(table.get_message(pattern)) % translated)
 		TranslationServer.add_translation(table)
 		_loaded[code] = table
 	TranslationServer.set_locale(code)

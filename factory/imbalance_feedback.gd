@@ -34,6 +34,7 @@ func _charge(amount: float) -> void:
 		water.charge(amount / maxf(actor.pleasure.maximum, 0.001))
 
 func _weight() -> float:
+	if actor.body.miracle_rank: return 0.0
 	var total := 0.0
 	for point in actor.body._worn:
 		var item: Binding = actor.body._worn[point]
@@ -93,8 +94,7 @@ func _fit_water() -> void:
 		if panel != null and panel.is_visible_in_tree():
 			water.protect(panel.get_global_rect().grow(3.0))
 	if _cutin.visible:
-		var card: Rect2 = _cutin.card
-		water.protect(Rect2(card.position.x, card.end.y, card.size.x, 13.0))
+		water.protect(_cutin.track.grow(10.0))
 	var aim = factory.area_aim
 	if aim.is_visible_in_tree() and aim.target.is_finite():
 		var center: Vector2 = aim.get_global_transform_with_canvas() * aim.target

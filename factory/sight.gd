@@ -185,6 +185,6 @@ func _draw() -> void:
 		return
 	draw_set_transform_matrix(global_transform.affine_inverse())
 	# Darken the remembered map as well. Architectural fog is drawn above this layer.
-	var viewport := view()
+	var viewport := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	var screen: Array[PackedVector2Array] = [Shapes.rectangle(viewport)]
 	Shapes.paint_regions(self, _without_restored(screen, viewport), Color.WHITE)

@@ -9,7 +9,9 @@ enum Result { SUCCESS, FAILED, NO_METHOD, NO_MANA, INTERRUPTED, STARTED, NO_TARG
 @export var id := ""
 @export_flags("口部", "手部") var conditions := 0
 @export var require_both := false
-@export_range(0, 100) var mana_cost := 0
+@export_range(0.0, 100.0, 0.5) var mana_cost := 0.0
+# Zero keeps the usual mana-based chant time.
+@export var base_cast_seconds := 0.0
 @export_range(0, 10) var slot_cost := 0
 @export var effect := Effect.PERCEPTION
 @export_range(0.0, 240.0, 0.1) var cooldown := 0.0
@@ -64,16 +66,16 @@ const CHANT_MOVE_FACTOR := 0.6
 static func id_of(saved: String) -> String:
 	return saved.get_file().get_basename()
 
-static func _plain(number: float) -> String:
+static func number_text(number: float) -> String:
 	return String.num(number).trim_suffix(".0")
 
 # Templates with fields may have their own translation. Finished sentences are left for the control to translate.
 # Values replace or extend the spell's own numbers, for example when a skill changes them.
 func text(template: String, values := {}) -> String:
-	var stuns := stun_seconds.filter(func(seconds): return seconds > 0.0).map(func(seconds): return String(TranslationServer.translate("%s 秒")) % _plain(seconds))
-	var filled := {"duration": _plain(duration), "reach": _plain(reach), "uses": uses, "bonus": bonus, "retain": roundi(retain * 100),
-		"mana_cost": mana_cost, "remote_factor": _plain(remote_factor), "remote_per_metre": _plain(remote_per_metre),
-		"resist_seconds": _plain(resist_seconds), "stuns": String(TranslationServer.translate("、")).join(stuns)}
+	var stuns := stun_seconds.filter(func(seconds): return seconds > 0.0).map(func(seconds): return String(TranslationServer.translate("%s 秒")) % number_text(seconds))
+	var filled := {"duration": number_text(duration), "reach": number_text(reach), "uses": uses, "bonus": bonus, "retain": roundi(retain * 100),
+		"mana_cost": number_text(mana_cost), "remote_factor": number_text(remote_factor), "remote_per_metre": number_text(remote_per_metre),
+		"resist_seconds": number_text(resist_seconds), "stuns": String(TranslationServer.translate("、")).join(stuns)}
 	filled.merge(values, true)
 	return String(TranslationServer.translate(template)).format(filled) if "{" in template else template
 

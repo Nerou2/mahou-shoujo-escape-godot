@@ -59,6 +59,8 @@ func _init(actor, alert: int, hard: bool, names: Dictionary = {}) -> void:
 		var amount: float = base * FIT[state] * lock * scale
 		var title := item.display_name
 		var site: String = names.get(points[0],"")
+		if points[0] in Binding.EGG_SLOTS and not site.is_empty():
+			site = "%d · %s" % [Binding.EGG_SLOTS.find(points[0])+1,Binding.EGG_SITES[item.egg_site]]
 		if not site.is_empty() and points.size()==1 and not title.contains(site): title = site + " · " + title
 		rows.append({"title":title,"level":item.level,"base":base,"state":state,"lock":lock,"scale":scale,"amount":amount})
 		subtotal += amount

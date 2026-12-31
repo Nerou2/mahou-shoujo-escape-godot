@@ -68,6 +68,11 @@ func run():
 	var ordinary := 0
 	for box in stage.containers:
 		if box.passcode.is_empty(): ordinary += 1
+	var supplies := Catalog.ids("tool").duplicate()
+	for id in Catalog.ids("general"):
+		if not Catalog.once(id): supplies.append(id)
+	check(Catalog.make(&"energy_pouch").supply_id in supplies,"repeatable general supply allowed")
+	check(Catalog.make(&"watch").supply_id not in supplies and &"watch" not in supplies,"unique relic excluded from extra supplies")
 	var totals := [0,0]
 	var most_added := 0
 	for i in 128:
@@ -78,7 +83,7 @@ func run():
 		for box in stage.containers:
 			baseline[box] = box.loot.map(func(it):return [it.display_name,it.rarity,it.key_for])
 			for it in box.loot:
-				if it.supply_id in Catalog.ids("tool") or it.get_script()==Catalog.template(&"capsule").get_script() or it.key_for==&"restraint": totals[0]+=1
+				if it.supply_id in supplies: totals[0]+=1
 			box.loot.clear()
 		seed(i)
 		Loot._supplied_stock(stage.containers,stage.card_rooms,false,i%2==1,i%101,i%3==0)
@@ -90,7 +95,7 @@ func run():
 			most_added=maxi(most_added,box.loot.size()-old.size())
 			for added in box.loot.slice(old.size()):
 				check(box.passcode.is_empty(),"ordinary bonus bins only")
-				check(added.supply_id in Catalog.ids("tool") or added.get_script()==Catalog.template(&"capsule").get_script() or added.key_for==&"restraint","additional consumable")
+				check(added.supply_id in supplies,"additional consumable")
 				extras+=1
 			var rings = box.loot.filter(func(item): return item.is_garter).size()
 			if rings: check(rings==1 and box.passcode.is_empty(),"separate ordinary containers")

@@ -533,7 +533,7 @@ func _pay_qte(cost: float, factor := 1.0 + Terms.factor("effort"), rate := Balan
 		qte_stamina_spent.emit(paid)
 		# Includes the same live struggle when grabbed by an arm or the iron guard.
 		if rate > 0.0: actor.record_escape_effort(cost / rate)
-	if actor.locked or actor.qte_interrupt_left > 0.0: return
+	if actor.locked or actor.qte_interrupt_left > 0.0 or actor.ignores_pleasure_interrupts(): return
 	var chance: float = actor.pleasure.release_chance(paid)
 	if chance > 0.0 and actor.pleasure.rng.randf() < chance:
 		actor.interrupt_qte()

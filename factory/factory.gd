@@ -1,6 +1,7 @@
 extends Node2D
 
 signal hold_notice_changed(message: String)
+signal hold_broken
 signal mana_absorption_started
 signal spell_aim_changed(previous, current)
 
@@ -119,7 +120,6 @@ func _ready() -> void:
 	_sync_throw_button()
 	walk_stick.changed.connect(func(axis: Vector2): player.set_touch_axis(axis, walk_stick.sprinting))
 	player.actions_interrupted.connect(_interrupt_actions)
-	player.vibration_started.connect(_flash_vibration)
 	player.techniques.strike.connect(_melee_strike)
 	if player.techniques.gun_rank == Actor.Techniques.Firearm.SNIPER:
 		add_child(preload("res://factory/sniper_sight.gd").new())
@@ -151,8 +151,8 @@ func _ready() -> void:
 		ground.stock(ground.initial_item, player.support_height_at)
 		_register_ground(ground)
 	player.item_to_ground.connect(_drop_item)
-	player.knife_conjured.connect(_drop_item.bind(true, Vector2.INF, Vector2.ZERO, true))
-	player.fall_item_dropped.connect(_drop_item.bind(false, Vector2.INF, Vector2.ZERO, true))
+	player.knife_conjured.connect(_drop_item.bind(true, Vector2.ZERO, Vector2.INF, true))
+	player.fall_item_dropped.connect(_drop_item.bind(false, Vector2.ZERO, Vector2.INF, true))
 	player.posture_changed.connect(_cancel_hold.unbind(1))
 	process_physics_priority = 2
 	door_names = {cell_gate: "牢门", $Doors/Storage: "储物室门", $Doors/Exit: "出口大门"}
@@ -223,14 +223,14 @@ func _launch_bolt(direction: Vector2, subject: Node2D, charge: float, damage: in
 	bolt.launch(player, $Sight, muzzle)
 
 func _patrol_changed(unit: Patrol) -> void:
-	if perception.selected >= 0 and perception.findings[perception.selected].key == unit:
+	if perception.selected >= 0 and perception.indices.get(unit,-1) == perception.selected:
 		perception.survey_changed.emit()
 
 func firearm_direction(origin: Vector2, facing: Vector2) -> Vector2:
 	var unit = perception.enemy_at(perception.selected)
 	if unit and not player.body.blindfold_level and $Sight.can_see(unit.global_position,false,true) and not origin.is_equal_approx(unit.global_position):
-		return origin.direction_to(unit.global_position)
-	return facing
+		facing = origin.direction_to(unit.global_position)
+	return facing.rotated(player.techniques.firearm_deviation())
 
 func _melee_strike(move: Actor.Techniques.Move, direction: Vector2, reach: float, heights: int, damage: int) -> void:
 	var origin := player.marker.global_position
@@ -240,8 +240,6 @@ func _melee_strike(move: Actor.Techniques.Move, direction: Vector2, reach: float
 		shot.gun_rank = moves.gun_rank
 		shot.direction = firearm_direction(origin,direction)
 		shot.damage = damage
-		if moves.gun_rank == moves.Firearm.RIFLE:
-			shot.direction = shot.direction.rotated(deg_to_rad(moves.Firearm.SPRAY[moves.burst_index]))
 		moves.swing_angle = Vector2.UP.angle_to(shot.direction)
 		if _camera_follow_started:
 			if _shot_kick: _shot_kick.kill()
@@ -275,7 +273,7 @@ func _melee_strike(move: Actor.Techniques.Move, direction: Vector2, reach: float
 				if vent.opened:
 					player.emit_noise(Actor.NoiseCue.VENT, vent.global_position)
 				perception.survey_changed.emit()
-				var message := "你踢掉了通风口格栅" if vent.opened else "通风口 · 飞踢 %d/%d" % [vent.hits, vent.REQUIRED_KICKS]
+				var message := "你踢掉了通风口格栅" if vent.opened else tr("通风口 · 飞踢 %d/%d") % [vent.hits, vent.REQUIRED_KICKS]
 				player.action_reported.emit(message, &"open")
 				break
 
@@ -346,9 +344,9 @@ func _dazzle() -> void:
 		if unit.dazzle(): hits += 1
 		else: immune += 1
 	spell_fx.flash(Actor.Spell.Effect.DAZZLE, origin, reach)
-	var result := "击晕 %d 个目标" % hits if hits else ""
-	if immune: result += (" · " if hits else "") + "%d 个目标免疫" % immune
-	player.report_action("耀光 · " + (result if result else "未命中"), &"info", Actor.Talents.DAZZLE)
+	var result := tr("击晕 %d 个目标") % hits if hits else ""
+	if immune: result += (" · " if hits else "") + tr("%d 个目标免疫") % immune
+	player.report_action(tr("耀光 · ") + (result if result else tr("未命中")), &"info", Actor.Talents.DAZZLE)
 
 func _burst_reaches(point: Vector2, target: Vector2) -> bool:
 	return point.distance_to(target) <= spell_reach(Actor.Talents.BURST) and $RoomSight.clear_between(point,target)
@@ -483,8 +481,8 @@ func _resolve_capsule(at: Vector2) -> void:
 		if unit.global_position.distance_to(at) <= ShockCapsule.RADIUS and $RoomSight.clear_between(at,unit.global_position):
 			if unit.health > 0: count += 1
 			unit.take_hit(0,true,ShockCapsule.SECONDS,Patrol.HitSource.AREA)
-	var result := "击晕 %d 个目标" % count if count else "未命中"
-	player.report_action("震荡弹 · " + result, &"info", Catalog.make(&"capsule"), result)
+	var result := tr("击晕 %d 个目标") % count if count else tr("未命中")
+	player.report_action(tr("震荡弹 · ") + result, &"info", Catalog.make(&"capsule"), result)
 
 func spell_lock_in_reach(target: Node2D) -> bool:
 	if not lock_in_reach(target) or target is AccessDoor or not target.allows_magic or not target.is_visible_in_tree() or not player.can_touch_lock():
@@ -672,19 +670,24 @@ func _nearest_openable(pointer_world: Vector2, precise: bool) -> Openable:
 			distance = reach
 	return nearest
 
+func _door_label(door: Openable) -> String:
+	var parts := String(door_names.get(door, "柜门")).split(" · ")
+	for i in parts.size(): parts[i] = tr(parts[i])
+	return " · ".join(parts)
+
 func _door_info(door: Openable) -> Array:
 	if door is AccessDoor:
 		if door.automatic_at(player.global_position):
-			return [door_names[door], "靠近门口，门会自动打开。", Detail.OPEN_DOOR if door.opened else Detail.DOOR, "自动门"]
+			return [_door_label(door), "靠近时门会自动打开。", Detail.OPEN_DOOR if door.opened else Detail.DOOR, "自动门"]
 		var hint := "进门刷卡 · 出门自动开启" if door.room_side else "需基地大门钥匙卡"
-		return [door_names[door], hint, Detail.OPEN_DOOR if door.opened else Detail.DOOR, "刷卡门"]
+		return [_door_label(door), hint, Detail.OPEN_DOOR if door.opened else Detail.DOOR, "刷卡门"]
 	var status := "已上锁 · " if door.has_lock else ""
 	if door is HingedDoor:
-		if door.breached: return [door_names[door], "门板已损坏", Detail.OPEN_DOOR, "转门"]
+		if door.breached: return [_door_label(door), "门板已损坏", Detail.OPEN_DOOR, "转门"]
 		var state := "已打开" if door.opened else "向走廊开 · 右侧铰链"
-		return [door_names[door], status + state, Detail.KNOB, "转门"]
+		return [_door_label(door), tr(status) + tr(state), Detail.KNOB, "转门"]
 	var i := int(door.opened)
-	return [door_names[door], status + DOOR_DETAILS[i], Detail.OPEN_DOOR if door.opened else Detail.DOOR, "推拉门"]
+	return [_door_label(door), tr(status) + tr(DOOR_DETAILS[i]), Detail.OPEN_DOOR if door.opened else Detail.DOOR, "推拉门"]
 
 func _register_crevice(site: WallCrevice) -> void:
 	crevices.append(site)
@@ -693,7 +696,7 @@ func _register_crevice(site: WallCrevice) -> void:
 	site.contents_changed.connect(perception.item_placed.bind(site))
 
 func _drop_from_crevice(item: Actor.Item, source: WallCrevice) -> void:
-	_drop_item(item, false, source.global_position, source.inward)
+	_drop_item(item, false, source.inward, source.global_position)
 
 func nearby_crevice() -> WallCrevice:
 	var closest: WallCrevice
@@ -716,7 +719,7 @@ func describe_fixture(subject: Variant, inspect_contents := true) -> Array:
 	if subject is WallVent:
 		return subject.detail($Overlay/Location.input_device.using_gamepad)
 	if subject is ManaSpring:
-		return [subject.title(),"剩余魔力 %d" % ceili(subject.remaining),subject.Wisp,"","res://pixel_top/models/mana-wisp.tscn"]
+		return [subject.title(),tr("剩余魔力 %d") % ceili(subject.remaining),subject.Wisp,"","res://pixel_top/models/mana-wisp.tscn"]
 	if subject is Rect2:
 		return WALL_INFO if subject in cell_walls else ["混凝土墙", WALL_INFO[1], Detail.WALL]
 	if subject is Patrol:
@@ -725,18 +728,18 @@ func describe_fixture(subject: Variant, inspect_contents := true) -> Array:
 		return [subject.title, subject.description()+cargo.summary, art,"",{"height":subject.heights,"cargo":cargo.items}]
 	if subject is AccessDoor.Reader:
 		if subject.get_parent().automatic_at(subject.global_position):
-			return ["门禁读卡器", "无需刷卡，靠近即可通行。", Detail.READER]
-		return ["门禁读卡器", "通行凭证　%s" % subject.get_parent().get_meta(&"card_label","大门钥匙卡"), Detail.READER,"",{"height":Actor.Item.Height.HIGH,"height_label":"感应高度"}]
+			return ["门禁读卡器", "自动门无需刷卡。", Detail.READER]
+		return ["门禁读卡器", tr("通行凭证　%s") % tr(subject.get_parent().get_meta(&"card_label","大门钥匙卡")), Detail.READER,"",{"height":Actor.Item.Height.HIGH,"height_label":"感应高度"}]
 	if subject == bed:
 		return BED_INFO + ["",{"height":bed.CORNER_HEIGHT,"height_label":"床角高度"}]
 	if subject is WallCrevice:
 		return ["墙面裂隙", subject.description(inspect_contents or not subject.item or perception.sensed.has(subject.item)), Detail.CREVICE,"",{"height":subject.height}]
 	if locker and subject == locker:
 		if locker.has_lock:
-			return ["储物柜", "已上锁 · " + LOCKER_INFO[1], Detail.LOCKER, "转门"]
+			return ["储物柜", tr("已上锁 · ") + tr(LOCKER_INFO[1]), Detail.LOCKER, "转门"]
 		if locker.opened and locker.shelf.item:
 			var item = locker.shelf.item
-			return ["储物柜", "%s层 · %s" % [item.height_label(), item.display_name], Detail.OPEN_LOCKER, "转门"]
+			return ["储物柜", tr("%s层 · %s") % [item.height_label(), tr(item.display_name)], Detail.OPEN_LOCKER, "转门"]
 		return OPEN_LOCKER_INFO if locker.opened else LOCKER_INFO
 	if subject in door_names:
 		return _door_info(subject)
@@ -909,7 +912,7 @@ func try_interact(target: Node2D, source: StringName, nudge := false, finger := 
 		player.voluntary_action.emit()
 		gripped.release_grip()
 		player.action_resolved.emit(true)
-		player.action_reported.emit("你松开了%s" % _handle_name(gripped), &"release")
+		player.action_reported.emit(tr("你松开了%s") % tr(_handle_name(gripped)), &"release")
 		return true
 	var required := _interaction_recovery(target)
 	if player.recovery_stage() < required:
@@ -964,6 +967,7 @@ func _cancel_hold(completed := false) -> void:
 	_approach_left = 0.0
 	_stop_absorption()
 	if _hold_slot >= 0:
+		if not completed and _held_seconds > 0.0: hold_broken.emit()
 		hold_notice_changed.emit("")
 		if not completed:
 			player.action_reported.emit("操作中断", &"info")
@@ -976,16 +980,6 @@ func _cancel_hold(completed := false) -> void:
 	_hold_item = null
 	_held_seconds = 0.0
 	_mouse_drag = Vector2.ZERO
-
-func _flash_vibration() -> void:
-	var flash := ColorRect.new()
-	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash.color = Color(1.0,0.26,0.57,0.25)
-	$Overlay.add_child(flash)
-	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fade := flash.create_tween()
-	fade.tween_property(flash,"modulate:a",0.0,0.32)
-	fade.tween_callback(flash.queue_free)
 
 func _interrupt_actions() -> void:
 	_cancel_aim()
@@ -1034,13 +1028,13 @@ func _report_open(fixture: Openable) -> void:
 	if player.being_escorted or not fixture.opened:
 		return
 	# Patrols and automatic readers also open doors without the player holding them.
-	var label: String = door_names.get(fixture, "柜门")
-	player.action_reported.emit(("你打开了%s" if fixture.is_gripped() else "%s已打开") % label, &"open")
+	var label := _door_label(fixture)
+	player.action_reported.emit(tr("你打开了%s" if fixture.is_gripped() else "%s已打开") % label, &"open")
 
 func _report_closed(door: Openable) -> void:
 	# A wedged leaf can cross the passage threshold without reaching the frame.
 	if door.is_gripped() and not player.being_escorted and door.is_closed():
-		player.action_reported.emit("你关上了%s" % door_names.get(door, "柜门"), &"open")
+		player.action_reported.emit(tr("你关上了%s") % _door_label(door), &"open")
 
 func _interaction_cue(target: Node2D, slot: int, nudge: bool) -> StringName:
 	if target is Openable:
@@ -1055,24 +1049,23 @@ func _interaction_line(target: Node2D, slot: int, cue: StringName, done: bool) -
 	var subject: String
 	if cue == &"unlock" or cue == &"grip":
 		if cue == &"unlock":
-			verb = "解开"
-			subject = ("储物柜" if target == locker else str(door_names[target])) + "的锁"
-		else:
-			verb = "握住"
-			if slot == Actor.Inventory.Slot.FEET: verb = "勾住"
-			elif slot == Actor.Inventory.Slot.MOUTH: verb = "咬住"
-			subject = _handle_name(target)
+			return tr("你解开了%s的锁" if done else "你正在尝试解开%s的锁") % tr("储物柜" if target == locker else str(door_names[target]))
+		verb = "你握住了%s" if done else "你正在尝试握住%s"
+		if slot == Actor.Inventory.Slot.FEET: verb = "你勾住了%s" if done else "你正在尝试勾住%s"
+		elif slot == Actor.Inventory.Slot.MOUTH: verb = "你咬住了%s" if done else "你正在尝试咬住%s"
+		subject = tr(_handle_name(target))
 	else:
 		var item := _interaction_item(target, slot)
 		subject = item.inventory_label()
 		if cue == &"stow":
-			return ("你把%s放进了墙缝" if done else "你正在把%s放进墙缝") % subject
+			return tr("你把%s放进了墙缝" if done else "你正在把%s放进墙缝") % subject
 		if cue == &"dislodge" or cue == &"nudge":
 			if cue == &"dislodge":
-				return ("你把%s拨落在地" if done else "你正在尝试拨落%s") % subject
-			return ("你把%s拨到了身边" if done else "你正在把%s拨向身边") % subject
-		verb = "取回" if cue == &"retrieve" else "拿起"
-	return ("你%s了%s" if done else "你正在尝试%s%s") % [verb, subject]
+				return tr("你把%s拨落在地" if done else "你正在尝试拨落%s") % subject
+			return tr("你把%s拨到了身边" if done else "你正在把%s拨向身边") % subject
+		if cue == &"retrieve": verb = "你取回了%s" if done else "你正在尝试取回%s"
+		else: verb = "你拿起了%s" if done else "你正在尝试拿起%s"
+	return tr(verb) % subject
 
 func _finish_interaction(target: Node2D, slot: int, source: StringName, displacement := Vector2.ZERO, nudge := false) -> bool:
 	# Taking an item or unlocking a fixture changes the target used for the sentence.
@@ -1137,10 +1130,10 @@ func begin_door_pick(target: Openable, slot: int, saved := {}) -> void:
 	trial.door_index = openables.find(target)
 	trial.tool_slot = slot
 
-func _drop_item(item: Actor.Item, at_side: bool, wall_point := Vector2.INF, inward := Vector2.ZERO, scatter := false) -> void:
+func _drop_item(item: Actor.Item, at_side: bool, direction := Vector2.ZERO, wall_point := Vector2.INF, scatter := false) -> void:
 	var ground := GroundPickup.new()
 	$GroundItems.add_child(ground)
-	ground.drop_from(player, item, at_side, wall_point, inward, scatter)
+	ground.drop_from(player, item, at_side, direction, wall_point, scatter)
 	_register_ground(ground)
 
 func _register_ground(ground: GroundPickup) -> void:
@@ -1269,7 +1262,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var right_click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed
 	if aimed_spell and (event.is_action_pressed("ui_cancel") or right_click):
-		player.action_reported.emit("取消施放%s" % aimed_spell.resource_name, &"info")
+		player.action_reported.emit(tr("取消施放%s") % tr(aimed_spell.resource_name), &"info")
 		aimed_spell = null
 		get_viewport().set_input_as_handled()
 		return

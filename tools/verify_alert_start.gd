@@ -22,21 +22,28 @@ func check_preset_storage() -> void:
 	check(presets.delete_slot("slot3") and Presets.new().entries.is_empty(),"delete only remaining preset")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Presets.path()))
 
+var launch_choice := {}
+
 func check_presets(terms) -> void:
 	click(terms.preset_button)
 	await process_frame
 	check(terms.preset_rows.size()==3 and terms.preset_rows.all(func(row): return row.apply.disabled),"three empty rule slots")
 	click(terms.preset_rows[0].save)
+	var raw := preload("res://factory/preset_slots.gd").new(Presets.path(),"opening")
+	check(raw.entries.get("slot1",{}).get("term_revision",0)==Presets.Terms.REVISION,"rule preset saved with current revision before migration")
+	check(Presets.new().entries.slot1==terms.preset_list.current,"rule preset matches draft after reload")
 	click(terms.hard)
 	click(terms.preset_rows[1].save)
 	click(terms.tabs[0])
-	terms.toggle("weak",2)
+	terms.toggle("echo",2)
 	terms.toggle("no_cargo",1)
-	terms.toggle("shock_detection",1)
+	check(not terms.selected.has("no_cargo"),"empty warehouse cannot grant danger")
+	terms.toggle("early",1)
+	terms.toggle("weak_start",2)
 	click(terms.preset_button)
 	await process_frame
 	click(terms.preset_rows[2].save)
-	check(terms.preset_rows[2].save.disabled and terms.pack.text == "禁止携带","profile includes no-cargo restriction")
+	check(terms.preset_rows[2].save.disabled and terms.selected.has("weak_start"),"profile includes prerequisite and dependent clause")
 	click(terms.preset_rows[0].save)
 	click(terms.preset_rows[0].apply)
 	check(terms.edit_slot==-1 and terms.hardcore and terms.selected.size()==3,"cancel overwrite keeps draft")
@@ -55,20 +62,23 @@ func check_presets(terms) -> void:
 	click(terms.preset_button)
 	await process_frame
 	click(terms.preset_rows[2].apply)
-	check(terms.hardcore and terms.alert==80 and terms.selected=={"weak":2,"no_cargo":1,"shock_detection":1} and terms.group==-1 and terms.pack.text == "禁止携带","apply restores alert, hardcore, clauses and preview")
-	terms.toggle("weak",3)
+	check(terms.hardcore and terms.alert==80 and terms.selected=={"echo":2,"early":1,"weak_start":2} and terms.group==-1 and terms.pack.text.ends_with("0 / 2"),"apply restores alert, hardcore, clauses and preview")
+	terms.toggle("echo",3)
+	terms.toggle("barrage",1)
+	terms.toggle("floor",2)
 	click(terms.preset_button)
 	await process_frame
 	click(terms.preset_rows[1].save)
 	click(terms.preset_rows[1].save)
 	var saved := Presets.new().entries
-	check(saved.size()==3 and saved.slot1.selected.is_empty() and saved.slot2.selected.weak==3 and saved.slot3.selected.weak==2,"manual slots independent on disk, last run untouched")
+	check(saved.get("slot2",{}).get("term_revision")==Presets.Terms.REVISION and saved.slot2.selected.get("barrage")==1 and saved.slot2.selected.get("floor")==2,"manual preset keeps new rules and tier strengths across reload")
+	check(saved.size()==3 and saved.slot1.selected.is_empty() and saved.slot2.selected.echo==3 and saved.slot3.selected.echo==2,"manual slots independent on disk, last run untouched")
 	check(saved.slot2.name=="快速通关","overwriting rules keeps custom name")
 	row=terms.preset_rows[1]
 	tap(row.remove)
 	check(row.save.text=="确认删除" and Presets.new().entries.has("slot2"),"delete requires confirmation")
 	tap(row.save)
-	check(not Presets.new().entries.has("slot2") and row.apply.disabled and terms.selected.weak==3 and not row.remove.visible,"delete clears only saved slot")
+	check(not Presets.new().entries.has("slot2") and row.apply.disabled and terms.selected.echo==3 and not row.remove.visible,"delete clears only saved slot")
 	tap(row.save)
 	check(not Presets.new().entries.slot2.has("name") and row.title.text=="预设 2","reuse deleted slot with default name")
 	click(terms.preset_rows[0].apply)
@@ -94,6 +104,7 @@ func stock() -> Array:
 func run() -> void:
 	preload("res://factory/display_options.gd").shock_collar_enabled = true
 	var prefix := "user://alert_start_%d_" % OS.get_process_id()
+	Progress.profile_prefix = prefix
 	Progress.storage_path = prefix+"progress.cfg"
 	Build.storage_path = prefix+"talents.cfg"
 	check_preset_storage()
@@ -103,6 +114,7 @@ func run() -> void:
 	var title = current_scene
 	check(not title.has_node("Menu/AlertSummary") and not title.has_node("Menu/Actions/Abilities"),"home controls leave title")
 	click(title.start_button)
+	title.get_node("SaveMenu").rows[0].pressed.emit()
 	await scene_changed
 	var home = current_scene
 	home.hub.book()
@@ -134,7 +146,7 @@ func run() -> void:
 		click(terms.levels[value/10])
 		check(terms.alert==value and terms.levels[value/10].button_pressed,"alert: all eleven steps")
 	click(terms.levels[8])
-	check(terms.summary.rates[1].text=="53.4%" and terms.summary.rates[2].text=="26.6%","media rates at 80")
+	check(terms.summary.rates[1].text=="31.99%" and terms.summary.rates[2].text=="20.17%","media rates at 80")
 	await check_presets(terms)
 	terms.set_alert(10)
 	terms.page(7)
@@ -142,14 +154,14 @@ func run() -> void:
 	terms.list.ensure_control_visible(terms.options.shock_detection.panel)
 	await process_frame
 	click(terms.options.shock_detection.more)
-	check(terms.selected=={"shock_detection":1} and terms.options.repeat.more.disabled,"detection is a standalone custody option")
+	check(terms.selected.is_empty() and terms.options.shock_detection.more.disabled and terms.options.repeat.more.disabled,"detection unavailable without initial collar")
 	click(terms.options.shock_detection.less)
 	terms.list.scroll_vertical=0
 	await process_frame
 	click(terms.options.mask.more)
 	click(terms.options.harness.more)
 	click(terms.options.sleeve.more)
-	check(terms.options.shackles.more.disabled,"cuffs possible even at low alert")
+	check(not terms.options.has("shackles"),"unreachable cuff clause retired")
 	terms.set_alert(40)
 	check(not terms.selected.has("harness") and terms.options.harness.more.disabled,"automatic removal at medium")
 	terms.set_alert(70)
@@ -172,7 +184,7 @@ func run() -> void:
 	var original_selection: Dictionary = terms.selected.duplicate()
 	for key in Terms.RULES:
 		if original_selection.has(key) and original_selection[key]!=Terms.RULES[key][3].size(): terms.toggle(key,Terms.RULES[key][3].size())
-	check(terms.summary.capped and terms.summary.total==133+Terms.alert_points(80),"max preview caps all pools")
+	check(terms.summary.capped and terms.summary.total==Terms.points(terms.selected)+Terms.alert_points(80),"max preview caps all pools")
 	for key in original_selection:
 		if terms.selected[key]!=original_selection[key]: terms.toggle(key,original_selection[key])
 	terms.toggle("heels",1)
@@ -185,8 +197,16 @@ func run() -> void:
 	terms.page(-2)
 	var expected:=equipment(terms.preview_area.model)
 	var total := Terms.points(terms.selected)
-	check(terms.selected.size()==50 and total>20,"all rules selected")
-	check(terms.summary.gains[1].text=="+%.1f%%"%(Terms.bonus(total+Terms.alert_points(80)).y*.01),"preview uses full danger")
+	launch_choice = terms.selected.duplicate()
+	check(launch_choice.size()>=50 and launch_choice.has_all(["barrage","gate_recheck","zone_check","early","weak_start","gate_verify","junction","pocket_echo","brace_noise","spare_cell","spell_trace"]) and total>20,"all available clauses selected")
+	check(terms.summary.total==total+Terms.alert_points(80) and terms.summary.quality.text=="20 / 20","preview keeps full danger above drop cap")
+	for offset in [0,9]:
+		check(terms.summary.rates[offset+2].text=="28.0%" and terms.summary.rates[offset+5].text=="40.0%" and terms.summary.rates[offset+8].text=="50.0%","max preview distinguishes box tiers")
+	terms.summary.refresh(terms.selected,true,terms.alert,terms.hardcore)
+	for offset in [0,9]:
+		var displayed: Array = terms.summary.rates.slice(offset,offset+9).map(func(label): return label.text)
+		check(displayed==["29.5%","37.5%","33.0%","17.5%","37.5%","45.0%","7.5%","37.5%","55.0%"],"luck applies to both capped previews")
+	terms.summary.refresh(terms.selected,false,terms.alert,terms.hardcore)
 	click(terms.start)
 	await scene_changed
 	await physics_frame
@@ -228,7 +248,7 @@ func run() -> void:
 	await scene_changed
 	await physics_frame
 	check(not has_meta(&"load_error") and current_scene.initial_alert==80 and current_scene.get_node("PatrolEncounter").alert.value==85,"independent live alert")
-	check(current_scene.Terms.rank("tough")==1 and Terms.rank("shock_detection")==1 and Terms.danger==total and Terms.active.size()==50,"terms retained on restore")
+	check(current_scene.Terms.rank("tough")==1 and Terms.active==launch_choice and Terms.danger==total,"terms retained on restore")
 	check(current_scene.traps.rearm.get(reset_cell,0)>81 and current_scene.traps.spent.has(reset_cell),"plate timer restored")
 	check(before==stock(),"same box contents on load")
 	await test_abandon_and_hardcore()
@@ -264,15 +284,21 @@ func test_abandon_and_hardcore() -> void:
 	await scene_changed
 	await create_timer(0.5).timeout
 	check(not paused and not FileAccess.file_exists(Progress.storage_path), "return without settlement")
-	var title = current_scene
-	click(title.start_button)
-	await scene_changed
 	var home = current_scene
+	check(home.player.bed.on_surface and home.player.posture==home.Actor.Posture.SUPINE,"rescue returns to bed")
+	check(home.player.body.is_worn(&"armbinder") and not home.player.body.is_worn(&"suit"),"live alert 85 advances to reinforced sleeve")
+	home.hub.depart()
+	check(not home.hub.visible,"bound character cannot depart")
+	# Isolate the next opening's preset checks from the rescue scenario.
+	remove_meta(home.Passage.rescue_key())
+	change_scene_to_file(home.Passage.HOME)
+	await scene_changed
+	home = current_scene
 	home.hub.depart()
 	await process_frame
 	var terms = home.hub.get_node("TermsMenu")
-	check(terms.alert==80 and not terms.hard.disabled and not terms.hardcore and terms.selected.size()==50 and terms.selected.get("shock_detection")==1,"previous departure restored after loading and abandoning")
-	check(home.hub.presets.entries.slot3.selected.weak==2,"auto save keeps manual presets")
+	check(terms.alert==80 and not terms.hard.disabled and not terms.hardcore and terms.selected==launch_choice,"previous departure restored after loading and abandoning")
+	check(home.hub.presets.entries.slot3.selected.echo==2,"auto save keeps manual presets")
 	terms.set_alert(40)
 	click(terms.hard)
 	check(terms.hardcore,"hardcore at medium threshold")
@@ -284,19 +310,23 @@ func test_abandon_and_hardcore() -> void:
 	terms.set_alert(40)
 	check(terms.hardcore and terms.selected.has("capacity") and terms.selected.get("sleeve")==2,"previous rules after alert edit")
 	click(terms.clear)
-	check(terms.selected.is_empty() and Presets.new().entries.last.selected.size()==50,"clearing draft does not overwrite previous launch")
+	check(terms.selected.is_empty() and Presets.new().entries.last.selected==launch_choice,"clearing draft does not overwrite previous launch")
 	terms.toggle("elite",1)
 	terms.set_alert(30)
 	check(not terms.hardcore and terms.selected.is_empty(),"lower alert removes elite repair and hardcore")
 	terms.set_alert(40)
 	click(terms.panel.get_node("Hard"))
 	terms.toggle("chase",3)
-	check(terms.summary.total==70 and terms.summary.gains[1].text=="+30.0%","hardcore adds 40 before step")
-	check(terms.summary.rates[2].text=="31.8%","hardcore media preview")
+	check(terms.summary.total==70.5 and terms.summary.quality.text=="14 / 20","hardcore adds 40 before step")
+	check(terms.summary.rates[2].text=="22.54%","hardcore media preview")
+	check(not terms.start.disabled,"fractional total allows departure")
+	terms.toggle("slow",1)
+	check(not terms.start.disabled and terms.summary.total==71,"two fractional clauses allow departure")
+	terms.toggle("slow",0)
 	click(terms.start)
 	await scene_changed
 	await physics_frame
-	check(current_scene.hardcore and current_scene.initial_alert == 40, "hardcore launched from talents")
+	check(current_scene.hardcore and current_scene.initial_alert == 40 and Terms.danger==3.5, "hardcore launched with half point")
 	current_scene.get_node("PatrolEncounter").change_alert(-5)
 	check(not State.blocked(current_scene).is_empty() and State.capture(current_scene).is_empty(), "no snapshot after alert falls")
 	menu = current_scene.get_node("Overlay/Location/PauseMenu")

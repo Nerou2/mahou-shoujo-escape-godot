@@ -69,14 +69,19 @@ func _ready() -> void:
 		var restore := Button.new()
 		_button(row,restore,"",_restore_one.bind(action))
 		restore.custom_minimum_size.x = 46
-		restore.tooltip_text = tr("恢复「%s」 · %s") % [Keys.labels[action],Keys.key_name(Keys.defaults[action])]
+		restore.tooltip_text = tr("恢复「%s」 · %s") % [tr(Keys.labels[action]),tr(Keys.key_name(Keys.defaults[action]))]
 		restore.accessibility_name = restore.tooltip_text
 		restore.draw.connect(_draw_restore.bind(restore))
 		restores[action] = restore
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 46 if Keys.Groups["交互"].has(action) else 53
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size",18)
+		button.resized.connect(func():
+			if button.size.x <= 134: return
+			var points := Keys.fit_key(button.get_theme_font("font"),tr(button.text),button.size.x - 134,18)
+			if button.get_theme_font_size("font_size") != points:
+				button.add_theme_font_size_override("font_size",points)
+		)
 		var cap := Style.label("",17,Night.Gold)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -120,19 +125,23 @@ func _refresh(message: String = "") -> void:
 		var count := 0
 		for id in Keys.Groups[group]:
 			if Keys.bindings[id] != Keys.defaults[id]: count += 1
-		tabs[group].text = group if count == 0 else "%s · %d" % [group,count]
+		tabs[group].text = group if count == 0 else "%s · %d" % [tr(group),count]
 	for action in buttons:
 		restores[action].visible = listening == &"" and pending.is_empty() and Keys.bindings[action] != Keys.defaults[action]
 		var waiting: bool = listening == action or (pending.has(action) and pending[action] != Keys.bindings[action])
-		var label := Keys.label(action)
+		var label := tr(Keys.label(action))
 		var cap: Label = caps[action]
 		cap.text = label
-		if waiting:
-			cap.text = tr("请按键") if pending.is_empty() else label + " → " + Keys.key_name(pending[action])
-			if cap.get_theme_font("font").get_string_size(cap.text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x > 94: cap.text = Keys.key_name(pending[action])
+		if waiting and pending.is_empty():
+			cap.text = tr("请按键")
+		elif waiting:
+			var next := tr(Keys.key_name(pending[action]))
+			cap.text = label + " → " + next
+			if cap.get_theme_font("font").get_string_size(cap.text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x > 94: cap.text = next
+		cap.add_theme_font_size_override("font_size",Keys.fit_key(cap.get_theme_font("font"),cap.text,94,17))
 		cap.add_theme_color_override("font_color",Style.Ink if waiting else (Night.Gold if Keys.bindings[action] == Keys.defaults[action] else Style.Mint))
 		cap.add_theme_stylebox_override("normal",Style.box(Night.Gold if waiting else Night.Ink,Night.Gold if waiting else Night.Rim,4,0,5))
-		buttons[action].accessibility_name = Keys.labels[action] + "　" + cap.text
+		buttons[action].accessibility_name = tr(Keys.labels[action]) + "　" + cap.text
 	confirm.visible = not pending.is_empty()
 	cancel.visible = listening != &"" or confirm.visible or lookup.button_pressed
 	reset.visible = not cancel.visible
@@ -142,10 +151,8 @@ func _refresh(message: String = "") -> void:
 	status.text = message
 	if message.is_empty():
 		match page:
-			"移动": status.text = "方向键也可移动。防摔、挣扎和挂钩沿用移动键。"
-			"法术栏": status.text = "快捷键跟随法术栏"
-			"小游戏": status.text = "撬锁也可用回车或鼠标左键。"
-			_: status.text = "选中操作，再按新键。"
+			"移动": status.text = "移动也支持方向键。防摔、挣扎和挂钩共用移动键。"
+			"小游戏": status.text = "撬锁也支持回车和鼠标左键。"
 
 func _lookup_mode() -> void:
 	if not lookup.button_pressed:
@@ -154,14 +161,14 @@ func _lookup_mode() -> void:
 	pending = {}
 	listening = &""
 	_query = 0
-	_refresh("按键查看用途，再按一次切换同键操作。")
+	_refresh("重复按键可切换同键操作。")
 
 func _find_binding(code: int) -> void:
 	var matches: Array[StringName] = []
 	for action in Keys.bindings:
 		if Keys.bindings[action] == code: matches.append(action)
 	if not matches:
-		status.text = Keys.key_name(code) + tr("　未分配")
+		status.text = tr(Keys.key_name(code)) + tr("　未分配")
 		return
 	_match = (_match+1)%matches.size() if code==_query else 0
 	_query = code
@@ -171,7 +178,7 @@ func _find_binding(code: int) -> void:
 			select_page(group)
 			break
 	lookup.set_pressed_no_signal(true)
-	var label: String = Keys.key_name(code)+"　"+Keys.labels[action]
+	var label: String = tr(Keys.key_name(code))+"　"+tr(Keys.labels[action])
 	if matches.size()>1: label += "　%d / %d" % [_match+1,matches.size()]
 	_refresh(label)
 	buttons[action].grab_focus()
@@ -187,7 +194,7 @@ func listen(action: StringName) -> void:
 	lookup.set_pressed_no_signal(false)
 	pending = {}
 	listening = action
-	_refresh("按下「%s」的新键，Esc 取消。" % Keys.labels[action])
+	_refresh(tr("「%s」新按键　Esc 取消") % tr(Keys.labels[action]))
 
 func _reset() -> void:
 	listening = &""
@@ -231,7 +238,7 @@ func _commit(layout: Dictionary, action: StringName) -> void:
 	stop()
 	for id in Keys.Groups[page]:
 		if previous[id] != Keys.bindings[id]: _flash(id,Style.Mint)
-	if not saved: status.text = "已生效，暂未保存。"
+	if not saved: status.text = "改键已生效，保存失败。"
 	if action != &"": buttons[action].grab_focus()
 	else: tabs[page].grab_focus()
 
@@ -313,9 +320,9 @@ func _propose(code: int) -> void:
 		_accept()
 	else:
 		confirm.text = "交换"
-		var source: String = Keys.labels[other]
+		var source := tr(Keys.labels[other])
 		for group in Keys.Groups:
 			if group != page and Keys.Groups[group].has(other):
-				source = group + " · " + source
-		_refresh("%s　%s ↔ %s" % [Keys.key_name(code),source,Keys.labels[listening]])
+				source = tr(group) + " · " + source
+		_refresh("%s　%s ↔ %s" % [tr(Keys.key_name(code)),source,tr(Keys.labels[listening])])
 		cancel.grab_focus()

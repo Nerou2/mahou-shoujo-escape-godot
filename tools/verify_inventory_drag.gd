@@ -128,6 +128,55 @@ func check_full_exchange(stage, bar) -> void:
 	await swipe(hand,cell)
 	check(bag.pockets[3]==next and not bag.item_at(Right) and actor.mana==0 and next.quantity==12 and next.stack_members.has(held),"merge takes priority over exchange")
 
+func point_cursor(at: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = root.get_final_transform() * at
+	move.global_position = move.position
+	move.relative = Vector2(4, 1)
+	Input.parse_input_event(move)
+	Input.flush_buffered_events()
+
+func check_aimed_drop(stage, bar) -> void:
+	var p = stage.player
+	var bag: Inventory = p.inventory
+	var height: int = p.held_height(Left)
+	bag.remove_at(Left)
+	bag.select(Left)
+	for input in ["mouse","keyboard","gamepad"]:
+		var item = stage.Loot.tool(1)
+		check(bag.receive(item, Left, height, height), "discard fixture " + input)
+		await refresh()
+		var start: Vector2 = p.global_position
+		var aim := Vector2(-1, -0.65).normalized() if input == "mouse" else Vector2.LEFT
+		var target: Vector2 = p.get_canvas_transform() * (start + aim * 32.0)
+		if input == "mouse":
+			await mouse_drag(bar.buttons[Left].get_global_rect().get_center(), target)
+		else:
+			point_cursor(target)
+			var event: InputEvent
+			if input == "keyboard":
+				event = InputEventKey.new()
+				event.physical_keycode = KEY_G
+			else:
+				event = InputEventJoypadButton.new()
+				event.button_index = JOY_BUTTON_RIGHT_STICK
+				aim = Vector2.DOWN.rotated(p.marker.global_rotation)
+			for down in [true,false]:
+				event.pressed = down
+				Input.parse_input_event(event.duplicate())
+				Input.flush_buffered_events()
+			await refresh()
+		var drop = stage.pickups.back()
+		check(not bag.item_at(Left) and drop.item == item, "discard event " + input)
+		if drop.item != item: return
+		check(drop._direction.dot(aim) > 0.999, "discard aim " + input + " got " + str(drop._direction) + " expected " + str(aim))
+		for frame in 60:
+			if drop.settled: break
+			await physics_frame
+		check(drop.settled, "discard settles " + input)
+		check(start.direction_to(drop.global_position).dot(aim) > 0.999, "discard landing " + input)
+		check(is_equal_approx(drop._start.distance_to(drop.global_position),drop.TOSS_DISTANCE), "discard keeps toss distance " + input)
+
 func check_discard_choice(stage, bar, held: Vector2, ground: Vector2) -> void:
 	var p = stage.player
 	var bag: Inventory = p.inventory
@@ -163,8 +212,14 @@ func check_discard_choice(stage, bar, held: Vector2, ground: Vector2) -> void:
 	var pin = stage.Loot.Vaults.card("监控室",23)
 	check(bag.receive(pin,Left,height,height) and card.quantity==2 and not bag.item_at(Left), "stack with debug exit card")
 	bag.select(Inventory.Slot.MOUTH)
-	p.discard_selected()
+	await refresh()
+	var aim: Vector2 = p.global_position.direction_to(p.get_canvas_transform().affine_inverse() * ground)
+	await mouse_drag(bar.buttons[Inventory.Slot.MOUTH].get_global_rect().get_center(),ground)
+	check(menu.visible, "mouse release opens the stack choice")
+	point_cursor(menu.position + Vector2i(12, 35))
 	menu.index_pressed.emit(menu.item_count-1)
+	check(stage.pickups.back()._direction.dot(aim) > 0.999, "stack choice keeps the release direction")
+	menu.hide()
 	check(not bag.item_at(Inventory.Slot.MOUTH) and card.quantity==2 and stage.pickups.any(func(x):return x.item==card), "whole stack discard")
 	await refresh()
 
@@ -243,8 +298,10 @@ func run() -> void:
 	preview.free()
 	drag.queue_free()
 	await refresh()
+	var touch_aim: Vector2 = actor.global_position.direction_to(actor.get_canvas_transform().affine_inverse() * ground)
 	await swipe(held, ground)
 	check(not bag.item_at(Left), "ordinary ground drop remains available")
+	check(stage.pickups.back()._direction.dot(touch_aim) > 0.999, "touch uses release point")
 	await check_discard_choice(stage, bar, held, ground)
 	await check_pocket_touch(stage, bar)
 	check(actor.move_pocket(pocket,Left), "retrieve recording before testing each backpack tier")
@@ -263,6 +320,7 @@ func run() -> void:
 		await mouse_drag(target,hand)
 		check(bag.item_at(Right) == docs and actor.mana == 0, "withdraw at %d" % rank)
 	await check_full_exchange(stage,bar)
+	await check_aimed_drop(stage, bar)
 	unload_current_scene()
 	await create_timer(0.55).timeout
 	print("Inventory drag checks ", checks, " errors ", errors)

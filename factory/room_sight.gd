@@ -16,6 +16,7 @@ var _cover_layers := PackedByteArray()
 var _bed_index := -1
 var _wedges: Array[Stool] = []
 var _table_owners: Dictionary[int, StaticBody2D] = {}
+var _door_leaves: Dictionary[int, StaticBody2D] = {}
 var _solid_bounds: Array[Rect2] = []
 var _region_bounds: Array[Rect2] = []
 var _all_indices: Array
@@ -28,6 +29,7 @@ var _view_walls: Array[int] = []
 var _wall_count := 0
 var _view_dirty := true
 var _view := Rect2()
+var _shadow_view := Rect2()
 var _eye := Vector2.INF
 var revision := 0
 var cover_revision := 0
@@ -51,6 +53,7 @@ func _ready() -> void:
 		var leaf_index := _solids.size()
 		for solid: PackedVector2Array in door.sight_solids():
 			_add_solid(solid)
+		_door_leaves[leaf_index] = door
 		_watch_leaf(leaf_index, door)
 	_all_indices = range(_solids.size())
 
@@ -121,7 +124,7 @@ func _door_moved(index: int, door: Node2D) -> void:
 	_solids[index] = leaf
 	_solid_bounds[index] = Shapes.bounds(leaf)
 	# A distant door still affects patrols and rays, but not the player's last view.
-	if not _cover_layers[index] and not _view_dirty and _region_bounds[index].intersects(_view.expand(_eye), true):
+	if not _cover_layers[index] and not _view_dirty and _region_bounds[index].intersects(_shadow_view.expand(_eye), true):
 		_view_dirty = true
 
 func view() -> Rect2:
@@ -129,10 +132,12 @@ func view() -> Rect2:
 
 func sync(viewport := view()) -> void:
 	var eye := actor.global_position
-	if not _view_dirty and viewport == _view and eye == _eye:
+	var shadow_view := (get_canvas_transform().affine_inverse() * Playfield.render_rect(get_viewport_rect().size)).merge(viewport)
+	if not _view_dirty and viewport == _view and eye == _eye and shadow_view == _shadow_view:
 		return
 	_view_dirty = false
 	_view = viewport
+	_shadow_view = shadow_view
 	_eye = eye
 	_shadows.clear()
 	exposed = _visible_parts(eye, Shapes.rectangle(viewport), true)
@@ -174,8 +179,11 @@ func _blocks_view(index: int, eye_height: int) -> bool:
 	return _cover_layers[index] == 0 or (_cover_layers[index] & eye_height) != 0
 
 func _visible_parts(eye: Vector2, outline: PackedVector2Array, record_shadows: bool, eye_height := 0, airborne := false) -> Array[PackedVector2Array]:
+	# Project occluders to the rendered edges; keep gameplay and exploration
+	# polygons clipped to the original play area even when the bars are clear.
 	var parts := Shapes.new([outline])
-	var bounds := parts.boxes[0].expand(eye)
+	var shadow_outline := Shapes.rectangle(_shadow_view) if record_shadows else outline
+	var bounds := (_shadow_view if record_shadows else parts.boxes[0]).expand(eye)
 	for index: int in _indices_for(bounds):
 		if parts.pieces.is_empty() and not record_shadows:
 			break
@@ -198,7 +206,7 @@ func _visible_parts(eye: Vector2, outline: PackedVector2Array, record_shadows: b
 				continue
 			# Beyond the exit face and between its two sight rays. The near wall cap
 			# and the leaf itself remain inspectable from either side.
-			var shadow := Shapes.clip_edge(outline, b, a)
+			var shadow := Shapes.clip_edge(shadow_outline, b, a)
 			shadow = Shapes.clip_edge(shadow, eye, a)
 			shadow = Shapes.clip_edge(shadow, b, eye)
 			if not shadow.is_empty():
@@ -223,12 +231,13 @@ func contains_exposed_point(point: Vector2) -> bool:
 			return true
 	return false
 
-func clear_between(origin: Vector2, target: Vector2, eye_height := 0, under: StaticBody2D = null) -> bool:
+func clear_between(origin: Vector2, target: Vector2, eye_height := 0, ignored: StaticBody2D = null) -> bool:
 	var bounds := Rect2(origin, Vector2.ZERO).expand(target)
 	for i: int in _indices_for(bounds):
 		if not bounds.intersects(_solid_bounds[i], true) or not _blocks_view(i, eye_height):
 			continue
-		if under and _table_owners.get(i) == under: continue
+		# A strike at a door ignores its leaf, never its fixed jambs.
+		if ignored and (_table_owners.get(i) == ignored or _door_leaves.get(i) == ignored): continue
 		var polygon := _solids[i]
 		if Geometry2D.is_point_in_polygon(origin, polygon) or Geometry2D.is_point_in_polygon(target, polygon):
 			if i == _bed_index:
@@ -261,7 +270,7 @@ func refresh_known_walls() -> void:
 	if not show_known_walls:
 		return
 	_visible_known_walls.clear()
-	for i in wall_indices_in(_view):
+	for i in wall_indices_in(_shadow_view):
 		if not _known_walls.has(i):
 			if memory.anchor(_solids[i]) == Vector2.INF:
 				continue

@@ -56,6 +56,13 @@ func run() -> void:
 	stage._relocate_player(ORIGIN)
 	p.force_update_transform()
 	check(not f.sheltered() and not p.body.arm_grade and not p.body.leg_grade(),"outside the cell and mobile")
+	p.body.equip_binding(&"armbinder", Field.Binding.Kind.ARMBINDER)
+	var prior := Field.restrictions(p.body)
+	stage.miracle.transform_now(true)
+	check((prior & Field.SLEEVE) != 0 and Field.restrictions(p.body) == 0, "inspection ignores suspended restraints")
+	stage.miracle.finish()
+	check(Field.restrictions(p.body) == prior, "inspection recognizes restored restrictions")
+	p.body.remove_binding(&"armbinder")
 	for stage_index in 6:
 		e.alert.value = [0,20,40,70,90,100][stage_index]
 		check(Field.BUDGET[e.alert.security_stage] == [2,3,5,7,9,12][stage_index],"budget tier %d" % stage_index)

@@ -87,7 +87,7 @@
 const topics=['角色属性','移动与姿势','近战与平衡','挣扎与滑脱','施法与开锁','警戒与结算','装备快感','拘束耐久']
 const poses=['站立','蹲下','坐下','仰躺'], tiers=['无警戒','低警戒','中警戒','高警戒']
 const spells=['感知术','魔法弹','开锁术','活动肌肉','替身术','隐身术','净心咒','高级开锁术','魔力爆发','魔力刃','耀光']
-const costs=[10,5,30,10,40,30,20,30,10,30,20]
+const costs=[10,5,30,10,40,30,30,30,10,30,20]
 const stateNames=['即将失效','松脱','贴身','紧勒']
 const meta={}, defaults={}, groups=[]
 function group(name,items,coeff=false){
@@ -112,7 +112,7 @@ const c=(label,v,hi=10,step=.01,lo=0)=>[label,v,lo,hi,step]
 const series=(prefix,names,vals,hi=3,step=.01,lo=0)=>Object.fromEntries(names.map((n,i)=>[prefix+i,c(n,vals[i],hi,step,lo)]))
 group('体力与行动',{hpBase:c('基础体力',100,500,1,1),hpAdd:c('每点力量增加体力',5,50,.5),rest:c('静止基础回复',3,20,.1),restAdd:c('每点力量回复加成',.1,2),boost:c('活动肌肉加值',2,8,1),time:c('每点属性动作速率',.04,.19),eye:c('每级眼罩耗时加成',.4,2),fade:c('快感基础衰减',2,20,.1),slow:c('每件衰减分母增量',.2,3),weakHP:c('余韵体力倍率',.5,1,.05,.05)},true)
 group('移动速度',{speed:c('基础移速',64,300,1,1),hopSpeed:c('跳跃速度倍率',1.2,4,.05,.1),steady:c('稳步倍率',1.2,3,.05,.1),rush:c('冲刺倍率',1.5,4,.05,.1),weakMove:c('余韵移速倍率',.5,1,.05,.05),chant:c('咏唱移速倍率',.6,1,.05,.05),turn:c('基础转速',300,720,5,30),...series('pm',poses.map(n=>n+'速度倍率'),[1,.5,.5,.25],3,.01,.01),...series('pen',[0,1,2,3,4].map(n=>'受限 '+n+' 档倍率'),[1,.85,.35,.18,.09],2,.01,.01)},true)
-group('移动消耗与姿势',{...series('dr',poses.map(n=>n+'基础耗体'),[0,4,4,8],40,.5),rushCost:c('冲刺额外耗体',8,40,.5),hop:c('基础跳距',12,60,.5,1),hopAdd:c('每点力量跳距加成',.06,.19),wind:c('首跳准备时间',2,10,.1),hopCost:c('普通跳跃耗体',3,30,.5),hopRush:c('冲刺跳跃耗体',4.5,30,.5),poseGrade:c('每档换姿耗时加成',.4,2),poseDex:c('换姿灵巧系数',.006,.04,.001),wall:c('靠墙换姿倍率',.7,1,.05,.05)},true)
+group('移动消耗与姿势',{...series('dr',poses.map(n=>n+'基础耗体'),[0,4,4,8],40,.5),rushCost:c('冲刺额外耗体',8,40,.5),hop:c('基础跳距',12,60,.5,1),hopAdd:c('每点力量跳距加成',.06,.19),wind:c('首跳准备时间',1.5,10,.1),hopCost:c('普通跳跃耗体',3,30,.5),hopRush:c('冲刺跳跃耗体',4.5,30,.5),poseGrade:c('每档换姿耗时加成',.4,2),poseDex:c('换姿灵巧系数',.006,.04,.001),wall:c('靠墙换姿倍率',.7,1,.05,.05)},true)
 group('近战与平衡',{punch:c('近身打基础伤害',6,100,1,1),kick:c('飞踢基础伤害',8,100,1,1),perHit:c('每加 1 伤害所需力量',4,15,1,1),punchCD:c('近身打间隔',.4,5,.05,.05),kickCD:c('飞踢间隔',1.8,8,.05,.05),gain:c('基础摔倒累计',7.2,40,.1),fallDex:c('每点灵巧累计倍率',.87,1.5,.01,.1),fallMax:c('稳步摔倒上限',200,600,1,1),fallEye:c('每级眼罩负荷加成',.5,3),legLoad:c('腿部负荷系数',.16,1),legGain:c('腿部束缚 1、2 级摔倒负荷倍率',.9,2),srcLoad:c('每处受限负荷系数',.12,1),footLoad:c('足部负荷系数',.35,1)},true)
 group('挣扎与滑脱',{sharp:c('尖锐角落力量',2,15,1),bolt:c('凸出螺丝力量',3,15,1),pull:c('力量奖励分母系数',4,20,1,1),strengthGain:c('每点力量挣扎增幅',.05,1),progressGain:c('满进度滑脱增幅',1,3),power:c('强力挣脱倍率',1.5,5,.1),help:c('手部协助倍率',2,5,.1),leather:c('上锁皮革伤害倍率',.5,2),lockForce:c('突破锁定所需力量',10,30,1,1),block:c('每个阻塞部位减伤',.2,1),reinforce:c('加固带部位伤害倍率',.5,1),slide:c('滑脱基础门槛',.5,2),perDex:c('每点灵巧门槛增量',.04,.5),effort:c('每点属性基础效力',2,15,.1),diff:c('每级难度分母增量',.35,2)},true)
 group('小游戏判定',{stretch:c('每点力量拉伸增量',.12,1),widthStr:c('每点力量判定宽度',.1,1),widthDex:c('每点灵巧单侧容差',.025,.25,.001),pullSec:c('每点力量缩短保持秒数',.025,.035,.001),slipScale:c('滑脱灵巧速度系数',.15,2),slipDex:c('每点灵巧增加半宽',.0025,.01,.0005),slideSec:c('每点灵巧缩短保持秒数',.02,.1,.001),zoneMove:c('每档目标区移速',.12,1)},true)
@@ -151,7 +151,7 @@ function calculate(p){
  const out=[],{str:S,dex:D,mag:M,ple:P,pose:j,after:A,heels:H,level:L}=p
  const penalty=P>50?1+floor((P-50)/10+1e-7):0, buff=p.muscle*p.boost
  const s=max(0,S+buff-penalty),d=max(0,D+buff-penalty),strong=S>=10,steady=D>=10,expert=M>=10
- const time=(1+p.eye*p.blind)/(1+p.time*(s-5))
+ const strengthRate=1+p.time*(s-5),time=(1+p.eye*p.blind)/strengthRate
  const cap=(p.hpBase+p.hpAdd*S)*(A?p.weakHP:1),regen=p.rest+S*p.restAdd,mp=p.mpBase+M*p.mpAdd
  const budget=x=>12+min(30,floor((x+1e-8)/p.xpStep))
  let section=0,src='player/player.gd'
@@ -290,16 +290,17 @@ function calculate(p){
  row('hold','滑脱保持时间',max(.42,min(.9,.62+.035*(L-2)-p.slideSec*(dx-6)))*(1+p.eye*p.blind)/(1+p.time*(dx-5))/hookGain,'秒','限制在 0.42 至 0.9 秒后 × 灵巧动作倍率'+(hooked?' × 0.5':''),'slideSec eye time','基础时间 = 0.62 + 0.035 × (等级 − 2) − '+p.slideSec+' × (判定灵巧 − 6)。')
  section=4
  const mana=p['cost'+p.spell],instant=p.spell===3||p.spell===10||(p.spell===1&&M>=5),mr=1+p.castRate*(M-5)
- const boltTime=max(.1,p.cost1*p.magicTime)*time/mr*(expert?p.expert:1)
+ const chantSeconds=cost=>max(.1,cost*p.magicTime)/strengthRate/mr*(expert?p.expert:1)
+ const boltTime=chantSeconds(p.cost1)
  const success=p.baseChance===3?0:min(1,max(0,[1,.5,.25][p.baseChance]-max(0,P/50-1))+(expert?p.expertAdd:0))
  src='player/player.gd · cast_seconds / cast_chance'
- row('seconds','咏唱时间',instant?0:max(.1,mana*p.magicTime)*time/mr*(expert?p.expert:1),'秒',instant?'瞬发':'max(0.1, '+mana+' × '+p.magicTime+') × 动作倍率 ÷ '+fmt(mr)+' × '+(expert?p.expert:1),'cost'+p.spell+' magicTime castRate expert time eye',spells[p.spell]+'。法力速率 = 1 + '+p.castRate+' × (法力 − 5)。活动肌肉和耀光瞬发，法力达到 5 时魔法弹点按瞬发。')
+ row('seconds','咏唱时间',instant?0:chantSeconds(mana),'秒',instant?'瞬发':'max(0.1, '+mana+' × '+p.magicTime+') ÷ '+fmt(strengthRate)+' ÷ '+fmt(mr)+' × '+(expert?p.expert:1),'cost'+p.spell+' magicTime castRate expert time',spells[p.spell]+'。力量速率 = 1 + '+p.time+' × (当前力量 − 5)，法力速率 = 1 + '+p.castRate+' × (法力 − 5)。活动肌肉和耀光瞬发，法力达到 5 时魔法弹点按瞬发。')
  const doubled=p.spell===9&&p.blade3
  row('mana','单次魔耗',doubled?mana*2:mana,'点',spells[p.spell]+(doubled?' · 基础消耗 × 2':' · 基础消耗'),'cost'+p.spell,'三级强化魔力刃仅将消耗翻倍，咏唱按基础魔耗计算。','player/talent_build.gd · spell_cost')
  row('chance','施法成功率',100*success,'%','max(0, 基础概率 − 快感惩罚) + 精通加成','expertAdd','超过 50 快感，每点扣 2 个百分点。精通咏唱加 '+fmt(100*p.expertAdd)+' 个百分点，上限 100%，无可用施法方式时为 0。')
  row('magicRate','咏唱速率',mr,'倍','1 + '+p.castRate+' × (法力 − 5)','castRate')
  row('boltHit','魔法弹伤害',round(3+6*p.charge/100),'点','四舍五入(3 + 6 × 蓄力比例)','','零蓄力 3 点，蓄满 9 点。','player/player.gd · _finish_cast')
- row('boltTime','魔法弹总准备时间',boltTime*((M>=5?0:1)+5*p.charge/100),'秒',fmt(boltTime)+' × ('+(M>=5?0:1)+' + 5 × 蓄力比例)','cost1 magicTime castRate expert time eye','单独计算魔法弹。达到 5 点法力后无需起始咏唱，满蓄力仍需 5 倍标准时间。','player/player.gd · _advance_cast')
+ row('boltTime','魔法弹总准备时间',boltTime*((M>=5?0:1)+5*p.charge/100),'秒',fmt(boltTime)+' × ('+(M>=5?0:1)+' + 5 × 蓄力比例)','cost1 magicTime castRate expert time','单独计算魔法弹。达到 5 点法力后无需起始咏唱，满蓄力仍需 5 倍标准时间。','player/player.gd · _advance_cast')
  row('deviation','魔法弹偏转概率',min(100,15*p.blind),'%','眼罩等级 × 15%','','发生偏转时在 ±30° 内随机取值。','player/player.gd · _finish_cast')
  row('control','魔力控物消耗',max(1,ceil(p.reach*40/p.units-1e-9)),'点','max(1, ⌈'+fmt(p.reach*40)+' ÷ '+p.units+'⌉)','units','使用目标交互点到角色的实际距离，向上取整。','factory/telekinesis.gd · _cost')
  const z=p.lock+1,zd=p.lockTarget===2?0:d,available=1-2*.036-.038*(z-1),len=min(p['zone'+(z-2)]+p.zoneAdd*zd,available/z),sweep=p.low+(p.high-p.low)*P/100
@@ -433,6 +434,7 @@ const key='mahou.factory.balance.local.1'
 const dataKeys=Object.keys(meta), coeffs=dataKeys.filter(k=>meta[k].coeff)
 const valid=(k,v)=>typeof v==='number'&&Number.isFinite(v)&&v>=meta[k].lo&&v<=meta[k].hi&&Math.abs((v-meta[k].lo)/meta[k].step-Math.round((v-meta[k].lo)/meta[k].step))<.00001
 function parse(obj,version=0){
+ if(obj&&version<2&&obj.cost6===20)obj={...obj,cost6:defaults.cost6}
  if(obj&&version<1&&obj.cost10===10)obj={...obj,cost10:defaults.cost10}
  if(obj&&!Object.hasOwn(obj,'blade3')){
   obj={...obj,blade3:0}
@@ -458,7 +460,7 @@ function parse(obj,version=0){
  if(obj)for(const k of dataKeys)if(!legacyFields.has(k)&&!Object.hasOwn(obj,k))obj[k]=defaults[k];if(!obj||!dataKeys.every(k=>valid(k,obj[k])))throw Error('数值缺失或超出范围');return Object.fromEntries(dataKeys.map(k=>[k,obj[k]]))}
 let p={...defaults},base={...defaults},profiles=[],page=location.hash==='#gear'?6:location.hash==='#durability'?7:0,openId='',timer,drawer='',filter=''
 try{const v=JSON.parse(localStorage.getItem(key));if(v){p=parse(v.p,v.version);base=parse(v.base,v.version);profiles=v.profiles.map(x=>({name:String(x.name),p:parse(x.p,v.version),base:parse(x.base,v.version)}))}}catch{}
-function storeLocal(){try{localStorage.setItem(key,JSON.stringify({version:1,p,base,profiles}));$('saved').textContent='已保存在本机';return true}catch{$('saved').textContent='仅本次有效，请导出';return false}}
+function storeLocal(){try{localStorage.setItem(key,JSON.stringify({version:2,p,base,profiles}));$('saved').textContent='已保存在本机';return true}catch{$('saved').textContent='仅本次有效，请导出';return false}}
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2500)}
 const subgroups=[[1,2,4],[1,3,2],[2,1,4],[5,6,1,2],[7,1,2],[8],[],[]]
 const selected=['regen','speed','punch','damage','seconds','award','addition','nowDur'],axis=['str','dex','str','str','mag','alert','requested','tightness']
@@ -740,7 +742,7 @@ function save(){
 function exportData(){
  const changes=coeffs.filter(k=>defaults[k]!==p[k]).map(k=>({key:k,name:meta[k].label,original:defaults[k],current:p[k]}))
  const link=document.createElement('a');link.download='地下工厂-数值方案.json'
- link.href=URL.createObjectURL(new Blob([JSON.stringify({project:'逃出地下工厂',version:1,changes,p,base},null,2)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({project:'逃出地下工厂',version:2,changes,p,base},null,2)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
 }
 $('import').onchange=async e=>{
  const file=e.target.files[0];if(!file)return

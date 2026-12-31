@@ -15,18 +15,21 @@ func run() -> void:
 		rules.apply_uniform(sample,rng)
 		check(sample.is_worn(I) == (score>=70),"insert uniform %d"%score)
 		sample.free()
+		var seen := {}
 		var trap := false
 		var random := false
 		for j in 40:
 			sample = Alert.Body.new()
 			root.add_child(sample)
 			rules.stimulus_trap(sample,rng)
+			if sample.is_worn(I): seen[sample.binding_at(I).kind] = true
 			trap = trap or sample.is_worn(I)
 			sample.free()
 			sample = Alert.Body.new()
 			root.add_child(sample)
 			random = random or rules._try_accessory(sample,rng,false)==I
 			sample.free()
+		if score >= 70: check(seen.has(Binding.Kind.INSERT_WAND) and seen.has(Binding.Kind.CLASSIC_INSERT),"both insert variants in traps")
 		check(trap==(score>=70) and random==(score>=70),"insert pool %d"%score)
 	change_scene_to_file(Slots.DEBUG_MAP)
 	await scene_changed
@@ -34,17 +37,34 @@ func run() -> void:
 	var p=current_scene.player
 	var b=p.body
 	var panel=current_scene.get_node("Overlay/Location").console.portrait
+	check(not b.equip_insert(3,false,Binding.Kind.WAND), "reject non-insert")
+	check(b.equip_insert(3,false,Binding.Kind.CLASSIC_INSERT) and not b.equip_insert(3), "shared insert slot")
+	check(panel.insert_layer.texture.atlas.resource_path.ends_with("insert_classic_solo.png"), "classic art")
+	check(Slots._can_restore(State.capture(current_scene)), "classic insert save")
+	for band in [1,2,3]:
+		p.pleasure.value = 0.
+		p._vibration_pulse(band,I)
+		check(is_equal_approx(p.pleasure.value,[0.,0.25,0.43,0.61][band]),"classic pulse %d"%band)
+	b.set_sensitivity(I,10)
+	p.pleasure.value = 0.
+	p._vibration_pulse(1,I)
+	check(is_equal_approx(p.pleasure.value,0.375),"classic sensitivity")
+	check(b.take_off(I),"classic removal")
 	check(b.equip_insert(3) and not b.equip_insert(3),"unique insert")
 	var device=b.binding_at(I)
-	check(device.display_name=="啵啵贝","insert display name")
+	check(device.display_name=="贝贝啵","insert display name")
 	check(device.level==4 and device.motor.capacity==Binding.Motor.new(4,true).capacity,"fixed grade and power")
+	p.pleasure.value = 0.
+	p._vibration_pulse(1,I)
+	check(is_equal_approx(p.pleasure.value,0.418),"separate pulse and pull sensitivity")
+	b.set_sensitivity(I,0)
 	var values := []
 	b.stimulate(0.,3.,func(amount): values.append(amount))
-	check(values.size()==1 and is_equal_approx(values[0],0.2),"movement tension")
+	check(values.size()==1 and is_equal_approx(values[0],0.12),"movement tension")
 	for band in [1,2,3]:
 		p.pleasure.value=0.
 		p._vibration_pulse(band,I)
-		check(is_equal_approx(p.pleasure.value,[0.,0.25,0.43,0.61][band]),"pulse %d"%band)
+		check(is_equal_approx(p.pleasure.value,[0.,0.26,0.478,0.696][band]),"pulse %d"%band)
 	device.motor.switch_mode(0)
 	device.motor.offset=0.
 	device.motor.clip=1

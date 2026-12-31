@@ -114,7 +114,12 @@ func _all_rows() -> void:
 	check(body.egg_slots(Binding.INSERT).size()==1 and body.is_worn(Binding.INSERT),"debug independent egg")
 	await _click(menu.egg_buttons[Binding.EGG_SLOTS[0]])
 	check(body.take_off(Binding.INSERT) and body._worn.is_empty(),"debug insert cleanup")
-	check(seen.size() == 70 and seen.has([&"armbinder", Kind.PRAYER_BAG, false]) and seen.has([&"armbinder", Kind.PRAYER_ARMBINDER, false]) and seen.has([&"neck", Kind.BELL_COLLAR, false]) and seen.has([&"neck", Kind.SHOCK_COLLAR, false]), "four regions include all single-equipment rows and both tape forms")
+	await _click(menu.classic_insert_button)
+	check(body.is_worn(Binding.INSERT) and body.binding_at(Binding.INSERT).kind == Kind.CLASSIC_INSERT and menu.insert_button.disabled,"classic insert shares slot")
+	check(body.take_off(Binding.INSERT),"classic insert cleanup")
+	for kind in [Kind.HARNESS_BIT, Kind.HARNESS_OPENER, Kind.HARNESS_PLUG]:
+		check(seen.has([&"mouth", kind, false]), "harness: console row %d" % kind)
+	check(seen.size() == 73 and seen.has([&"armbinder", Kind.PRAYER_BAG, false]) and seen.has([&"armbinder", Kind.PRAYER_ARMBINDER, false]) and seen.has([&"neck", Kind.BELL_COLLAR, false]) and seen.has([&"neck", Kind.SHOCK_COLLAR, false]), "four regions include all single-equipment rows and both tape forms")
 	check(seen.has([&"ankle", Kind.ANKLE_STOCKS, false]) and seen.has([Binding.SUIT_FRONT, Kind.LATEX_SUIT_II, false]), "ankle stocks and second suit have dedicated rows")
 	print("CONSOLE ROWS ", seen.size())
 

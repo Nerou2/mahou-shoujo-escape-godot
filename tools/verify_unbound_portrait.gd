@@ -6,8 +6,8 @@ const Kind := Portrait.Body.Binding.Kind
 # A preview can select the free pose before the previous equipment lookup clears.
 class PreviewBody extends Portrait.Body:
 	var free_pose := false
-	func has_bindings() -> bool:
-		return not free_pose and super.has_bindings()
+	func has_bindings(except_garter := false) -> bool:
+		return not free_pose and super.has_bindings(except_garter)
 
 func _check_layer_isolation(panel: Portrait) -> void:
 	var model := PreviewBody.new()

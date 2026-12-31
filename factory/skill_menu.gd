@@ -58,8 +58,8 @@ func _ready() -> void:
 	capacity = menu._label(self, Rect2(958, 12, 150, 50), "", 30, Style.Mint, HORIZONTAL_ALIGNMENT_RIGHT)
 	minus = menu._button(self, Rect2(1144, 26, 54, 52), "−", _adjust.bind(-1))
 	plus = menu._button(self, Rect2(1208, 26, 54, 52), "＋", _adjust.bind(1))
-	minus.accessibility_name = "退回一个空闲的额外技能栏"
-	plus.accessibility_name = "用一点天赋增加一个技能栏"
+	minus.accessibility_name = "退还空闲技能栏"
+	plus.accessibility_name = "1 点天赋换 1 个技能栏"
 	for group in Skills.GROUPS:
 		_make_group(group, tabs.size())
 	if levels.max() == 0 and not build.extra_slots:
@@ -185,9 +185,9 @@ func _rank_layout() -> void:
 	compare.text = "收起对比" if expanded else "等级对比"
 	summary.visible = not expanded
 	var rank := maxi(1,build.chosen_rank(ids[choice]))
-	summary.text = ("" if levels[choice] else tr("%d 级") % 1 + "　") + descriptions[rank-1].text
+	summary.text = ("" if levels[choice] else tr("%d 级") % 1 + "　") + tr(Skills.rank_effect(ids[choice],rank))
 	var stacked := ids[choice] in Stacking
-	note.visible = expanded or not stacked or ids[choice] == &"miracle"
+	note.visible = expanded or ids[choice] == &"miracle" or (not stacked and ids[choice] != &"current")
 	inherited_effects.visible = not expanded and stacked and rank > 1
 	if inherited_effects.visible:
 		inherited_effects.position.y = summary.position.y + 10 + summary.get_minimum_size().y
@@ -263,7 +263,8 @@ func _action_caption(i: int) -> void:
 		return
 	var detail := choice == i or rows[i].is_hovered() or button.is_hovered()
 	if button.disabled:
-		button.text = "差 %d 栏" % (used + Skills.COST[ids[i]] - build.capacity()) if detail and levels[i] else ""
+		button.text = tr("差 %d 栏") % (used + Skills.COST[ids[i]] - build.capacity()) if detail and levels[i] else ""
+		if button.text: menu._fit_line(button,button.text,116,18)
 		return
 	detail = detail or OS.has_feature("mobile")
 	var equipped := build.skills.has(ids[i])
@@ -274,13 +275,13 @@ func _refresh_loadout() -> void:
 	used = Skills.cost(build.skills)
 	menu._update_budget()
 	capacity.text = "%d / %d" % [used, build.capacity()]
-	menu.skill_button.tooltip_text = "已用技能栏　" + capacity.text
+	menu.skill_button.tooltip_text = tr("已用技能栏　") + capacity.text
 	if not plus.visible: capacity.text = "0 / %d" % ids.size()
 	minus.disabled = not build.can_adjust_slots(-1)
 	plus.disabled = not build.can_adjust_slots(1)
 	minus.tooltip_text = "退回 1 点天赋" if not minus.disabled else ("先卸下技能" if build.extra_slots else "只能退回额外技能栏")
 	plus.tooltip_text = "1 点天赋兑换 1 个技能栏" if not plus.disabled else "天赋点不足"
-	if build.capacity() == Skills.MAX_SLOTS: plus.tooltip_text = "技能栏已满（%d）" % Skills.MAX_SLOTS
+	if build.capacity() == Skills.MAX_SLOTS: plus.tooltip_text = tr("技能栏已满（%d）") % Skills.MAX_SLOTS
 	empty.visible = build.skills.is_empty()
 	if levels.max() == 0: empty.text = "尚未解锁"
 	var named := build.skills.size() <= 5
@@ -298,16 +299,16 @@ func _refresh_loadout() -> void:
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE if button.disabled else Control.MOUSE_FILTER_STOP
 		# The action sits inside the row, so directional focus cannot infer its neighbor.
 		rows[i].focus_neighbor_right = ^"." if button.disabled else rows[i].get_path_to(button)
-		var action := "卸下" if on else ("差 %d 栏" % missing if missing > 0 else "装上")
+		var action := "卸下" if on else (tr("差 %d 栏") % missing if missing > 0 else "装上")
 		_action_caption(i)
 		button.add_theme_color_override("font_color", Style.Mint if on else Style.Paper)
-		button.accessibility_name = action + " " + Skills.NAMES[id]
+		button.accessibility_name = tr(action) + " " + tr(Skills.NAMES[id])
 		var state := "已装备" if on else (tr("%d 级") % level if level else "未解锁")
-		rows[i].accessibility_name = "%s，%s，占 %d 栏" % [Skills.NAMES[id], state, Skills.COST[id]]
+		rows[i].accessibility_name = tr("%s，%s，占 %d 栏") % [tr(Skills.NAMES[id]), tr(state), Skills.COST[id]]
 		if id == &"miracle":
 			button.accessibility_name = "自带技能"
-			rows[i].accessibility_name = "变身，%s，自带技能" % state
-		elif level and button.disabled: rows[i].accessibility_name += "，" + action
+			rows[i].accessibility_name = tr("变身，%s，自带技能") % tr(state)
+		elif level and button.disabled: rows[i].accessibility_name += " · " + tr(action)
 		var jump := shortcuts[i]
 		jump.visible = on
 		if on:
@@ -353,6 +354,7 @@ func _select(index: int) -> void:
 	if id == &"firearms" and level:
 		var missing := build.missing_gun_slots()
 		status.text += tr("　·　差 %d 格") % missing if missing else tr("　·　%d 发") % build.magazine_capacity(selected)
+	menu._fit_line(status,status.text,406,19)
 	status.add_theme_color_override("font_color", Style.Mint if build.skills.has(id) else Style.Quiet)
 	var count: int = build.progress.tapes.get(id, 0)
 	tape.texture = preload("res://items/catalog.gd").Tapes[category]
@@ -360,21 +362,22 @@ func _select(index: int) -> void:
 	var needed := _needed_slots()
 	detail_action.disabled = needed > 0 and not build.can_adjust_slots(needed)
 	if detail_action.disabled:
-		detail_action.text = "先腾出 %d 栏" % needed
+		detail_action.text = tr("先腾出 %d 栏") % needed
 	elif needed:
-		detail_action.text = "扩 %d 栏 · 花 %d 点" % [needed,needed]
+		detail_action.text = tr("扩 %d 栏 · 花 %d 点") % [needed,needed]
 	else:
 		detail_action.text = "卸下" if build.skills.has(id) else "装上"
-	detail_action.accessibility_name = detail_action.text + "　" + Skills.NAMES[id]
+	detail_action.accessibility_name = tr(detail_action.text) + "　" + tr(Skills.NAMES[id])
 	detail_action.add_theme_color_override("font_color", Style.Gold if needed else Art.Jade)
 	goal.position.x = 899 if detail_action.visible else 1125
 	progress.size.x = 122 if detail_action.visible else 318
-	progress.text = Skills.progress(count,id)
+	progress.text = tr(Skills.progress(count,id))
 	if id == &"miracle" and level < 3: progress.text = tr("击败铁男") + "　" + progress.text
 	elif not level: progress.text = tr("带出同名录像带　") + progress.text
+	menu._fit_line(progress,progress.text,90 if detail_action.visible else 318,20)
 	progress.add_theme_color_override("font_color", Style.Mint if level == 3 else Style.Gold)
 	goal.text = ["→ 学会", "→ 2 级", "→ 3 级", ""][level]
-	progress.accessibility_name = progress.text + " " + goal.text
+	progress.accessibility_name = progress.text + " " + tr(goal.text)
 	for i in 3:
 		var current := i + 1 == selected
 		var button := rank_buttons[i]
@@ -382,7 +385,7 @@ func _select(index: int) -> void:
 		button.mouse_default_cursor_shape = CURSOR_ARROW if button.disabled else CURSOR_POINTING_HAND
 		button.set_pressed_no_signal(current)
 		button.accessibility_name = tr(Skills.NAMES[id]) + " " + tr("%d 级") % (i+1)
-		button.tooltip_text = "未解锁" if button.disabled else ("已选" if current else "切换至 %d 级" % (i+1))
+		button.tooltip_text = "未解锁" if button.disabled else ("" if current else tr("切换至 %d 级") % (i+1))
 		var effect := tr(Skills.rank_effect(id, i + 1))
 		var label := descriptions[i]
 		label.accessibility_name = effect
@@ -393,10 +396,10 @@ func _select(index: int) -> void:
 	if id == &"firearms":
 		var total := build.points.z + build.extra_spell_slots
 		if build.missing_gun_slots():
-			note.text = "法术位不足 4 个，枪械暂时失效。"
+			note.text = "法术位不足 4 个，魔法枪械失效。"
 		elif build.used_slots() > Skills.Firearm.spell_limit(total):
-			note.text = "装上后从末尾卸下法术，至少留空 4 格。\n空位越多，弹量越大。"
-	if id == &"current": note.text = "震动装备消耗的电量按比例转为魔力。"
+			note.text = "魔法枪械会从末尾卸下法术，留出 4 格。\n空闲法术位越多，弹量越大。"
+	if id == &"current": note.text = "震动装备消耗的电量按以下比例转为魔力"
 	if id == &"breath": note.text = "未堵嘴时，体力恢复 +25%。"
 	if id == &"blade": note.text = "携带「魔力刃」时生效"
 	_rank_layout()

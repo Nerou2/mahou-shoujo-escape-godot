@@ -72,18 +72,18 @@ static func place(stage, slot: int) -> bool:
 	var feet := slot == Inventory.Slot.FEET
 	if slot in [bag.handle_slot,bag.bell_hand]: return stage._blocked("该栏不可用")
 	if feet:
-		if actor.body.toe_rank < 1: return stage._blocked("用脚安装需要「足趾灵活」")
-		if not bag.can_use_slot(slot,true) or actor.body.covered_by_suit(&"toes"): return stage._blocked("脚趾受限")
+		if not bag.can_use_slot(slot,true): return stage._blocked("脚趾受限")
 	elif not Inventory.is_hand(slot) or not bag.can_use_slot(slot):
-		return stage._blocked("请用手拿住磁力钩" if not actor.body.toe_rank else "请用手或脚拿住磁力钩")
+		return stage._blocked("先用手或脚拿住磁力钩")
 	elif actor.body.palm_finger_count or Actor.Body.K9.no_hands(actor.body):
 		return stage._blocked("手掌或手指受限")
 	if actor.in_jump() or actor.posture_target >= 0: return stage._blocked("先稳住身体")
 	var spot := _spot(stage,slot)
-	if spot.is_empty(): return stage._blocked("脚够不到低位安装点" if feet else "请靠近墙上钢板或金属柜侧面")
+	if spot.is_empty(): return stage._blocked("脚够不到低位安装点" if feet else "靠近墙面钢板或金属柜侧面")
 	bag.remove_at(slot)
 	_attach(stage,spot)
-	actor.report_action("已装上磁力钩 · %s位" % Actor.Item.HEIGHT_NAMES[spot[1]],&"info",item.icon)
+	if feet: actor.foot_item_placed.emit(item)
+	actor.report_action(actor.tr("已装上磁力钩 · %s位") % actor.tr(Actor.Item.HEIGHT_NAMES[spot[1]]),&"info",item.icon)
 	return true
 
 static func _attach(stage,row: Array) -> void:

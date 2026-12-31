@@ -143,9 +143,15 @@ func run() -> void:
 	actor.body.equip_binding(&"mid_thigh")
 	var ankle = actor.body.binding_at(&"ankle")
 	var thigh = actor.body.binding_at(&"mid_thigh")
-	sheet._select(&"ankle")
 	check(bag.receive(knife, left, actor.held_height(left), actor.held_height(left)), "knife fixture")
+	stage.miracle.transform_now(true)
+	check(not actor.escape.telekinesis.offer(left, knife, &"ankle").get("reason","").is_empty(), "transformation: suspended ankle cannot be cut remotely")
+	stage.miracle.finish()
+	check(actor.escape.telekinesis.offer(left, knife, &"ankle").get("reason","missing").is_empty(), "transformation: ankle can be cut again after expiry")
+	if hud.console.auto_fold.button_pressed: tap(hud.console.auto_fold)
+	sheet._select(&"ankle")
 	await refresh()
+	check(hud.console.gear_surface.is_visible_in_tree(), "control: drag target is open")
 	var original_mana = actor.mana
 	await swipe(bar.buttons[left].get_global_rect().get_center(), bar.buttons[right].get_global_rect().get_center())
 	check(bag.item_at(right) == knife and actor.mana == original_mana, "ordinary drag still transfers without mana")
@@ -290,7 +296,7 @@ func run() -> void:
 	if original:
 		original.use_once()
 		var wear: int = original.uses_spent
-		actor.item_to_ground.emit(original, true)
+		actor.item_to_ground.emit(original, true, Vector2.ZERO)
 		var ground = stage.get_node("GroundItems").get_child(-1)
 		await refresh()
 		var landing: Vector2 = actor.global_position + Vector2(44, 0)

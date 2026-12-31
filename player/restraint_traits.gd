@@ -8,8 +8,9 @@ const PATH := "res://player/restraints.json"
 const NAMES: Array[String] = [
 	"abrades", "accessory", "any_material", "ball", "catch_edge", "crotch", "deep_gag", "egg_slot",
 	"escape_worth", "fixed_grade", "full_suit", "graded_name", "hand_fastening", "hobbles", "inserted",
+	"insert_pulse", "pulse_sensitivity", "insert_pull", "pull_sensitivity",
 	"jacket", "k9", "k9_paw", "keeps_mouth", "key_only", "lockable", "metal", "motor", "mouth_bound",
-	"mouth_piece", "nipple_ring", "no_struggle", "plain_tie", "prayer_sleeve", "pull_out",
+	"mouth_piece", "head_harness", "plug_socket", "nipple_ring", "no_struggle", "plain_tie", "prayer_sleeve", "pull_out", "pull_ring",
 	"release_gain", "self_locking", "sleeve", "slip_track", "special_lock", "stays_on", "tape",
 	"under_muzzle", "upgradable", "voice_strain", "weakens", "zipper"]
 # 查空用的共享空表。trait_of() 每帧都问，这条路径上不新建字典。

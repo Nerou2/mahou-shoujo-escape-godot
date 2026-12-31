@@ -64,7 +64,7 @@ func _ready() -> void:
 	for i in Guide.PAGES.size():
 		var tab := _button(Guide.PAGES[i],92)
 		tab.toggle_mode = true
-		tab.add_theme_font_size_override("font_size",23)
+		tab.add_theme_font_size_override("font_size",preload("res://factory/key_bindings.gd").fit_key(BodyFont,tr(tab.text),82,23))
 		_flat_tab(tab)
 		tab.pressed.connect(_switch_page.bind(i))
 		nav.add_child(tab)
@@ -220,7 +220,7 @@ func _switch_page(next: Page, carry := false) -> void:
 		if saved.get("query","").is_empty(): _before_search = saved
 		saved = {"query":_query}
 	search.text = saved.get("query","")
-	search.placeholder_text = "搜索问题或关键词" if page == Page.HELP else tr("搜索%s或关键词") % tr(Guide.PAGES[page])
+	search.placeholder_text = "搜索问题" if page == Page.HELP else tr("搜索%s") % tr(Guide.PAGES[page])
 	search.accessibility_name = search.placeholder_text
 	search.focus_neighbor_top = search.get_path_to(tabs[page])
 	_filter(search.text,saved.get("row",0),saved.get("choice",-1))
@@ -271,7 +271,7 @@ func _empty_results() -> void:
 		for entry in _catalog(category):
 			if _matches(entry.search_text): hits += 1
 		if hits:
-			var jump := _button("%s  %d" % [Guide.PAGES[category],hits],132)
+			var jump := _button("%s  %d" % [tr(Guide.PAGES[category]),hits],132)
 			Night.action(jump)
 			jump.pressed.connect(_switch_page.bind(category,true))
 			links.add_child(jump)
@@ -470,7 +470,7 @@ func _exhibit(preferred: int) -> void:
 		info.add_child(options)
 		for i in active.variants.size():
 			var variant: Binding = active.variants[i]
-			var label := "%d 级" % variant.level
+			var label := tr("%d 级") % variant.level
 			if variant.trait_of("graded_name"):
 				label = Binding.BELT_GRADES[variant.level - 2]
 			var button := _button(label,94)
@@ -484,7 +484,6 @@ func _exhibit(preferred: int) -> void:
 			if i > 0 and not term.is_empty() and not active.title.contains(term) and active.variants[i].display_name.contains(term):
 				choice = i
 	if active.has("variants") and active.variants[0].kind == Kind.LATEX_SUIT:
-		_model_choices(info, ["蓝色","黑色"], Exhibit.Options.suit_black, _save_suit_color)
 		_model_choices(info, ["正面","背面"], suit_rear, func(value): suit_rear = value)
 	if active.has("variants") and active.variants[0].kind == Kind.WAND:
 		_model_choices(info, ["单独","附皮带"], wand_strapped, func(value): wand_strapped = value)
@@ -525,7 +524,7 @@ func _alert_choices(info: Control) -> void:
 		button.toggle_mode = true
 		button.button_group = group
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.accessibility_name = "警戒 %d" % threshold
+		button.accessibility_name = tr("警戒 %d") % threshold
 		_flat_tab(button)
 		row.add_child(button)
 		button.pressed.connect(func():
@@ -549,15 +548,11 @@ func _model_choices(info: Control, labels: Array, selected: bool, select: Callab
 		button.button_pressed = i == int(selected)
 		button.pressed.connect(func():
 			select.call(i == 1)
-			_grade(_choice)
+			if active.has("variants"): _grade(_choice)
 		)
 
 func _show_suit(binding: Binding) -> void:
 	studio.show_equipment(Inspector.equipment_model(binding.kind,binding),binding.kind,binding.level,false,suit_rear)
-
-func _save_suit_color(black: bool) -> void:
-	if black != Exhibit.Options.suit_black and not Exhibit.Options.store_option("portrait", "suit_black", black):
-		push_warning("Could not save suit color.")
 
 func _grade(choice: int) -> void:
 	_choice = choice
@@ -566,6 +561,10 @@ func _grade(choice: int) -> void:
 	var binding: Binding = active.variants[choice]
 	heading.text = binding.display_name
 	_facts(Guide.binding_facts(binding))
+	var ratings := preload("res://factory/equipment_ratings.gd").new()
+	ratings.present(binding)
+	_rule(stats)
+	stats.add_child(ratings)
 	if binding.kind == Kind.LATEX_SUIT:
 		_show_suit(binding)
 	elif binding.trait_of("sleeve"):
@@ -598,7 +597,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_swipe = Vector2.INF
 			if not scroll.get_global_rect().has_point(event.position): return
-			if studio and studio.get_global_rect().has_point(event.position): return
+			if studio and studio.visible and studio.get_global_rect().has_point(event.position): return
 			if get_viewport().gui_get_hovered_control() is BaseButton: return
 			_swipe = event.position
 		elif _swipe.is_finite():

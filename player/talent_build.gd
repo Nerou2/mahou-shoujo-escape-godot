@@ -80,25 +80,25 @@ static var SPELLS := BASICS + OPTIONS
 static var storage_path := Progress.profile_prefix + "talents.cfg"
 const NAMES := ["力量", "灵巧", "法力"]
 const NOTES := [
-	"提高近战和挣扎伤害，加快体力恢复。",
-	"更早滑脱，换姿更快，更不容易摔倒。",
-	"每点加 1 个法术栏，加快咏唱。空间背包初始 2 格。"
+	"力量提高近战和挣扎伤害，加快体力恢复。",
+	"灵巧越高，滑脱越早，换姿越快，越不容易摔倒。",
+	"每点法力增加 1 个法术栏，加快咏唱。空间背包初始 2 格。"
 ]
 const TRAITS := ["独力起身", "强力挣脱", "巧手", "稳步", "空间背包与瞬发", "精通咏唱"]
 const MANA_PER_TRAIT := 1.5
 const DETAILS := [
-	"没穿高跟鞋时，仰躺也能直接起身。腿部拘束等级越高，消耗的体力越多。",
-	"挣扎造成的伤害提高 50%。",
+	"没穿高跟鞋时可从仰躺直接站起。腿部拘束等级越高，起身越费体力。",
+	"挣扎伤害 +50%。",
 	"撬锁工具的耐久上限 +1。仰躺时手能碰到脚掌和脚趾，日式后缚和后手观音缚除外。",
 	"基础移速 +20%。摔倒上限固定为 200，不受快感影响。仰躺时手还能碰到脚踝。",
 	"空间背包 +1 格。每 5 秒回 %.1f 点魔力。魔法弹点按瞬发，长按蓄力。",
-	"施法成功率 +30 个百分点，咏唱时间 −20%%。空间背包 +1 格，每 5 秒额外回 %.1f 点魔力。"
+	"施法成功率 +30%%，咏唱时间 −20%%。空间背包 +1 格，每 5 秒额外回 %.1f 点魔力。"
 ]
 var points := Vector3i.ZERO
 var sensitivity: Dictionary[StringName, int] = {}
 var loadout: Array[Resource] = []
 
-func spell_cost(spell: Resource) -> int:
+func spell_cost(spell: Resource) -> float:
 	return spell.mana_cost * (Skills.DIRECT_BLADE_COST if spell == BLADE and skill(&"blade") >= 3 else 1)
 
 func decoy_seconds() -> float:
@@ -106,12 +106,14 @@ func decoy_seconds() -> float:
 
 func spell_hint(spell: Resource) -> String:
 	if spell == DECOY and skill(&"projection"):
-		var hint := "替身持续 %d 秒。敌人同时看见你和替身时，优先追踪较近的目标。" % decoy_seconds()
-		if skill(&"projection") >= 2: hint += Skills.rank_effect(&"projection",2)
-		if skill(&"projection") >= 3: hint += Skills.rank_effect(&"projection",3)
+		var hint := tr("替身持续 %d 秒。敌人同时看见你和替身时，优先追踪较近的目标。") % decoy_seconds()
+		for rank in range(2,skill(&"projection")+1):
+			hint += (" " if hint.ends_with(".") else "") + tr(Skills.rank_effect(&"projection",rank))
 		return hint
 	var rank := skill(&"blade") if spell == BLADE else 0
-	if rank == 3: return Skills.rank_effect(&"blade", rank) + "次数用完后可再次施放。"
+	if rank == 3:
+		var effect := tr(Skills.rank_effect(&"blade", rank))
+		return effect + (" " if effect.ends_with(".") else "") + tr("次数用完后可再次施放。")
 	return spell.text(spell.hint, {"uses": Skills.blade_uses(rank)} if rank else {})
 
 func missing_gun_slots() -> int:
@@ -196,7 +198,8 @@ func _init(slot = Progress.active_slot, draft_for: Progress = null) -> void:
 		return
 	progress = Progress.new(slot)
 	var cfg := ConfigFile.new()
-	var status := cfg.load(Progress.profile_path(storage_path,progress.slot))
+	var session: Progress.Session = Progress.Session.for_origin(progress.slot)
+	var status := session.read(cfg,"build") if session else cfg.load(Progress.profile_path(storage_path,progress.slot))
 	if progress.slot == 1 and status == ERR_FILE_NOT_FOUND:
 		points = Vector3i(10,9,10)
 		for site in SENSITIVE_SITES: adjust_sensitivity(site, mini(3,sensitivity_remaining()))
@@ -372,6 +375,8 @@ func preset_path() -> String:
 func save() -> bool:
 	if not can_save(): return false
 	var cfg := _config(portable(snapshot()))
+	var session: Progress.Session = progress._ledger.session
+	if session: return session.store("build",cfg)
 	if cfg.save(Progress.profile_path(storage_path,progress.slot)) != OK:
 		push_warning("Could not save talent settings.")
 		return false

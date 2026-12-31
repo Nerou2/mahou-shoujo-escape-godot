@@ -107,6 +107,11 @@ static func removal_action(button: Button) -> void:
 	button.add_theme_color_override("font_focus_color", Midnight)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
+static func tamper_marker(c: Control) -> void:
+	var point := Vector2(c.size.x - 1, c.size.y - 3)
+	c.draw_colored_polygon(PackedVector2Array([point, point + Vector2(-13,0), point + Vector2(0,-13)]), Color("#ff9647"))
+	c.draw_circle(point - Vector2(3,3), 1.6, Color("#442213"), true, -1, true)
+
 static func spark(c: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
 	# The last subpixel frame of a fading spark can collapse its inner vertices.
 	if radius < 0.5: return

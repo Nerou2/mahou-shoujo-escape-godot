@@ -27,6 +27,7 @@ var opened := false:
 @export var icon: Texture2D
 @export var inspect_model: PackedScene
 @export var inspection_note: String
+var note_arguments: Array = []
 @export var display_upright := false
 @export var pixel_inspection := false
 @export var exposed_blade_length := 0.0
@@ -34,6 +35,8 @@ var opened := false:
 @export var use_time_factor := 1.0
 @export var maximum_uses := 1
 @export var reusable := false
+var residence_only := false
+var enchanted := false
 @export var key_for: StringName = &""
 @export var use_method := Binding.Method.CUT
 @export var effect_fraction := 0.0
@@ -88,16 +91,29 @@ func mixed_stack() -> bool:
 			return true
 	return false
 
+func localized_name() -> String:
+	if String(key_for).begins_with("safe_"):
+		var parts := String(key_for).trim_prefix("safe_").rsplit("_",false,1)
+		if parts.size() == 2 and parts[1].is_valid_int():
+			return tr("%s%d号保险柜钥匙") % [tr(parts[0]),int(parts[1])]
+	return tr(display_name)
+
 func stack_name() -> String:
-	if not mixed_stack(): return display_name
+	if not mixed_stack(): return localized_name()
 	if use_method == Binding.Method.KEY:
 		if key_group() == &"card": return "卡片"
 		return "房间钥匙" if key_group() == &"room" else "保险柜钥匙"
 	return "录像带" if recording_id else "资料"
 
 func inventory_label() -> String:
-	if quantity == 1 and use_method == Binding.Method.KEY: return display_name
-	return "%s ×%d" % [stack_name(), quantity] if stackable() else display_name
+	if quantity == 1 and use_method == Binding.Method.KEY: return localized_name()
+	return "%s ×%d" % [tr(stack_name()), quantity] if stackable() else tr(display_name)
+
+func localized_note() -> String:
+	if not note_arguments.is_empty(): return tr(inspection_note) % note_arguments
+	if not is_vault_card(): return tr(inspection_note)
+	var parts := inspection_note.rsplit("　",true,1)
+	return tr(parts[0]) + ("　" + parts[1] if parts.size() == 2 else "")
 
 func stack_summary() -> String:
 	if not mixed_stack():
@@ -106,8 +122,8 @@ func stack_summary() -> String:
 		var names := PackedStringArray()
 		var cards := key_group() == &"card"
 		for key in stack_items():
-			names.append(key.inspection_note if key.is_vault_card() else key.display_name)
-		return ("\n" if cards else "、").join(names)
+			names.append(key.localized_note() if key.is_vault_card() else key.localized_name())
+		return ("\n" if cards else tr("、")).join(names)
 	var counts := {}
 	var types := {}
 	for file in stack_items():
@@ -117,7 +133,7 @@ func stack_summary() -> String:
 	var lines := PackedStringArray()
 	for id in types:
 		var file = types[id]
-		lines.append("%s ×%d　%s" % [file.display_name, counts[id], file.rarity_label()])
+		lines.append("%s ×%d　%s" % [tr(file.display_name), counts[id], tr(file.rarity_label())])
 	return "\n".join(lines)
 
 var _pick_bonus := 0
@@ -188,7 +204,7 @@ func can_use_on(binding: Binding, point: StringName = &"") -> bool:
 	if binding and binding.kind == Binding.Kind.LATEX_SUIT_II:
 		if point not in Binding.SUIT_HANDS or not usable(): return false
 		if binding.leaking: return not is_needle and use_method == Binding.Method.CUT
-		return is_needle or (is_shard and rarity == Rarity.RARE)
+		return is_needle or ((is_shard or enchanted) and rarity == Rarity.RARE)
 	if is_needle: return false
 	if use_method in [Binding.Method.KEY, Binding.Method.PICK]:
 		return binding.locked_at(point) and opens_lock(binding.lock_kind)
@@ -221,14 +237,14 @@ static func format_heights(heights: int) -> String:
 	var labels := PackedStringArray()
 	for level: int in HEIGHT_NAMES:
 		if heights & level:
-			labels.append(HEIGHT_NAMES[level])
-	return "、".join(labels)
+			labels.append(TranslationServer.translate(HEIGHT_NAMES[level]))
+	return String(TranslationServer.translate("、")).join(labels)
 
 func description() -> String:
 	if relic or pixel_inspection and supply_id and not usable():
-		return display_name + " · " + rarity_label() + "\n" + inspection_note
-	if is_garter: return display_name + " · 罕见\n" + inspection_note
+		return tr(display_name) + " · " + tr(rarity_label()) + "\n" + tr(inspection_note)
+	if is_garter: return tr(display_name) + " · " + tr("罕见") + "\n" + tr(inspection_note)
 	if stackable():
 		var summary := stack_summary()
-		return "%s　高度 %s" % [inventory_label(), height_label()] + ("\n" + summary if summary else "")
-	return "%s　高度 %s　耐久 %s" % [display_name, height_label(), wear_label()]
+		return tr("%s　高度 %s") % [inventory_label(), height_label()] + ("\n" + summary if summary else "")
+	return tr("%s　高度 %s　耐久 %s") % [tr(display_name), height_label(), wear_label()]

@@ -3,6 +3,7 @@ extends Control
 const Keys := preload("res://factory/key_bindings.gd")
 
 const Feet := preload("res://factory/raised_feet.gd")
+const BeadView := preload("res://factory/bead_view.gd")
 const Portrait := preload("res://factory/portrait_panel.gd")
 const BuildMode := preload("res://factory/build_mode.gd")
 static var reveal_hook := false
@@ -76,9 +77,12 @@ var hook_symbol: Control
 var portrait: Portrait
 var leather: TextureRect
 var feet: Feet
+var strand: BeadView.Strand
 var _model: Control
 var marks: Control
 var x := 0.0
+var _entry_pose: Vector2
+var _moved := false
 var _steer := 0.0
 var lift := 0.0
 var hop := 0.0
@@ -102,10 +106,13 @@ func begin(player, source) -> bool:
 			or player.posture_target >= 0 or player.recovery_stage() < player.Recovery.CRAWL:
 		return false
 	reference_slot = source.first_available(player)
-	if reference_slot == &"": return false
+	if reference_slot == &"" or source.direct_latch(player,reference_slot): return false
 	actor = player
 	hud = actor.get_node("../Overlay/Location")
-	if reference_slot in Hook.Binding.FOOT_HOOKS:
+	if reference_slot == Hook.Binding.BEADS:
+		back = true
+		strand = BeadView.Strand.new()
+	elif reference_slot in Hook.Binding.FOOT_HOOKS:
 		feet = Feet.new()
 	elif reference_slot in actor.body.SHOULDERS or actor.body.binding_at(reference_slot).kind == Hook.Binding.Kind.REINFORCEMENT_BELT:
 		back = actor.marker.to_local(source.interaction_point()).y >= 0.0
@@ -117,14 +124,16 @@ func begin(player, source) -> bool:
 	hook = source
 	if source.mount_height == source.Height.HIGH: pin.y = MID_HOOK_Y - LIFT_RANGE
 	elif source.mount_height == source.Height.LOW: pin.y = MID_HOOK_Y + LIFT_RANGE
-	_place_entry(actor.global_position - source.interaction_point(), actor.velocity, source.inward)
+	_place_entry(actor.global_position - source.interaction_point(), source.inward)
 	if not feet:
 		lift = 1.0 if actor.body.wearing_heels else (0.0 if actor.posture == actor.Posture.STANDING else -1.0)
+	_entry_pose = Vector2(x,lift)
 	hud.hook_trial = self
 	hud.set_restraint_controls(true)
 	hud.door_prompt.hide()
 	monitor.watch(hud)
 	hud.add_child(self)
+	_release_controls()
 	hud.move_child(self, hud.event_log.get_index())
 	_feed_index = hud.action_feed.get_index()
 	hud.move_child(hud.action_feed, get_index())
@@ -133,17 +142,13 @@ func begin(player, source) -> bool:
 	actor.body.equipment_changed.connect(_refresh_portrait)
 	return true
 
-func _place_entry(offset: Vector2, velocity: Vector2, inward: Vector2) -> void:
-	# View the wall from inside the room. Turning the character never mirrors the wall.
+func _place_entry(offset: Vector2, inward: Vector2) -> void:
+	# Project onto the wall as seen from the room. Facing and approach speed do not move the hook.
 	var tangent := Vector2(inward.y, -inward.x)
-	var lateral := offset.dot(tangent)
-	if absf(lateral) < 0.25:
-		lateral = -velocity.dot(tangent)
-	var side := 1.0 if lateral > 0.0 else -1.0
-	var spread := clampf(absf(offset.dot(tangent)) / 16.0, 0.0, 1.0)
+	var lateral := clampf(offset.dot(tangent) / 16.0, -1.0, 1.0)
 	var middle := FIELD.x * 0.5
-	pin.x = middle - side * (70.0 if feet else 114.0)
-	x = middle + side * (lerpf(62,102,spread) if feet else lerpf(130,210,spread))
+	pin.x = middle - lateral * (70.0 if feet else 114.0)
+	x = middle + lateral * (102.0 if feet else 210.0)
 
 func _refresh_portrait() -> void:
 	if finished: return
@@ -153,6 +158,9 @@ func _refresh_portrait() -> void:
 	if actor.body.binding_at(reference_slot) != reference_item or actor.body.covered_by_suit(reference_slot) or (
 			reference_slot in Hook.Binding.ARM_HOOKS and (actor.body.covered_for_tools(reference_slot) or actor.body.cuffed_wrist(reference_item))):
 		_close()
+		return
+	if strand:
+		if not actor.body.beads_accessible(): _close()
 		return
 	if feet:
 		feet.show_equipment(actor.body)
@@ -186,10 +194,6 @@ func _refresh_portrait() -> void:
 				_bend_materials.append_array(portrait.front_materials)
 		_motion_scale = local.x.length()
 		_contact_y = reference_item.hook_target(reference_slot, back).anchor.y
-		if _shoulder_path.is_empty():
-			_head_path = Motion.clip_path(HookClip, Vector2(755, 320))
-			_shoulder_path = Motion.clip_path(HookClip, Vector2(755, 652))
-			_hip_path = Motion.clip_path(HookClip, Vector2(755, 1720))
 	for slot: StringName in Hook.SLOTS:
 		if (feet != null) != (slot in Hook.Binding.FOOT_HOOKS): continue
 		var item = actor.body.binding_at(slot)
@@ -222,6 +226,15 @@ func _refresh_portrait() -> void:
 			points[slot if i == 0 else StringName("%s_%d" % [slot,i])] = contact
 
 func _sync_conditions() -> bool:
+	if strand:
+		var step: int = 10 - reference_item.bead_count()
+		if not points.has(reference_slot) or strand.target != step:
+			strand.reset(step)
+			var ring := Contact.new()
+			ring.slot = reference_slot
+			ring.base_radius = 22.0 * strand.ring_scale
+			ring.anchor = strand.transform * strand.handle(step)
+			points[reference_slot] = ring
 	var hopping: bool = actor.uses_standing_hop()
 	if hopping != _hopping:
 		_hopping = hopping
@@ -251,7 +264,26 @@ func _ready() -> void:
 	field.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(field)
 	field.draw.connect(_draw_field)
-	if feet:
+	if _shoulder_path.is_empty():
+		_head_path = Motion.clip_path(HookClip, Vector2(755, 320))
+		_shoulder_path = Motion.clip_path(HookClip, Vector2(755, 652))
+		_hip_path = Motion.clip_path(HookClip, Vector2(755, 1720))
+	if strand:
+		var focus := TextureRect.new()
+		focus.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		focus.mouse_filter = MOUSE_FILTER_IGNORE
+		_motion_scale = 0.5
+		focus.size = strand.SOURCE * _motion_scale
+		strand.set_grade(reference_item.level)
+		strand.scale = Vector2.ONE * _motion_scale
+		var backing := ShaderMaterial.new()
+		backing.shader = preload("res://factory/bead_backing.gdshader")
+		backing.set_shader_parameter("soft_edges",true)
+		focus.material = backing
+		focus.add_child(strand)
+		BeadView.bind_strand(focus,strand)
+		_model = focus
+	elif feet:
 		_model = Control.new()
 		_model.mouse_filter = MOUSE_FILTER_IGNORE
 		_model.add_child(feet)
@@ -270,6 +302,7 @@ func _ready() -> void:
 		_model = leather
 	else:
 		portrait = Portrait.new()
+		portrait.geometry_only = true
 		portrait.armbinder_clip = HookClip
 		portrait.framed = false
 		portrait.size = Vector2(530, 1050)
@@ -277,6 +310,7 @@ func _ready() -> void:
 		elif back and (reference_item.upper_rope or reference_slot in Hook.Binding.ARM_HOOKS): portrait.size.y = 650
 		elif back and (reference_item.trait_of("sleeve") or actor.body.prayer_pose()): portrait.size.y = 470
 		_model = portrait
+	if Portrait.StandingLayer.Options.healthy: _model.hide()
 	field.add_child(_model)
 	_refresh_portrait()
 	_model.set_process(false)
@@ -338,7 +372,10 @@ func _layout() -> void:
 	marks.queue_redraw()
 
 func _label(canvas: Control, at: Vector2, text: String, width: float, px: int, color: Color = PAPER, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	canvas.draw_string(FontFace, at, text, align, width, px, color)
+	var label := tr(text)
+	var span := FontFace.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	if span > width: px = maxi(12,floori(px * (width-2) / span))
+	canvas.draw_string(FontFace, at, label, align, width, px, color)
 
 func _draw_field() -> void:
 	Monitor.draw_bay(field, _area, _area.position.y + 68.0, 525.0)
@@ -393,7 +430,7 @@ func _draw_marks() -> void:
 	if BuildMode.allows_tools() and back:
 		marks.draw_rect(_reveal, Color("#20494b") if reveal_hook else Color("#242e4a"))
 		marks.draw_rect(_reveal, MINT if reveal_hook else EDGE, false, 1)
-		var caption := ("✓  " if reveal_hook else "") + "显示挂钩" + ("" if touch else "  " + Keys.label(&"reveal"))
+		var caption := ("✓  " if reveal_hook else "") + tr("显示挂钩") + ("" if touch else "  " + Keys.label(&"reveal"))
 		_label(marks, _reveal.position+Vector2(0,31), caption, _reveal.size.x, 18, MINT if reveal_hook else PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	_label(marks, _exit.position+Vector2(-78,41), "足部" if feet else ("背面" if back else "正面"), 74, 18, Color("#b6bfdc"))
 	var center := _exit.get_center()
@@ -442,6 +479,8 @@ func _draw_marks() -> void:
 		var held := _down(i)
 		if held: r.position.y += 2
 		marks.draw_style_box(_keys[int(held)], r)
+		if _released_mask & (1 << i):
+			preload("res://factory/qte_instrument.gd").released(marks,r,0.0)
 		_label(marks, r.position + Vector2(0,38), labels[i], r.size.x, 21, INK if held else PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 2:
 		_label(marks, Vector2(_controls[i*2+1].end.x+16,580), ["蹦跳" if _hopping else "移动","抬腿 / 放低" if feet else "起身 / 蹲下"][i], 160, 18, Color("#c5cce5"))
@@ -478,6 +517,7 @@ func _refresh_releases() -> void:
 	for i in 4:
 		if _released_mask & (1 << i) and not _raw_down(i):
 			_released_mask &= ~(1 << i)
+			marks.queue_redraw()
 
 func _press_at(index: int, local: Vector2) -> void:
 	var previous: int = _held.get(index, -1)
@@ -597,6 +637,10 @@ func advance(dt: float, direction: float, vertical: float) -> void:
 		actor.spend_stamina(actor.move_cost_factor * drain * absf(x - start.x) / pace, true)
 		if finished: return
 	_pose(dt)
+	# A centered entry can overlap the tip. Idle sway alone must not catch it.
+	if not _moved:
+		if Vector2(x,lift) == _entry_pose: return
+		_moved = true
 	for slot: StringName in points:
 		var contact := points[slot]
 		if contact.hit(pin, contact.previous, contact.aim):
@@ -606,6 +650,7 @@ func advance(dt: float, direction: float, vertical: float) -> void:
 func _layer_sway(dt: float, gain: float) -> Vector2:
 	_frame = fmod(_frame + dt * float(HookClip.get_meta(&"fps")), _shoulder_path.size() - 1)
 	# Match the rear sleeve's screen travel regardless of source image resolution.
+	if strand: return Motion.sample_path(_hip_path, _frame, gain) * 0.2
 	var shoulder := Motion.sample_path(_shoulder_path, _frame, gain)
 	var head := Motion.sample_path(_head_path, _frame, gain) - shoulder
 	var hips := Motion.sample_path(_hip_path, _frame, gain) - shoulder
@@ -631,7 +676,7 @@ func _pose(dt: float) -> void:
 		sway = _layer_sway(dt, gain)
 	var reference := points[reference_slot]
 	var rest_y := ZIP_REST_Y
-	if feet:
+	if feet or strand:
 		rest_y = pin.y
 	elif not reference.zipper:
 		# Allow both shoulders to cross the pin within the same vertical travel.
@@ -644,7 +689,7 @@ func _pose(dt: float) -> void:
 	# Keep the upper band below the mid hook while lining up a shoulder sideways.
 	if reference_item.trait_of("sleeve") and hook.mount_height == Hook.Height.MEDIUM and reference.enabled and points.has(Hook.Binding.JACKET_UPPER):
 		rest_y += 8.0
-	var center := Feet.center * feet.scale if feet else Vector2(leather.size.x * 0.5 if leather else 265.0, reference.anchor.y)
+	var center := Feet.center * feet.scale if feet else Vector2(_model.size.x * 0.5, reference.anchor.y)
 	var fit_targets: bool = Hook.Plus.is_plus(reference_item) or reference_item.trait_of("jacket") > 0 or (back and actor.body.prayer_pose())
 	for point: Contact in points.values():
 		if not point.enabled: continue
@@ -669,6 +714,8 @@ func _pose(dt: float) -> void:
 		contact.previous = contact.aim
 		var offset := motion.scale * motion.anchor_delta(contact.path) if motion else Vector2.ZERO
 		contact.aim = _model.get_transform() * (contact.anchor + offset)
+		# A new point has no previous motion to sweep across the hook.
+		if contact.previous == Vector2.ZERO: contact.previous = contact.aim
 	marks.queue_redraw()
 
 func _success(contact: Contact) -> void:
@@ -678,6 +725,10 @@ func _success(contact: Contact) -> void:
 	hud.ui_sounds.result(true)
 	hud.hero_voice.moment(&"hooked")
 	_close()
+	if contact.slot in Hook.Binding.HOOK_PULL_SITES:
+		# Aligning the ring must not start the pull on the map.
+		actor.suppress_held_direction()
+		actor.action_reported.emit(hook.latch_hint(), &"release")
 
 func _close() -> void:
 	if finished: return

@@ -48,7 +48,7 @@ zh	en	ja
 收押条例　危险值 %d	Rules · Danger %d	収容規則　危険度 %d
 硬核模式无法存档	Saving disabled in Hardcore	ハードコアではセーブできません
 读档　F9	Load　F9	ロード　F9
-返回暂停菜单	Back to pause menu	ポーズメニューに戻る
+返回暂停菜单	Back to pause	ポーズに戻る
 初始装备	Starting gear	初期装備
 危险值×2 · 无法存档	Danger ×2 · No saves	危険度×2・セーブ不可
 取消条例	Remove rule	規則を解除
@@ -61,13 +61,13 @@ zh	en	ja
 警戒加分  +%d	Alert bonus  +%d	警戒度ボーナス  +%d
 返回天赋	Back to talents	才能に戻る
 降低	Decrease	下げる
-体能限制	Stamina limits	体力制限
+体能限制	Stamina	体力制限
 拘束规格	Restraints	拘束仕様
-感官负荷	Sensory load	感覚負荷
-魔法干扰	Interference	魔法妨害
+感官负荷	Senses	感覚負荷
+魔法干扰	Disruption	魔法妨害
 警备部署	Security	警備配置
-厂区管制	Factory controls	工場規制
-陷阱强化	Trap upgrades	罠強化
+厂区管制	Facility	工場規制
+陷阱强化	Traps	罠強化
 收押规格	Detention	収容条件
 1 点天赋兑换 1 个技能栏	1 talent point per Skill Slot	才能1点でスキル枠を1つ追加
 先卸下技能	Remove a skill first	先にスキルを外してください
@@ -90,7 +90,7 @@ zh	en	ja
 收起对比	Hide comparison	比較を閉じる
 未装备技能	No skills equipped	スキル未装備
 未解锁	Locked	未解放
-未解锁　·　占 %d 栏	Locked · Uses %d slots	未解放・%d枠
+未解锁　·　占 %d 栏	Locked · Slots: %d	未解放・%d枠
 等级对比	Compare	レベル比較
 下一步	Next	次へ
 先卸下法术	Remove a spell first	先に魔法を外してください
@@ -99,7 +99,7 @@ zh	en	ja
 可选法术	Optional spells	選択魔法
 均分	Split evenly	均等配分
 已用技能栏　%d / %d	Slots used　%d / %d	使用枠　%d / %d
-每点法力 +1 栏	+1 slot per point of Magic	魔力1点で+1枠
+每点法力 +1 栏	+1 slot per Magic	魔力1点で+1枠
 法术栏　%d / %d	Spell Slots　%d / %d	魔法枠　%d / %d
 还有 %d 点敏感度未分配	%d sensitivity points left	感度が%d点残っています
 退回一个额外法术栏	Refund a Spell Slot	追加魔法枠を1つ返す
@@ -145,7 +145,7 @@ zh	en	ja
 佩戴状态未保存，请重新打开徽章页	Reopen medals and try again	勲章の装着状態を保存できませんでした。勲章画面を開き直してください
 获得徽章　%s	Medal earned: %s	勲章獲得　%s
 徽章新纪录　%d	New medal record  %d	勲章新記録　%d
-收押 %d 次	Captures  %d	収容 %d 回
+收押 %d 次	Detentions: %d	収容 %d 回
 奖励折算	Conversion	報酬換算
 铜星	Bronze Star	銅星
 银辉	Silver Glow	銀光
@@ -247,7 +247,7 @@ zh	en	ja
 撬锁	Pick Lock	ピッキング
 警戒	Alert	警戒度
 钥匙	Key	鍵
-事件记录	Event Log	イベントログ
+事件记录	Event Log	行動ログ
 体力	Stamina	体力
 储物室	Storage Room	物置
 全部	All	すべて
@@ -304,7 +304,7 @@ zh	en	ja
 装着	Equip	装着
 覆盖	Overwrite	上書き
 警报	Alarm	警報
-通行要求	Access requirement	通行条件
+通行要求	Entry rules	通行条件
 钥匙卡	Keycard	カードキー
 魔力刃	Mana Blade	魔力刃
 魔力控物	Telekinesis	魔力操作
@@ -342,7 +342,7 @@ access_监控室	access_Monitor Room	access_監視室
 冷却中	Cooling down	クールダウン中
 出现条件	Unlock condition	出現条件
 击败奖励	Defeat rewards	撃破報酬
-切换	Switch	切り替え
+切换	Switch	切替
 切换物品	Switch item	アイテム切り替え
 力竭，先休息一下	Exhausted · Rest first	力尽きたので、まず少し休んでください
 单人床	Single bed	シングルベッド
@@ -412,7 +412,7 @@ access_监控室	access_Monitor Room	access_監視室
 撤离奖励	Escape Rewards	脱出報酬
 收押后	After capture	収容後
 效果	Effect	効果
-效果结束后冷却	Cooldown after effect ends	効果終了後クールダウン
+效果结束后冷却	Cooldown after effect	効果終了後のクールダウン
 断裂的挂钩	Broken hook	折れたフック
 施法	Cast	魔法発動
 无可用道具栏	No item slot available	使えるアイテム枠がありません
@@ -441,7 +441,7 @@ access_监控室	access_Monitor Room	access_監視室
 炮台	Turret	砲台
 牵引索	Tether	牽引索
 环境	Environment	環境
-现身后冷却	Cooldown after appearing	出現後クールダウン
+现身后冷却	Cooldown after invisibility	透明化解除後のクールダウン
 生锈的锯条	Rusty Saw	錆びた鋸
 皮革	Leather	レザー
 皮革踝铐	Leather Ankle Cuffs	革のアンクルカフス
@@ -475,7 +475,7 @@ access_监控室	access_Monitor Room	access_監視室
 踝短镣	Short Ankle Shackles	ショートアンクルシャックル
 踝镣铐	Ankle Shackles	アンクルシャックル
 躲避	Dodge	回避
-退格	Backspace	バックスペース
+退格	Delete	削除
 道具换位	Swap items	アイテム入れ替え
 道具栏已满	Item slots full	アイテム枠が満杯
 重置	Reset	リセット
@@ -494,18 +494,18 @@ access_监控室	access_Monitor Room	access_監視室
 高跟鞋	High Heels	ハイヒール
 高跟鞋陷阱	High Heel Trap	ハイヒールの罠
 魔力漩涡	Mana Vortex	マナの渦
-%d / %d 发　装填 %d 魔力 / 发	%d / %d rounds　Reload %d Mana / round	%d / %d 発　装填 %d マナ / 発
+%d / %d 发　装填 %d 魔力 / 发	%d / %d · %d MP per round	%d / %d 発・1発%dマナ
 %d / %d 栏　弹匣 %d 发	%d / %d slots · Ammo %d	%d / %d 枠　装弾数 %d
 %d / %d 生命	%d / %d Health	%d / %d HP
 %d → %d 魔法币	%d → %d Magic Coins	%d → %d 魔法コイン
-%d 个目标免疫	%d targets immune	%d 体のターゲットは免疫
-%d 件拘束具　%s 分	%d restraints　%s min	%d 個の拘束具　%s 分
+%d 个目标免疫	Immune · %d	無効・%d体
+%d 件拘束具　%s 分	Restraints: %d　%s pts	拘束具%d個　%s点
 %d 分钟	%d minutes	%d 分
 %d 发 · 装填 %d 秒	%d rounds · Reload %d sec	%d 発 ・ 装填 %d 秒
-%d 点天赋 / 栏	%d Talent Points / slot	%d 才能ポイント / 枠
+%d 点天赋 / 栏	%d pts per slot	%d 才能ポイント / 枠
 %d 点经验	%d EXP	%d 経験値
 %d 秒 / %d 秒	%d sec / %d sec	%d 秒 / %d 秒
-%d 级　·　%s　·　占 %d 栏	Lv %d　·　%s　·　Slots %d	Lv %d　・　%s　・　%d 枠
+%d 级　·　%s　·　占 %d 栏	Lv %d · %s · Slots: %d	Lv %d　・　%s　・　%d 枠
 %d 级　·　自带技能	Lv %d　·　Built-in skill	Lv %d　・　内蔵スキル
 %d 魔力 · %s · %s	%d Mana · %s · %s	%d マナ ・ %s ・ %s
 %d 魔法币	%d Magic Coins	%d 魔法コイン
@@ -518,7 +518,7 @@ access_监控室	access_Monitor Room	access_監視室
 %s · %s施法基础成功率 %d%%	%s · %s base casting chance %d%%	%s・%sでの発動の基本成功率 %d%%
 %s · 先选择目标位置	%s · Select a target position first	%s ・ 先に目標位置を選択
 %s · 安检门	%s · Security Gate	%s ・ 検査ゲート
-%s · 找到%s · %s	%s · Find %s · %s	%s ・ %s を見つける ・ %s
+%s · 找到%s · %s	%s · Found %s · %s	%s・%sを発見・%s
 %s · 行动消耗的体力 +%d%%	%s · Actions cost %d%% more Stamina	%s ・ 行動の体力消費 +%d%%
 %s 体力	%s Stamina	%s 体力
 %s%d号保险柜	%s Safe No. %d	%s%d号金庫
@@ -532,7 +532,7 @@ access_监控室	access_Monitor Room	access_監視室
 %s　高度 %s　耐久 %s	%s　Height %s　Durability %s	%s　高さ %s　耐久 %s
 %s发现了你	%s spotted you	%s があなたを発見しました
 %s发现了替身	%s spotted the decoy	%s がデコイを発見しました
-%s取回%s	%s recovered %s	%s が %s を取り戻しました
+%s取回%s	%s · Retrieve %s	%sで回収　%s
 %s右上角是魔力消耗。成功率下降时会显示百分比，施法和冷却时显示倒计时。隐身术需要口部和手部同时施法。可任选部位时，自动选择成功率更高的一种。	%sThe Mana cost appears in the upper right. If your casting chance drops, a percentage appears. A timer counts down casting and cooldowns. Invisibility requires both your mouth and hands. When either works, you automatically use the more reliable method.	%s右上は消費マナ。成功率が下がるとその割合が、詠唱中やクールダウン中は残り時間が表示される。透明化には口と手の両方が必要。どちらでも使える場合は成功率の高い方が自動で選ばれる。
 %s已从背包取出	%s taken out of the backpack	%s をバックパックから取り出しました
 %s已存入空间背包	%s stored in the Spatial Backpack	%s を空間バックパックに収納しました
@@ -541,11 +541,11 @@ access_监控室	access_Monitor Room	access_監視室
 %s录像带	%s Video Tape	%s ビデオテープ
 %s录像带 +1	%s Video Tape +1	%s ビデオテープ +1
 %s录像带·%d级	%s Video Tape · Lv %d	%s ビデオテープ・Lv %d
-%s拨落	%s knocked off	%s を弾き落としました
+%s拨落	%s · Knock down	%sで落とす
 %s挂钩 · %d / %d	%s Hook · %d / %d	%s フック ・ %d / %d
 %s换成金属镣铐	%s switched to Metal Shackles	%s を金属の枷に変更
 %s搜索	Search %s	%s を検索
-%s放入%s	%s placed in %s	%s を %s に入れました
+%s放入%s	%s · Stow %s	%sで収納　%s
 %s施法成功率 -%d%%	%s casting chance -%d%%	%s 発動成功率 -%d%%
 %s映片 +%d	%s Reel +%d	%s フィルム +%d
 %s档　持续运行　电量 %d%%	%s mode　Continuous run　Battery %d%%	%s モード　連続運転　電池 %d%%
@@ -608,7 +608,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 ÷2，向下取整	÷2, rounded down	÷2、切り捨て
 Ⅱ型全身拘束衣封住口部施法。白布口塞干扰口部和手部施法。口衔、X形胶带堵嘴、布团、口栓、口球和开口器只干扰口部施法。	Type II straitjackets prevent verbal casting. White cloth gags disrupt both verbal casting and hand gestures. Bit gags, X-tape gags, cloth wads, plug gags, ball gags and mouth openers affect only verbal casting.	Ⅱ型拘束服は口での発動を封じます。白布の猿轡は口と手の魔法発動を妨げます。ビットギャグ、X字テープギャグ、布の詰め物、プラグギャグ、ボールギャグ、開口器は口での発動のみを妨げます。
 → 学会	→ Learn	→ 習得
-　%d 次撤离	　%d escapes	　%d 回脱出
+　%d 次撤离	　Escapes: %d	　%d 回脱出
 　%d 魔力	　%d Mana	　%d マナ
 　%s　警戒 %s	　%s　Alert %s	　%s　警戒度 %s
 　　收押 %d 次　魔法币 ×%.1f	　　Detentions %d　Magic Coins ×%.1f	　　収容 %d 回　魔法コイン ×%.1f
@@ -648,7 +648,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 上一件	Previous item	前のアイテム
 上一条	Previous entry	前の項目
 上方 · 手腕加固带	Above · Wrist reinforcement strap	上方 ・ 手首補強ベルト
-上膛中	Chambering	初弾装填中
+上膛中	Loading	装填中
 上臂	Upper Arm	上腕
 上身绳缚预览 · 关	Upper body rope preview · Off	上半身ロープのプレビュー ・ オフ
 上身绳缚（%s）	Upper Body Rope (%s)	上半身ロープ（%s）
@@ -673,8 +673,8 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 不能与两型全身拘束衣同穿。	Cannot be worn with either straitjacket type.	2種類の拘束服とは同時に装着できません。
 不能挣扎或滑脱。可以切断，手够得到时也能解开。正面绳缚的大臂上侧或手肘上方任一段脱落，胸绳也会脱落。	You can cut this rope or untie it if you can reach it. Struggle and Slip Free have no effect. Removing either the upper arm section or the section above the elbow of the front tie releases the chest rope too.	もがくこともすり抜けもできません。切断は可能で、手が届くときは解くこともできます。正面ロープ拘束の上腕上部または肘の上のいずれかが脱落すると、胸ロープも脱落します。
 不限次数	Unlimited uses	回数無制限
-东北区	Northeast Zone	北東区
-东南区	Southeast Zone	南東区
+东北区	Northeast	北東区
+东南区	Southeast	南東区
 丢弃道具	Drop item	アイテムを捨てる
 两侧肩绳都在时，受固定的部位不能滑脱。只剩一侧时，滑脱伤害减半。	Both shoulder ropes prevent the pinned body part from slipping free. With one rope left, Slip Free deals half damage.	両側の肩ロープがある間は、固定された部位はすり抜けできません。片側だけになると、すり抜けのダメージは半減します。
 两处合计最多 3 个	Up to 3 across both sites	2か所で合計最大3個
@@ -723,13 +723,13 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 从可穿戴的装备中抽取，普通乳环也可能升级。最后会戴上贞操带并上锁，已有的会补锁。贞操带不计入追加上限。	Picks from gear you can wear and may upgrade a common Nipple Ring. Finally, it fits and locks a Chastity Belt or adds a lock to an existing one. The belt doesn’t count toward the limit.	装着可能な装備から抽選し、コモンの乳輪ピアスも強化されます。最後に貞操帯が装着されて施錠され、既に装着している場合は施錠を追加します。貞操帯は追加上限に含まれません。
 从基地大门离开	Leave via the Base Gate	基地の大門から出る
 从外面看得见吗？	Can it be seen from outside?	外から見える？
-从大腿根取出钥匙卡	Take the keycard from the upper thigh	太ももの付け根からカードキーを取り出す
+从大腿根取出钥匙卡	Take the thigh keycard	太ももの付け根からカードキーを取り出す
 从大腿根收纳格取出了%s	%s taken out of the upper-thigh slot	%s を太ももの付け根の収納枠から取り出しました
 从大门撤离	Escape through the gate	大門から脱出
 从手中放入	Insert from hand	手から入れる
 从最低项开始分配剩余点数	Distribute remaining points starting from the lowest stat	残りポイントを最も低い能力から配分
 从正面搜索	Search from the front	正面から調べる
-从背包取出钥匙卡	Take the keycard out of the backpack	バックパックからカードキーを取り出す
+从背包取出钥匙卡	Get keycard from pack	バックパックからカードキーを取り出す
 从道具栏拖出工具	Drag the tool out of the item slot	アイテム枠から道具をドラッグして出す
 仓库为空	Storage is empty	倉庫は空です
 仰躺时可用中、低位挂钩	Medium and low hooks can be used while on your back	仰向け時は中位と低位のフックが使える
@@ -739,10 +739,10 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 休整 10 秒后，每秒 +%d	After 10 sec of rest, +%d per second	10 秒の休整後、毎秒 +%d
 优先上锁	Lock first	優先的に施錠
 优先使用普通天赋点，每用 2 点需分配 1 点敏感度。每个部位最多 10 点。	Spend regular talent points first. Assign 1 sensitivity point for every 2 points spent, up to 10 per body part.	コモンの才能ポイントを優先して使い、2点使うごとに感度を1点配分する必要があります。各部位は最大10点です。
-优先抢修	Repair first	優先修理
+优先抢修	Priority repairs	優先修理
 优先补齐四肢空位，再重新施加已有拘束具。整套上身绳缚或双手包裹各算一次。	Fills empty limb slots first, then reapplies existing restraints. A full upper body rope set or a wrap around both hands counts as one restraint.	まず四肢の空き枠を埋め、その後で既存の拘束具を再適用します。上半身ロープ一式または両手まとめは、それぞれ1回と数えます。
 优先踢向前方最近的敌人。	Targets the nearest enemy in front of you first.	前方の最も近い敵を優先して蹴ります。
-伤害 %d　射程 %d 米　间隔 %s 秒	Damage %d　Range %d m　Interval %s sec	ダメージ %d　射程 %d m　間隔 %s 秒
+伤害 %d　射程 %d 米　间隔 %s 秒	%d damage · %d m range · %ss interval	威力%d・射程%dm・間隔%s秒
 伤害 %d～%d，按住蓄力，松开发射。	Damage %d-%d. Hold to charge, release to fire.	ダメージ %d～%d。長押しでチャージし、離して発射。
 伤害 × %d%%	Damage × %d%%	ダメージ × %d%%
 位置	Position	位置
@@ -758,7 +758,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 体力上限降低 %s	Stamina limit reduced by %s	体力上限が %s 低下
 体力与恢复	Stamina and recovery	体力と回復
 体力低于一半	Stamina below half	体力が半分未満
-体力制限	Stamina limits	体力制限
+体力制限	Stamina	体力制限
 体力和魔力怎么恢复？	How do Stamina and Mana recover?	体力とマナはどう回復する？
 体力恢复 +%s%%	Stamina recovery +%s%%	体力回復 +%s%%
 体力恢复 −40% · 口部施法基础成功率 50%	Stamina recovery −40% · Base verbal casting chance 50%	体力回復 −40% ・ 口での発動の基礎成功率 50%
@@ -827,7 +827,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 保留低等级效果	Includes effects from lower ranks	下位の効果を保持
 保险柜开启 ·	Safe opened ·	金庫が開きました ・
 保险柜钥匙	Safe Key	金庫の鍵
-信号上传	Signal upload	信号の送信
+信号上传	Trap alert	信号の送信
 俯冲冷却	Dive cooldown	急降下クールダウン
 俯冲命中 · 体力 −12	Dive hit · Stamina −12	急降下命中 ・ 体力 −12
 俯冲命中消耗 12 点体力。向红线两侧躲开，撞墙后无人机会停机 0.75 秒，趁机反击。	A dive hit costs 12 Stamina. Dodge to either side of the red line. If the drone hits a wall, you have 0.75 seconds to counterattack.	急降下の命中で体力を12消費します。赤い線の両側へ避けてください。壁に衝突するとドローンは0.75秒停止するので、その隙に反撃します。
@@ -892,7 +892,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 先脱下拘束衣。	Take off the straitjacket first.	先に拘束服を脱いでください。
 先脱下高跟鞋	Take off the high heels first	先にハイヒールを脱ぐ
 先解开	Untie first	先に解く
-先解开%s。	Untie %s first.	先に%sを解いてください。
+先解开%s。	Remove %s first.	先に%sを外す。
 先解开外层装备。	Untie the outer gear first.	先に外層の装備を解いてください。
 先解开外层装备。双手自由时可逐个取下，取下不增加快感。	Undo the outer gear first. With both hands free, remove them one at a time without gaining Arousal.	先に外層の装備を解きます。両手が自由なら1つずつ外せ、外しても快感は増えません。
 先解开大臂加固带	Untie the upper arm reinforcement strap first	先に上腕補強ベルトを解く
@@ -971,7 +971,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 出手迟缓	Slow Attacks	攻撃遅延
 出现「稳住」后，在 %s 秒内从左到右按完所有方向。键盘用 {move_north}、{move_west}、{move_south}、{move_east}，手柄用十字键。按错或超时会摔倒。	When “Hold Steady” appears, enter the directions from left to right within %s seconds. Use {move_north}, {move_west}, {move_south} and {move_east} or the D-pad. A wrong input or timeout makes you fall.	「ふんばれ」が表示されたら、%s秒以内に左から順にすべての方向を入力する。キーボードでは{move_north}、{move_west}、{move_south}、{move_east}、コントローラーでは十字キーを使う。間違えたり時間切れになったりすると転倒する。
 出货计划表	Shipping schedule	出荷計画表
-击晕 %d 个目标	Stun %d targets	%d 体をスタンさせる
+击晕 %d 个目标	Stunned · %d	スタン・%d体
 击败铁男　	Defeat Iron Man	鉄男を倒す
 分别包裹	Wrap separately	個別に包む
 分区支援	Zone backup	区域援護
@@ -1030,7 +1030,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 初始魔力为 0	Starting Mana is 0	初期マナは 0
 初期装備	Starting gear	初期装備
 初期警戒40以上で解放	Requires a starting Alert of 40	初期警戒40以上で解放
-初版小人	Original sprite	初版ドット絵
+初版小人	Classic	初期版
 删除 %02d	Delete %02d	削除 %02d
 删除 %02d 号存档及其备份？此操作无法撤销。	Delete save %02d and its backup? This action cannot be undone.	%02d 号のセーブとそのバックアップを削除しますか？この操作は元に戻せません。
 删除失败，请检查存档目录权限	Delete failed. Check the save folder permissions.	削除に失敗しました。セーブフォルダの権限を確認してください
@@ -1044,17 +1044,17 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 别滚远了……	Don't roll too far…	そんなに遠くまで転がらないで……
 别看我……我在想咒词。	Don't look at me… I'm working out the incantation.	見るな……呪文を考えているんだ。
 别看我脚下……	Don't look at my feet…	足元は見ないで……
-到大门刷卡	Swipe your card at the gate	大門でカードをかざす
+到大门刷卡	Swipe card at gate	大門でカードをかざす
 到这里。	Here.	ここだ。
 刷卡进入监控室，从普通保险柜取出基地大门钥匙卡。到大门旁刷卡即可撤离。	Swipe your card to enter the Monitor Room and take the Base Gate keycard from the common safe. Swipe it at the gate to escape.	カードで監視室に入り、コモンの金庫から基地正門のカードキーを取り出す。大門のそばでカードをかざすと脱出できる。
 刺破手部后挣扎或切割	Puncture the gloves, then struggle or cut	手元の生地に穴を開けてから、もがくか切断する
 削除	Delete	削除
 削除する？	Delete?	削除する？
-前 10 分全额　接下来 20 分折半　其余按 25%	First 10 points at full value　Next 20 at half　Rest at 25%	最初の10分は全額　次の20分は半額　残りは25%
+前 10 分全额　接下来 20 分折半　其余按 25%	First 10 pts at 100%, next 20 at 50%, rest at 25%	最初の10点は100%、次の20点は50%、残りは25%
 前后拉链各可上锁	The front and back zippers can each be locked	前後のファスナーはそれぞれ施錠できる
 前后颈的拉链可分别上锁。任选未上锁的一侧朝向挂钩，蹲下勾中位或坐下勾低位，再起身拉开。力量达到 10 时，也能站着勾高位，持续移动扯开。	The front and back neck zippers can be locked separately. Turn whichever unlocked side you like toward the hook, crouch to hook the middle one or sit to hook the low one, then stand up and pull it open. At 10 Strength you can also hook the high one while standing and pull it open by moving steadily.	前後の首のファスナーは個別に施錠できる。施錠されていない側をフックに向け、しゃがんで中位、座って低位に引っかけ、立ち上がって引いて開ける。筋力が10あれば、立ったまま高位に引っかけて移動し続けて引き開けることもできる。
-前往收押	Go to Detention	収容へ移動
-前往旧工具间。	Go to the Old Tool Room.	旧工具室へ移動。
+前往收押	En route	迎えに移動中
+前往旧工具间。	Heading to the Old Tool Room.	旧工具室へ移動中。
 前拉链	Front zipper	前ファスナー
 前臂和手部同时受限	Forearms and hands both restricted	前腕と手が同時に制限
 前锁	Front lock	前の錠
@@ -1065,7 +1065,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 剩余使用次数　%d 次	Uses left　%d	残り使用回数　%d 回
 剩余超过 75% 为紧勒。降到 75% 变成贴身，50% 变成松脱，25% 变成即将失效。百分比按初始耐久计算。	Above 75% of starting durability, the restraint is Tight. At 75% it becomes Snug, at 50% Loose and at 25% About to fail.	残りが75%を超えると締め付け。75%で密着、50%で緩み、25%で解除寸前になる。パーセントは初期耐久を基準に計算する。
 剩余颗数越少，所需力量越低。力量高出要求至少 5 点时，再拉一颗就会带出整串。也可背对挂钩，勾住后向外移。每颗快感另加后庭敏感度。	The fewer beads left, the less Strength is needed. When your Strength is at least 5 above the requirement, pulling one more bead brings out the whole string. You can also face away from the hook and move outward after hooking it. Each bead adds Arousal according to anal sensitivity.	残り粒数が少ないほど必要な筋力は低くなる。筋力が必要値より5以上高いと、もう1粒引くだけで1連がすべて出る。フックに背を向けて引っかけた後、外へ移動することもできる。1粒ごとにアナルの感度分の快感が加わる。
-剩余魔力 %d	%d Mana left	残りマナ %d
+剩余魔力 %d	Mana left · %d	残りマナ %d
 剪刀	Scissors	はさみ
 力大无穷	Tremendous Strength	怪力
 力竭	Exhausted	力尽き
@@ -1078,11 +1078,11 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 力量和灵巧各降 1 点。快感达到上限的 60%、70%、80%、90% 时各再降 1 点。未装备「性爱魔法？」时，施法成功率也会下降。	Strength and Dexterity drop by 1 each. They drop 1 more at 60%, 70%, 80% and 90% of the Arousal cap. Without "Sex Magic?" equipped, the casting chance also drops.	筋力と器用さがそれぞれ1下がる。快感が上限の60%、70%、80%、90%に達するとさらに各1下がる。「性愛魔法？」を装備していないと、発動成功率も下がる。
 加厚材质	Thickened material	厚手の素材
 加固	Reinforce	補強
-加固单手套或背祷拘束袋	Reinforce the Arm Binder or Reverse Prayer Bag	アームバインダーか後ろ合掌拘束袋を補強
+加固单手套或背祷拘束袋	a Reinforced Arm Binder or a Reverse Prayer Bag	強化アームバインダーか後ろ合掌拘束袋
 加固完成。	Reinforcement complete.	補強完了。
 加固带	Reinforced strap	補強ベルト
 加固拘束皮带	Reinforced restraint belt	強化拘束ベルト
-加密布防	Dense defenses	布陣強化
+加密布防	More traps	布陣強化
 加成后 %s 分	%s pts with bonuses	ボーナス込み %s 点
 加点后，%s的拘束具也会触发股间皮带的效果。	Once the point is spent, %s restraints also trigger the crotch strap effect.	ポイントを振ると、%s の拘束具も股ベルトの効果が発動する。
 加装在马具口球上，等级随口球。松脱前体力恢复速度降低 40%，与假阳具口球不叠加。	Attaches to a Harness Ball Gag and matches its rank. Slows Stamina recovery by 40% until loose. This effect doesn’t stack with a Dildo Gag.	ハーネスボールギャグに装着し、レベルは口球に準じる。外れるまで体力回復速度を40%下げ、ディルドギャグとは重複しない。
@@ -1115,7 +1115,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 单侧肩绳 · 滑脱伤害减半	One shoulder rope left · Slip Free damage halved	片側の肩ロープ ・ すり抜けダメージ半減
 单手套先解哪一层？	Which layer of the Arm Binder do I untie first?	アームバインダーはどの層から解く？
 单手套拉链	Arm Binder zipper	アームバインダーのファスナー
-单手套肩带	Arm Binder shoulder strap	アームバインダーのショルダーストラップ
+单手套肩带	Shoulder strap	肩ストラップ
 单手套要背对挂钩。全身拘束衣可将前颈或后颈朝向挂钩。选中的拉链有锁时先开锁。蹲下勾中位，坐下勾推车上的低位。力量达到 10 点时，还能站着勾高位。将拉片对准钩尖，从上往下套入。	For the Arm Binder, face away from the hook. With a straitjacket you can turn the front or back neck toward the hook. If the selected zipper has a lock, unlock it first. Crouch to hook the middle hook, sit to hook the low one on the cart. At 10 Strength you can also hook the high one while standing. Line the pull tab up with the hook tip and slide it down over it.	アームバインダーはフックに背を向ける。拘束服では首の前か首の後ろをフックに向けられる。選択したファスナーに錠があるときは先に解錠する。しゃがんで中位、座って台車の低位に引っかける。筋力が10あると、立ったまま高位にも引っかけられる。引きタブをフックの先端に合わせ、上から下へ通す。
 单抽	Single pull	単発
 单独	Individual	個別
@@ -1133,7 +1133,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 压平的纸箱叠在一起。	Flattened cardboard boxes are stacked together.	つぶした段ボールが積み重なっている。
 压板 头部拘束 口球 眼罩	Pressure plate, head restraint, ball gag, blindfold	感圧板 頭部拘束 ボールギャグ 目隠し
 压板、绊线和红外线更难察觉，远处的压板更淡	Pressure plates, tripwires and infrared beams are harder to notice, and distant plates fade out	感圧板、トリップワイヤー、赤外線は気づきにくく、遠い感圧板ほど薄く表示される
-压板优先布置在门口、箱柜前和走廊拐角	Pressure plates are placed first at doorways, in front of containers and at corridor corners	感圧板は出入口、箱の前、廊下の角を優先して配置される
+压板优先布置在门口、箱柜前和走廊拐角	Plates favor doorways, spots in front of crates and cabinets, and hall corners.	感圧板は出入口、箱の前、廊下の角を優先して配置される
 压板和绊线触发 %s 后复位	Pressure plates and tripwires reset %s after being triggered	感圧板とトリップワイヤーは発動から %s 後に復帰する
 厚钢柜门	Thick steel cabinet door	厚い鋼鉄の扉
 原来在这。	So it was here.	ここにあったのか。
@@ -1144,7 +1144,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 去哪里找	Where to look	どこで探す
 去哪里找资料和工具？	Where do I find files and tools?	資料と道具はどこで探す？
 又没成……	Failed again…	また失敗した……
-又白给了	Caught again	また無駄になった
+又白给了	Caught Again	また捕まった
 又绷紧了……	It tightened again…	また締まってきた……
 又走神了……	Lost focus again…	また気が散った……
 又蹭到了……	Rubbed it again…	また擦ってしまった……
@@ -1193,13 +1193,13 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 反面:-1	Reverse side: -1	裏面:-1
 反馈结算、存读档和巡逻问题，提出资源优化建议	Report scoring, save/load and patrol issues, and suggest resource optimizations	精算、セーブ・ロード、巡回の問題を報告し、リソース最適化を提案する
 反馈项目简介乱码	Report garbled project descriptions	プロジェクト紹介の文字化けを報告
-収容 %d 回	Captures  %d	収容 %d 回
+収容 %d 回	Detentions: %d	収容 %d 回
 収容条件	Detention	収容条件
 収容規則　危険度 %d	Rules · Danger %d	収容規則　危険度 %d
 发出大声警报，先增加警戒再呼叫无人机。增援满员时，附近空闲无人机会赶来调查。	Sounds a loud alarm, raising Alert and calling drones. If all reinforcement slots are full, nearby idle drones investigate.	大きな警報音が鳴り、警戒度が上がってからドローンが呼ばれる。増援が上限に達している場合は、近くで待機中のドローンが調べに来る。
 发现了你 ·	Spotted you ·	あなたを発見 ・
 发现视野内的隐藏物品和敌人携带的道具。	Reveals hidden items in view and items enemies are carrying.	視界内の隠しアイテムと、敵が携帯しているアイテムを発見する。
-发现道具	Find items	アイテム発見
+发现道具	Item found	所持品を発見
 取下 %d · %s	Remove %d · %s	%d を外す ・ %s
 取下上身绳缚和胸绳，保留手铐和其他独立装备。	Removes Upper Body Rope and Chest Ropes, keeping handcuffs and other standalone gear.	上半身ロープと胸ロープを外し、手錠とその他の独立した装備は残す。
 取下乳环	Remove the nipple rings	乳輪ピアスを外す
@@ -1273,7 +1273,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 可单独挣扎内件	You can work the inner plug loose separately	もがいて内筒だけを外せる
 可单独挣扎内件。	You can work the inner plug loose separately.	もがいて内筒だけを外せる。
 可向任意方向瞄准。	Aim in any direction.	全方向に照準可能。
-可在自身 1.5 米内放置替身。	Places a decoy within 1.5 m of you.	自身から1.5 m以内にデコイを設置できる。
+可在自身 1.5 米内放置替身。	Place it within 1.5 m of you.	自分から1.5m以内に設置可能。
 可安装　	Can install	設置可能
 可安装　刀剪、锯条、润滑油、钥匙、钥匙卡	Fits knives, scissors, saw blades, lubricant, keys and keycards	設置可能　ナイフとはさみ、鋸、潤滑剤、鍵、カードキー
 可开一次门锁、保险柜锁或拘束具锁。刷卡门除外。	Opens one door, safe or restraint lock. Keycard doors still require a card.	扉の錠、金庫の錠、拘束具の錠のいずれかを1回開けられる。カード扉は除く。
@@ -1286,13 +1286,13 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 台秤	Platform scale	台秤
 台面上放着封箱胶带和装箱单。	Packing tape and a packing list lie on the counter.	台の上に梱包テープと梱包明細が置かれている。
 右侧有线轴	A wire spool is on the right	右側に糸巻きがある
-右键	Right button	右ボタン
+右键	Right click	右クリック
 合并到	Merge into	統合先
 同一台每次重启后，下次维修多花 %d 分钟。收押后重置维修次数和钥匙掉落次数。	After each restart of the same unit, the next repair takes %d minutes longer. Detention resets the repair count and the key drop count.	同じ1台は再起動するごとに、次の修理に %d 分余計にかかる。収容されると修理回数と鍵のドロップ回数がリセットされる。
 同品质录像带每格最多放 3 盘。	Up to 3 video tapes of the same quality fit in each slot.	同じ品質のビデオテープは1枠に最大3本まで入る。
 同时戴上口球和眼罩，各上一把锁。警戒达到 40 时换用马具口球。已有同级或更强的装备只补锁。	Puts on a ball gag and blindfold at the same time, each with a lock. At Alert 40 it switches to a harness ball gag. If gear of the same or higher rank is already worn, only a lock is added.	ボールギャグと目隠しを同時に装着し、それぞれ施錠する。警戒度が40に達するとハーネスボールギャグに切り替わる。同レベル以上の装備が既にある場合は施錠のみ追加される。
 同时稳住左右两侧。	Steady both the left and right sides at the same time.	左右両側を同時に安定させる。
-同类奖品等概率抽取。单抽和十连共用保底。五星优先，四星顺延。	All prizes of the same type have equal odds. Single and 10-pull draws share a guarantee counter. Five-star guarantees take priority over four-star guarantees.	同種の賞品は等確率で抽選される。単発と10連は保証カウンターを共用する。5つ星が優先で、4つ星はその次になる。
+同类奖品等概率抽取。单抽和十连共用保底。五星优先，四星顺延。	Equal odds within each category. Single and 10-pulls share guarantees. A 5★ delays a guaranteed 4★ until the next pull.	同じ種類の賞品は等確率。単発と10連で確定枠を共有。★5を優先し、★4確定は次回に繰り越し。
 名前変更	Rename	名前変更
 后庭内、小穴内	Inside rear, inside vagina	アナル内、膣内
 后庭内和小穴内合计最多 3 个，可放在同一部位。每个独立计时、耗电，绿灯越亮，频率越高。先解开股绳或股间皮带，双手自由时逐个取下。	Up to 3 can be worn anally or vaginally, even at the same site. Each has its own timer and battery. A brighter green light means a higher frequency. Undo the crotch rope or strap first, then remove them one by one with both hands free.	アナル内と膣内で合計最大3個まで、同じ部位にまとめて入れられる。それぞれ独立して計時・消費電力し、緑のランプが明るいほど頻度が高い。先に股ロープか股ベルトを解き、両手が自由なときに1つずつ外す。
@@ -1327,7 +1327,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 呜嗯！	Mm-mm!	うんむ！
 呜嗯？！（要摔下去了！）	Mm-mm?! (I'm going to fall!)	うんむ？！（落ちる！）
 呼……再来。	Phew… once more.	ふぅ……もう一度。
-呼……出来了。	Phew… it's out.	ふぅ……出た。
+呼……出来了。	Phew… I made it out.	ふぅ……脱出できた。
 呼……啊。	Phew… aah.	ふぅ……ああ。
 呼……嗯。	Phew… mm.	ふぅ……うん。
 呼……太响了。	Phew… that was too loud.	ふぅ……大きすぎる。
@@ -1541,7 +1541,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 地上有多件物品时，点名称选中。点箱内物品可直接拿取。	When several items are on the ground, click a name to select it. Clicking an item inside a box picks it up directly.	床にアイテムが複数あるときは、名前をクリックして選択する。箱の中のアイテムをクリックすると直接取り出せる。
 地上有点凉。	The floor is a bit cold.	床が少し冷たい。
 地图上多出 5 个魔力漩涡。	5 Mana vortices appear on the map.	マップ上にマナの渦が 5 個増える。
-地图上怎么找路？	How do I find my way on the map?	マップで道はどう探す？
+地图上怎么找路？	How do I read the map?	マップで道はどう探す？
 地图与记录	Map & Records	マップと記録
 地图显示敌人位置 60 秒。红点代表无人机，紫方块代表拘束盒。	Reveals enemies on the map for 60 seconds. Red dots mark Drones and purple squares mark Restraint Boxes.	マップは敵の位置を 60 秒間表示する。赤い点はドローン、紫の四角は拘束ボックス。
 地图标记　	Map marker　	マップマーカー　
@@ -1595,7 +1595,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 增加 1 点敏感度，换取 1 点天赋	Increase Sensitivity by 1 to gain 1 Talent point	感度を 1 上げて才能ポイントを 1 得る
 增援	Reinforcements	増援
 增援 无人机	Reinforcements Drone	増援 ドローン
-增派巡卫	Send more Patrols	巡回ユニットを増派
+增派巡卫	Reinforcements	巡回ユニットを増派
 声音传得挺远。	The sound carries quite far.	音がかなり遠くまで響く。
 声音很响。	That was loud.	すごい音。
 复位地图	Reset map	マップをリセット
@@ -1644,7 +1644,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 失控中…	Out of control…	制御不能…
 头部拘束	Head restraint	頭部拘束
 奖励未保存。再次选择「%s」将放弃奖励。	Rewards not saved. Choosing "%s" again will forfeit the rewards.	報酬が保存されていません。「%s」をもう一度選ぶと報酬を放棄します。
-套上了%s	Put on %s	%s を装着した
+套上了%s	Equipped %s	%sを装着
 好不容易才挪到这儿……	I barely made it here…	やっとここまで来た……
 好了，这样看不见了。	There, now I can't see.	よし、これで見えない。
 好像有人。	Someone might be there.	誰かいるみたい。
@@ -1673,12 +1673,12 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 存档版本不兼容	Incompatible save version	セーブのバージョンが非対応
 安全容器	Safe container	安全容器
 安检报警	Security gate alarm	検査ゲート警報
-安检门怎么通过？	How do I get through the Security gate?	検査ゲートの通り方は？
+安检门怎么通过？	How do I pass security?	検査ゲートの通り方は？
 安检门详情	Security gate details	検査ゲートの詳細
 安装	Install	設置
 完成整轮才造成伤害	Damage is dealt only after a complete round	1 周終了後にダメージ
 定位标记	Locate marker	マーカー位置
-定位角色	Locate character	キャラクター位置
+定位角色	Locate	現在地
 实体碰撞	Solid collision	実体衝突
 密码键盘	Keypad	暗証キーパッド
 寒泥挪燕步	Cold Mud Swallow Step	寒泥燕歩
@@ -1699,7 +1699,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 小游戏打断	Minigame interrupt	ミニゲーム中断
 小福星	Lucky Star	ラッキースター
 小穴	Vagina	膣
-小穴外	Outside vagina	膣外
+小穴外	Vulva	膣外
 小穴外、后庭	Outside vagina, rear	膣外、アナル
 小穴外、后庭外	Outside vagina, outside rear	膣外、アナル外
 小穴外部	Vagina exterior	膣外部
@@ -1728,17 +1728,17 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 巡逻敌人会去最后听到声音的位置查看。趁它赶来前离开原地，避开它的视线。	Patrolling enemies go to the last place they heard a sound. Leave the spot before they arrive and keep out of their sight.	巡回中の敵は最後に音を聞いた場所へ確認に行く。到着前にその場を離れ、視界に入らないようにする。
 巡逻敌人循声检查后没发现你，警戒 −2。每 20 秒最多一次。	If a patrol investigates a noise and finds nothing, Alert drops by 2. This can happen once every 20 seconds.	巡回中の敵が音を確認して見つからなければ、警戒度 −2。20 秒に 1 回まで。
 巡逻无人机	Patrol Drone	巡回ドローン
-巡逻暂停	Patrol paused	巡回一時停止
+巡逻暂停	Paused	巡回停止
 巡逻检查了替身，	The patrol checked the decoy,	巡回ユニットがデコイを調べ、
 巡逻检查正常 ·	Patrol check normal ·	巡回確認は正常 ・
-巡逻途中	Mid-patrol	巡回中
+巡逻途中	On patrol	巡回中
 工具不适用	Tool not applicable	道具は適用外
 工具台	Workbench	作業台
 工具的基础效果乘以（6 − 拘束具等级），按初始耐久计算。切割绳索时翻倍。双手共用一栏时，用手操作的切割和润滑效果减半。	A tool's base effect is multiplied by (6 − restraint level), calculated from the initial durability. It doubles when cutting rope. When both hands share one slot, the effect of cutting and lubricating by hand is halved.	道具の効果は初期耐久を基準に、基本効果に（6 − 拘束具のレベル）を掛けて求める。ロープを切るときは効果が2倍になる。両手で1枠を共有しているときは、手で行う切断と潤滑の効果が半減する。
 工具箱	Toolbox	工具箱
 工具间墙壁	Tool Room wall	工具室の壁
 工厂东、西两翼各分南北两区。普通机器人只响应本区的呼叫，听到附近的动静也会跨区赶来。铁男和精英不受分区限制。	The east and west wings of the factory each split into a north and a south zone. Common robots only respond to calls in their own zone, but they will also cross zones if they hear noise nearby. Iron Man and elites are not bound by the zones.	工場の東棟と西棟はそれぞれ南北の2区画に分かれる。通常のロボットは担当区画の呼び出しにしか応じないが、近くで物音がすると区画を越えて駆けつける。鉄男と精鋭は区画の制限を受けない。
-工厂平面图	Factory floor plan	工場平面図
+工厂平面图	Factory Map	工場平面図
 左上把手	Upper-left handle	左上の取っ手
 左上角是快捷键，	Shortcuts appear at the top left. 	左上はショートカット、
 左右手的胶带各有一条耐久，可分别挣脱或割断。	Each hand’s tape has separate durability. Struggle against or cut through each wrap separately.	左右の手のテープはそれぞれ耐久を持ち、個別に振りほどくか切断できる。
@@ -1769,7 +1769,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 已学会	Learned	習得済み
 已开箱	Opened	開封済み
 已感知的物品	Perceived items	感知したアイテム
-已打开 %d 个箱柜	Opened %d containers	箱を %d 個開けた
+已打开 %d 个箱柜	Opened: %d	箱を %d 個開けた
 已打开 · 空	Opened · Empty	開封済み ・ 空き
 已拆除	Dismantled	撤去済み
 已挂上%s，往外拉	Attached %s; pull outward	%s を掛けた、外へ引く
@@ -1806,7 +1806,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 带着。	Carrying it.	持っている。
 带锁时无法徒手解开。能否挣扎、滑脱或切割，还要看这件拘束具允许哪些方式。	A lock prevents removal by hand. Depending on the restraint, you may still be able to struggle, slip free or cut it off.	施錠中は素手で解けない。もがく・すり抜け・切断ができるかは、この拘束具が許可する方法による。
 常用按钮在哪儿？	Where are the commonly used buttons?	よく使うボタンはどこ？
-常用按键有哪些？	Which keys are commonly used?	よく使うキーはどれ？
+常用按键有哪些？	Which keys do I need?	よく使うキーはどれ？
 常见位置	Common locations	よくある場所
 平开柜门	Hinged cabinet	平開きキャビネット
 平扁储物柜	Flat locker	扁平ロッカー
@@ -1826,14 +1826,14 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 开始后退	Start backing up	後退を開始
 开始吸收魔力	Start absorbing Mana	マナ吸収を開始
 开局 词条 危险值	Start Modifier Danger	開始 項目 危険度
-开局怎么分配点数？	How should I assign points at the start?	開始時にポイントをどう配分する？
+开局怎么分配点数？	How should I spend my points?	開始時にポイントをどう配分する？
 开局放在其他房间的箱柜里。	At the start they are placed in containers in other rooms.	開始時は他の部屋の箱に入れられている。
 开局时，档案室每个箱柜都有资料，监控室的保险柜里有技能录像带。找工具可以去旧工具间或零件库。	At the start of the run, every Archive Room container holds files, and the Monitor Room safe holds a skill tape. Look for tools in the Old Tool Room or Parts Storage.	開始時、書庫の各箱には資料が入っており、監視室の金庫にはスキルのビデオテープがある。道具は旧工具室か部品庫へ。
 开局看记录	Check the log at the start	開始時に記録を見る
 开局自带。	Included from the start.	最初から所持している。
 开局设置	Start settings	開始設定
-开局选择「箱盖机关」	Choose "Crate Lid Mechanism" at the start	開始時に「箱蓋の装置」を選ぶ
-开局选择对应词条	Choose the matching modifier at the start	開始時に対応する項目を選ぶ
+开局选择「箱盖机关」	Select “Lid trap” before departure	開始時に「蓋の装置」を選ぶ
+开局选择对应词条	Select the rule before departure	開始時に対応する項目を選ぶ
 开局选配	Starting loadout	開始時の選択
 开箱	Open crate	箱を開ける
 开过 · 已关上	Opened · Closed	開封済み ・ 閉鎖済み
@@ -1851,8 +1851,8 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 弹匣	Magazine	弾倉
 强力挣脱	Powerful Struggle	強力なもがき
 强化	Reinforcement	強化
-强化关	Reinforcement off	強化オフ
-强化开	Reinforcement on	強化オン
+强化关	Boost −	強化OFF
+强化开	Boost +	強化ON
 强化感知	Enhanced Perception	知覚強化
 强化每拳消耗 10 魔力，伤害 +50%，击退更远。挡下首发后伤害减半，挡下第 2 发后消失。	Each enhanced punch costs 10 Mana, deals 50% more damage and knocks targets farther back. The wave deals half damage after blocking one shot and vanishes after blocking a second.	強化時は 1 発ごとにマナを 10 消費し、ダメージ +50%、ノックバックも遠くなる。1 発目を防ぐとダメージが半分になり、2 発目を防ぐと消滅する。
 强化波动拳	Enhanced Wave Fist	波動拳強化
@@ -1866,7 +1866,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 当前警戒可能配发	May be issued at the current Alert level	現在の警戒度で支給される可能性がある
 录 像 带　／　钥 匙 卡	Video Tape　/　Keycard	ビデオテープ　／　カードキー
 录像带 +1	Video Tape +1	ビデオテープ +1
-录像带兑换	Video Tape exchange	ビデオテープ交換
+录像带兑换	Tape Exchange	テープ交換
 录像带自选	Choose a Video Tape	ビデオテープ選択
 影响	Effect	影響
 待分配 %d 点	Unallocated %d pts	未割り振り %d 点
@@ -1949,7 +1949,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 慢慢拉开箱柜，只有附近的敌人能听见。	Open containers slowly; only nearby enemies can hear.	箱はゆっくり開けると、近くの敵にしか聞こえない。
 慢慢起来。	Get up slowly.	ゆっくり起きる。
 成功撤离获得 1 点经验。带回普通、罕见、稀有资料，每份分别获得 1、2、3 点经验。撤离时每有 1 点警戒，经验总额增加 1%。每 10 点警戒另得 1 枚魔法币。	Escape to earn 1 EXP. Common files grant 1 EXP each, uncommon files 2 and rare files 3. Each point of Alert at escape adds 1% to total EXP. Every 10 Alert also grants 1 Magic Coin.	脱出に成功すると経験値 1。コモン・アンコモン・レアの資料を持ち帰ると、それぞれ経験値 1・2・3 を得る。脱出時に警戒度 1 点ごとに経験値総量が 1% 増える。警戒度 10 点ごとに魔法コインを 1 枚得る。
-成功率 %s　%s　%s %s	Success rate %s　%s　%s %s	成功率 %s　%s　%s %s
+成功率 %s　%s　%s %s	%s success · %s\n%s: %s	成功率%s・%s\n%s %s
 成功率高于 75% 的法术必定成功。	Spells with a success rate above 75% always succeed.	成功率が 75% を超える魔法は必ず成功する。
 成捆文件	Bundled files	束ねた資料
 我刚才要拿什么来着？	What was I about to grab?	何を取ろうとしてたっけ？
@@ -1974,7 +1974,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 战败后播放《关羽之歌》至收押完毕。	After defeat, "Song of Guan Yu" plays until detention is complete.	敗北後は収容が終わるまで《関羽の歌》を再生する。
 战败和收押时，震动装备按当前警戒值补电，最低补至 50%。查房时会充满并重新开启。检查替身不影响你。	On defeat and detention, vibrating gear is recharged according to the current Alert, to at least 50%. During a room inspection it is fully charged and switched back on. Checking a decoy does not affect you.	敗北時と収容時、振動装備は現在の警戒度に応じて充電され、最低 50% まで補充される。部屋の検査時は満充電になり、再びオンになる。デコイの確認はあなたに影響しない。
 警戒达到 90 时，附近的铁男会亲自押你回旧工具间，给你穿上Ⅱ型拘束衣。警戒低于 90 或铁男够不到你时，由拘束盒押送。	At Alert 90 or higher, a nearby Iron Man escorts you to the Old Tool Room and puts you in a Type II straitjacket. Below 90 or out of his reach, a Restraint Box takes over.	警戒度が90以上になると、近くの鉄男が旧工具室まで連行し、Ⅱ型拘束服を着せます。90未満のときや鉄男の手が届かない場所では、拘束ボックスが連行します。
-戴上了%s	Put on %s	%s を装着した
+戴上了%s	Equipped %s	%sを装着
 戴上即锁	Locks when worn	装着と同時に施錠
 戴上即锁。小穴和后庭不能加装装备，内部装备无法取出。外置震动棒的快感减半。	Locks when worn. Equipment cannot be attached to the vagina or rear, and internal equipment cannot be removed. Arousal from an external vibrator is halved.	装着と同時に施錠。膣とアナルには装備を追加できず、内部装備は取り出せない。外付けのバイブの快感は半分になる。
 戴上即锁，开锁后直接脱落。不能靠挣扎或切割取下，可以润滑后滑脱。	Locks when worn and falls off when unlocked. Struggle and cutting have no effect. Lubricate it to slip free.	装着と同時に施錠、解錠するとそのまま外れる。もがく・切断では外せないが、潤滑すればすり抜けできる。
@@ -1992,7 +1992,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 房门、保险柜、拘束具	Door, Safe, Restraints	扉、金庫、拘束具
 房门和保险柜	Doors and Safes	扉と金庫
 房门和保险柜重新上锁。除房门钥匙、门卡和密码卡外，物品按稀有度重新分到箱柜。空间背包、旧工具间以外的墙缝和敌人身上的物品保留。地图和魔力漩涡的进度也会保留。	Doors and Safes are locked again. Except for door keys, keycards and password cards, items are redistributed among containers by rarity. Items in the Spatial Backpack, in wall crevices other than those in the Old Tool Room, and on enemies are kept. Map and Mana vortex progress is also kept.	扉と金庫は再び施錠される。扉の鍵、カード、暗証カードを除き、アイテムはレア度ごとに箱へ再分配される。空間バックパック、旧工具室以外の壁の隙間、敵が持つアイテムは保持される。マップとマナの渦の進捗も保持される。
-房门已锁，返回巡逻。	The door is locked; returning to patrol.	扉は施錠済み、巡回に戻る。
+房门已锁，返回巡逻。	Door locked. Resuming patrol.	施錠完了。巡回に戻ります。
 房间名对应门上的标记。不同房间的钥匙不能通用。	The room name matches the marking on the door. Keys from different rooms are not interchangeable.	部屋名は扉の表示と対応する。部屋ごとに鍵は共用できない。
 房间钥匙	Room Key	部屋の鍵
 所有停机敌人的维修暂停 180 秒。	All repairs on shut-down enemies are paused for 180 seconds.	停止中の敵すべての修理が 180 秒間停止する。
@@ -2009,7 +2009,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 手掌和手指都自由时能握住把手。脚掌和脚趾都自由时，也能用脚勾住。	Free palms and fingers let you grip the handle. Free soles and toes let you hook it with your foot.	手のひらと指が自由なら取っ手を握れる。足裏と足指が自由なら、足で引っ掛けることもできる。
 手掌或手指被绑住时，无法用手施法。脚掌或脚趾被绑住时，走路更容易失去平衡。	When the palms or fingers are bound, you cannot cast with your hands. When the soles or toes are bound, you lose balance more easily while walking.	手のひらまたは指が縛られていると、手で魔法を使えない。足裏または足指が縛られていると、歩行時にバランスを崩しやすい。
 手掌无法辅助挣扎或施法	Palm cannot assist struggling or casting	もがくときや魔法を使うときに手のひらで補助できない
-手机怎么操作？	How do I operate the phone?	スマホの操作方法は？
+手机怎么操作？	How do touch controls work?	スマホの操作方法は？
 手滑了，没握住把手	My hand slipped off the handle	手が滑って取っ手をつかみ損ねた
 手能碰到	Hand can reach	手が届く
 手能碰到 · 可直接取下	Hand can reach · Remove directly	手が届く ・ 直接外す
@@ -2017,7 +2017,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 手能碰到 · 基础力量、灵巧 ×2	Hand can reach · Base Strength, Dexterity ×2	手が届く ・ 基礎筋力、器用さ ×2
 手能碰到脚趾时，挣扎的基础力量和灵巧翻倍。脚趾敏感度再 +1。	When your hands can reach your toes, base Strength and Dexterity double during Struggle. Toe sensitivity increases by 1 more.	手が足指に届くとき、もがく時の基礎筋力と器用さが 2 倍になる。足指の感度がさらに +1。
 手能碰到脚趾时，脚可用工具解开手部拘束。脚趾敏感度 +1。	If your hands can reach your toes, you can use tools with your feet to undo hand restraints. Toe sensitivity +1.	手が足指に届くとき、足で道具を使って手の拘束を解ける。足指の感度 +1。
-手腕加固带	Wrist reinforcement strap	手首補強ベルト
+手腕加固带	Wrist strap	手首補強ベルト
 手腕受缚	Wrists bound	手首拘束
 手腕和脚踝	Wrists and ankles	手首と足首
 手腕皮带和加固皮带各有耐久。两条都在时，挣扎伤害减半。解开手腕皮带后，双手共用一格。	The Wrist Belt and the Reinforced Belt each have their own durability. While both are attached, Struggle damage is halved. After the Wrist Belt is untied, both hands share one slot.	手首ベルトと強化ベルトはそれぞれ耐久を持つ。両方あるとき、もがきダメージが半分になる。手首ベルトを解くと、両手が 1 枠を共用する。
@@ -2026,7 +2026,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 手腕被固定	Wrists secured	手首が固定
 手臂、手腕、大腿、小腿、脚踝	Arms, wrists, thighs, calves, ankles	腕、手首、太もも、ふくらはぎ、足首
 手臂、手腕、胸部、大腿、小腿、脚踝	Arms, wrists, chest, thighs, calves, ankles	腕、手首、胸、太もも、ふくらはぎ、足首
-手臂、腿部受缚	Arms and legs bound	腕と脚を拘束
+手臂、腿部受缚	Arms & legs bound	腕と脚を拘束
 手臂乏力	Arm weakness	腕の脱力
 手臂束缚1级	Arm restraint Lv 1	腕拘束レベル 1
 手臂束缚2级	Arm restraint Lv 2	腕拘束レベル 2
@@ -2047,7 +2047,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 打开了%s	Opened %s	%s を開けました
 打开了%s的锁	Opened %s's lock	%s の錠を開けました
 打开事件栏	Open the event log	イベント欄を開く
-打开监控室保险柜	Open the Monitor Room safe	監視室の金庫を開ける
+打开监控室保险柜	Open Monitor Room safe	監視室の金庫を開ける
 打开视野内的门锁或身上的拘束具锁。	Unlock a door or restraint lock in view.	視界内の扉の錠、または身につけた拘束具の錠を開ける。
 打开附近的门锁或选中的拘束具锁。	Unlock a nearby door or the selected restraint lock.	近くの扉の錠、または選択中の拘束具の錠を開ける。
 托盘	Tray	トレイ
@@ -2057,7 +2057,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 找到了。	Found it.	見つけた。
 找到储物柜或工具箱，面向把手按住 {interact}。打开后再搜索。这里能找到细长的铁丝。	Face the handle of a locker or toolbox and hold {interact}. Search inside for Slender Wire.	ロッカーか工具箱の取っ手に向かって{interact}を長押しし、開けてから中を調べる。細い針金が見つかる。
 找到入口	Find the entrance	入口を見つける
-找到基地大门钥匙卡	Find the Base Gate Keycard	基地正門のカードキーを見つける
+找到基地大门钥匙卡	Find the gate keycard	基地正門のカードキーを見つける
 找回物品	Recover items	アイテムを回収
 找回角色	Recover characters	キャラクターの回収
 把手	Handle	取っ手
@@ -2069,7 +2069,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 抓住把手后沿开门方向拖动。也可以抬手，再用摇杆推拉。要放手时，点「松开把手」。手里拿着东西时可能打滑，再点「抓住把手」即可。	After grabbing the handle, drag along the door's opening direction. You can also raise your hand, then push or pull with the stick. To let go, tap "Release handle". Your grip may slip while holding an item; just tap "Grab the handle" again.	取っ手を握ったら、扉の開く方向へドラッグする。手を上げてからスティックで押し引きしてもよい。手を離すときは「取っ手を離す」を押す。物を持っていると滑ることがあるが、もう一度「取っ手を握る」を押せばよい。
 护盾	Shield	シールド
 报警后停用	Shuts off after an alarm	警報後は停止
-抬腿 / 放低	Lift leg / Lower	脚を上げる ／ 下げる
+抬腿 / 放低	Raise / Lower	脚を上げ下げ
 抹布	Rag	雑巾
 押送	Escort	連行
 抽取未保存，魔法币未扣除	Draw not saved; Magic Coins not deducted	抽選は保存されず、魔法コインも引かれない
@@ -2098,10 +2098,10 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 拖动查看	Drag to look around	ドラッグで見る
 拖动物品换位，或按 {transfer_item} 选择去向。不要的物品可以按 {discard_item} 丢弃。	Drag an item to swap it, or press {transfer_item} to choose where it goes. Press {discard_item} to drop unwanted items.	アイテムをドラッグして入れ替えるか、{transfer_item} で行き先を選ぶ。不要なアイテムは {discard_item} で捨てられる。
 拖动瞄准，松手施放	Drag to aim, release to cast	ドラッグで照準、離して発動
-拘束具 ≥ %d 件	At least %d restraints	拘束具 ≥ %d 個
-拘束具 ≥ 6 件	At least 6 restraints	拘束具 ≥ 6 個
+拘束具 ≥ %d 件	%d+ restraints	拘束具%d個以上
+拘束具 ≥ 6 件	6+ restraints	拘束具6個以上
 拘束具件数	Restraint count	拘束具の数
-拘束具减少	Restraints reduced	拘束具が減少
+拘束具减少	Fewer restraints	拘束具の数が減少
 拘束具减少、原锁被打开或查出道具，警戒 +3，每次检查只计一次。拘束盒会补齐、收紧并上锁，有空位还会追加装备。首次通过警戒 −5，连续通过时每次 −8。查房时，松动的牵扯型装备会收紧到佩戴时的紧度。	A missing restraint, an opened lock or a discovered item raises Alert by 3 once per inspection. The Restraint Box replaces, tightens and locks restraints, adding gear to free slots. Passing lowers Alert by 5 the first time and 8 on each consecutive pass. Inspections restore loose tension restraints to their original tightness.	拘束具が減った、元の錠が開けられた、またはアイテムを見つけられた場合、警戒度 +3。検査ごとに 1 回だけ数える。拘束ボックスは不足分を補充し、締め上げて施錠する。空き枠があれば装備も追加する。初回の通過は警戒度 −5、連続で通過すると毎回 −8。部屋の検査では、緩んだ牽引型の装備は装着時の締まりまで締め上げられる。
 拘束具已润滑	Restraints lubricated	拘束具は潤滑済み
 拘束具砲台	Restraint Turret	拘束具砲台
@@ -2146,7 +2146,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 按住 {interact} 交互，按 {interrupt} 打断行动。{mouth_nudge} 用口拨动物品。{cycle_item_slot} 切换道具栏，{transfer_item} 换位，{discard_item} 丢弃。	Hold {interact} to interact, and press {interrupt} to interrupt an action. {mouth_nudge} nudges items with your mouth. {cycle_item_slot} switches item slots, {transfer_item} swaps, and {discard_item} drops.	{interact} 長押しで操作、{interrupt} で行動を中断。{mouth_nudge} は口でアイテムを動かす。{cycle_item_slot} でアイテム枠切り替え、{transfer_item} で入れ替え、{discard_item} で捨てる。
 按住了铃铛	Held the bell	鈴を押さえた
 按住亮起一侧的 {move_west} 或 {move_east}。也可以用鼠标左右键或手柄 LT、RT。握点进入绿区后，稳住直到短条填满。	Hold {move_west} or {move_east} on the lit side. You can also use the mouse buttons or LT and RT on a gamepad. Once the grip point enters the green zone, hold steady until the short bar fills.	光った側の{move_west}か{move_east}を押し続ける。マウスの左右ボタンやコントローラーのLT、RTでも操作できる。つかんでいる位置が緑の範囲に入ったら、短いバーが満ちるまでその位置を保つ。
-按住亮起的一侧，或向亮起的方向滑动。	Hold the lit side, or swipe toward the lit direction.	光っている側を長押しするか、光っている方向へスワイプする。
+按住亮起的一侧，或向亮起的方向滑动。	Hold or swipe toward the lit side.	光った側を長押しするか、そちらへスワイプ。
 按住亮起的一侧，或向那一侧拖动。两侧都亮时，用双指同时按住。	Hold the lit side, or drag toward that side. If both sides are lit, press both with two fingers.	光っている側を長押しするか、そちらの側へドラッグする。両側が光っているときは、二本指で同時に押さえる。
 按住亮起的一侧，或在空白处往那一侧拖动。两侧都亮时，双指同时按住。	Hold the lit side, or drag toward that side from an empty area. If both sides are lit, press both with two fingers.	光っている側を長押しするか、空白部分からそちらの側へドラッグする。両側が光っているときは、二本指で同時に押さえる。
 按住亮起的一侧，或在空白处往那一侧拖动。握点进入绿区后，稳住直到短条填满。	Hold the lit side, or drag toward that side from an empty area. Once the grip point enters the green zone, hold steady until the short bar fills.	光っている側を長押しするか、空白部分からそちらの側へドラッグする。握り点が緑ゾーンに入ったら、短いバーが埋まるまで保つ。
@@ -2211,7 +2211,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 探寻……气息……	Seeking… a presence…	気配を……探る……
 探寻……气息。	Seeking… a presence.	気配を……探る。
 探索	Explore	探索
-探索地图	Explore the map	マップを探索
+探索地图	Area Map	マップを探索
 探路	Scout the route	道を探る
 接下来 3 次有效滑脱的伤害翻倍。	Your next 3 successful Slip Free attempts deal double damage.	次に有効となるすり抜け 3 回のダメージが 2 倍になる。
 接触部位挣扎力量 +%d	Struggle Strength +%d at the point of contact	接触部位のもがき時の筋力 +%d
@@ -2231,14 +2231,14 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 握住把手	Grip the handle	取っ手を握る
 搁脚边。	I'll leave it by my feet.	足元に置く。
 搜寻目标	Search for targets	目標を捜索
-搜查房间	Search the room	部屋を捜索
+搜查房间	Searching	捜索中
 搜空	Searched	探索済み
 搜索	Search	調べる
 搜索计数	Search count	検索回数
 搜索问题或关键词	Search questions or keywords	質問やキーワードを検索
 携带 ≤ 2 件	Carry ≤ 2 items	携帯 ≤ 2 個
 携带「魔力刃」时生效。	Requires Mana Blade.	魔力刃の装備が必要。
-携带本室门卡	Carry this room's keycard	この部屋のカードキーを携帯
+携带本室门卡	Room keycard	この部屋のカードキー
 携带物品	Carrying items	アイテム携帯
 摔倒	Fall	転倒
 摔倒、踢掉通风口格栅都会发出大声响。没戴假阳具口球时，高潮声也算大声。在旧工具间，每次大声响都会让巡逻提前 20 秒。	Falling and kicking off a vent grille both make a loud noise. Without a Dildo Gag, orgasm sounds also count as loud. In the Old Tool Room, each loud noise makes patrols arrive 20 seconds earlier.	転倒や通風口の格子を蹴り外すと大きな音が出る。ディルドギャグを着けていない場合、絶頂の声も大きな音に数えられる。旧工具室では、大きな音のたびに巡回が 20 秒早まる。
@@ -2268,18 +2268,18 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 操作台	Console	操作台
 操作失败	Action failed	操作失敗
 操作说明	Controls	操作説明
-支援区界	Support boundary	支援境界
+支援区界	Boundary	支援境界
 支撑·中	Support · Medium	サポート・中
 支撑·高	Support · High	サポート・高
 收押	Detention	収容
 收押中	In detention	収容中
 收押加成	Detention bonus	収容ボーナス
 收押加成后，前 70 枚全额发放，接下来 60 枚折半，超出 130 枚的部分按 20%% 发放。击败铁男另得 %d 枚。	With the detention bonus, the first 70 coins are paid in full, the next 60 are halved, and anything beyond 130 is paid at 20%%. Defeating Iron Man gives another %d coins.	収容ボーナス適用時、最初の 70 枚は全額、次の 60 枚は半分、130 枚を超える分は 20%% で支給される。鉄男を倒すとさらに %d 枚を得る。
-收押完毕，准备封门。	Detention complete; preparing to seal the gate.	収容完了、扉を封鎖する準備に入る。
+收押完毕，准备封门。	Detention complete. Locking the door.	収容完了。扉を施錠します。
 收押时保留所有可用道具栏里的物品。	When detained, all items in usable item slots are kept.	収容時は、使用可能なすべてのアイテム枠のアイテムが保持される。
 收押时随机保留 %d 栏物品，仅限可用的道具栏。	When detained, %d slots of items are kept at random, limited to usable item slots.	収容時、%d 枠分のアイテムをランダムに保持する。使用可能なアイテム枠に限る。
 收押结束后可存档	You can save once detention ends	収容終了後はセーブ可能
-收紧 %d 件	Tightened %d items	%d 個を締め上げた
+收紧 %d 件	Restraints tightened · %d	締め直した拘束具・%d個
 收紧了	Tightened	締め上げた
 收纳	Storage	収納
 收纳格不可用	Storage slot unavailable	収納枠が使用不可
@@ -2294,7 +2294,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 攻势	Offense	攻勢
 放下	Put down	置く
 放下……	Put it down…	下ろす……
-放入了%s	Put in %s	%s を入れた
+放入了%s	Inserted %s	%sを挿入
 放入大腿根	Put into the upper thigh	太ももの付け根に入れる
 放哪儿来着……	Where did I put it…	どこに置いたっけ……
 放在脚边就够了。	By my feet is good enough.	足元に置けば十分だ。
@@ -2384,7 +2384,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 日式后缚	Japanese back tie	和式後ろ手縛り
 日式紧缚·前	Japanese Tight Bondage · Front	和式緊縛 ・ 前
 日式紧缚·后	Japanese Tight Bondage · Back	和式緊縛 ・ 後
-旧工具间内的容器、保险箱、密码箱和装有门钥匙的容器不会触发。	Containers, safes, code boxes and containers holding door keys in the Old Tool Room do not trigger.	旧工具室内のコンテナ、金庫、暗証ボックス、扉の鍵が入ったコンテナは発動しない。
+旧工具间内的容器、保险箱、密码箱和装有门钥匙的容器不会触发。	All containers in the Old Tool Room are safe. Elsewhere, safes, code boxes and containers holding door keys are also exempt.	旧工具室ではどの容器も対象外。他の場所でも金庫、暗証番号付きの箱、扉の鍵が入った容器では作動しない。
 旧记录	Old records	旧記録
 旧记录  ·  %d	Old records · %d	旧記録 ・ %d
 旧记录仅保留经验和录像带。	Old records keep only EXP and Video tapes.	旧記録は経験値とビデオテープのみを保持する。
@@ -2394,7 +2394,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 星光终幕	Starlight Finale	星光終幕
 星月の翼	Astral Wings	星月の翼
 星轨回响	Star Echo	星軌残響
-星辉   %d 层	Star Glow %d layers	星輝 %d 層
+星辉   %d 层	Star Glow ×%d	星輝 %d 層
 星辉保护（仅五星）	Star Glow protection (5-star only)	星輝保護（5つ星のみ）
 映片	Reel	フィルム
 映片 +1	Reel +1	フィルム +1
@@ -2418,7 +2418,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 暂停会增加快感的动作，或施放净心咒。	Pause the actions that increase Arousal, or cast Calm Mind.	快感が増える動作を止めるか、浄心の呪を発動する。
 暂停小游戏	Pause minigame	ミニゲームを一時停止
 暂停所有停机敌人的维修	Suspend repairs on all shut-down enemies	停止中の敵すべての修理を一時停止
-暂停旧工具间的例行检查	Suspend routine inspections in the Old Tool Room	旧工具室の定期点検を一時停止
+暂停旧工具间的例行检查	Pause checks in the Old Tool Room	旧工具室の定期検査を一時停止
 暂停旧工具间的例行检查 120 秒。走廊里的敌人仍会巡逻。	Suspends routine inspections in the Old Tool Room for 120 seconds. Enemies in the corridor still patrol.	旧工具室の定期点検を 120 秒間停止する。廊下の敵は引き続き巡回する。
 暂停游戏	Pause game	ゲームを一時停止
 暂停游戏（Esc）	Pause game (Esc)	ゲームを一時停止（Esc）
@@ -2463,7 +2463,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 未中自选时，2 层有 10% 概率改为自选，3 层必定改为自选。触发后回到 1 层。	When you miss your pick, layer 2 has a 10% chance to become your pick and layer 3 always does. After it triggers, it returns to layer 1.	選択が外れたとき、2 層は 10% の確率で選択に変わり、3 層は必ず選択に変わる。発動後は 1 層に戻る。
 未中自选时，随机稀有录像带占 50%，档案室、监控室钥匙卡各占 25%。	When you miss your pick, a random rare video tape accounts for 50%, and the Archive Room and Monitor Room keycards 25% each.	選択が外れたとき、ランダムなレアのビデオテープが 50%、書庫と監視室のカードキーがそれぞれ 25% を占める。
 未发现目标 ·	No target found ·	目標未発見 ・
-未发现目标，已上报。	No target found; reported.	目標を発見できず、報告済み。
+未发现目标，已上报。	Target missing. Report sent.	対象を見失ったため報告済み。
 未启用	Disabled	未有効
 未启用「自动复位」时，每块只触发一次。没有震动装备时，六种陷阱各占 1/6。戴着震动装备时，多一种震动陷阱，七种各占 1/7。	With Auto Reset off, each plate triggers only once. Without vibrating gear, each of the six traps has a 1 in 6 chance. Wearing vibrating gear adds the Vibration Trap, giving each a 1 in 7 chance.	「自動リセット」がオフなら、各感圧板は1回しか作動しない。振動装備を着けていない場合は6種類の罠が各1/6の確率で発動する。着けている場合は振動の罠が加わり、7種類が各1/7になる。
 未命中	Miss	ミス
@@ -2484,7 +2484,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 本局已结束	This run has ended	今回のプレイは終了
 本局用时	Run time	今回の所要時間
 本局经验	Run EXP	今回の経験値
-本轮进度	Round progress	ラウンドの進捗
+本轮进度	Progress	進捗
 机体测试记录	Frame Test Record	機体テスト記録
 机柜	Cabinet	キャビネット
 机械爪 捕获臂 夹爪 挣扎	Mechanical claw Capture Arm Claw Struggle	機械爪 捕獲アーム クロー もがく
@@ -2493,7 +2493,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 机械臂 ·	Capture Arm ·	捕獲アーム ・
 机械臂 抓取 挣扎 魔法弹	Capture Arm Grab Struggle Magic Bolt	捕獲アーム 掴む もがく 魔法弾
 机械臂已损毁	Capture Arm destroyed	捕獲アームは破壊された
-机械臂抓住我怎么办？	What if a Capture Arm grabs me?	捕獲アームに捕まったらどうする？
+机械臂抓住我怎么办？	How do I escape the arm?	捕獲アームに捕まったらどうする？
 杂物间和休息室的墙上有中位或高位挂钩，走廊推车上有低位挂钩。	Utility Room and Staff Room walls have middle or high hooks, and corridor carts have low hooks.	物置部屋と従業員休憩室の壁には中位か高位のフックがあり、廊下の台車には低位のフックがある。
 束住双臂、双手和双腿。脚踝紧并，脚掌和脚趾仍可活动。脱下后才能操作内层装备。	Binds both arms, both hands and both legs. The ankles are held together, while the soles and toes can still move. Inner gear can only be handled after taking it off.	両腕、両手、両脚を束ねる。足首はぴったり並び、足裏と足指はまだ動かせる。脱いだ後に内側の装備を操作できる。
 束具加工间 · 缝纫台	Restraint Workshop · Sewing Table	拘束具加工室 ・ 縫製台
@@ -2531,7 +2531,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 样机台	Prototype Bench	試作台
 样机接着测试线。	The prototype is connected to the test line.	試作機はテストラインにつながっている。
 核对完毕。	Verification complete.	照合完了。
-核对拘束具、锁和随身物品。	Verifying restraints, locks and carried items.	拘束具、錠、所持品を照合する。
+核对拘束具、锁和随身物品。	Checking restraints, locks and items.	拘束具と錠、所持品を点検中。
 桌上摊着图纸，灯装在桌沿。	Blueprints are spread on the desk, and a lamp is mounted on its edge.	机の上には図面が広げられ、縁にはランプが取り付けられている。
 桌上箱	Desk Box	机上の箱
 桌角　	Desk corner　	机の角　
@@ -2543,7 +2543,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 检查 门禁 安检报警	Inspect Access Control Security gate alarm	確認 入退室管理 検査ゲート警報
 检查中	Inspecting	点検中
 检查完毕。	Inspection complete.	点検完了。
-检查完毕，一切正常。	Inspection complete; everything is normal.	点検完了、異常なし。
+检查完毕，一切正常。	Inspection complete. All clear.	点検完了。異常なし。
 检查小臂和单手套。手臂受限时，可以靠墙借力起身。	Check the forearms and the Arm Binder. When your arms are restricted, you can use the wall for leverage to get up.	前腕とアームバインダーを確認する。腕が制限されているときは、壁に力を借りて立ち上がれる。
 检查异常。	Anomaly detected.	異常を検知。
 检查异常，已上报。	Anomaly detected; reported.	異常を検知、報告済み。
@@ -2551,7 +2551,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 检查条件	Check conditions	条件を確認
 检查眼罩、道具栏和魔力。也可走近物品，换个姿势再拿。	Check the Blindfold, item slots and Mana. You can also walk up to an item and take it in another posture.	目隠し、アイテム枠、マナを確認する。アイテムに近づいて姿勢を変えてから取ることもできる。
 检查眼罩是否被马具口球固定。	Check whether the Blindfold is held in place by a Harness Ball Gag.	目隠しがハーネスボールギャグで固定されているか確認する。
-检查结束	Inspection ended	点検終了
+检查结束	Checked	検査終了
 检查结果	Inspection result	点検結果
 概率详情	Probability details	確率の詳細
 模式	Mode	モード
@@ -2589,7 +2589,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 每件装备单独累计消耗的体力。通常每满 3 点触发一次，连着项圈或腕绳的肛钩每满 2 点触发一次。摔倒时各触发一次，保留累计值。	Each item tracks Stamina spent separately and tugs every 3 points. An Anal Hook linked to a collar or wrist rope tugs every 2 points. Falling triggers each item once without resetting its counter.	消費した体力は装備ごとに個別に累積される。通常は 3 点ごとに 1 回発動し、首輪や手首ロープにつながれたアナルフックは 2 点ごとに 1 回発動する。転倒時はそれぞれ 1 回発動し、累積値は保持される。
 每叠上限	Stack limit	1 束の上限
 每场战斗自动闪避 1 次。	 Automatically dodges once per battle.	戦闘ごとに自動で 1 回避ける。
-每完成一段，拘束具扣一次耐久。	Each completed segment costs the restraint one point of durability.	1 段完了するごとに、拘束具の耐久が 1 回減る。
+每完成一段，拘束具扣一次耐久。	Each completed segment reduces durability.	1区間クリアするたびに耐久度が減る。
 每局随机选定绳索或皮革。身上的普通绑带只出现这一种，头颈装备、高跟鞋和金属铐具不受限制。	Each run randomly uses rope or leather for all regular restraints. Head and neck gear, High Heels and metal cuffs can appear in either run.	プレイごとにロープかレザーのどちらかがランダムに選ばれる。身体のコモンのストラップはその一種のみで、頭・首の装備、ハイヒール、金属の枷は制限されない。
 每局首次击败铁男获得 %d 枚魔法币和 1 盘「变身」录像带。技能满级后，录像带换成 1 枚稀有碎片。读档重打不重复发放。	The first time you defeat Iron Man each run, you get %d Magic Coins and 1 "Transformation" video tape. Once the skill is maxed, the tape is replaced by 1 rare shard. Reloading and replaying does not award it again.	プレイごとに初めて鉄男を倒すと、魔法コイン %d 枚と「変身」のビデオテープ 1 本を獲得する。スキルが最大レベルになると、ビデオテープはレアな欠片 1 枚に変わる。セーブをロードして再挑戦しても重複して付与されない。
 每拳 %d 魔力 · 伤害 +50%% · 击退增强	Per punch %d Mana · Damage +50%% · Stronger knockback	1 拳ごとに %d マナ ・ ダメージ +50%% ・ ノックバック強化
@@ -2603,7 +2603,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 每次收押后，首次手动开锁成功会引来无人机	After each detention, the first successful manual unlock draws a Drone	収容のたびに、最初の手動解錠が成功するとドローンを呼び寄せる
 每次收押时重新配发所选装备并应用规格	On each detention, the selected gear is issued again and the spec is applied	収容のたびに、選択した装備が再配布され、仕様が適用される
 每次起振时结算一次，持续震动每半秒再结算一次。低、中、高频下，乳环每次增加 0.4、0.8、1.2 点基础快感，单个跳蛋增加 0.15、0.3、0.45 点。	It is applied once when vibration starts, and again every half second while it continues. At low, medium and high frequency, a nipple ring adds 0.4, 0.8 and 1.2 base Arousal each time, and a single Vibrating Egg adds 0.15, 0.3 and 0.45.	振動の開始時に 1 回、持続振動では 0.5 秒ごとにさらに 1 回適用される。低・中・高周波では、乳輪ピアスは毎回基礎快感を 0.4、0.8、1.2 増やし、ローター 1 個は 0.15、0.3、0.45 増やす。
-每次限选一项，收押后重置。	Only one can be chosen each time, and it resets after detention.	1 回につき 1 項目のみ選択でき、収容後にリセットされる。
+每次限选一项，收押后重置。	Choose one. Resets after capture.	選択は1つ。収容後にリセット。
 每次震动都会轻微牵扯。	Every vibration gives a slight tug.	振動のたびにわずかに引っ張られる。
 每次高潮后快感获取增加 5%，最多增加 %s，收押后清零	After each orgasm, Arousal gain increases by 5%, up to %s, and resets to zero after detention	絶頂のたびに快感の獲得量が 5% 増加し、最大 %s、収容後はゼロに戻る
 每消耗 3 点体力牵扯一次。每次震动额外牵扯一次，低、中、高频分别为正常牵扯的 50%、65%、80%。	Tugs once per 3 Stamina spent. Each vibration gives an extra tug: at low, medium and high frequency, 50%, 65% and 80% of a normal tug respectively.	体力を 3 消費するごとに 1 回引っ張る。振動のたびに追加で 1 回引っ張り、低・中・高周波ではそれぞれ通常の 50%、65%、80% になる。
@@ -2630,7 +2630,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 没事了。	All clear.	もう大丈夫。
 没掉……	It didn't come off…	外れなかった……
 没掉。	It didn't come off.	外れなかった。
-没收了 %d 件道具	Confiscated %d items	アイテムを %d 個没収した
+没收了 %d 件道具	Items confiscated · %d	没収したアイテム数・%d
 没有可控制的装备	No controllable gear	操作できる装備がない
 没有可用目标	No available target	使える目標がない
 没有可移动的道具	No movable items	移動できるアイテムがない
@@ -2673,7 +2673,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 洗过的布叠在架上。	Washed cloths are folded on the shelf.	洗った布が棚に畳んである。
 活动肌肉	Muscle Flex	筋肉活性
 测试平台	Test Platform	テスト台
-海绵布丁版	Sponge Pudding version	スポンジプリン版
+海绵布丁版	Pudding	スポンジプリン版
 海绵布丁版小人、白布口塞、郊狼配对	Sponge Pudding version chibi, white cloth gag, Pair Coyote	スポンジプリン版のちびキャラ、白布の猿轡、Coyote ペアリング
 消耗体力，降低挣扎耐久。	Spends Stamina and lowers Struggle durability.	体力を消費し、もがき耐久を下げる。
 消耗体力，降低滑脱耐久。	Spends Stamina and lowers Slip Free durability.	体力を消費し、すり抜け耐久を下げる。
@@ -2710,7 +2710,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 滚远了。	It rolled too far.	転がりすぎた。
 满级录像带折成 1 枚同品质映片	A max-level video tape is converted into 1 Reel of the same rarity	最大レベルのビデオテープは、同じレア度のフィルム 1 枚に換算される
 满级资料	Max-level Files	最大レベルの資料
-满级资料兑换	Max-level Files exchange	最大レベル資料の交換
+满级资料兑换	Files at Max Level	上限到達後の資料交換
 满耐久所需力量	Strength needed for full durability	満耐久に必要な筋力
 满警戒时离开旧工具间、击毁 5 台巡卫或取得基地大门钥匙卡，均可唤醒铁男。每局只出现一次。	At full Alert, leaving the Old Tool Room, destroying 5 Patrols or obtaining the Base Gate Keycard all awaken Iron Man. He appears only once per run.	警戒度が最大のとき、旧工具室を出る、巡回ユニットを 5 体撃破する、基地正門のカードキーを手に入れるのいずれでも鉄男が目覚める。鉄男はプレイごとに 1 回だけ出現する。
 满警戒时，离开旧工具间就会唤醒铁男。击毁 5 台巡逻机器人或拿到基地大门钥匙卡也会唤醒他。铁男每局只出现一次。脱战 10 秒后，每秒恢复 3 点生命。收押后，损坏的门会修好。	At full Alert, leaving the Old Tool Room awakens Iron Man. Destroying 5 patrol robots or obtaining the Base Gate Keycard also awakens him. Iron Man appears only once per run. Ten seconds after combat ends, he recovers 3 Health per second. After detention, damaged doors are repaired.	警戒度が最大のとき、旧工具室を出ると鉄男が目覚める。巡回ユニットを 5 体撃破するか、基地正門のカードキーを手に入れても彼は目覚める。鉄男はプレイごとに 1 回だけ出現する。戦闘終了から 10 秒後、毎秒 3 のHPを回復する。収容後、破損した扉は修理される。
@@ -2742,7 +2742,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 点空栏，或点「切换」。点立绘查看各部位能碰到的高度。	Tap an empty slot, or tap "Switch". Tap the portrait to see the height each part can reach.	空き枠を押すか、「切り替え」を押す。立ち絵を押すと、各部位が届く高さを確認できる。
 点近战或远程切换。远程冷却 2 秒，波动与炮弹相撞时一同消失。3 级开启强化后，每拳消耗 10 魔力。强化波抵消第 1 发后以一半伤害继续飞行，抵消第 2 发后消失。	Tap Melee or Ranged to switch. Ranged attacks have a 2-second cooldown. Waves and shells cancel each other on contact. At Lv 3, each enhanced punch costs 10 Mana. An enhanced wave keeps going at half damage after blocking one shot and vanishes after the second.	近接か遠隔を押して切り替える。遠隔はクールダウン 2 秒で、波動と砲弾が衝突すると両方消える。Lv 3 で強化が解放されると、1 拳ごとにマナを 10 消費する。強化された波動は 1 発目を打ち消した後も半分のダメージで飛び続け、2 発目を打ち消した後に消える。
 点选替身位置	Choose the decoy position	デコイの位置を選ぶ
-点选替身，可控制它在自身 3 米内移动。触发陷阱后替身消失。	Tap the decoy to control it within 3 meters of yourself. It disappears after triggering a trap.	デコイを選ぶと、自分の 3 メートル以内で移動させられる。罠を作動させるとデコイは消える。
+点选替身，可控制它在自身 3 米内移动。触发陷阱后替身消失。	Select it to move it within 3 m of you. It vanishes if it triggers a trap.	選択すると自分から3m以内で動かせる。罠を作動させると消える。
 点选爆发位置	Choose the burst position	爆発位置を選ぶ
 点选视野内的锁	Select a lock in view	視界内の錠を選ぶ
 点选闪现落点	Choose the Blink landing spot	瞬間移動の着地点を選ぶ
@@ -2768,7 +2768,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 理论加成	Theoretical bonus	理論値ボーナス
 生产工单	Production order	生産指示書
 生命	Health	HP
-生命 −%d	Health −%d	HP −%d
+生命 −%d	HP −%d	HP −%d
 生效条件	Activation condition	発動条件
 生锈	Rusty	錆び
 用%s拿取%s	Use %s to take %s	%s で %s を取る
@@ -2788,7 +2788,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 用途	Usage	用途
 用锐利的针或拘束盒掉落的锋利铁片刺破手腕、手掌或手指处。漏气后变为贴身，可挣扎或切割手部，无法滑脱。	Puncture the suit at the wrist, palm or fingers with a sharp needle or a Sharp Metal Shard from a Restraint Box. Once the suit deflates to Snug, you can struggle or cut the gloves. Slip Free remains unavailable.	鋭い針か拘束ボックスが落とす鋭い鉄片で、手首、手のひら、指のいずれかを覆う生地に穴を開ける。空気が抜けて密着状態になると、もがくか手元の生地を切れる。すり抜けはできない。
 用魔力控物	Using Telekinesis	魔力操作を使う
-由魔力凝成，可切割 %d 次。	Formed from Mana; it can cut %d times.	マナで形作られ、%d 回切断できる。
+由魔力凝成，可切割 %d 次。	A magical blade good for %d cuts.	魔力で作った小刀。%d回切れる。
 电机试台	Motor Test Bench	モーター試験台
 电流相生	Electric Resonance	電流相生
 电量 %d / %d	Battery %d / %d	電池 %d / %d
@@ -2820,7 +2820,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 监控室电子保险箱	Monitor Room Electronic Safe	監視室の電子金庫
 监控室的安保终端怎么用？	How do I use the Monitor Room's Security Terminal?	監視室の警備端末はどう使う？
 盘里分开放着转子和轴套。	Rotors and bushings lie separated in the tray.	トレイの中にローターとブッシュが分けて置かれている。
-目标已确认，准备押送。	Target confirmed. Preparing to escort.	目標を確認。連行の準備に入る。
+目标已确认，准备押送。	Target confirmed. Starting escort.	対象を確認。連行を開始します。
 直臂缚	Straight-arm tie	直腕縛り
 看到「按箭头滑动」时，从左到右看箭头，在 %s 秒内依次向对应方向滑动。滑错或超时会摔倒。	When “Slide along the arrows” appears, swipe in each direction from left to right within %s seconds. A wrong swipe or timeout makes you fall.	「矢印に沿ってスライド」が出たら、左から右へ矢印を見て、%s 秒以内に対応する方向へ順にスライドする。間違えるか時間切れになると転倒する。
 看右侧状态	Check the status on the right	右側の状態を確認
@@ -2894,10 +2894,10 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 空间背包 +1 格。每 5 秒回 1 点魔力。魔法弹点按瞬发，长按蓄力。	Spatial Backpack +1 slot. Recovers 1 Mana every 5 seconds. Tap Magic Bolt for an instant cast, hold to charge.	空間バックパック +1 枠。5 秒ごとにマナを 1 回復。魔法弾はタップで即時詠唱、長押しでチャージ。
 空间背包 · %s · 存取 %d 魔力	Spatial Backpack · %s · Store/take %d Mana	空間バックパック ・ %s ・ 出し入れ %d マナ
 空间背包 · 存取 %d 魔力	Spatial Backpack · Store/take %d Mana	空間バックパック ・ 出し入れ %d マナ
-空间背包与瞬发	Spatial Backpack and Instant Cast	空間バックパックと即時詠唱
+空间背包与瞬发	Spatial Pack & Instant Cast	空間バックパックと即時詠唱
 空间背包内的物品免检。要求携带本室门卡时，先把门卡取出来。禁止钥匙时，门卡也要收起来。	Items in the Spatial Backpack are exempt from inspection. When this room's keycard is required, take the keycard out first. When keys are banned, the keycard must be put away too.	空間バックパック内のアイテムは検査を受けない。この部屋のカードキーが必要なときは、先にカードキーを取り出す。鍵が禁止のときは、カードキーもしまう必要がある。
 空间背包已满	Spatial Backpack full	空間バックパックが満杯
-穿上了%s	Wore %s	%s を装着した
+穿上了%s	Equipped %s	%sを着用
 穿上拘束具 +5，上锁 +3，挣脱或滑脱 +8。击毁巡逻机器人 +10，击毁精英 +20。	Equip a restraint +5 · Lock it +3 · Break or slip free +8 · Destroy a patrol robot +10 or an elite +20	拘束具を装着 +5、施錠 +3、振りほどくかすり抜け +8。巡回ユニットを撃破 +10、精鋭を撃破 +20。
 穿戴预览	Wearing preview	装着プレビュー
 穿着高跟鞋	Wearing High Heels	ハイヒールを履いている
@@ -2915,8 +2915,8 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 站立时才能蹲下，蹲下后可以站起或坐下。蹲下时，各部位能碰到的高度降低一档，最低为低。蹲下不增加摔倒积蓄，起身时会增加。	You can only crouch while standing, and once crouched you can stand up or sit down. While crouching, the height each part can reach drops by one step, to a minimum of Low. Crouching does not add fall buildup; standing up does.	しゃがめるのは立っているときだけ。しゃがんだ後は立つか座るかを選べる。しゃがむと各部位が届く高さが1段階下がり、低位が下限となる。しゃがむときに転倒ゲージは増えないが、立ち上がるときには増える。
 站立时把步态切到「跳跃」，也可以坐下或躺下挪过去。隐身仍会触发绊线。绊线优先绑住脚踝，再绑小腿和大腿。	While standing, switch your gait to "Jump", or sit or lie down and shuffle across. Invisibility still triggers Tripwires. A Tripwire binds the ankles first, then the calves and thighs.	立っているときは歩行を「ジャンプ」に切り替える。座るか横になってにじり移動してもよい。透明化でもトリップワイヤーは発動する。トリップワイヤーはまず足首を縛り、次にふくらはぎと太ももを縛る。
 第 %d 次撤离	Escape #%d	%d 回目の脱出
-第 74 抽起，五星概率依次为 6.6%、12.6%、18.6%…第 90 抽必出。	From the 74th pull, the 5-star chances are 6.6%, 12.6%, 18.6%… The 90th pull is guaranteed.	74 回目以降、5 つ星の確率は順に 6.6%、12.6%、18.6%… 90 回目は必出。
-第 9 抽四星概率升至 56.1%，第 10 抽保底。	The 4-star chance rises to 56.1% on the 9th pull, and the 10th pull is guaranteed.	9 回目で 4 つ星の確率が 56.1% に上がり、10 回目は保証。
+第 74 抽起，五星概率依次为 6.6%、12.6%、18.6%…第 90 抽必出。	5★ odds from pull 74: 6.6%, 12.6%, 18.6%… Guaranteed at 90.	74連目から★5確率は6.6%、12.6%、18.6%…と上昇し、90連目で確定。
+第 9 抽四星概率升至 56.1%，第 10 抽保底。	4★ odds reach 56.1% on pull 9. Guaranteed at 10.	9回目は★4確率56.1%、10回目で確定。
 第一步去哪儿？	Where do I go first?	最初はどこへ行く？
 等%d件	Waiting for %d items	%d 件待ち
 等一下……让我站稳。	Hold on… let me steady myself.	待って……体勢を整えさせて。
@@ -2924,7 +2924,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 等一下，就在这里。	Hold on, right here.	待って、ここだ。
 等一下，我听听……	Hold on, let me listen…	待って、聞いてみる……
 等待 %d秒	Waiting %d sec	%d 秒待機
-等待巡逻	Waiting for patrol	巡回待ち
+等待巡逻	Waiting	巡回待ち
 等我站稳再跳。	Let me steady myself before I jump.	ふんばってから跳ぶ。
 等我缓一下。	Give me a moment to recover.	少し落ち着かせて。
 等级  %d	Level %d	レベル %d
@@ -2939,15 +2939,15 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 箱式紧缚	Box tie	ボックス縛り
 箱柜中稀有物品的出现几率 +5%。	Rare item appearance chance in containers +5%.	箱の中のレアアイテム出現率 +5%。
 箱柜内可找到。每轮无人机、拘束盒首次停机时有 80% 几率掉落。	Found in containers. Each Drone or Restraint Box has an 80% chance to drop it on its first shutdown each run.	箱やロッカーで見つかる。各ラウンドでドローンや拘束ボックスが初めて停止したとき、80% の確率でドロップする。
-箱柜物品已重置	Container items reset	箱のアイテムをリセットした
-箱盖机关	Lid mechanism	蓋の装置
-箱级	Box tier	箱レベル
+箱柜物品已重置	Container contents reset	収納物を再配置
+箱盖机关	Lid trap	蓋の装置
+箱级	Tier	箱レベル
 精英	Elite	精鋭
 精英敌人的首次维修时间缩短 %s	Elite enemies' first repair time shortened by %s	精鋭の敵の初回修理時間を %s 短縮
 精通咏唱	Casting Mastery	詠唱マスター
 糟了……手在打滑。	Damn… my hands are slipping.	まずい……手が滑る。
 糟了！	Damn!	まずい！
-系上了%s	Fastened %s	%s を結んだ
+系上了%s	Fastened %s	%sを締めた
 紧勒	Tight	締め付け
 紧勒时体力消耗增加 25%，贴身时增加 10%，松脱后恢复正常	While Tight, Stamina drain increases 25%; while Snug, 10%; once Loosened it returns to normal	締め付け時は体力消費が 25% 増え、密着時は 10%、緩んだ後は通常に戻る
 紧勒时，口套和口球均无法挣扎。贴身、松脱、即将失效时，两者受到的挣扎伤害分别降低 75%、50%、25%。口套可切开，取下口球时一并脱落。	While the Muzzle is Tight, Struggle has no effect on it or the Ball Gag. Struggle damage drops by 75% at Snug, 50% at Loose and 25% at About to fail. Cut off the Muzzle or remove the Ball Gag to release both.	締め付け時は、口枷とボールギャグのどちらももがけない。密着、緩み、解除寸前のとき、両者が受けるもがきダメージはそれぞれ 75%、50%、25% 低下する。口枷は切り開くことができ、ボールギャグを外すと一緒に外れる。
@@ -2957,7 +2957,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 紧缚奖励　+%d  ›	Bondage Bonus　+%d  ›	緊縛ボーナス　+%d  ›
 紧缚奖励　预计 +%d 魔法币	Bondage Bonus　Estimated +%d Magic Coins	緊縛ボーナス　見込み +%d 魔法コイン
 紫色虚线连接已知的通风口。选中一端，点「另一端」查看出口。水管工 3 级可在入口看到出口房间。	A purple dashed line connects known vents. Select one end and tap "Other end" to see the exit. With Plumber Lv 3 you can see the exit room from the entrance.	紫の点線が既知の通風口をつなぐ。片端を選んで「もう片端」を押すと出口を確認できる。配管工 Lv 3 なら入口から出口の部屋が見える。
-累计 %d / %d 抽	Total %d / %d pulls	累計 %d / %d 回
+累计 %d / %d 抽	%d / %d pulls	累計%d / %d回
 累计 1、3、6 盘时分别达到 1、2、3 级。首次解锁或读档后再次击败铁男时，立即变身。解锁后自带，星辉满 100 时%s。3 级时再次使用可施放星光终幕。	Unlock levels 1, 2 and 3 at 1, 3 and 6 tapes. Transform immediately on first unlock or when you defeat Iron Man again after loading. Once unlocked, Transform is always equipped. %s at 100 Star Glow. At Lv 3, use it again to cast Starlight Finale.	累計1本、3本、6本でそれぞれLv 1、2、3になる。初回解放時とロード後に再び鉄男を倒したときは即座に変身。解放後は常に装備され、星輝が100になったら%s。Lv 3では再使用で星光終幕を放てる。
 累计带出	Total brought out	累計持ち出し
 累计录像带	Total video tapes	累計ビデオテープ
@@ -2983,7 +2983,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 经验  +%s	EXP +%s	経験値 +%s
 经验 +%d%%	EXP +%d%%	経験値 +%d%%
 经验 +%s	EXP +%s	経験値 +%s
-绑上了%s	Bound %s	%s を縛った
+绑上了%s	Tied with %s	%sで拘束
 绑住手臂会限制手部动作，绑住腿或脚踝会拖慢移动。	Binding the arms restricts hand movement, and binding the legs or ankles slows movement.	腕を縛ると手の動きが制限され、脚や足首を縛ると移動が遅くなる。
 绑带从紧勒到即将失效，牵扯倍率依次为 1.5、1、0.5、0。乳环不受紧度影响。	As a strap goes from Tight to About to fail, the tether multiplier is 1.5, 1, 0.5 and 0 in that order. Nipple Rings are not affected by tightness.	ストラップは締め付けから解除寸前まで、牽引倍率が順に 1.5、1、0.5、0。乳輪ピアスは締まりの影響を受けない。
 绑得好紧……	It's so tight…	きつく縛られてる……
@@ -2991,7 +2991,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 结束滑脱	Stop trying to slip free	すり抜けを終了
 结束练习	End practice	練習を終了
 结算	Results	精算
-结算后再来一局	Play another run after the results	精算後にもう一局
+结算后再来一局	Restart after results	リザルトで再挑戦
 给%s上了锁	Locked %s	%s に施錠した
 给%s涂了润滑油	Oiled %s	%s に潤滑剤を塗った
 统一切换皮带、单件绳索、皮革项圈和皮革踝铐	Switch Belts, single ropes, Leather Collars and Leather Ankle Cuffs all at once	ベルト、単品のロープ、レザー首輪、革のアンクルカフスを一括で切り替える
@@ -3001,7 +3001,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 绳索和皮革有什么区别？	What is the difference between rope and leather?	ロープとレザーの違いは？
 绳索局更容易抽到胶带。抽中时，警戒低于 70 就分开缠，达到 70 后把双手缠在一起。	The rope run is more likely to draw tape. When tape is drawn, below Alert 70 each hand is wrapped separately; at 70 the hands are wrapped together.	ロープ拘束で始めるとテープが選ばれやすい。警戒度70未満では左右の手に別々に巻かれ、70以上では両手をまとめて巻かれる。
 绳索局用股绳，皮革局用股间皮带。皮革踝铐只在皮革局出现。	The rope run uses a Crotch Rope, the leather run uses a crotch strap. Leather Ankle Cuffs only appear in the leather run.	ロープの開始では股ロープ、レザーの開始では股ベルトを使う。革のアンクルカフスはレザーの開始にしか出現しない。
-绳索紧勒时，完成整轮才扣耐久。	While a rope is Tight, durability only drops after a full round is completed.	ロープが締め付けのときは、1 巡を完了しないと耐久が減らない。
+绳索紧勒时，完成整轮才扣耐久。	When the rope is tight, finish the whole round to reduce durability.	ロープがきついときは、全区間をクリアすると耐久度が減る。
 绳索紧勒时，必须完成最后的双区，整轮才有伤害。其余情况每完成一段就会削减耐久。	While a rope is Tight, you must complete the final double zone for the whole round to deal damage. Otherwise every completed segment lowers durability.	ロープが締め付けのときは、最後のダブルゾーンを完了しないと 1 巡分のダメージが出ない。それ以外は 1 段完了するごとに耐久が減る。
 绳缚 拘束绳	Rope bondage, Restraint Rope	ロープ拘束 拘束ロープ
 绳缚局限定。袋内保留后手观音缚和手部拘束。	Rope bondage run only. Inside the bag, a Reverse Prayer Tie and hand restraints are kept.	ロープ拘束で始めた場合のみ。袋の中では後手観音縛りと手の拘束が保持される。
@@ -3016,7 +3016,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 缩骨术	Bone Compression	縮骨術
 网筐里装着拆下的零件。	Removed parts sit in a mesh basket.	網かごの中に外した部品が入っている。
 罕见技能	Uncommon Skill	アンコモンスキル
-罕见消耗品 80%，罕见录像带和普通录像带自选券各 10%。	Uncommon consumables 80%; uncommon video tape pick tickets and common video tape pick tickets 10% each.	アンコモンの消耗品 80%、アンコモンのビデオテープ選択券とコモンのビデオテープ選択券が各 10%。
+罕见消耗品 80%，罕见录像带和普通录像带自选券各 10%。	Uncommon consumable 80%, Uncommon Tape 10%, Common Tape Ticket 10%.	アンコモン消耗品80%、アンコモンテープ10%、コモンテープ選択券10%。
 耀光 ·	Flare ·	閃光 ・
 耀光！	Flare!	閃光！
 耐久 0%	Durability 0%	耐久 0%
@@ -3036,7 +3036,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 背包不可用	Backpack unavailable	バックパック使用不可
 背包未装入，物品仍在仓库。	Not put in the Backpack; the item is still in Storage.	バックパックに入っていない。アイテムはまだ倉庫にある。
 背后的挂钩也会显示。	Hooks behind you are shown as well.	背後のフックも表示される。
-背后的挂钩可见	Hooks behind you visible	背後のフックが見える
+背后的挂钩可见	Reveals hooks behind you	背後のフックが見える
 背对挂钩	Back to the hook	フックに背を向ける
 背对挂钩可拉开未上锁的拉链。也可以先卸肩带再滑脱。肩带或单手套即将失效时可直接滑脱。	Stand with your back to the hook to pull open an unlocked zipper. You can also remove the shoulder straps before slipping free. If the straps or Arm Binder are About to fail, you can try Slip Free immediately.	フックに背を向けて、施錠されていないファスナーを引いて開けられる。先にショルダーストラップを外してからすり抜けることもできる。ショルダーストラップまたはアームバインダーが解除寸前のときは、直接すり抜けられる。
 背对挂钩可脱袋	Back to the hook lets you pull the bag off	フックに背を向けると袋を外せる
@@ -3074,7 +3074,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 脚踝被并紧	Ankles pressed together	足首がぴったり合わさっている
 脚踝这样，跳不了多远。	With my ankles like this, I can't jump far.	足首がこれじゃ、遠くへ跳べない。
 脚边那个……	That thing by my feet…	足元のそれ……
-脱下了%s	Took off %s	%s を外した
+脱下了%s	Removed %s	%sを外した
 脱战恢复	Out-of-combat recovery	戦闘離脱後の回復
 脱袋后还穿着普通单手套。	After the bag comes off you are still wearing a normal Arm Binder.	袋を脱いだ後も、普通のアームバインダーを着ている。
 脱钩	Unhook	フック解除
@@ -3144,8 +3144,8 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 装箱单	Packing List	梱包明細
 装配台	Assembly Bench	組立台
 装配机械臂	Assembled Capture Arm	組立捕獲アーム
-西北区	Northwest Zone	北西区
-西南区	Southwest Zone	南西区
+西北区	Northwest	北西区
+西南区	Southwest	南西区
 覆盖 · 无法借力	Covered · Cannot use Leverage	覆われている ・ 力を借りるは使用不可
 视装备而定	Depends on equipment	装備によって異なる
 视野	Vision	視界
@@ -3172,8 +3172,8 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 解除方式	Removal method	解除方法
 解除脚掌上的拘束具。高跟鞋外也可能有脚掌带。	Remove the restraints on the sole. High heels may also have a sole strap.	足裏の拘束具を解除する。ハイヒールにも足裏ベルトがある場合がある。
 触发	Trigger	発動
-触发了箱盖机关	Crate lid mechanism triggered	箱蓋の装置が発動しました
-触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。	When triggered, adds one restraint to the first available area in this order — ankle, wrist, sole, toes.	発動後、足首・手首・足裏・足指の順に確認し、最初に空いている部位へ拘束具を 1 つ追加する。
+触发了箱盖机关	Lid trap triggered	蓋の装置が作動
+触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。没有可用部位时，箱盖会发出较大响声。	Adds a restraint to the first free slot in this order: ankles, wrists, soles, toes. If all are occupied, the lid makes a loud noise.	足首、手首、足裏、足指の順で最初の空き部位に拘束具を追加。空きがないと蓋が大きな音を立てる。
 触发概率	Trigger chance	発動確率
 触发陷阱会引来附近的巡卫	Triggering a trap draws nearby patrols	罠を発動させると近くの巡回ユニットを引き寄せる
 触发陷阱时，有 %s 几率追加另一种陷阱效果	When a trap triggers, there is a %s chance of adding another trap effect	罠が発動した時、%s の確率で別の罠効果が追加される
@@ -3238,7 +3238,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 说不定用得上。	This might come in handy.	役に立つかもしれない。
 说明	Description	説明
 诶……呀。	Huh… oops.	あ……っと。
-请按键	Press a key	キーを押してください
+请按键	Press a key	キー入力待ち
 请收回 %d 点敏感度	Refund %d pts of Sensitivity	感度 %d 点を返却してください
 请用手部栏存取	Use the hand slots to store and retrieve	手の枠で出し入れしてください
 请选择手部	Select hands	手を選択してください
@@ -3278,10 +3278,10 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 走吧。	Let's go.	行こう。
 走慢些。	Go slower.	ゆっくり。
 走慢点，别摔了。	Slow down, don't fall.	ゆっくり、転ばないで。
-起始房间外增派 %s 普通无人机	Deploy %s extra Common drones outside the starting room	開始部屋の外にコモンドローン %s 体を追加配置
+起始房间外增派 %s 普通无人机	Extra standard drones outside the starting room: %s	開始地点の部屋の外に通常ドローンを%s追加配置
 起始滑脱耐久	Starting Slip Free durability	開始時のすり抜け耐久
 起身	Stand up	立ち上がる
-起身 / 蹲下	Stand up / Crouch	立ち上がる / しゃがむ
+起身 / 蹲下	Stand / Crouch	立つ／しゃがむ
 超出投掷范围	Out of throwing range	投擲範囲外
 超过一半后	After more than half	半分を超えたら
 超额收紧	Excess Tightening	過剰な締め付け
@@ -3291,7 +3291,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 足趾灵活	Nimble Toes	足指の柔軟
 足部 · 鞋履	Feet · Footwear	足 ・ 履物
 足部栏禁用	Foot slots disabled	足の枠が無効
-距五星至多   %d   抽	At most %d pulls from 5 stars	五星まで最大 %d 回
+距五星至多   %d   抽	5★ within %d pulls	あと%d回以内に★5確定
 跟着箭头做	Follow the arrows	矢印に従って操作
 跳得动么……	Can you even jump…?	跳べるのか……
 跳蛋 %d	Vibrating Egg %d	ローター %d
@@ -3318,7 +3318,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 蹲下拿取	Crouch to pick up	しゃがんで拾う
 蹲下搜索	Crouch to search	しゃがんで探す
 蹲姿通过	Pass while crouching	しゃがみで通過
-蹲蹲	Squat	しゃがみ
+蹲蹲	Homebody	しゃがみ
 身体靠墙	Body against the wall	壁に体を付ける
 身体靠近还不够。调整朝向和姿势，让想挣脱的部位贴到床角或检修盖的螺丝上。	Adjust your posture and facing until the area you want to free touches a bed corner or the screws on an inspection cover.	体を近づけるだけでは足りない。向きと姿勢を調整し、振りほどきたい部位をベッドの角や点検蓋のねじに当てる。
 身影啊……消失吧……	My form… vanish…	我が姿よ……消えよ……
@@ -3346,13 +3346,13 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 近战	Melee	近接
 近战命中时击退敌人。	Melee hits knock enemies back.	近接攻撃が命中すると敵をノックバックさせる。
 近身打 / 波动拳	Melee / Wave Fist	近接攻撃 / 波動拳
-近身打和飞踢怎么瞄准？	How do I aim Melee and Flying Kick?	近接攻撃と飛蹴りはどう照準する？
+近身打和飞踢怎么瞄准？	How do I aim attacks?	近接攻撃と飛蹴りはどう照準する？
 近身打和飞踢的攻击间隔延长 %s	Melee and Flying Kick attack interval extended %s	近接攻撃と飛蹴りの攻撃間隔が %s 延長
 近身打附带随机肘击音效。	Melee includes random elbow-strike sound effects.	近接攻撃にはランダムな肘打ちの効果音が付く。
 近身攻击	Melee attack	近接攻撃
-返回主页	Return to home	ホームへ戻る
+返回主页	Home	ホームへ戻る
 返回巡逻路线	Return to patrol route	巡回ルートへ戻る
-返回操作	Back action	戻る操作
+返回操作	Back	戻る
 返回标题	Return to title	タイトルへ戻る
 还以为丢了……	I thought I'd lost it…	失くしたかと思った……
 还以为够不着了。	I thought I couldn't reach it.	届かないかと思った。
@@ -3426,7 +3426,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 远程冷却 %s 秒	Ranged cooldown %s sec	遠隔クールダウン %s 秒
 远程开锁。	Unlock from afar.	遠くから解錠。
 连射中	Rapid firing	連射中
-连锁机关	Chain Mechanism	連鎖装置
+连锁机关	Chain traps	連鎖装置
 追加上限	Addition cap	追加上限
 追加才能ポイント	Bonus points	追加才能ポイント
 追加数量	Added amount	追加数
@@ -3469,7 +3469,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 通过	Pass	通過
 通过与拆除	Passing and disarming	通過と解除
 通风口	Vent	通風口
-通风口 · 飞踢 %d/%d	Vent · Flying Kick %d/%d	通風口 ・ 飛蹴り %d/%d
+通风口 · 飞踢 %d/%d	Vent · Kicks %d/%d	通風口・飛び蹴り %d/%d
 速度与声音	Speed and Sound	速度と音
 道具 +%d	Items +%d	アイテム +%d
 道具 ·	Items ·	アイテム ・
@@ -3645,7 +3645,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 靠近把手，调整箭头朝向。门板或柜体挡在中间时，绕到把手这一面。	Get close to the handle and adjust the arrow's direction. When a door panel or cabinet body is in the way, go around to the handle's side.	取っ手に近づき、矢印の向きを調整する。扉板や筐体が間にあれば、取っ手のある面へ回り込む。
 靠近时自动开门。	The door opens automatically when you get close.	近づくと自動で扉が開く。
 靠近监控台	Approach the monitor console	監視コンソールに近づく
-靠近目标	Approach the target	目標に近づく
+靠近目标	Closing in	接近中
 靠近门口，门会自动打开。	Get close to the doorway and the door opens automatically.	出入口に近づくと、扉が自動で開く。
 面向挂钩	Face the hook	フックに向く
 面向挂钩借力	Face the hook for leverage	フックに向いて力を借りる
@@ -3697,7 +3697,7 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 魔力……爆发！	Mana… Burst!	魔力……爆発！
 魔力不足，关闭强化可继续出拳	Not enough Mana; turn off the enhancement to keep punching	マナ不足。強化を切ればパンチを続けられる
 魔力与储存上限　	Mana and Storage cap　	マナと貯蔵マナの上限　
-魔力与储存清空	Mana and Storage cleared	マナと貯蔵マナが空になった
+魔力与储存清空	Mana & reserve at 0	マナ・貯蔵ともに0
 魔力之……刃啊……	Blade of… Mana…	魔力の……刃よ……
 魔力之刃。	Mana Blade.	魔力の刃。
 魔力亲和	Mana Affinity	魔力親和
@@ -3746,20 +3746,20 @@ Lv.%dに変更	Switch to Lv %d	Lv.%dに変更
 默认瞄准前方 180°，魔法弹精通 3 级可向任意方向瞄准。	 The default aim is 180° in front; Magic Bolt Mastery Lv 3 lets you aim in any direction.	既定の照準は前方 180° で、魔法弾マスター Lv 3 では任意の方向に照準できる。
 （受限）	(Restricted)	（制限あり）
 （均受限）	(All restricted)	（すべて制限あり）
-，%s脱落	, %s falls off	、%sが脱落
+，%s脱落	 · %s came off	、%sが外れた
 ，剩余 %d 次	, %d uses left	、残り %d 回
 ，回魔量 +20%	, Mana regen +20%	、マナ回復 +20%
 ，多件不叠加。	, multiple pieces do not stack.	、複数装備しても重複しない。
 ，差 %d 栏	, Need %d more slots	、あと %d 枠必要
-，已加固上锁	, Reinforced and locked	、強化され施錠済み
-，已加固拘束具	, Reinforced restraint	、強化された拘束具
+，已加固上锁	 · Restraints reinforced and locked	・拘束具を補強して施錠
+，已加固拘束具	 · Restraints reinforced	・拘束具を補強
 ，按住亮起的方向键，把滑块留在目标区。每次成功都会损伤机械臂。魔法弹会瞄准抓住你的机械臂，魔力爆发也能击毁它。	, Hold the direction key that lights up and keep the slider in the target zone. Every success damages the capture arm. Magic Bolt will aim at the arm holding you, and Mana Burst can also destroy it.	、光った方向キーを押し続け、スライダーを目標エリアに留める。成功するたびに捕獲アームが損傷する。魔法弾はあなたを掴んでいるアームを狙い、魔力爆発でも破壊できる。
 ，施法成功率下降	, casting chance drops	、発動成功率が低下
-，显示视野内的墙缝	, reveals wall crevices within view	、視界内の壁の隙間を表示
+，显示视野内的墙缝	, plus wall cracks in sight	、視界内の壁の隙間を表示
 ，本次生效	, active this time	、今回有効
 ，空弹时再按一次装填。	, Press once more to reload when out of ammo.	、弾切れのときにもう一度押すと装填する。
 ，获得大贤者	, Gain Archsage	、大賢者を獲得
-，还需卸下大臂加固带	, Must also remove the upper arm reinforcement strap	、上腕補強ベルトも外す必要がある
+，还需卸下大臂加固带	 · Remove the upper arm strap next	、次は上腕補強ベルトを外す
 ，高潮时魔力损失减半	, Mana loss at orgasm is halved	、絶頂時のマナ損失が半分
 画面	Video	画面
 场景光影	Scene lighting	シーンの光と影
@@ -3990,7 +3990,7 @@ K9 收押。占用一格震动装备栏。	K9 custody. Uses one vibration slot.	
 战斗中，无人机什么时候会用拘束具？	When do drones use restraints in combat?	戦闘中にドローンが拘束具を使うのはいつ？
 指针进入绿区时按一下，成功后只发出小声。摔倒声和铃声照旧。没忍住时通常是大声，「呼吸不畅」时是中声。	Press once in the green zone to make a quiet sound. Falls and bells are unchanged. A miss is loud, or medium with labored breathing.	緑の範囲で一度押すと小音になります。転倒と鈴の音は変わりません。失敗時は大音、呼吸困難なら中音です。
 遇到巡卫一定会开战吗？	Do patrols always attack on sight?	巡回ユニットに見つかると必ず戦闘になる？
-就地处置	On-site inspection	現場検査
+就地处置	On site	現場処置
 巡卫看清你需要 0.8 秒。即使满警戒，普通和精英巡卫也会先就地检查。多台巡卫同时发现你时，拘束盒优先。	Patrols take 0.8 s to identify you. Even at maximum Alert, regular and elite patrols inspect you first. If several spot you at once, a Restraint Box takes priority.	巡回ユニットがあなたを識別するまでに0.8秒かかります。警戒度が最大でも、通常機と精鋭機はまずその場で検査します。複数の巡回ユニットに同時に見つかると、拘束ボックスが優先されます。
 基础检查	Basic checks	基本検査
 巡卫靠近后，将松动的牵扯型装备收紧到佩戴时的紧度，给震动装备充满电并重新开启。基础检查不消耗处置点。	Patrols restore loose tension restraints to their original tightness, recharge vibrating gear and switch it back on. Basic checks cost no inspection points.	巡回ユニットは緩んだ牽引型装備を装着時の締め具合に戻し、振動装備を充電して再起動します。基本検査では処置点を使いません。
@@ -4016,7 +4016,7 @@ K9 收押。占用一格震动装备栏。	K9 custody. Uses one vibration slot.	
  · 限 1 件，可装入墙缝	 · 1 item, stashable in cracks	・1個まで、壁の隙間に収納可
  · 限 1 件，仅可携带	 · 1 item, carry only	・1個まで、携帯のみ
 地图标记	Map markers	地図マーカー
-鼠标中键	Middle mouse	マウス中ボタン
+鼠标中键	Middle click	マウス中ボタン
 鼠标侧键 1	Mouse 4	マウス側面1
 鼠标侧键 2	Mouse 5	マウス側面2
 该键已用于「%s」	Already assigned to “%s”	「%s」に割り当て済みです
@@ -4028,7 +4028,7 @@ K9 收押。占用一格震动装备栏。	K9 custody. Uses one vibration slot.	
 删除标记	Delete marker	マーカーを削除
 松开确认	Release to confirm	離して決定
 检查了替身	Decoy inspected	デコイを検査
-靠近检查	Approaching to inspect	接近して検査
+靠近检查	Approaching	接近中
 趴下	Lie prone	伏せる
 K9 存档版本不兼容	Incompatible K9 save version	K9セーブのバージョンが非対応です
  %d 秒	 %d s	 %d秒
@@ -4120,7 +4120,7 @@ K9 尾巴	K9 tail	K9尻尾
 核对随身物品。	Checking carried items.	所持品を確認中。
 检查完毕 · 	Inspection complete · 	検査完了・
  秒内免检	 s without checks	秒間検査免除
-收紧 %d 件装备	Tightened %d restraints	拘束具を%d個締め直した
+收紧 %d 件装备	Restraints tightened · %d	締め直した拘束具・%d個
 已收紧。	Tightened.	締め直し完了。
 充电完成。	Recharged.	充電完了。
 检查拘束具。	Checking restraints.	拘束具を確認中。
@@ -4143,7 +4143,7 @@ K9 尾巴	K9 tail	K9尻尾
 数量 	Quantity 	数量 
   ·  魔法币 +%d	  ·  +%d Magic Coins	  ·  魔法コイン +%d
 掉落 	Dropped 	ドロップ 
- 等%d件	 and %d items in total	 ほか計%d個
+ 等%d件	 (%d total)	（計%d個）
 已上锁\n钥匙或撬具	Locked\nUse a key or lockpick	施錠中\n鍵かピッキングツールが必要
  · %d级	 · Lv. %d	・Lv.%d
  · 已搜空	 · Empty	・空
@@ -4178,7 +4178,7 @@ K9 尾巴	K9 tail	K9尻尾
 未知内容	Unknown content	不明なコンテンツ
 其 他 版 本 内 容	Other versions	他バージョンのコンテンツ
 未知内容（%s）	Unknown content (%s)	不明なコンテンツ（%s）
- 下次四星保底，罕见录像带和普通自选券各 50%。	 Next draw guarantees 4★. Equal odds of an Uncommon Tape or a Common Choice Ticket.	 次は★4確定。アンコモンのテープとコモンの選択券が各50%。
+ 下次四星保底，罕见录像带和普通自选券各 50%。	 Next guaranteed 4★: Uncommon Tape or Common Tape Ticket, 50% each.	 次の★4確定枠はアンコモンテープとコモンテープ選択券が各50%。
 %d 星	%d★	★%d
 %d 级　%s	Lv. %d · %s	Lv.%d　%s
 张	 tickets	枚
@@ -4261,7 +4261,7 @@ K9 尾巴	K9 tail	K9尻尾
 左	Left	左
 右	Right	右
 + 跳蛋 · 	+ Egg · 	+ ローター・
-机械臂 · 	Mechanical Arm · 	機械アーム・
+机械臂 · 	Capture Arm · 	捕獲アーム ・ 
  · 可切割	 · Can be cut	・切断可
  · 针或锋利的铁片	 · Needle or sharp metal shard	・針か鋭い鉄片
  · 挣扎减半	 · Struggle halved	・もがく効果半減
@@ -4281,7 +4281,7 @@ AB 同步	Sync A/B	AB同期
  已学会	 · Learned	・習得済み
  %s映片 +%d	 %s Reels +%d	 %sフィルム +%d
 　%d级	 Lv. %d	　Lv.%d
-%d 份	%d copies	%d部
+%d 份	×%d	%d部
 槽位 %d · 独立进度	Slot %d · Separate progress	スロット%d・進行状況は独立
 级	Lv.	レベル
  · 已切割	 · Cut	・切断済み
@@ -4294,7 +4294,7 @@ AB 同步	Sync A/B	AB同期
 耀光 · 	Flare · 	閃光・
 震荡弹 · 	Stun Shot · 	衝撃弾・
 已上锁 · 	Locked · 	施錠中・
-%s层 · %s	%s stacks · %s	%s層・%s
+%s层 · %s	%s level · %s	%s段・%s
 要	About to	もうすぐ
 了	!	！
 %d级	Lv. %d	Lv.%d
@@ -4358,7 +4358,7 @@ AB 同步	Sync A/B	AB同期
 警戒达到 20 后，无人机会俯冲，拘束盒会发射牵引索。中警戒起冷却缩短，高警戒时出招更快。	At Alert 20+, drones can dive and Restraint Boxes can fire tethers. Cooldowns shorten at Medium Alert and above. At High Alert, attacks also come faster.	警戒20以上でドローンが急降下し、拘束ボックスが牽引索を発射します。中警戒以上ではクールダウンが短くなり、高警戒では攻撃の出も速くなります。
 圆凳堵路	Blocking the way with a stool	丸椅子で道をふさぐ
 追击时，拘束盒会挪开圆凳。无人机在任何警戒下都能隔着圆凳用牵引索把你拖出来。	Restraint Boxes move stools aside during a chase. At any Alert level, drones can pull you out from behind a stool with a tether.	追跡中の拘束ボックスは丸椅子をどかします。ドローンは警戒に関係なく、丸椅子越しに牽引索で引きずり出してきます。
-警戒 20 起可能追加乳环、拉珠或肛钩。40 起还可能追加震动乳环、铃铛乳环、震动棒和跳蛋，70 起可追加啵啵贝。跳蛋中警戒最多 2 个，高警戒最多 3 个。	At Alert 20+, enemies may add Nipple Rings, Anal Beads or an Anal Hook. At 40+, they can also add Vibrating Nipple Rings, Bell Nipple Rings, Vibrators and Vibrating Eggs. At 70+, they can add a Pearl. The limit is 2 Vibrating Eggs at Medium Alert and 3 at High Alert.	警戒20以上では乳首リング、アナルビーズ、アナルフックが追加されることがあります。40以上では振動乳首リング、鈴付き乳首リング、バイブ、ローターも対象になり、70以上ではパールも加わります。ローターは中警戒で最大2個、高警戒で最大3個です。
+警戒 20 起可能追加乳环、拉珠或肛钩。40 起还可能追加震动乳环、铃铛乳环、震动棒和跳蛋，70 起可追加贝贝啵。跳蛋中警戒最多 2 个，高警戒最多 3 个。	At Alert 20+, enemies may add Nipple Rings, Anal Beads or an Anal Hook. At 40+, they can also add Vibrating Nipple Rings, Bell Nipple Rings, Vibrators and Vibrating Eggs. At 70+, they can add a Pearl. The limit is 2 Vibrating Eggs at Medium Alert and 3 at High Alert.	警戒20以上では乳首リング、アナルビーズ、アナルフックが追加されることがあります。40以上では振動乳首リング、鈴付き乳首リング、バイブ、ローターも対象になり、70以上ではパールも加わります。ローターは中警戒で最大2個、高警戒で最大3個です。
 桌底	Under tables	机の下
 仰躺挪进桌底，桌面变淡后就能避开无人机的视线。拘束盒仍能看见你。爬出桌底才能起身。	Lie on your back and shuffle under a table. Once the tabletop fades, drones lose sight of you. Restraint Boxes can still see you. Crawl out before standing up.	仰向けで机の下に潜り、天板が薄くなるとドローンの視線を避けられます。拘束ボックスにはまだ見えています。立ち上がるには机の下から出てください。
 巡卫靠近后，将松动的牵扯型装备收紧到佩戴时的紧度，给震动装备和电击项圈充满电并重新开启。基础检查不消耗处置点。	When a patrol gets close, it restores the original tightness of loose tugging gear, then fully recharges and reactivates vibrating gear and Shock Collars. Basic inspections cost no inspection points.	巡回員が近づくと、緩んだ牽引型装備を装着時のきつさに戻し、振動装備と電撃首輪を満充電にして再起動します。基本検査では処置ポイントを消費しません。
@@ -4469,7 +4469,7 @@ AB 同步	Sync A/B	AB同期
 上一版本备份已变化，未恢复。请重新确认。	The previous backup changed. Nothing was restored. Confirm again.	以前のバックアップが変わったため、復元しませんでした。再度確認してください。
 备份已变化，未恢复，请重新确认	Backup changed. Confirm again to restore.	バックアップが変わったため、復元しませんでした。再度確認してください
 备份读取或校验失败 	Couldn’t read or verify backup file 	バックアップの読み込みまたは検証に失敗 
-已恢复个人档上一版本（%d 个文件）。备份保持不变。	Restored your previous personal profile (%d files). The backup is unchanged.	以前の個人データを復元しました（%dファイル）。バックアップに変更はありません。
+已恢复个人档上一版本（%d 个文件）。备份保持不变。	Restored your previous personal profile. Files restored: %d. Backup unchanged.	以前の個人データを復元しました（%dファイル）。バックアップに変更はありません。
 已恢复个人档上一版本	Previous personal profile restored	以前の個人データを復元しました
 切换到该槽位	Switch to this slot	このスロットに切り替え
 留在当前档	Keep current profile	現在のデータを使う
@@ -4544,7 +4544,7 @@ ZIPReader.open 原路径失败 %s，改用 FileAccess 读取	ZIPReader.open fail
 读取 %d B  sha256=%s	Read %d B  sha256=%s	読み込み %d B  sha256=%s
 本地副本 SHA-256 不一致	Local copy SHA-256 mismatch	ローカルコピーのSHA-256が一致しません
 ZIPReader.open 本地副本 	ZIPReader.open local copy 	ZIPReader.open ローカルコピー 
-包信息    %s    %s    共 %d 个文件\n%s	Package    %s    %s    %d files\n%s	パッケージ    %s    %s    計%dファイル\n%s
+包信息    %s    %s    共 %d 个文件\n%s	Profile: %s    %s    Files: %d\n%s	パッケージ    %s    %s    計%dファイル\n%s
 校验通过，请选择放置方式，尚未写入	Verified. Choose where to save. Nothing written yet.	検証完了。保存先を選んでください。まだ書き込んでいません
 [%d] 校验通过，尚未写入。%s	[%d] Verified. Nothing written yet. %s	[%d] 検証完了、未書き込み。%s
 编号档已满，可取消或选择覆盖	Numbered slots are full. Cancel or choose a slot to overwrite.	番号付きスロットに空きがありません。キャンセルするか上書きしてください
@@ -4595,7 +4595,7 @@ manifest.json 版本、来源、文件清单、大小或 SHA-256 不符	manifest
 删除目标无效或已变化，请重新选择	Invalid or changed deletion target. Select it again.	削除対象が無効か変更されています。選び直してください
 确认期间存档发生变化，未删除。请重新选择目标并核对数量。	The save changed during confirmation. Nothing was deleted. Select the slot again and check the file count.	確認中にデータが変わったため削除しませんでした。対象を選び直し、ファイル数を確認してください。
 存档已变化，未删除，请重新选择	Save changed. Nothing was deleted. Select it again.	データが変わったため削除しませんでした。選び直してください
-已删除%s及 %d 个局内存档文件	Deleted %s and %d in-run save files	%sと途中セーブファイル%d件を削除しました
+已删除%s及 %d 个局内存档文件	Deleted %s. Linked files removed: %d	%sと途中セーブファイル%d件を削除しました
 。部分临时文件未清理	. Some temporary files remain	。一部の一時ファイルが残っています
 \n当前档已不存在，请切回个人档。	\nThe current profile no longer exists. Return to your personal profile.	\n現在のデータがないため、個人データに戻ってください。
 创建目录 %s %s	Create folder %s %s	フォルダーの作成 %s %s
@@ -4618,11 +4618,11 @@ manifest.json 版本、来源、文件清单、大小或 SHA-256 不符	manifest
 目标读回不一致 	Destination readback mismatch: 	保存先の読み戻し不一致：
 回滚失败，请保留原文件 	Rollback failed. Keep the original file: 	復旧できませんでした。元のファイルを保管してください：
 未完成整套写入，请检查日志	Some files couldn’t be written. Check the log.	一部のファイルを書き込めませんでした。ログを確認してください
-已覆盖%s（%d 个文件）。	Overwrote %s (%d files).	%sを上書きしました（%dファイル）。
+已覆盖%s（%d 个文件）。	Replaced %s. Files: %d.	%sを上書きしました（%dファイル）。
 已自动备份上一版本（仅一份）。	 The previous version was backed up automatically. Only one backup is kept.	以前のデータを自動でバックアップしました。保存されるのは1世代のみです。
 原个人档为空，没有可恢复的上一版本。	 Your personal profile was empty. There’s no previous version to restore.	元の個人データが空のため、復元できる以前のデータはありません。
 未保留内部备份。	 No internal backup was made.	内部バックアップは作成されませんでした。
-已放入%s（%d 个文件），旧槽位未改动。	Saved to %s (%d files). Existing slots are unchanged.	%sに保存しました（%dファイル）。既存のスロットに変更はありません。
+已放入%s（%d 个文件），旧槽位未改动。	Saved to %s. Files: %d. Existing slots are unchanged.	%sに保存しました（%dファイル）。既存のスロットに変更はありません。
 已覆盖	Overwrote 	上書き完了：
 已放入	Saved to 	保存先：
 \n是否切换到这个档案？	\nSwitch to this profile?	\nこのデータに切り替えますか？
@@ -4678,8 +4678,8 @@ paths 类型错误 	Invalid paths type: 	pathsの型が正しくありません�
 10秒	10 s	10秒
 20秒	20 s	20秒
 30秒	30 s	30秒
-1台	1 unit	1台
-2台	2 units	2台
+1台	1	1台
+2台	2	2台
 120秒	120 s	120秒
 60秒	60 s	60秒
 Ⅰ型	Type I	Ⅰ型
@@ -4709,8 +4709,8 @@ items.json: %s 缺少 weight	items.json: %s is missing weight	items.json: %s に
 闪现冷却缩短至 {dagger_cooldown} 秒。就绪时受伤或被戴上拘束具，闪现禁用 {hit_lock} 秒，重复触发会刷新。放入空间背包后失效。	Reduces Blink's cooldown to {dagger_cooldown} s. Taking damage or being restrained while Blink is ready disables it for {hit_lock} s. Further hits reset the timer. Inactive in the Spatial Backpack.	瞬間移動のクールダウンが{dagger_cooldown}秒に短縮。使用可能時にダメージや拘束を受けると{hit_lock}秒間使用不可。再度受けると時間がリセットされる。空間バックパック内では無効。
 同时控制震动装备和电击项圈。全部关闭后，再次使用可恢复原档位。	Controls vibration devices and the Shock Collar together. Once all are off, use again to restore their previous settings.	振動する装備と電撃首輪をまとめて操作。すべて停止した状態でもう一度使うと元の設定で再開する。
 门	Door	ドア
-拖动 · 双指缩放	Drag to move · Pinch to zoom	ドラッグで移動・ピンチで拡大縮小
-拖动 · 滚轮缩放	Drag to move · Scroll to zoom	ドラッグで移動・ホイールで拡大縮小
+拖动 · 双指缩放	Drag · Pinch to zoom	ドラッグ・ピンチで拡縮
+拖动 · 滚轮缩放	Drag · Scroll to zoom	ドラッグ・ホイールで拡縮
 无法写入数据 	Could not write data for 	データの書き込みに失敗： 
 路径不可用	Path unavailable	パスを使用できません
 无法读取或超过 64 MiB	Cannot read file or file exceeds 64 MiB	読み込み不可、または64 MiBを超えています
@@ -4836,13 +4836,13 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 可用手触锁，也可隔空开锁。隔空时距离越远，魔力消耗越高。	Unlock by touch or at range. Greater distances cost more Mana.	触れて解錠するか、遠隔で解錠する。遠いほどマナ消費が増える。
 点选要打开的锁	Select a lock to open	開ける鍵を選択
 带	Strap	ベルト
-啵啵贝	Pearl	パール
+贝贝啵	Pearl	パール
 高潮后获得「大贤者」，上限 1 层。\n下次施法不限部位，必定成功。	Gain 1 stack of Arch Sage after climax (max 1).\nYour next spell always succeeds, regardless of restraints.	絶頂後に「大賢者」を1層獲得（上限1層）。\n次の魔法は部位の制限を受けず必ず成功する。
 替身持续时间增加 %d 秒。	Decoy lasts %d s longer.	分身の持続時間が%d秒延びる。
 魔力小刀可切割 %d 次。	Each magic knife can make %d cuts.	魔法の小刀は%d回切れる。
 魔力刃消耗翻倍，可直接切割 %d 次，不占道具栏。	Mana Blade costs twice as much and grants %d cuts without using an item slot.	魔力刃の消費が2倍になり、アイテム枠を使わずに%d回切れる。
 每点加 1 个法术栏，加快咏唱。空间背包初始 2 格。	Each point adds a Spell Slot and speeds up casting. The Spatial Backpack starts with 2 slots.	1ポイントごとに魔法枠が1つ増え、詠唱が速くなる。空間バックパックは初期2枠。
-替身持续 %d 秒。敌人同时看见你和替身时，优先追踪较近的目标。	Decoy lasts %d s. Enemies that see both of you pursue the closer target.	分身は%d秒間持続。敵は両方を視認すると近い方を追う。
+替身持续 %d 秒。敌人同时看见你和替身时，优先追踪较近的目标。	Decoy lasts %ds. If enemies see both targets, they chase the closer one.	デコイは%d秒間持続。敵に両方が見えると、近い方が狙われる。
 手指自由时，用手触碰门锁或拘束具锁，保持接触直到咏唱结束。	With free fingers, touch a door or restraint lock until casting finishes.	指が自由な状態で、詠唱が終わるまでドアか拘束具の鍵に触れ続ける。
 手指自由时，打开手能碰到的锁。	With free fingers, open a lock within reach.	指が自由なら手の届く鍵を開けられる。
 档	Level	段階
@@ -4891,11 +4891,11 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 自带音响录像带	Built-in Speaker Tape	内蔵スピーカーのテープ
 性爱魔法？录像带	Sex Magic? Tape	性愛魔法？のテープ
 时代变了录像带	Times Have Changed Tape	時代が変わったのテープ
-普通拘束皮带	Standard Restraint Belt	通常拘束ベルト
-普通细拘束皮带	Standard Thin Restraint Belt	通常細い拘束ベルト
-普通拘束绳	Standard Restraint Rope	通常拘束ロープ
+普通拘束皮带	Standard Belt	通常拘束ベルト
+普通细拘束皮带	Standard Thin Belt	通常の細い拘束ベルト
+普通拘束绳	Standard Rope	通常拘束ロープ
 普通胸绳	Standard Chest Rope	通常胸ロープ
-普通细拘束绳	Standard Thin Restraint Rope	通常細い拘束ロープ
+普通细拘束绳	Standard Thin Rope	通常の細い拘束ロープ
 普通上身绳缚	Standard Upper Body Rope	通常上半身ロープ
 普通铃铛项圈	Standard Bell Collar	通常鈴付き首輪
 普通电击项圈	Standard Shock Collar	通常電撃首輪
@@ -4909,10 +4909,10 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 普通日式前缚＋直臂缚	Standard Japanese front tie + Straight-arm tie	通常和式前手縛り＋直腕縛り
 普通日式前缚＋后手观音缚	Standard Japanese front tie + Reverse Prayer Tie	通常和式前手縛り＋後手観音縛り
 高级拘束皮带	Advanced Restraint Belt	上級拘束ベルト
-高级细拘束皮带	Advanced Thin Restraint Belt	上級細い拘束ベルト
+高级细拘束皮带	Advanced Thin Belt	上級の細い拘束ベルト
 高级拘束绳	Advanced Restraint Rope	上級拘束ロープ
 高级胸绳	Advanced Chest Rope	上級胸ロープ
-高级细拘束绳	Advanced Thin Restraint Rope	上級細い拘束ロープ
+高级细拘束绳	Advanced Thin Rope	上級の細い拘束ロープ
 高级上身绳缚	Advanced Upper Body Rope	上級上半身ロープ
 高级铃铛项圈	Advanced Bell Collar	上級鈴付き首輪
 高级电击项圈	Advanced Shock Collar	上級電撃首輪
@@ -4926,10 +4926,10 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 高级日式前缚＋直臂缚	Advanced Japanese front tie + Straight-arm tie	上級和式前手縛り＋直腕縛り
 高级日式前缚＋后手观音缚	Advanced Japanese front tie + Reverse Prayer Tie	上級和式前手縛り＋後手観音縛り
 强化拘束皮带	Reinforced Restraint Belt	強化拘束ベルト
-强化细拘束皮带	Reinforced Thin Restraint Belt	強化細い拘束ベルト
+强化细拘束皮带	Reinforced Thin Belt	強化型の細い拘束ベルト
 强化拘束绳	Reinforced Restraint Rope	強化拘束ロープ
 强化胸绳	Reinforced Chest Rope	強化胸ロープ
-强化细拘束绳	Reinforced Thin Restraint Rope	強化細い拘束ロープ
+强化细拘束绳	Reinforced Thin Rope	強化型の細い拘束ロープ
 强化上身绳缚	Reinforced Upper Body Rope	強化上半身ロープ
 强化铃铛项圈	Reinforced Bell Collar	強化鈴付き首輪
 强化电击项圈	Reinforced Shock Collar	強化電撃首輪
@@ -4949,7 +4949,7 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 关上衣柜	Close wardrobe	クローゼットを閉める
 打开衣柜	Open wardrobe	クローゼットを開ける
 跟随	Follow	追従
-全屋	Whole room	部屋全体
+全屋	Overview	部屋全体
 %s并上锁	%s · Locked	%s（施錠済み）
 %s的绳索	%s Rope	%sのロープ
 %s的胶带	%s Tape	%sのテープ
@@ -4960,3 +4960,718 @@ credit 无效或超出范围	Invalid or out-of-range credit value	creditの値�
 生锈挂钩	Rusty Hook	錆びたフック
 普通挂钩	Standard Hook	通常のフック
 加固挂钩	Reinforced Hook	強化フック
+玄关	Entryway	玄関
+战斗训练室	Combat Training Room	戦闘訓練室
+交接	Handover	引き継ぎ
+监控室钥匙卡在旧工具间以外时，记录开局存放的房间。	If the Monitor Room Keycard starts outside the Old Tool Room, this note lists the room where it was placed.	監視室のキーカードが旧工具室以外にある場合、開始時の保管場所が記されている。
+能量饮料袋	Energy Drink Pouch	エナジードリンクのパウチ
+手持，用另一只手或嘴撕开。嘴碰到袋口即可饮用。每秒恢复 3 点体力，持续 40 秒。	Hold the pouch in one hand and tear it open with your other hand or teeth. Bring the opening to your mouth to drink. Restores 3 Stamina per second for 40 seconds.	片手で持ち、もう片方の手か口で開封する。飲み口を口元に近づけると飲める。40秒間、毎秒体力が3回復する。
+螺丝刀	Screwdriver	ドライバー
+用手拆下通风口格栅，耗时 3 秒，只发出小声。	Remove a vent cover by hand in 3 seconds. Makes little noise.	手に持って通気口の格子を3秒で外す。音は小さい。
+门楔	Doorstop	ドアストッパー
+放在地上，可推到门口挡门。	Set it on the floor and slide it under a door to hold it in place.	床に置いて扉の下に押し込むと、扉を固定できる。
+防滑垫	Non-Slip Mat	滑り止めマット
+铺在干燥的地面上。外露的拘束具压住垫面时，该部位滑脱灵巧 +2。	Lay it on a dry floor. Press an exposed restraint against the mat to gain +2 Dexterity when slipping free of it.	乾いた床に敷く。露出した拘束具をマットに押し当てると、その部位のすり抜け時に器用さが2上がる。
+磁力钩	Magnetic Hook	マグネットフック
+装在墙上钢板或金属柜侧面。用手安装时，站、蹲、坐分别优先选高、中、低位。用脚只能装在低位。借力成功 2 次或拉开 1 条拉链后脱落。	Attach it to a steel wall panel or the side of a metal cabinet. By hand, standing favors a high mount, crouching a middle one and sitting a low one. Feet can only reach low mounts. The hook comes off after two successful pulls or one unzip.	壁の鋼板か金属製の棚の側面に取り付ける。手で取り付ける場合、立ち姿勢では上段、しゃがみでは中段、座りでは下段を優先する。足では下段のみ。引っ張りに2回成功するか、ファスナーを1本開けると外れる。
+每局上限	Limit per run	1プレイの上限
+放入空间背包后暂停生效。	Inactive while stored in the Spatial Backpack.	空間バックパックに入れている間は効果が止まる。
+静音符	Silence Charm	消音のお守り
+随身携带时，自己发出的声音降低一档。小声变为无声。	While carried, reduces the noise you make by one level. Quiet actions become silent.	携帯中は自分の出す音が1段階小さくなり、小さな音は無音になる。
+怀表	Pocket Watch	懐中時計
+收押期间随身携带，查房倒计时延长 30 秒，每轮一次。	Carry it during detention to delay the next inspection by 30 seconds. Triggers once per inspection cycle.	収容中に持っていると、次の巡房までの時間が30秒延びる。巡房ごとに1回まで。
+回魔石	Mana Stone	魔力石
+主动取消施法时，存入未退魔力的一半，最多 15 点。下次施法成功后返还。	When you cancel a spell, the stone stores half the Mana you lose, up to 15. Your next successful cast returns the stored Mana.	自分で詠唱を中止すると、戻らなかったマナの半分を最大15まで蓄える。次に魔法の発動に成功すると、蓄えた分が戻る。
+能量饮料	Energy Drink	エナジードリンク
+每秒恢复 3 点体力	Restores 3 Stamina per second	毎秒体力が3回復
+持续 40 秒，再次饮用会刷新时间。	Lasts 40 seconds. Drink again to reset the timer.	効果は40秒間。もう一度飲むと残り時間が40秒に戻る。
+喝下能量饮料	Drink an energy drink	エナジードリンクを飲む
+脚趾自由时，可用工具解开能碰到的手部拘束。脚趾敏感度 +1。	With your toes free, you can use tools to undo hand restraints within reach. Toe Sensitivity +1.	足指が自由なら、道具を使って足の届く手の拘束を解ける。足指の感度が1上がる。
+带出林肯法球、闪烁匕首、回魔石、磁力钩或稀有遥控器，每件折算 10 枚魔法币。	Escape with Linken's Sphere, a Blink Dagger, a Mana Stone, a Magnetic Hook or a rare remote to earn 10 Magic Coins per item.	リンケンズ・スフィア、瞬きの短剣、魔力石、マグネットフック、レアのリモコンを持ち帰ると、1個につき魔法コイン10枚に換算される。
+脚掌或脚趾被绑时，脚上限带 1 件，不能带稀有消耗品。只绑脚掌时，仍可把道具装进墙缝。「足趾灵活」1 级可用脚上的工具解开能碰到的手部拘束，2 级起可辅助挣扎。	If your feet or toes are bound, you can carry only one item with your feet and no rare consumables. If only your feet are bound, you can still stash items in wall cracks. Nimble Toes Lv. 1 lets you use tools held in your feet to undo hand restraints within reach. At Lv. 2, your feet can also help you struggle.	足裏か足指が拘束されていると、足に持てるのは1個までで、レア消耗品は持てない。足裏だけの拘束なら壁の隙間に道具を入れられる。「足指の柔軟」Lv.1で足に持った道具を使い、足の届く手の拘束を解ける。Lv.2からはもがくときにも足を使える。
+用脚安装磁力钩	Attach a Magnetic Hook with your feet	足でマグネットフックを取り付ける
+脚趾自由时，用脚拿住磁力钩，坐着面向安装点，或仰躺背对安装点。只能装在低位。	With your toes free, hold the hook with your feet. Sit facing the mounting point or lie on your back facing away from it. Only low mounts are available.	足指が自由な状態でフックを足に持ち、取り付け位置に向かって座るか、背を向けて仰向けになる。下段にのみ取り付けられる。
+选中随身物品，按 U 使用。手持饮料袋，用另一只手或嘴撕开。嘴碰到袋口就能喝。	Select a carried item and press U to use it. Hold the drink pouch in one hand and tear it open with your other hand or teeth. Bring the opening to your mouth to drink.	持ち物を選び、Uキーで使う。飲料のパウチを片手で持ち、もう片方の手か口で開ける。飲み口を口元に近づけると飲める。
+选中随身物品，点「撕开」「饮用」「拆卸」或「放置」。手持饮料袋，用另一只手或嘴撕开。嘴碰到袋口就能喝。	Select a carried item and tap Tear Open, Drink, Remove or Place. Hold the drink pouch in one hand and tear it open with your other hand or teeth. Bring the opening to your mouth to drink.	持ち物を選び、「開封」「飲む」「取り外す」「置く」をタップする。飲料のパウチを片手で持ち、もう片方の手か口で開ける。飲み口を口元に近づけると飲める。
+旧工具间 · 床面	Old Tool Room · Bed	旧工具室・ベッドの上
+开始游戏	Start Game	ゲーム開始
+箱已关闭	Closed	閉鎖中
+关门	Close	閉める
+开门	Open	開ける
+出门	Go out	外に出る
+魔法书	Spellbook	魔法書
+魔法书  ·  技能与法术	Spellbook · Skills and spells	魔法書・スキルと魔法
+关上鞋柜	Close shoe cabinet	下駄箱を閉める
+打开鞋柜	Open shoe cabinet	下駄箱を開ける
+更换服装	Change outfit	着替える
+黑丝连体衣	Black bodysuit	黒のボディストッキング
+白丝连体衣	White bodysuit	白のボディストッキング
+肉丝连体衣	Nude-tone bodysuit	肌色のボディストッキング
+衣柜	Wardrobe	クローゼット
+撤销上一步	Undo	元に戻す
+导入进度	Import progress	進行状況を読み込む
+导出进度	Export progress	進行状況を書き出す
+选择文件	Choose file	ファイルを選択
+全部档案备份	Back up all profiles	一括バックアップ
+暂无进度	No progress yet	進行データがありません
+导出全部档案、天赋和局内存档为 JSON 文件。导入会替换全部进度，可撤销上一次导入。	Export all profiles, talents and in-game saves to a JSON file. Importing replaces all progress. You can undo the last import.	全プロフィール、タレント、プレイ中のセーブデータをJSONファイルに書き出します。読み込むとすべての進行データが置き換わります。直前の読み込みは取り消せます。
+请求方　	Requested by 	リクエスト元　
+无法确认请求方，请仅在你主动发起操作时继续。	Unknown app. Continue only if you requested this transfer.	リクエスト元が不明です。自分で転送を開始した場合のみ続けてください。
+其他应用请求导入进度	Another app wants to import progress	他のアプリが進行データの読み込みを要求しています
+其他应用请求导出进度	Another app wants to export progress	他のアプリが進行データの書き出しを要求しています
+由你选择进度文件。导入会替换当前进度，可在此撤销上一步。	Choose a file to replace your current progress. You can undo the import here.	ファイルを選ぶと現在の進行データが置き換わります。直前の読み込みはここで取り消せます。
+由你选择保存位置。进度文件包含个人档、预设档、天赋与局内存档。	Choose where to save your personal and preset profiles, talents and in-game saves.	個人とプリセットのプロフィール、タレント、プレイ中のセーブデータの保存先を選んでください。
+选择文件并导入	Choose file and import	ファイルを選んで読み込む
+选择位置并导出	Choose location and export	保存先を選んで書き出す
+刷新进度失败，请退出并重启游戏。	Couldn’t refresh your progress. Restart the game.	進行データを更新できませんでした。ゲームを再起動してください。
+已撤销上一步。	Last action undone.	直前の操作を取り消しました。
+请在系统文件选择器中完成操作。	Complete the transfer in the system file picker.	システムのファイル選択画面で操作を完了してください。
+进度已导入，返回后生效。	Progress imported. Go back to apply it.	読み込みが完了しました。戻ると反映されます。
+进度已导出。	Progress exported.	書き出しが完了しました。
+无法识别文件类型	Unknown file type	ファイル形式を認識できません
+没有可导出的进度文件	No progress to export	書き出せる進行データがありません
+上一次文件操作尚未完成	A file operation is still in progress	前のファイル操作が完了していません
+游戏进度-	GameProgress-	ゲーム進行データ-
+*.json;进度;application/json	*.json;Game progress;application/json	*.json;進行データ;application/json
+无法打开系统文件选择器	Couldn’t open the system file picker	システムのファイル選択画面を開けません
+*.json;进度	*.json;Game progress	*.json;進行データ
+请选择系统文件选择器中的本地文件	Choose a local file in the system file picker	システムのファイル選択画面で端末内のファイルを選んでください
+无法创建导入目录	Couldn’t create the import folder	読み込み用フォルダーを作成できません
+请选择其他位置	Choose a different location	別の保存先を選んでください
+无法开始传输文件	Couldn’t start the file transfer	ファイル転送を開始できません
+传输中断，请重试	Transfer interrupted. Try again.	転送が中断されました。もう一度お試しください。
+无法读取文件，请先保存到手机再试	Can’t read this file. Save it to your phone and try again.	読み取れません。スマートフォンに保存してから再度お試しください。
+文件为空或无法读取，请重新选择	File is empty or unreadable. Choose another file.	ファイルが空か、読み取れません。別のファイルを選んでください。
+请选择不超过 64 MiB 的文件	Choose a file no larger than 64 MiB.	64 MiB以下のファイルを選んでください。
+无法写入，请检查可用空间或更换位置	Can’t save here. Check available space or choose another location.	保存できません。空き容量を確認するか、別の保存先を選んでください。
+读取中断，请重新选择文件	Reading was interrupted. Select the file again.	読み取りが中断されました。ファイルを選び直してください。
+写入失败，请检查可用空间	Couldn’t write the file. Check available space.	書き込めませんでした。空き容量を確認してください。
+文件传输不完整，请重试	Transfer incomplete. Try again.	転送が完了しませんでした。もう一度お試しください。
+进度文件不完整、已损坏或与当前版本不兼容。	This file is incomplete, damaged or incompatible with this version.	ファイルが不完全か破損しているか、現在のバージョンに対応していません。
+写入进度失败，请检查可用空间。	Couldn’t save progress. Check available space.	進行データを保存できませんでした。空き容量を確認してください。
+上次进度操作未能恢复，请保留应用数据，腾出空间后重启。	Recovery failed. Keep the app data intact, free up space and restart the game.	復旧できませんでした。アプリのデータを消さずに空き容量を増やし、ゲームを再起動してください。
+还没有可以备份的进度。	No progress to back up yet.	バックアップできる進行データがありません。
+请选择第 1 至 4 栏。	Choose a slot from 1 to 4.	スロット1～4を選んでください。
+没有可撤销的操作，或进度已发生变化。	Nothing to undo, or progress has changed.	取り消せる操作がないか、進行データが変更されています。
+原有进度读取失败，已停止操作。	Couldn’t read existing progress. Operation cancelled.	現在の進行データを読み取れなかったため、操作を中止しました。
+旧版备份不包含额外档案。为保留现有档案，已取消导入。	This older backup lacks extra profiles. Import cancelled to keep your existing profiles.	旧形式のバックアップには追加プロフィールが含まれていません。既存のプロフィールを残すため、読み込みを中止しました。
+进度文件异常或版本不兼容（%s）。	Invalid or incompatible progress file (%s).	進行データが無効か、バージョンが対応していません（%s）。
+没有可删除的备份。	No backup to delete.	削除できるバックアップがありません。
+天赋点未知	Talent points unknown	タレントポイント不明
+预设天赋	Preset talents	プリセットタレント
+%s %d 点 · 剩余 %d 点	%s %d pts · %d left	%s %dポイント・残り%dポイント
+当前进度	Current progress	現在の進行状況
+备份 %d	Backup %d	バックアップ%d
+空栏位	Empty slot	空きスロット
+备份异常	Invalid backup	バックアップが無効です
+局内存档 %d 个	In-game saves: %d	プレイ中のセーブ %d件
+ · 含预设档	 · Preset included	・プリセットあり
+ · 额外档案 %d 个	 · Extra profiles: %d	・追加プロフィール %d件
+进度包超过 64 MiB，暂时无法导出。	Backup exceeds 64 MiB and can’t be exported.	バックアップが64 MiBを超えるため書き出せません。
+正在出门	Heading out…	外出中…
+正在前往地下工厂	Heading to the underground factory…	地下工場へ移動中…
+正在想办法输给杂兵	Trying to lose to a grunt…	雑魚に負ける方法を考え中…
+正在被绑得严严实实	Getting tied up tight…	きつく縛られているところ…
+正在乖乖投降	Surrendering without a fight…	おとなしく降参中…
+来体验紧缚的前辈路过了	A fellow magical girl stops by to try the ropes.	緊縛を体験しに来た先輩が通りかかった。
+前辈顺手把我救了出来	She gets me out on her way past.	先輩がついでに助けてくれた。
+正在被送回卧室	Being taken back to my bedroom…	寝室へ送られているところ…
+放置	Place	置く
+收回门楔	Pick up doorstop	ドアストッパーを回収
+可推到门口挡门。	Slide it under a door to hold it in place.	扉の下に押し込むと、扉を固定できる。
+收回防滑垫	Pick up mat	滑り止めマットを回収
+压住垫面的部位滑脱灵巧 +2。	+2 Dexterity when slipping free of a restraint pressed against the mat.	マットに押し当てた部位は、すり抜け時に器用さが2上がる。
+用能活动的手或脚放置	Use a free hand or foot to place it.	動かせる手か足で置く。
+够不到地面	Can't reach the floor.	床に届かない。
+放下了%s	Placed %s	%sを置いた
+\n监控室钥匙卡已交回%s。	\nThe Monitor Room Keycard was returned to %s.	\n監視室のキーカードは%sに返却済み。
+\n已储存 %s / 15	\nMana stored: %s / 15	\n蓄積マナ　%s / 15
+可安装 1 次	One use	設置は1回限り
+随身生效	Active while carried	携帯中に有効
+返回住宅	Return home	自宅に戻る
+撕开	Tear Open	開封
+饮用	Drink	飲む
+拆卸	Remove	取り外す
+撕开了能量饮料袋	Opened the energy drink pouch.	エナジードリンクを開封した。
+正在撕开能量饮料袋	Opening the energy drink pouch…	エナジードリンクを開封中…
+喝下了能量饮料	Drank the energy drink.	エナジードリンクを飲んだ。
+正在喝能量饮料	Drinking the energy drink…	エナジードリンクを飲んでいる…
+拆下了通风口格栅	Removed the vent cover.	通気口の格子を外した。
+正在拆卸通风口格栅	Removing the vent cover…	通気口の格子を取り外し中…
+道具已移走	The item has been moved.	アイテムは移動済み。
+先撕开饮料袋	Open the pouch first.	先にパウチを開ける。
+先空出口部	Free your mouth first.	先に口を空ける。
+嘴够不到饮料袋	Your mouth can't reach the pouch.	口がパウチに届かない。
+手够不到嘴	Your hand can't reach your mouth.	口に手が届かない。
+先拿到手里	Hold it in your hand first.	先に手に持つ。
+手掌或手指受限	Your palm or fingers are bound.	手のひらか指が拘束されている。
+饮料袋已开封	The pouch is already open.	パウチは開封済み。
+另一只手或嘴够不到袋口	Neither your free hand nor your mouth can reach the seal.	もう片方の手も口もパウチの端に届かない。
+需要另一只手或嘴帮忙撕开	Use your other hand or teeth to tear it open.	もう片方の手か口で開ける。
+手要够到低处的格栅	Reach down to the vent cover with your hand.	低い位置の格子に手を伸ばす。
+带出林肯法球、闪烁匕首、回魔石、磁力钩或稀有遥控器，每件折算 %d 枚魔法币。	Escape with Linken's Sphere, a Blink Dagger, a Mana Stone, a Magnetic Hook or a rare remote to earn %d Magic Coins per item.	リンケンズ・スフィア、瞬きの短剣、魔力石、マグネットフック、レアのリモコンを持ち帰ると、1個につき魔法コイン%d枚に換算される。
+选中随身物品，按 {use_remote} 使用。手持饮料袋，用另一只手或嘴撕开。嘴碰到袋口就能喝。	Select a carried item and press {use_remote} to use it. Hold the drink pouch in one hand and tear it open with your other hand or teeth. Bring the opening to your mouth to drink.	持ち物を選び、{use_remote}で使う。飲料のパウチを片手で持ち、もう片方の手か口で開ける。飲み口を口元に近づけると飲める。
+使用	Use	使う
+请用手或脚拿住磁力钩	Hold the Magnetic Hook in your hand or with your feet.	手か足でマグネットフックを持つ。
+先稳住身体	Regain your balance first.	先に体勢を整える。
+脚够不到低位安装点	Your feet can't reach the low mount.	足が下段の取り付け位置に届かない。
+请靠近墙上钢板或金属柜侧面	Move closer to a steel wall panel or the side of a metal cabinet.	壁の鋼板か金属製の棚の側面に近づく。
+已装上磁力钩 · %s位	Magnetic Hook attached · %s	マグネットフックを設置・%s位置
+返回家中	Return home	自宅に戻る
+禁止携带	Not allowed	持ち込み禁止
+能量饮料袋（已开封）	Energy Drink (Open)	エナジードリンク（開封済み）
+磁力钩脱落	The Magnetic Hook came loose.	マグネットフックが外れた。
+借力剩余 %d 次，拉开拉链后脱落。	Pulls remaining: %d. Unzipping detaches the hook.	引っ張れる回数は残り%d回。ファスナーを開けると外れる。
+乖乖投降	Surrender	おとなしく降参する
+投降后回到卧室，收押装备升一档。解开全部拘束具才能出门。本局不结算，已有存档保留。	Surrender to return to your bedroom. Your detention gear goes up one tier. Remove all restraints before leaving. This run ends without rewards. Existing saves are kept.	降参すると寝室に戻り、収容時の装備が1段階強化される。外出するには拘束具をすべて外す必要がある。今回の報酬は得られないが、既存のセーブデータは残る。
+投降后回到卧室，收押装备升一档。\n本局不结算，已有存档保留。	Return to your bedroom with detention gear one tier higher.\nNo rewards for this run. Existing saves are kept.	寝室に戻り、収容時の装備が1段階強化されます。\n今回の報酬はありません。既存のセーブデータは残ります。
+确认投降	Surrender	降参する
+乖乖投降？	Surrender?	降参しますか？
+%s检查了替身	%s inspected the decoy	%sが身代わりを調べた
+%s调高了震动档位	%s increased the vibration level	%sが振動を強めた
+自救	Free yourself	自力で脱出
+按住拉出	Hold to pull	長押しで引き抜く
+拘束衣 · 手部	Suit · Hands	拘束服・手
+漏气	Leaking	空気漏れ
+用挂钩拉开拉链	Use a hook to unzip	フックでファスナーを開ける
+需要力量 %d	Requires %d Strength	必要な筋力 %d
+开锁工具箱	Lockpick Kit	ピッキングキット
+附魔小刀	Enchanted Knife	魔法のナイフ
+先解开身上的拘束具	Remove all restraints first	先に拘束具をすべて外す
+放回书桌	Return to desk	机に戻す
+%s录像带自选	%s Tape Choice	%sテープ選択券
+%s自选券	%s Ticket	%s選択券
+%s映片	%s Reel	%sフィルム
+还差 %d 张%s自选券	Tickets needed: %d (%s)	あと%d枚（%s選択券）
+还差 %d 枚%s映片	Reels needed: %d (%s)	あと%d枚（%sフィルム）
+%s电子保险箱	%s Electronic Safe	%sの電子金庫
+%s掉落了%s	%s dropped %s	%sが%sを落とした
+%s已结束	%s ended	%sが終了
+%s将在 3 秒后重启	%s will restart in 3s	%sが3秒後に再起動
+替身触发了%s	Decoy triggered %s	デコイが%sを作動させた
+触发了%s	Triggered %s	%sが作動
+%s已拆除	%s disarmed	%sを解除
+被%s覆盖	Covered by %s	%sで覆われている
+%s已停机 · %s	%s disabled · %s	%sが停止・%s
+%s停机 · %s	%s offline · %s	%s停止・%s
+巡逻检查了替身，%s	Decoy inspection · %s	デコイの点検・%s
+%s正将你带回工具间	%s is taking you back to the Tool Room	%sが工具室へ連行中
+%s正将你带回牢房	%s is taking you back to the cell	%sが牢へ連行中
+%s已锁上工具间的门	%s locked the Tool Room	%sが工具室を施錠
+%s已锁上牢门	%s locked the cell	%sが牢を施錠
+%s发现了你 · 	%s spotted you · 	%sに見つかった・
+%s检查完毕 · %d 秒内免检	%s finished the inspection · No checks for %ds	%sの検査終了・%d秒間は検査免除
+%s资料	%s	%s資料
+到书桌旁用附魔小刀刺破拘束衣。	Use the enchanted knife at the desk to puncture the suit.	机のそばで魔法のナイフを使い、拘束衣に穴を開けよう。
+用附魔小刀切开破口。	Widen the tear with the enchanted knife.	魔法のナイフで破れ目を切り広げよう。
+先解开外层拘束具。	Remove the outer restraints first.	先に外側の拘束具を外そう。
+书桌上有开锁工具箱。	The lockpick kit is on the desk.	机の上にピッキングキットがある。
+背对挂钩，勾住袋身。	Face away from the hook and catch the bag on it.	フックに背を向け、袋を引っ掛けよう。
+书桌上有附魔小刀。	The enchanted knife is on the desk.	机の上に魔法のナイフがある。
+摔落了%s	Dropped %s in the fall	転んで%sを落とした
+摔落 %s	Dropped %s	落下・%s
+%s魔力漩涡	%s Mana Vortex	%sのマナの渦
+没收%s	Confiscated %s	%sを没収
+锁上%s	Locked %s	%sを施錠
+收紧%s	Tightened %s	%sを締め直した
+调高%s	Increased %s intensity	%sの強度を上げた
+加固%s	Reinforced %s	%sを補強
+追加%s	Added %s	%sを追加
+合并到%s	Stack in %s	%sにまとめる
+取到%s	Take with %s	%sで取る
+移到%s	Move to %s	%sに移す
+交换 · %s	Swap · %s	交換・%s
+蹲下拿取%s	Crouch to pick up %s	しゃがんで%sを拾う
+用%s拿取	Pick up with %s	%sで拾う
+你握住了%s	Gripped the %s	%sを握った
+你勾住了%s	Hooked the %s with your foot	%sに足を掛けた
+你咬住了%s	Bit down on the %s	%sをくわえた
+你取回了%s	Retrieved %s	%sを取り戻した
+你拿起了%s	Picked up %s	%sを拾った
+你正在尝试握住%s	Gripping the %s	%sを握ろうとしている
+你正在尝试勾住%s	Hooking the %s with your foot	%sに足を掛けようとしている
+你正在尝试咬住%s	Biting down on the %s	%sをくわえようとしている
+你正在尝试取回%s	Retrieving %s	%sを取り戻そうとしている
+你正在尝试拿起%s	Picking up %s	%sを拾おうとしている
+口	Mouth	口
+%s硬棱	%s hard edge	%s段の硬い縁
+%s粗面	%s rough surface	%s段の粗い面
+%s防滑边	%s rubber edge	%s段の滑り止め
+%s挡边	%s raised edge	%s段のストッパー
+，显示视野内的墙缝和敌人的随身物品	, plus wall cracks and enemy inventories in sight	、視界内の壁の隙間と敵の所持品を表示
+指向视野外最近的未发现漩涡和保险柜	Points to the nearest undiscovered vortex and safe outside your view	視界外で最も近い未発見のマナの渦と金庫を示す
+口部和脚趾	Mouth and toes	口と足指
+口部或脚趾	Mouth or toes	口または足指
+%s受限	%s restricted	%sが制限中
+按住连射，空弹时再按一次装填。	Hold to fire. Press again when empty to reload.	長押しで連射。弾切れ時にもう一度押すと装填。
+点按射击，空弹时再按一次装填。	Tap to fire. Tap again when empty to reload.	タップで発射。弾切れ時にもう一度タップで装填。
+通往%s	To %s	%sへ
+%s内	Inside %s	%sの中
+可安装　%s	Fits %s	設置可能　%s
+缝内　%s	In crevice · %s	隙間の中・%s
+%s崩开	%s burst open	%sが弾けた
+拉开了%s	Unzipped %s	%sを開けた
+%s脱落	%s came off	%sが外れた
+%s冷却中	%s is on cooldown	%sはクールダウン中
+%s已开启	%s on	%sオン
+%s已关闭	%s off	%sオフ
+%s档	%s	%sモード
+%s钥匙	%s Key	%sの鍵
+%s钥匙卡	%s Keycard	%sのカードキー
+%s密码卡	%s Code Card	%sの暗証カード
+%s%d号保险柜钥匙	%s Safe No. %d Key	%s%d号金庫の鍵
+自救提示	Escape tips	脱出のヒント
+用书桌上的附魔小刀刺破手部。	Use the enchanted knife on the desk to pierce the glove.	机の魔法のナイフで手袋に穴を開けよう。
+投降后本局不结算。回到卧室时，收押装备升一档，能上锁的都会上锁。解开全部拘束具后才能出门。	Surrendering ends the run without rewards. Back in your bedroom, your restraints go up one tier and all available locks engage. Remove every restraint before leaving.	降参すると報酬なしで終了。寝室に戻ると収容時の装備が1段階強化され、施錠できるものはすべて施錠されます。外に出るには拘束具をすべて外してください。
+本局不结算	No rewards for this run	今回の報酬はありません
+投降	Surrender	降参
+先解开拘束具	Remove your restraints first	先に拘束具を外そう
+换装	Change outfit	着替える
+换装保存失败	Couldn’t save outfit	衣装を保存できませんでした
+先取下%s	Remove %s first	先に%sを外す
+像素原色 · 低显卡负载	Original pixels · Low GPU load	ピクセル原色・低負荷
+精细光影、金属地面反射	Detailed lighting and metal floor reflections	精細な光と影・金属床の反射
+快感满时，屏幕随语音溅起水花。\n简化模式减少水珠和画面晃动。	At max pleasure, splashes follow the voice.\nReduced effects mean fewer droplets and less camera shake.	快感が最大になると声に合わせて水しぶきが上がります。\n簡易表示では水滴と画面の揺れを抑えます。
+K9 包含爪套、尾巴和爬行动作。装备强度随警戒提高。\n档位可在「收押规格」中选择。	K9 adds paw mitts, tails and crawling. Gear gets stronger as alert rises.\nChoose a tier under Detention.	K9では足カバー、しっぽ、四つん這い移動が追加されます。警戒度に応じて装備が強化されます。\n「収容条件」で段階を選べます。
+电击项圈在警戒 40 起可能配发，90 起收押必配。\n启用后可选「挣扎检测」。关闭后已有项圈仍生效。	Shock collars may appear at alert 40 and are guaranteed on capture at 90.\nEnable to use Struggle Detection. Existing collars stay active if disabled.	警戒度40から電撃首輪が出現し、90以上では収容時に必ず装着されます。\n有効にすると「もがき検知」を選べます。無効にしても装着済みの首輪は作動します。
+重启后按 F10 管理模组或打开市场。\n模组会在电脑上运行代码，请只安装你信任的模组。	Restart, then press F10 to manage mods or browse the marketplace.\nMods run code on your PC. Only install mods you trust.	再起動後、F10でMOD管理やマーケットを開けます。\nMODはPC上でコードを実行します。信頼できるものだけを導入してください。
+搜索问题	Search questions	質問を検索
+搜索%s	Search %s	%sを検索
+移动也支持方向键。防摔、挣扎和挂钩共用移动键。	Use movement keys or arrows to balance, struggle and use hooks.	バランス維持、もがき、フック操作には移動キーか矢印キーを使えます。
+撬锁也支持回车和鼠标左键。	You can also pick locks with Enter or left click.	ピッキングにはEnterか左クリックも使えます。
+重复按键可切换同键操作。	Press again to cycle actions on the same key.	同じキーを繰り返し押すと操作が切り替わります。
+「%s」新按键　Esc 取消	New key for %s · Esc to cancel	「%s」の新しいキー　Escで取消
+改键已生效，保存失败。	Key changed but couldn’t be saved.	キーを変更しましたが、保存できませんでした。
+徽章保存失败，请重新打开徽章页	Couldn’t save badges. Reopen the badge screen.	バッジを保存できませんでした。バッジ画面を開き直してください。
+JSON 备份包含全部档案、天赋和局内存档。导入将替换全部进度，可撤销一次。	JSON backups include all profiles, talents and run saves. Import replaces all progress. You can undo it once.	JSONには全プロフィール、才能、プレイ中のセーブが含まれます。読み込むと全進行状況が上書きされます。復元は1回のみ可能です。
+导入将替换当前进度，可撤销一次。	Import replaces current progress. You can undo it once.	現在の進行状況を上書きします。1回だけ元に戻せます。
+导出文件包含个人档、预设档、天赋与局内存档。	Includes your personal profile, presets, talents and run saves.	個人プロフィール、プリセット、才能、プレイ中のセーブを含みます。
+读档将丢失未保存的进度。	Loading will discard unsaved progress.	ロードすると未保存の進行状況は失われます。
+永久删除 %02d 号存档及其备份？	Permanently delete save %02d and its backup?	セーブ%02dとバックアップを完全に削除しますか？
+请先恢复此存档所属的档案	Restore this save’s profile first.	先にこのセーブのプロフィールを復元してください。
+槽位 2–4 已满，可删除或覆盖旧档。	Slots 2–4 are full. Delete or overwrite a profile.	スロット2～4は使用中です。削除または上書きしてください。
+存入新槽位	Save to new slot	新規スロットに保存
+覆盖已有存档…	Overwrite a save…	上書き保存…
+个人档保留上一版。槽位 2–4 无自动备份。	Your personal profile keeps one backup. Slots 2–4 have no automatic backups.	個人プロフィールは前の版を保持します。スロット2～4に自動バックアップはありません。
+上一版备份将覆盖个人档（%d 个文件），移除备份中没有的配置。\n当前个人档不会自动备份，请先导出。	Restore your personal profile from backup? Files to restore: %d. Settings missing from the backup will be removed.\nExport your profile first. No automatic backup will be made.	前回のバックアップで個人プロフィール（%dファイル）を上書きし、含まれない設定は削除します。\n自動バックアップは作成されません。先に書き出してください。
+存档包包含养成进度、天赋和开局规则，不含局内存档。	Includes progression, talents and starting rules. Run saves are excluded.	育成状況、才能、開始時のルールを含みます。プレイ中のセーブは含みません。
+导出 ZIP	Export ZIP	ZIPを書き出す
+只导入可信的 ZIP 存档包。	Only import ZIP saves you trust.	信頼できるZIPセーブのみ読み込んでください。
+选择导入位置	Choose import slot	読込先を選択
+编号档已满	All numbered slots full	番号付きスロットに空きがありません
+覆盖个人档？系统将保留上一版。	Overwrite your personal profile? The previous version will be kept.	個人プロフィールを上書きしますか？前の版は保持されます。
+覆盖 %s？原档无法恢复，请先导出。	Overwrite %s? This can’t be undone. Export it first.	%sを上書きしますか？元に戻せません。先に書き出してください。
+\n新档案不继承旧局内存档。存档包中缺少的配置会被移除。	\nThe new profile won’t inherit old run saves. Settings missing from the package will be removed.	\n新しいプロフィールに以前のプレイ中のセーブは引き継がれません。パッケージにない設定は削除されます。
+槽位 2–4 删除后无法恢复。	Deleting profiles in slots 2–4 is permanent.	スロット2～4は削除すると復元できません。
+选择要删除的档案	Choose a profile to delete	削除するプロフィールを選択
+永久删除%s及关联的 %d 个局内存档文件（含备份）？	Permanently delete %s? Linked files to delete, including backups: %d.	%sと関連セーブ%dファイル（バックアップ含む）を完全に削除しますか？
+已存入%s（%d 个文件）。	Saved to %s. Files: %d.	%sに保存しました（%dファイル）。
+特殊口球和前后爪套都已上锁。	The special gag and front mitts and hind boots are locked.	特殊口枷と前後の足カバーはすべて施錠済みです。
+返回标题不计撤离，游戏不会自动存档。	Returning to the title won’t count as an escape. The game won’t autosave.	タイトルに戻っても脱出扱いにはなりません。自動保存もされません。
+靠近时门会自动打开。	Opens as you approach.	近づくと自動で開く。
+4 位密码 · 手指或脚趾需自由	4 digits · Free fingers or toes required	4桁・手指か足指が自由なとき
+每 10 抽至少 1 件四星及以上奖品	At least one 4★ or better every 10 draws	10回ごとに★4以上が1個確定
+已入库	Stored	保管済み
+满级录像带每盘换 1 枚同品质映片	Each max-level tape yields 1 Reel of the same rarity	最大レベルのテープは同レア度のフィルム1枚に交換
+查看未识别的物品和技能	View unrecognized items and skills	未識別のアイテムとスキルを見る
+当前版本不可用	Unavailable in this version	このバージョンでは使用不可
+存档已保留这些内容，列表显示原始编号。	Still saved. Original IDs are shown below.	セーブには保持されています。一覧には元のIDを表示します。
+取下腿环，环内物品会掉落。	Removing the thigh band drops its contents.	太ももバンドを外すと中身が落ちます。
+针或锋利的铁片可刺破拘束衣手部	Pierce the suit’s gloves with a needle or sharp metal shard	針か鋭い鉄片でスーツの手の部分に穴を開ける
+先解开外层胶带。	Remove the outer tape first.	先に外側のテープを剥がす。
+进度保存失败，请重试。	Couldn’t save progress. Try again.	進行状況を保存できませんでした。もう一度お試しください。
+奖励未保存，再选「%s」将放弃奖励。	Rewards not saved. Select “%s” again to forfeit them.	報酬は未保存です。もう一度「%s」を選ぶと放棄します。
+自动门无需刷卡。	Automatic doors need no card.	自動ドアにカードは不要。
+靠近墙面钢板或金属柜侧面	Move near a steel wall plate or the side of a metal cabinet	壁の鋼板か金属棚の側面に近づく
+限选一项 · 收押后重置	Choose one · Resets on capture	1つ選択・収容時にリセット
+所有停机敌人	All inactive enemies	停止中の敵すべて
+暂停旧工具间巡检	Suspend Old Tool Room patrols	旧工具室の巡回を停止
+警戒值	Alert	警戒度
+地图标出所有活动敌人	Show all active enemies on the map	稼働中の敵を全員マップに表示
+退还空闲技能栏	Refund unused skill slots	未使用のスキル枠を払い戻す
+1 点天赋换 1 个技能栏	1 talent point per skill slot	才能1ptでスキル枠+1
+法术位不足 4 个，魔法枪械失效。	Magic Firearms needs 4 spell slots.	魔法銃器には魔法枠が4つ必要。
+魔法枪械会从末尾卸下法术，留出 4 格。\n空闲法术位越多，弹量越大。	Magic Firearms unequips spells from the end to free 4 slots.\nMore free slots increase ammo capacity.	魔法銃器は末尾から魔法を外して4枠確保します。\n空きが多いほど装弾数が増えます。
+震动装备消耗的电量按以下比例转为魔力	Battery power converted to mana	振動装備の消費電力をマナに変換する割合
+战斗中体力恢复不中断，速度为平时的 %d%%	In combat, stamina keeps regenerating at %d%% of its normal rate	戦闘中も通常の%d%%の速度で体力が回復
+，高潮后获得「大贤者」	 and gain Arch Sage after climax	、絶頂後に「大賢者」を獲得
+，所有魔力恢复量 +20%	 and +20% to all mana recovery	、全マナ回復量+20%
+远程波动拳冷却 %s 秒	Ranged punch cooldown %s s	遠距離波動拳のクールタイム%s秒
+感知术指向视野外最近的未知魔力漩涡和保险柜	Perception points to the nearest undiscovered mana vortex and safe out of sight	知覚で視界外の未発見のマナ渦と金庫のうち、それぞれ最寄りの位置を示す
+感知术指向视野外最近的未知魔力漩涡	Perception points to the nearest undiscovered mana vortex out of sight	知覚で視界外の未発見のマナ渦のうち最寄りの位置を示す
+，追踪视野外最近的敌人 10 秒	 and track the nearest enemy out of sight for 10 s	、視界外で最も近い敵を10秒追跡
+乳头敏感度每 +1，快感自然消退速度 −10%	Each point of nipple sensitivity slows natural arousal decay by 10%	乳首の感度1につき快感の自然減少速度−10%
+只有 ★ 部位的挣扎能造成伤害	Only ★ sites take Struggle damage	★部位でのみもがきダメージが発生
+敏感度分配完成后可保存预设	Finish assigning sensitivity to save a preset	感度をすべて割り振るとプリセットを保存可能
+每用 2 点天赋，敏感度 +1。兑换点数除外。	+1 sensitivity per 2 talent points spent, excluding exchanges.	才能2pt消費ごとに感度+1。交換分は対象外。
+优先补最低项	Lowest first	低い順に振る
+每换 1 点天赋，敏感度 +1。	+1 sensitivity per talent point exchanged.	才能1pt交換ごとに感度+1。
+普通天赋每用 2 点，敏感度 +1	+1 sensitivity per 2 regular talent points spent	通常の才能2pt消費ごとに感度+1
+魔法枪械生效，超出栏位的法术已卸下。	Magic Firearms active. Excess spells unequipped.	魔法銃器が有効になり、枠を超えた魔法を外しました。
+法术栏不足，已卸下「%s」	Not enough slots. Unequipped %s.	魔法枠不足で「%s」を外しました。
+挣扎和滑脱的体力消耗 +%s	Struggle and Slip Free stamina cost +%s	もがき・すり抜けの体力消費+%s
+新佩戴的拘束具耐久 +%s	New restraints gain +%s durability	新しく装着する拘束具の耐久+%s
+施法成功后，所耗魔力的 %s 为一件运行中的装备充电	On a successful cast, %s of mana spent recharges one active device	詠唱成功時、消費マナの%sで稼働中の装備1つを充電
+非瞬发法术咏唱时间 +%s	Cast time +%s for non-instant spells	即時発動を除く魔法の詠唱時間+%s
+施法成功后，所耗魔力的 %s 转为快感	On a successful cast, %s of mana spent becomes arousal	詠唱成功時、消費マナの%sを快感に変換
+无人机和拘束盒追击速度 +%s	Drone and restraint box chase speed +%s	ドローンと拘束ボックスの追跡速度+%s
+无人机和拘束盒视距 +%s	Drone and restraint box sight range +%s	ドローンと拘束ボックスの視認距離+%s
+你的声音传播范围 +%s	Your sounds carry %s farther	音の届く範囲+%s
+小地图和大地图停用，任务目标仍可见	Both maps disabled. Objectives stay visible.	ミニマップと全体マップを無効化。目標は表示。
+压板、绊线和红外线更隐蔽，远处压板更淡	Plates, tripwires and lasers are harder to spot. Distant plates fade.	感圧板、ワイヤー、赤外線が見えにくくなり、遠くの感圧板はさらに薄くなる
+陷阱有 %s 几率追加另一种陷阱效果	%s chance for traps to trigger a second effect	罠が%sの確率で別の効果も発動
+每次收押都按所选规格配发装备	Each capture uses the chosen gear preset	収容ごとに選択した仕様の装備を支給
+掉率档位	Drop tier	ドロップ段階
+下一档  %d	Next  %d	次の段階  %d
+快感低于一半后，施法成功率随快感降低。	Below 50% arousal, cast success falls as arousal drops.	快感が半分を下回ると、快感が低いほど詠唱成功率が下がる。
+通风管道 +1 条。	+1 air duct.	通気ダクト+1本。
+通风管道 +2 条。	+2 air ducts.	通気ダクト+2本。
+通风管道 +2 条。发现通风口时显示出口房间。	+2 air ducts. Discovering a vent reveals its exit room.	通気ダクト+2本。通気口発見時に出口の部屋を表示。
+点选替身可控制它在身边 3 米内移动。替身触发陷阱后消失。	Select your decoy to move it within 3 m of you. It vanishes when it triggers a trap.	分身を選ぶと自分の周囲3m以内で移動可能。罠を発動すると消滅。
+身后的挂钩可见。	You can see hooks behind you.	背後のフックが見える。
+魔力刃的魔力消耗翻倍，可直接切割 %d 次，不占道具栏。	Mana Blade costs twice as much mana and grants %d direct cuts without using an item slot.	魔力刃の消費マナが倍になり、アイテム枠を使わず直接%d回切れる。
+法术位 ≥4 时，魔法枪械替代近身打。\n至少留空 4 格，空位越多，弹量越大。	With 4+ spell slots, Magic Firearms replaces Punch.\nKeep at least 4 slots free. More free slots give more ammo.	魔法枠が4つ以上で近接打撃が魔法銃器に変化。\n4枠以上空ける。空きが多いほど装弾数が増える。
+收押时，可用道具栏保留全部物品。	Keep items in all usable slots on capture.	収容時に使用可能な全枠のアイテムを保持。
+收押时，随机 %d 个可用道具栏保留物品。	Keep items in %d random usable slots on capture.	収容時に使用可能な枠からランダムに%d枠のアイテムを保持。
+震动装备消耗的电量有 %d%% 转为魔力。	Convert %d%% of battery power used by vibrating gear into mana.	振動装備の消費電力の%d%%をマナに変換。
+魔法弹可全向瞄准。	Aim Magic Bolt in any direction.	魔法弾を全方向に照準可能。
+体力达 10 点可坐起、挪动和借力	10 stamina to sit up, shuffle or brace	体力10で起き上がり、にじり移動、支えの利用が可能
+体力达 20% 可挣扎、滑脱、用工具和开箱	20% stamina to struggle, slip free, use tools or open containers	体力20%でもがき、すり抜け、道具使用、開箱が可能
+体力达 35% 可起身慢走、跳跃、攻击和施法	35% stamina to stand, walk slowly, jump, attack or cast	体力35%で立つ、歩く、跳ぶ、攻撃、詠唱が可能
+体力恢复速度 −40%，高潮声降为中声	Stamina regeneration −40%. Climax noise drops to medium	体力回復速度−40%、絶頂時の声は中音量
+行动体力消耗　紧勒 +25% · 贴身 +10% · 松脱正常	Action stamina cost +25% when tight, +10% when snug, normal when loose	行動時の体力消費はきついと+25%、密着時+10%、緩むと通常
+力竭时仍可转向。体力达 10 点可坐起、挪动和借力，达 20%（至少 10 点）可挣扎、滑脱、用工具和开箱，达 35% 可站起、蹲下、慢走、跳跃、攻击和施法。	You can still turn while exhausted. At 10 stamina you can sit up, shuffle or brace. At 20% (minimum 10), you can struggle, slip free, use tools or open containers. At 35%, you can stand, crouch, walk slowly, jump, attack and cast.	力尽きても方向転換は可能。体力10で起き上がり、にじり移動、支えの利用が可能。20%（最低10）でもがき、すり抜け、道具使用、開箱が可能。35%で立つ、しゃがむ、歩く、跳ぶ、攻撃、詠唱が可能。
+力量提高近战和挣扎伤害，加快体力恢复。	Strength increases melee and Struggle damage and speeds up stamina recovery.	筋力が高いほど近接・もがきダメージが増え、体力回復が速くなる。
+灵巧越高，滑脱越早，换姿越快，越不容易摔倒。	Dexterity lets you slip free sooner, change posture faster and fall less often.	器用さが高いほど早くすり抜けられ、姿勢変更が速くなり、転びにくくなる。
+每点法力增加 1 个法术栏，加快咏唱。空间背包初始 2 格。	Each Magic point adds 1 spell slot and speeds up casting. The spatial bag starts with 2 slots.	魔力1につき魔法枠+1、詠唱が速くなる。空間バッグは初期2枠。
+没穿高跟鞋时可从仰躺直接站起。腿部拘束等级越高，起身越费体力。	Stand up directly from lying down without high heels. Stronger leg restraints cost more stamina.	ハイヒール未着用時は仰向けから直接立てる。脚の拘束レベルが高いほど体力消費が増える。
+挣扎伤害 +50%。	Struggle damage +50%.	もがきダメージ+50%。
+施法成功率 +30%%，咏唱时间 −20%%。空间背包 +1 格，每 5 秒额外回 %.1f 点魔力。	Cast success +30%%, cast time −20%%. Spatial bag +1 slot. Recover %.1f extra mana every 5 s.	詠唱成功率+30%%、詠唱時間−20%%。空間バッグ+1枠。5秒ごとにマナを追加で%.1f回復。
+入场时，每种携带的钥匙卡消耗 1 张	Entry consumes one of each keycard carried	入場時に持ち込んだキーカードを各1枚消費
+%s每次震动都会引起轻微牵扯。	Each vibration of %s causes a slight tug.	%sが振動するたびに少し引っ張られる。
+点击查看部位 · 滚轮切换装备	Click to inspect · Scroll to cycle gear	クリックで部位を確認・ホイールで装備を切替
+每满 %d 点升一档，%d 点满档。届时一至三级箱柜的稀有率分别为 %d%%、%d%%、%d%%，罕见率均为 %d%%。	Gain a tier every %d points, up to %d. At the cap, rare rates for Lv 1–3 containers are %d%%, %d%% and %d%%. All three have a %d%% uncommon rate.	%d点ごとに1段階上昇し、%d点で最大。最大時のLv.1～3の箱のレア率は順に%d%%、%d%%、%d%%、アンコモン率は一律%d%%。
+初始警戒每提高 10 点，基础罕见率和稀有率分别提高 %.1f 和 %.1f 个百分点。档位越高，加成越小，满档后不再额外提高。	Every 10 starting Alert adds %.1f and %.1f percentage points to base uncommon and rare rates respectively. The bonus shrinks with each tier and reaches zero at the cap.	初期警戒度10ごとに基本のアンコモン率が%.1fポイント、レア率が%.1fポイント上昇。段階が上がるほど補正が小さくなり、最大時は補正なし。
+先用手或脚拿住磁力钩	Hold the magnetic hook in your hand or foot first	まず磁力フックを手か足で持つ
+个人档暂无备份	No personal backup yet	個人プロフィールのバックアップなし
+预设档暂无养成进度，请先保存。	Save progress to the preset first.	先にプリセットに育成状況を保存してください。
+所选槽位为空，请先保存养成进度。	Empty slot. Save your progress first.	空き枠です。先に育成状況を保存してください。
+文件选择器未打开，请换一种方式。	Couldn’t open the file picker. Try another method.	ファイル選択画面を開けません。別の方法をお試しください。
+ · 强化波动拳消耗 %d 魔力	 · Enhanced wave punch costs %d mana	・強化波動拳はマナ%d消費
+开局额外掉落一件随机罕见消耗品。	An extra random uncommon consumable drops at the start.	開始時にランダムなアンコモン消耗品が1個追加で出現。
+开局再掉落一根锐利的针，耐久 1/1，可刺破Ⅱ型拘束衣。	Start with an extra sharp needle (1/1) that can pierce a Type II suit.	開始時に鋭い針（耐久1/1）が追加で出現。Ⅱ型拘束衣を刺し破れる。
+箱柜基础稀有率提高 5 个百分点，满档概率不变。	Base rare drop rate for containers +5 percentage points. The cap stays the same.	箱の基本レア率が5ポイント上昇。最大時の確率は変わらない。
+强化波动拳每发消耗 10 魔力，伤害 +50%，击退更远。挡下首发后伤害减半，挡下第 2 发后消失。	Enhanced wave punches cost 10 mana, deal 50% more damage and knock enemies back farther. The first block halves the damage. The second stops the wave.	強化波動拳は1発につきマナ10消費。ダメージ+50%、吹き飛ばす距離も伸びる。1回防がれるとダメージが半減し、2回目で消滅。
+转身	Turn around	振り向く
+收起人物栏	Hide character panel	キャラクター欄を閉じる
+展开人物栏	Show character panel	キャラクター欄を開く
+3 级时，箱柜稀有率额外提高 5 个百分点，普通和罕见各降低 2.5 个百分点。满档仍生效。	At Lv 3, rare drops gain 5 percentage points. Common and uncommon drops each lose 2.5 points. Applies even at the highest tier.	Lv.3で箱のレア率が5ポイント上がり、コモンとアンコモンが各2.5ポイント下がる。最高段階でも有効。
+初始警戒每提高 10 点，基础罕见率和稀有率分别提高 %.1f 和 %.1f 个百分点。警戒加成随档位升高而减小，满档后归零。	Every 10 starting Alert adds %.1f percentage points to the base uncommon rate and %.1f to the rare rate. The bonus shrinks at higher tiers and reaches zero at the cap.	初期警戒度10ごとに基本のアンコモン率が%.1fポイント、レア率が%.1fポイント上昇。段階が上がるほど補正が小さくなり、最大でゼロになる。
+已达最高档	Max tier	最高段階
+箱柜稀有率额外提高 5 个百分点，满档仍生效。	Rare drops from containers gain 5 percentage points, even at max tier.	箱のレア率が5ポイント上昇。最高段階でも有効。
+底栏不透明度	Bottom bar opacity	下部バーの不透明度
+右栏不透明度	Sidebar opacity	右パネルの不透明度
+%s重新上锁。	%s Locks restored.	%s再施錠完了。
+%s加固完成。	%s Reinforcements fitted.	%s補強完了。
+用附魔小刀刺破拘束衣	Pierce the suit with the enchanted knife.	魔法のナイフで拘束衣に穴を開ける
+用附魔小刀刺破	Pierce with the enchanted knife	魔法のナイフで穴を開ける
+附魔小刀可刺破拘束衣手部	Use the enchanted knife to pierce the glove.	魔法のナイフで拘束衣の手袋に穴を開けられる
+固定架	Mount	固定具
+书桌	Desk	机
+仅限工厂	Factory only	工場限定
+震动干扰	Vibration	振動の影響
+松手了	Lost grip	手が離れた
+震动打断	Vibration	振動で中断
+已中断	Interrupted	中断
+电池容量	Battery	電池容量
+震动快感	Vibration	振動の快感
+牵扯快感	Pull	引っ張りの快感
+挣扎难度	Struggle	もがき難度
+滑脱难度	Slip free	すり抜け難度
+收纳格数	Capacity	収納数
+剩余电量	Charge	電池残量
+%d 格	×%d	%d枠
+撤离魔法阵浮现	An escape circle appeared.	脱出用の魔法陣が出現した
+正在作为肉货被严密紧缚放置高潮	Bound and left to climax before shipment…	出荷を待つ間、きつく縛られたまま絶頂を迎えている
+正在被严密打包	Being wrapped up tight…	厳重に梱包されている
+正在被装箱	Being packed into a crate…	箱に詰められている
+正在运输	In transit…	輸送中
+正在被路过的前辈顺手解救	A passing senior comes to the rescue…	通りかかった先輩が助けてくれた
+被送回了家	Back home	家に送り届けられた
+正在传送	Teleporting…	転送中
+变身中	Transformed	変身中
+拘束衣遮挡	Blocked by suit	拘束衣に覆われている
+贞操带遮挡	Blocked by belt	貞操帯に覆われている
+外层遮挡	Covered	上から覆われている
+已占用	Occupied	装着済み
+手臂受限	Arms bound	腕が動かせない
+需要上身绳缚	Needs torso rope	上半身の縄が必要
+需要马具口球	Needs harness gag	ハーネスギャグが必要
+口球等级不符	Wrong gag level	ギャグのレベルが違う
+需要腿环或腿带	Needs leg band or strap	脚輪か脚ベルトが必要
+需要项圈或腕绳	Needs collar or wrist rope	首輪か手首の縄が必要
+鞋履遮挡	Blocked by shoes	靴に覆われている
+姿势不符	Change pose	姿勢が合わない
+加固带未解	Remove extra strap	補強ベルトを外す
+需要后手观音缚	Needs reverse prayer tie	後ろ合掌縛りが必要
+部位冲突	Slot conflict	装着部位が重複
+拘束具柜	Gear cabinet	拘束具棚
+%d 款	Styles: %d	%d種類
+撤回	Undo	元に戻す
+确认佩戴	Equip	装着する
+分缠胶带	Split tape	個別巻き
+躯干	Torso	胴体
+柜子是空的	Empty cabinet	棚は空です
+暂无可上锁的装备	Nothing to lock	施錠できる装備はありません
+在家完整取下的装备会收进柜子。	Gear removed intact at home goes here.	自宅で壊さずに外した装備はここに入ります。
+确认上锁	Lock	施錠する
+试穿　	Trying on: 	試着中　
+　待上锁	 · Lock pending	　施錠予定
+当前无法佩戴	Can't equip now	今は装着できません
+装备已变化，请重新试穿	Gear changed. Try it on again.	装備が変わりました。もう一度試着してください。
+绯结假日	Crimson Holiday	紅結びの休日
+晴蓝水畔	Blue Lagoon	青空の水辺
+午后例会	Afternoon Briefing	午後の定例会
+娘化铁男	Iron Maiden	鉄男・女性版
+故障机器人	Glitched Robot	故障ロボット
+传送失败	Teleport failed	転送失敗
+皮肤池 · 已集齐	Skins · Complete	スキン・完了
+皮肤池	Skins	スキンガチャ
+放大立绘	Zoom in	立ち絵を拡大
+星衣典藏　 /　 剩余 %d 款	Stellar Wardrobe  /  %d left	星衣コレクション　/　残り%d種
+五星必得未拥有的皮肤	Every 5★ unlocks a new skin	★5は必ず未所持のスキン
+集齐即停抽，只扣实际抽数的魔法币	Draws stop when you own them all. Pay only for draws made.	全種獲得で終了。引いた分だけ魔法コインを消費します。
+上一款	Previous skin	前のスキン
+下一款	Next skin	次のスキン
+常服 · 自宅	Casual · Home	私服・自宅
+局内使用 · 铁男	In game · Iron Man	ゲーム内・鉄男
+局内使用 · 主角	In game · Heroine	ゲーム内・主人公
+皮肤已集齐　·　本次 %d 抽，消耗 %d 枚魔法币	Collection complete  ·  Draws: %d  ·  Coins spent: %d	全種獲得　·　%d回引いて魔法コイン%d枚を消費
+返回星轨抽取	Back to Star Draw	星軌ガチャに戻る
+皮肤池独立保底	Separate skin pity counter	スキン専用の天井
+已解锁 · 衣柜	Unlocked · Wardrobe	解放済み・衣装棚
+从未拥有的皮肤中等概率抽取一款。	All unowned skins have equal odds.	未所持のスキンから均等な確率で1種が当たります。
+抽到即解锁，可在自宅衣柜换装。	New skins go straight to your wardrobe at home.	獲得したスキンは自宅の衣装棚で着替えられます。
+集齐所有皮肤后暂时关闭。十连中途集齐会立即停抽，只扣实际抽数的魔法币。	The pool closes when you own every skin. Even a ten-pull stops early. You only pay for draws made.	全種獲得でガチャは一時終了します。10連の途中でも止まり、引いた分だけ魔法コインを消費します。
+手能碰到 · 可直接	Within reach · 	手が届く・直接
+\n挣扎或用挂钩勾出	\nStruggle or use a hook	\nもがくかフックで外す
+自动收起装备栏	Auto-hide gear	装備欄を自動で隠す
+自动	Auto	自動
+挣扎或用挂钩勾出	Struggle or use a hook	もがくかフックで外す
+内件可单独取出	Insert comes out separately	中身だけ外せる
+内置设备	Built-in device	内蔵デバイス
+徽章新纪录　%s	New medal record  %s	メダル新記録　%s
+空间背包遗失 %d 格物品	Bag slots lost: %d	空間バッグ%d枠分を紛失
+魔法阵撤离	Circle escape	魔法陣で脱出
+收押 %d 次 ×%.1f	Detentions: %d ×%.1f	収容%d回 ×%.1f
+预计获得魔法币	Est. coins	獲得見込み
+魔法币余额	Coin balance	所持コイン
+剩余颗数越少，所需力量越低。力量高出要求至少 5 点时，再拉一颗就会带出整串。也可背对挂钩，勾住拉环后向外移。中途脱钩需退回钩旁重新勾住。每颗快感另加后庭敏感度。	Fewer beads need less Strength. Exceed the requirement by 5 to pull out the whole string with one more tug. Or face away from a hook, catch the ring and move away. If it slips off, return to the hook and try again. Anal sensitivity adds Pleasure per bead.	残りが少ないほど必要な筋力が下がる。必要値を5以上上回ると、あと1個引けば全部抜ける。フックに背を向けて輪を掛け、離れてもよい。外れたら戻って掛け直す。1個ごとに後庭の感度分の快感が加わる。
+震动较强，牵扯较弱。每消耗 3 点体力牵扯一次。每次震动额外牵扯一次，低、中、高频分别为正常牵扯的 50%、65%、80%。	Strong vibration, light pull. Every 3 Stamina spent triggers a pull. Each vibration adds a pull at 50%, 65% or 80% strength on low, medium or high.	振動が強く、引っ張りは弱い。体力を3消費するたびに1回引かれる。振動のたびに低速なら通常の50%、中速なら65%、高速なら80%の強さでさらに引かれる。
+震动较弱，牵扯较强。每消耗 3 点体力牵扯一次。每次震动额外牵扯一次，低、中、高频分别为正常牵扯的 50%、65%、80%。	Light vibration, strong pull. Every 3 Stamina spent triggers a pull. Each vibration adds a pull at 50%, 65% or 80% strength on low, medium or high.	振動が弱く、引っ張りは強い。体力を3消費するたびに1回引かれる。振動のたびに低速なら通常の50%、中速なら65%、高速なら80%の強さでさらに引かれる。
+视野受限，无法使用魔力控物。马具款口部拘束会固定眼罩。	Limits vision and blocks Telekinesis. A harness gag holds the blindfold in place.	視界が狭まり、魔力操作が使えなくなる。ハーネス付きの口枷で目隠しが固定される。
+眼罩不能靠挣扎取下。戴着马具款口部拘束时，主动滑脱眼罩的效果减半。	You can't struggle out of a blindfold. A harness gag halves your progress when slipping it off.	目隠しはもがいても外せない。ハーネス付きの口枷があると、自力で目隠しをずらす効果が半減する。
+锁只固定口栓本体。内件脱落后，口栓本体保留，效果与普通口球相同。	The lock secures only the gag. Once the insert comes out, the gag stays on and works like a regular ball gag.	錠が固定するのは本体のみ。中身が外れると本体が残り、通常のボールギャグと同じ効果になる。
+眼罩的主动滑脱效果减半。内件装在口栓上时，效果与假阳具口球相同。	Halves progress when slipping off a blindfold. With the insert fitted, this works like a dildo gag.	目隠しを自力でずらす効果が半減する。中身が付いている間はディルドギャグと同じ効果になる。
+内件不享受环境加成，也不单独计入紧缚奖励。	The insert gets no environmental bonuses and adds no separate Bondage Bonus.	中身には環境ボーナスが付かず、緊縛ボーナスにも別途加算されない。
+口栓上锁时也能单独挣脱内件。使用挂钩时，对准内件的判定圈，勾住后回到地图，往外挪一小步。	You can struggle the insert out even if the gag is locked. To use a hook, aim at the insert's circle, hook it, then return to the map and move a step away.	施錠中でも、もがいて中身だけを外せる。フックを使う場合は中身の判定円を狙い、掛けたらマップに戻って一歩離れる。
+无法用嘴携带道具，口部施法受干扰。眼罩的主动滑脱效果减半。	Blocks the mouth slot, disrupts oral casting and halves progress when slipping off a blindfold.	口に道具をくわえられず、口での詠唱が妨げられる。目隠しを自力でずらす効果が半減する。
+眼罩的主动滑脱效果减半。口部道具栏被封住。口部施法成功率 −%d%%。	Halves progress when slipping off a blindfold. Mouth slot blocked. Oral casting success −%d%%.	目隠しを自力でずらす効果が半減。口枠は使用不可。口での詠唱成功率 −%d%%。
+挂钩勾出	Pull with hook	フックで引き抜く
+基础奖励 %d 枚魔法币	Base reward: %d Magic Coins	基本報酬：魔法コイン%d枚
+保留规则	What you keep	持ち越し
+收押时只保留可用随身栏中的物品。空间背包按栏计数，空栏不计，同一栏的物品一起带走。	On detention, only items in usable carry slots can be kept. Each occupied Spatial Backpack slot counts once. Its contents stay together.	収容時に残せるのは使用可能な携帯枠の中身のみ。空間バックパックは空き枠を除いて枠単位で数え、同じ枠の中身はまとめて持ち越す。
+%s 点	%s pts	%s点
+右键点敌人可追踪。站定蓄力时，移动鼠标可原地转身瞄准。	Right-click an enemy to track it. Stand still while charging and move the mouse to turn and aim.	敵を右クリックで追尾。立ち止まってチャージ中はマウスで向きを変えて狙える。
+检查眼罩是否被马具固定。	Check whether a harness holds the blindfold in place.	目隠しがハーネスで固定されているか確認する。
+法术生效后消耗。取消施法或失去目标时保留。	Consumed when the spell takes effect. Canceling or losing the target keeps it.	魔法が発動すると消費する。中断した場合や対象を見失った場合は残る。
+铁男在主走廊待机。满警戒时离开旧工具间、击毁 5 台巡卫或拿到基地大门钥匙卡，他就会从待机位出发。每局仅唤醒一次。脱战 %d 秒后，每秒恢复 %d 点生命。收押后，损坏的门会修好。	Iron Man waits in the main hall. He activates once per run when you leave the Old Tool Room at max Alert, destroy 5 guards or take the main gate keycard. After %d seconds out of combat, he recovers %d HP per second. Damaged doors are repaired after detention.	鉄男は中央通路で待機。警戒度最大で旧工具室を出る、巡回兵を5体破壊する、基地正門のカードキーを入手する、いずれかで1プレイに1度だけ起動する。戦闘終了から%d秒後、毎秒HPが%d回復する。収容後に壊れた扉は修復される。
+成功撤离获得 1 点经验。带回普通、罕见、稀有资料，每份分别获得 1、2、3 点经验。撤离时每有 1 点警戒，经验总额增加 1%。每 10 点警戒计 1 枚魔法币。	Escape for 1 XP. Common, uncommon and rare files add 1, 2 and 3 XP each. Each Alert point at escape adds 1% to total XP. Every 10 Alert grants 1 Magic Coin.	脱出で経験値1。持ち帰った資料はコモン・アンコモン・レアの順に1、2、3ずつ加算。脱出時の警戒度1につき総経験値が1%増え、10につき魔法コイン1枚を獲得。
+先用低等级资料补足升级经验。剩余的普通、罕见、稀有资料每份分别计 %d、%d、%d 枚魔法币。	Lower-rarity files go toward leveling first. Each leftover common, uncommon or rare file earns %d, %d or %d Magic Coins respectively.	レア度の低い資料から先に経験値に換算する。余った資料はコモン・アンコモン・レアの順に1つあたり魔法コイン%d枚、%d枚、%d枚になる。
+带出林肯法球、闪烁匕首、回魔石、磁力钩或稀有遥控器，每件计 %d 枚魔法币。	Each Linken's Sphere, Blink Dagger, Mana Stone, Magnetic Hook or rare remote you bring back earns %d Magic Coins.	リンケンズ・スフィア、瞬きの短剣、魔力石、マグネットフック、レアなリモコンを持ち帰ると、1個につき魔法コイン%d枚を獲得。
+收押加成后，前 70 枚全计，接下来 60 枚折半，超过 130 枚的部分按 20%% 计。合计取整后发放 75%%。击败铁男另得 %.1f 枚。零头攒满 1 枚自动到账。	After the detention bonus, the first 70 coins count in full, the next 60 at half value and the rest at 20%%. Round down the total, then collect 75%%. Defeating Iron Man adds %.1f coins. Fractions carry over until they make a whole coin.	収容ボーナス適用後、最初の70枚は全額、次の60枚は半額、130枚を超えた分は20%%で計算。合計の端数を切り捨て、75%%を支給。鉄男撃破でさらに%.1f枚を獲得。端数は累積し、1枚になると自動で加算される。
+带着拘束具撤离可额外获得魔法币。腿环和能直接解开的拘束具不计分。口栓只算本体。变身期间撤离没有紧缚奖励。等级、种类、松紧和锁具决定分数。警戒越高，奖励越多。硬核模式再乘 1.5。前 10 分每分换 1 枚，接下来 20 分每 2 分换 1 枚，之后每 4 分换 1 枚，合计只取整数。	Escape in restraints for extra Magic Coins. Leg rings and gear you can undo by hand don't count. Only the plug gag's main piece counts. Escaping while transformed forfeits this bonus. Level, type, tightness and locks determine the score. Higher Alert increases the reward. Hardcore multiplies it by 1.5. Earn 1 coin per point for the first 10 points, then 1 per 2 for the next 20, then 1 per 4. Round down the total.	拘束具を着けたまま脱出すると魔法コインを追加で獲得。脚輪と手で外せる装備は対象外。プラグギャグは本体のみ。変身中の脱出では緊縛ボーナスなし。レベル、種類、締め具合、錠で得点が決まり、警戒度が高いほど報酬が増える。ハードコアではさらに1.5倍。最初の10点は1点で1枚、次の20点は2点で1枚、以降は4点で1枚。合計の端数は切り捨て。
+警戒低于 40 时，机械臂有 %d 点耐久，每 %d 秒追加一次装备。警戒达到 40 时为 %d 点、每 %d 秒一次，达到 90 时为 %d 点、每 %d 秒一次。	Below 40 Alert, the arm has %d durability and adds gear every %d seconds. At 40, it has %d durability and adds gear every %d seconds. At 90, it has %d durability and adds gear every %d seconds.	警戒度40未満では機械アームの耐久は%dで、%d秒ごとに装備を追加。40以上で耐久%d、%d秒ごと。90以上で耐久%d、%d秒ごと。
+拖动物品换位，或点「换位」再选去向。拖到地图上松手，朝松手方向丢出。点「丢弃」则向前丢。	Drag to swap items, or tap Swap and pick a slot. Drop an item on the map to throw it that way. Tap Drop to throw it forward.	ドラッグで入れ替えるか、「入れ替え」をタップして移動先を選ぶ。マップ上で離すとその方向に投げる。「捨てる」で正面に投げる。
+拖动物品换位，或按 {transfer_item} 选择去向。把物品拖到地图上松开，或按 {discard_item}，都能朝鼠标方向丢出。	Drag to swap items or press {transfer_item} to pick a slot. Release an item over the map or press {discard_item} to throw it toward the cursor.	ドラッグで入れ替えるか、{transfer_item}で移動先を選ぶ。マップ上で離すか{discard_item}を押すとカーソルの方向に投げる。
+按住右键或施法键蓄力，站定时移动鼠标转身瞄准，松开发射。也可用移动键或摇杆瞄准。	Hold right-click or the spell key to charge. Stand still and move the mouse to aim. Release to fire. You can also aim with movement keys or the stick.	右クリックか魔法キーを長押しでチャージ。静止中はマウスで向きを変え、離して発射。移動キーやスティックでも狙える。
+免受打断	Interruption immunity	中断無効
+净心咒生效或变身时，震动不会打断行动，快感也不会让你松手。震动装备在净心咒期间照常耗电，变身时暂停运行。	During Calm Mind or Transform, vibrations won't interrupt actions and Pleasure won't make you lose your grip. Devices still drain power during Calm Mind but pause during Transform.	浄心の呪または変身中は振動で行動が中断されず、快感で手が離れることもない。浄心の呪の間も電池は減るが、変身中は装置が止まる。
+初始警戒达到 40 后可开启。危险值 +40，紧缚奖励 ×1.5。局内仅在返回主页时自动存档，硬核存档只能从主页读取。	Requires 40 starting Alert. Danger +40 and Bondage Bonus ×1.5. The game only autosaves when you return to the title. Load Hardcore saves from the title only.	初期警戒度40で解放。危険度+40、緊縛ボーナス1.5倍。自動セーブはタイトルに戻る時のみ。ハードコアのデータはタイトルからのみロードできる。
+自动存档	Autosave	オートセーブ
+普通模式每 10 分钟自动保存一次。回到自宅或返回主页时也会保存。两种模式共用一个自动档，只保留最近一次进度。	Normal mode saves every 10 minutes, when you go home and when you return to the title. Both modes share one autosave slot. Only the latest save is kept.	通常モードでは10分ごと、帰宅時、タイトルに戻る時に自動保存。両モードで1枠を共有し、最新のデータだけが残る。
+警戒 20 起可能追加乳环、拉珠或肛钩。40 起还可能追加震动乳环、铃铛乳环、震动棒和跳蛋，70 起可追加贝贝啵或插入式震动棒。跳蛋中警戒最多 2 个，高警戒最多 3 个。	At 20 Alert, guards may add nipple rings, anal beads or an anal hook. At 40, they can also add vibrating or bell nipple rings, vibrators and vibratory eggs. At 70, Pearl and insertable vibrators become possible. The egg limit is 2 at medium Alert and 3 at high Alert.	警戒度20から乳輪ピアス、アナルビーズ、アナルフックが追加されることがある。40から振動式・鈴付き乳輪ピアス、バイブ、ローター、70からパール、挿入式バイブも対象。ローターは中警戒で最大2個、高警戒で最大3個。
+主动攻击、检查时加速逃离或当面挣脱、开锁，都会引发战斗。遭到反抗的巡卫会记住你 60 秒。铁男启动后，发现你就会进攻。	Attacking, speeding away during inspection, or breaking free or unlocking gear in plain sight starts combat. Guards remember resistance for 60 seconds. Once active, Iron Man attacks on sight.	攻撃する、検査中に加速して逃げる、目の前で拘束を解くか解錠すると戦闘になる。抵抗された巡回兵は60秒間覚えている。起動後の鉄男は発見次第攻撃する。
+每局首次击败铁男获得 %.1f 枚魔法币和 1 盘「变身」录像带。零头攒满 1 枚自动到账。技能满级后，录像带换成 1 枚稀有碎片。读档重打不重复发放。	Your first victory over Iron Man each run earns %.1f Magic Coins and a Transform tape. Fractional coins carry over. At max skill level, you get a rare shard instead of the tape. Reloading won't grant a second reward.	各プレイで初めて鉄男を倒すと魔法コイン%.1f枚と「変身」のテープ1本を獲得。端数は1枚になると自動で加算。スキル最大時はテープの代わりにレアの欠片1個を獲得。ロードして倒し直しても報酬は1回のみ。
+唤醒条件	Activation	起動条件
+铁男在主走廊待机。满警戒时离开旧工具间、击毁 5 台巡卫或取得基地大门钥匙卡，均可唤醒他。每局仅唤醒一次。	Iron Man waits in the main hall. Leave the Old Tool Room at max Alert, destroy 5 guards or take the main gate keycard to activate him. He activates only once per run.	鉄男は中央通路で待機。警戒度最大で旧工具室を出る、巡回兵を5体破壊する、基地正門のカードキーを入手する、いずれかで起動。1プレイに1度のみ。
+铁男冲锋撞墙后眩晕 %d 秒。积热满时停机 5 秒，受到的伤害提高 50%%。被抓时可挣扎或用法术击破捕获臂。	Iron Man is stunned for %d seconds if he charges into a wall. At full heat he shuts down for 5 seconds and takes 50%% more damage. If caught, struggle or cast spells to break his capture arm.	鉄男は突進で壁にぶつかると%d秒間気絶。過熱すると5秒間停止し、受けるダメージが50%%増える。捕まったらもがくか魔法で捕獲アームを破壊できる。
+　%s 魔力	  %s Mana	　マナ%s
+站立俯视 · 不影响判定	Top-down standing pose · Visual only	立ち姿を俯瞰表示・判定は同じ
+已解锁  %d / 9　　最高撤离危险值  %s	Unlocked %d / 9    Best escape: Danger %s	獲得 %d / 9　　脱出時の最高危険度 %s
+保存并返回主页	Save & quit to title	保存してタイトルへ
+收押条例　危险值 %s	Rules · Danger %s	収容規則　危険度%s
+紧缚奖励 +%d  	Bondage +%d  	緊縛 +%d  
+收押 ×%.1f  	Detention ×%.1f  	収容 ×%.1f  
+大门撤离预计 +%d 魔法币	Gate escape: ~%d coins	正門脱出で約%d枚
+硬核模式仅在返回主页时自动存档	Hardcore only saves when you return to the title.	ハードコアはタイトルに戻る時のみ保存
+洗漱间	Washroom	洗面所
+开放式厨房	Open Kitchen	オープンキッチン
+卧室走廊	Bedroom Hall	寝室前の廊下
+暂无撤离记录	No escapes yet	脱出記録なし
+特别收押条例　危险值 %s	Special rules · Danger %s	特別収容規則　危険度%s
+下床后可存档	Get out of bed to save.	ベッドから降りると保存できます
+硬核模式无法手动存档	No manual saves in Hardcore.	ハードコアでは手動保存できません
+自动存档失败，请重试	Autosave failed. Try again.	自動保存失敗。再試行してください
+新游戏	New game	ニューゲーム
+跳到最新的手动存档	Go to latest manual save	最新の手動セーブへ
+仅限主界面读取	Load from title only	タイトルからのみロード
+自宅	Home	自宅
+最新手动档 %02d	Latest manual save %02d	最新の手動セーブ %02d
+读取自动存档	Load autosave	自動セーブをロード
+永久删除自动存档及其备份？	Permanently delete the autosave and its backup?	自動セーブとバックアップを完全に削除しますか？
+删除自动存档	Delete autosave	自動セーブを削除
+已删除自动存档	Autosave deleted	自動セーブを削除しました
+新游戏读取失败	Couldn't load new game.	新しいゲームの読み込みに失敗
+旧档案索引读取失败	Couldn't read the old profile index.	旧プロフィール一覧を読み込めません
+旧档案需要空存档位	Free a save slot to import the old profile.	旧データの移行には空き枠が必要です
+旧档案导入失败	Couldn't import the old profile.	旧データの移行に失敗
+旧档案索引保存失败	Couldn't save the old profile index.	旧プロフィール一覧を保存できません
+养成数据异常	Invalid progression data	育成データ異常
+存档 %02d	Save %02d	セーブ %02d
+养成进度	Progression	育成状況
+%s 魔力 · %s	%s Mana · %s	マナ%s・%s
+。高潮后获得「大贤者」，下次施法冷却翻倍	. Climax grants Arch Sage, doubling your next spell's cooldown.	。絶頂後に「大賢者」を獲得し、次の魔法のクールダウンが2倍になる
+%s　%d 个法术栏　%s 魔力　%s	%s · ×%d · %s Mana · %s	%s　魔法枠%d　マナ%s　%s
+警戒 %d%s　　危险值 %s　　%d 条	Alert %d%s  ·  Danger %s  ·  Rules: %d	警戒度%d%s　危険度%s　%d条
+危险值 +40 · 仅自动存档	+40 Danger · Autosave only	危険度+40・自動保存のみ
+危险值还差 0.5	Need 0.5 more Danger	危険度があと0.5必要
+%s　%s　·　右键切换成绩	%s  %s · Right-click to switch records	%s　%s・右クリックで記録切替
+拘束具柜新增　%s	Added to cabinet: %s	拘束具棚に追加　%s
+拘束具柜保存失败	Couldn't save the cabinet.	拘束具棚の保存に失敗
+沿用局内底衣	Match in-game outfit	ゲーム内と同じ下着
+常服	Casual	私服
+底衣	Underwear	下着
+饰品	Accessories	アクセサリー
+全身拘束衣 Ⅰ	Full Suit I	全身拘束衣Ⅰ
+点击放大	Zoom in	タップで拡大
+查看穿戴	View outfit	着用を見る
+放大观赏	Zoom	拡大表示
+局内使用	In game	ゲーム内
+未解锁 · 在皮肤池抽取	Locked · Get it in Skins	未解放・スキンガチャで入手
+点击摘下	Tap to remove	タップで外す
+已摘下	Removed	取り外し済み
+查看立绘	View art	立ち絵を見る
+已勾住%s，往外拉	Hooked %s. Pull away.	%sを掛けた。離れて引っ張る
+{duration} 秒内，快感不再增加，逐渐降至施法时的 {retain}%。震动不会打断行动，快感不会让你松手。	For {duration}s, Pleasure can't rise and gradually drops to {retain}% of its starting value. Vibrations won't interrupt actions and Pleasure won't make you lose your grip.	{duration}秒間、快感は増えず、発動時の{retain}%まで徐々に下がる。振動で行動が中断されず、快感で手が離れることもない。
+马具口衔	Harness Bit Gag	ハーネスビットギャグ
+马具开口器	Harness Mouth Opener	ハーネス開口器
+马具口栓	Harness Plug Gag	ハーネスプラグギャグ
+高潮后获得「大贤者」，最多 1 层。\n下次施法不限部位且必定成功，冷却翻倍。	Climax grants Arch Sage (max 1 stack).\nYour next spell ignores body restrictions and always succeeds, but its cooldown doubles.	絶頂後に「大賢者」を獲得（最大1）。\n次の魔法は部位制限を無視して必ず成功し、クールダウンが2倍になる。
+收押时，保留所有可用随身栏内的物品。	Keep everything in usable slots on detention.	収容時に使用可能な携帯枠の中身をすべて保持する。
+收押时，随机保留 %d 栏随身物品。	On detention, keep items in %d random carry slots.	収容時にランダムな携帯枠%d枠分の中身を保持する。
+经魔法阵撤离，带走背包左起 %d 组物品。	Escape by circle to keep the first %d stacks from the left of your backpack.	魔法陣で脱出するとバックパックの左から%d組を持ち帰る。
+下次施法不限部位且必定成功，冷却翻倍	Your next spell ignores body restrictions and always succeeds. Cooldown doubles.	次の魔法は部位制限を無視して必ず成功。クールダウンは2倍
+高档　无限火力	High · Unlimited	高・無制限
+%s档　持续运行	%s · Continuous	%s・連続運転
+健康模式	Safe mode	健全モード
+星衣典藏	Collection	星衣図鑑
+剩余 %d 款	%d left	残り%d種
+五星不重复	No 5★ repeats	★5は重複なし
+卡池说明	Draw rules	ガチャ詳細
+皮肤	Skins	スキン
+巡卫发现了施法痕迹	A patrol detected your spell	巡回ユニットが魔法の痕跡を発見
+巡卫正前往大门	A patrol is heading to the gate	巡回ユニットが正門へ移動中
+陷阱已通知巡卫	Trap alerted a patrol	罠が巡回ユニットに通報
+核验通过，大门正在开启	Verified. Gate opening	認証完了。正門が開きます
+请在大门旁等待 %d 秒	Stay by the gate for %d s	正門のそばであと%d秒待つ
+正在核验	Verifying	認証中
+基础力量不足	Base Strength too low	基礎筋力が不足
+基础灵巧不足	Base Dexterity too low	基礎器用さが不足
+仓库没有可带入的物品	No items to bring from storage	倉庫に持ち込めるアイテムがない
+需携带替身术和三级替身术增强	Equip Decoy and Lv. 3 Decoy Upgrade	デコイとデコイ強化Lv.3が必要
+需先选突击检查	Select Surprise inspection first	先に抜き打ち検査を選択
+当前地图没有红外线	No infrared beams on this map	このマップに赤外線はない
+开局未佩戴电击项圈	No Shock Collar at the start	開始時に電撃首輪を装着していない
+可标记的拘束具不足	Too few restraints to tag	タグを付けられる拘束具が不足
+没有更多可上锁的装备	No more gear can be locked	これ以上施錠できる装備がない
+可配发的部位不足	Too few available slots	装着できる部位が不足
+足部无法穿戴	Foot slot unavailable	足に装着できない
+没有可升级的拘束具	No restraints to upgrade	強化できる拘束具がない
+没有可收紧的拘束具	No restraints to tighten	締め直せる拘束具がない
+K9 已覆盖该部位	K9 already covers this slot	この部位はK9が使用中
+防拆标签 · 挣断或切断会通知巡卫	Tamper tag · Breaking or cutting alerts a patrol	防犯タグ・破壊や切断で巡回ユニットに通報
+跨区复查 · 免检剩余 %d 秒	Zone check · %d s of clearance left	区域再検査・検査免除は残り%d秒
+触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。没有可用部位时，箱盖会发出中等响声。	Adds a restraint to the first free slot in this order: ankles, wrists, soles, toes. If all are occupied, the lid makes a moderate noise.	足首、手首、足裏、足指の順で最初の空き部位に拘束具を追加。空きがないと蓋が中程度の音を立てる。
+回到大门继续核验	Return to the gate to resume	正門に戻って認証を再開
+等待大门核验	Wait for gate approval	正門の認証を待つ
+防拆标签损坏，巡卫正在赶来	Tag broken. Patrol inbound	防犯タグ破損。巡回ユニット接近中
+防拆标签损坏	Tamper tag broken	防犯タグ破損
+挣扎和滑脱的体力消耗增加 %s	Struggling and slipping free cost %s more Stamina	もがきとすり抜けの消費体力が%s増加
+高潮后，最近松动的一件拘束具回退 5% 滑脱进度，每轮限 2 次	After orgasm, the last loosened restraint loses 5% slip progress. Twice per round.	絶頂後、最後に緩めた拘束具のすり抜け進捗が5%戻る。各ラウンド2回まで
+防拆标签	Tamper tag	防犯タグ
+收押时标记 %s拘束具。挣断或切断后，巡卫会到你当时的位置查看	Each capture tags %s. Breaking or cutting tagged gear draws a patrol to that spot.	収容時に拘束具%sにタグが付く。破壊や切断でその場に巡回ユニットが来る
+支架松动	Loose mounts	固定具の緩み
+借固定挂钩或拉手脱困时，取得进展就会发出%s	Progress with a fixed hook or handle makes %s.	固定フックや取っ手で脱出が進むたびに%sがする
+中等响声	a moderate noise	中程度の音
+较大响声	a loud noise	大きな音
+双层锁芯	Double cylinder	二重シリンダー
+撬拘束具上的普通锁时，要多对准一次蓝条	Picking a basic restraint lock takes one extra blue bar match.	拘束具の通常錠を開ける際、青いバーにもう一度合わせる
+每次高潮后，快感获取增加 %s，最多叠加 3 次，收押后清零	Each orgasm raises Pleasure gain by %s. Stacks 3 times. Resets on capture.	絶頂ごとに快感の増加量が%s上昇。3回まで重複し、収容でリセット
+备用电池	Spare battery	予備電池
+每件震动装备首次耗尽电量时，自动充电 %s，收押后重置	Each vibrating item recharges %s the first time it runs dry. Resets on capture.	振動装備ごとに初回の電池切れで%s充電。収容でリセット
+施法追踪	Spell tracing	魔法追跡
+10 秒内在同一地点成功施法两次，会引来巡卫	Casting twice successfully in the same spot within 10 s draws a patrol.	同じ場所で10秒以内に2回詠唱に成功すると巡回ユニットが来る
+空间波动	Spatial ripple	空間の揺らぎ
+10 秒内连续存取空间背包，从第二次起发出%s	Repeated Spatial Backpack transfers within 10 s make %s after the first.	10秒以内に空間バックパックを続けて使うと2回目から%sがする
+巡卫和铁男的追击速度提高 %s	Patrols and Iron Man chase %s faster.	巡回ユニットと鉄男の追跡速度が%s上昇
+巡卫和铁男的视距增加 %s	Patrols and Iron Man can see %s farther.	巡回ユニットと鉄男の視認距離が%s増加
+普通敌人的基础维修时间缩短 %s	Regular enemies repair %s sooner.	通常の敵の基本修理時間が%s短縮
+精英敌人的基础维修时间缩短 %s	Elite enemies repair %s sooner.	エリートの敵の基本修理時間が%s短縮
+跨区复查	Zone check	区域再検査
+放行后首次进入其他巡逻区，免检剩余时间缩短 %s	Your first zone change after clearance cuts the remaining exemption by %s.	検査通過後、初めて別の巡回区域に入ると残りの免除時間が%s短縮
+大门布防	Gate watch	正門警備
+拿到大门钥匙卡后，一台巡卫会改道巡逻大门	Taking the gate keycard sends one patrol to guard the gate.	正門のカードキーを取ると巡回ユニット1体が正門の警備に向かう
+提前唤醒	Early wake-up	早期起動
+击毁 %s敌人后，铁男就会苏醒	Iron Man wakes after %s kills.	敵を%s破壊すると鉄男が起動
+3 台	3	3体
+1 台	1	1体
+火力压制	Covering fire	制圧射撃
+3 发	3 shots	3発
+6 发	6 shots	6発
+落地不稳	Hard landing	着地の乱れ
+跳跃落地时，摔倒积蓄增加 %s	Landing a jump adds %s to the fall meter.	ジャンプ着地時に転倒ゲージが%s増加
+首次开箱有 %s 几率加绑，无处加绑则发出较大响声，每轮限 2 次	First open: %s chance of a restraint or loud noise if full. Twice per round	初回開封時に%sで拘束具を追加。空きがなければ大きな音。各ラウンド2回まで
+风管异响	Noisy vents	ダクトの異音
+离开通风管时，出口会发出较大响声	Leaving a vent makes a loud noise at the exit.	ダクトを出ると出口で大きな音がする
+出门复检	Exit check	退出時再検査
+通过安检门后，出门时会更换一项检查条件	One requirement changes on your way out after you pass security.	検査ゲート通過後、退出時に検査条件が1つ変わる
+双重核验	Double check	二重認証
+红外线升降	Moving beams	赤外線の昇降
+红外线每次恢复供电时都会改变高度	Infrared beams change height whenever power returns.	通電が復旧するたびに赤外線の高さが変わる
+触发无声陷阱后，一台巡卫会到附近路口巡逻 %s	A silent trap sends a patrol to a nearby junction for %s.	無音の罠が作動すると巡回ユニット1体が近くの交差点を%s巡回
+20 秒	20 s	20秒
+40 秒	40 s	40秒
+给%s装备上锁	Locks %s.	装備を%s施錠
+最多 2 件	up to 2 items	最大2個
+最多 4 件	up to 4 items	最大4個
+全部可上锁的	all lockable gear	施錠可能な分だけ
+戴电击项圈挣扎或滑脱时，放电倒计时继续	The Shock Collar timer keeps running as you struggle or slip free.	もがきやすり抜け中も電撃首輪の放電タイマーが進む
+初始体力只有上限的 %s	Start with %s of max Stamina.	開始時の体力は最大値の%s
+%s启用了备用电池	%s switched to its spare battery	%sが予備電池に切り替わった
+可抽取	Available	排出対象
+固定炮台跟丢目标或打空弹匣时向原方向连射 %s，每匣一次	Target lost or ammo out: turrets fire %s straight ahead. Once per mag.	固定砲台は見失うか弾切れになると元の方向に%s連射。弾倉ごとに1回
+大门刷卡后等 8 秒，随身带有档案室资料时只等 2 秒	Wait 8 s after swiping at the gate, or 2 s with the archive files.	正門でカードをかざしてから8秒待つ。資料室の資料があれば2秒
+给 %d 件初始装备上锁	Starting gear locked: %d	初期装備を%d個施錠
+满警戒时铁男已苏醒	Iron Man is already awake at max Alert	警戒度最大で鉄男はすでに起動
+10 秒内在同一地点成功施法两次会引来巡卫，冷却 20 秒	Cast twice successfully in one spot within 10 s to draw a patrol. Cooldown: 20 s.	同じ場所で10秒以内に2回詠唱に成功すると巡回ユニットが来る。再発動まで20秒
+击毁 %s无人机或拘束盒后，铁男就会苏醒	Drone and Restraint Box kills needed to wake Iron Man: %s	ドローンか拘束ボックスを計%s破壊すると鉄男が起動
+特别收押条例怎么生效？	How do special rules work?	特別収容規則の仕組みは？
+开局选择	Before departure	出発前の選択
+当前配装无法生效的档位不能选。更改初始警戒或套用预设后，超出上限的条例会降档或取消。	You can only select tiers that affect your starting gear. Changing Alert or loading a preset lowers or removes tiers that no longer apply.	開始時の装備で効果のない段階は選べない。初期警戒度の変更やプリセットの読み込みで条件を満たさなくなると、段階が下がるか選択が解除される。
+挣断或切断带标签的拘束具，空闲巡卫会去你当时的位置查看。滑脱不会触发标签。	Breaking or cutting a tagged restraint sends an idle patrol to the spot. Slipping free leaves the tag intact.	タグ付きの拘束具を破壊または切断すると、待機中の巡回ユニットがその場所を調べに来る。すり抜けでは作動しない。
+10 秒内两次成功施法，起点相距不超过 1 米，巡卫就会前来查看。触发后冷却 20 秒。	Two successful casts within 10 seconds draw a patrol if the casting spots are at most 1 m apart. Cooldown: 20 seconds.	10秒以内に2回詠唱に成功し、開始地点の距離が1m以内なら巡回ユニットが来る。再発動まで20秒。
+两次手动存取间隔不足 10 秒，第二次起会发出声音。拖动交换算一次，自动堆叠不计。	Manual transfers less than 10 seconds apart make noise from the second transfer onward. A drag swap counts once. Auto-stacking does not count.	手動での出し入れの間隔が10秒未満だと2回目から音が鳴る。ドラッグでの交換は1回と数え、自動スタックは対象外。
+穿过通风管后，声音从出口传出。同一条管道的两端共用 15 秒冷却。	Noise comes from the vent exit. Both ends of the same duct share a 15-second cooldown.	ダクトを通り抜けると出口で音が鳴る。両端で共通のクールダウンは15秒。
+刷卡时，随身栏或腿环里有从档案室带出的资料，大门只需 2 秒就能打开。放在空间背包里仍需 8 秒。	The gate opens in 2 seconds if you have archive files in a carry slot or leg band when you swipe. Files in the Spatial Backpack still take 8 seconds.	カードをかざす時、資料室の資料が携帯枠かレッグバンドにあれば2秒で開く。空間バックパックに入れている場合は8秒かかる。
+借固定挂钩滑脱或借拉手挣扎时，取得进展就会发出%s	Progress slipping off a hook or pulling on a handle makes %s.	固定フックですり抜けるか取っ手でもがくと、進むたびに%sがする

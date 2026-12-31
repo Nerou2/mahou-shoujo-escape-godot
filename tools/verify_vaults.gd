@@ -135,6 +135,10 @@ func test_keypad(box):
 	check(s.interaction_slot(door)==p.Inventory.Slot.FEET, "toes only")
 	p.body.equip_binding(&"toes",p.body.Binding.Kind.TOE_CUFFS)
 	check(s.interaction_slot(door)<0 and not s.try_interact(door,&"interact") and not paused, "both unavailable")
+	s.miracle.transform_now(true)
+	check(s.interaction_slot(door)==hand, "keypad: transformation frees fingers")
+	s.miracle.finish()
+	check(s.interaction_slot(door)<0, "keypad: restrictions return on expiry")
 	p.body.remove_binding(&"fingers")
 	check(s.try_interact(door,&"interact") and paused and keypad()!=null, "fingers only")
 	if not keypad():return
@@ -194,7 +198,8 @@ func check_loot_pool():
 	for room in layout: total += layout[room].size()
 	check(ordinary.size() == total, "ordinary quota preserved")
 	var dry := false
-	for n in 64:
+	# The current ordinary stock first rolls no rare items at seed 344 on this layout.
+	for n in 512:
 		for box in s.containers: box.loot.clear()
 		seed(n)
 		Loot._fill_boxes(ordinary,s.card_rooms,false)

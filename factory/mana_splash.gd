@@ -286,7 +286,8 @@ func _step(dt: float, locked: bool) -> void:
 			_pulse(_impacts.back().level * 0.96)
 	_sync_mode()
 	_kick.visible = _mode == 2 and absf(kick) > 0.001
-	_refresh.visible = _kick.visible
+	# Haze samples the room before the portrait. Refract the completed cutin instead.
+	_refresh.visible = _kick.visible or (_mode == 2 and locked and Options.scene_quality == Options.Quality.HIGH)
 	if _kick.visible:
 		_kick.material.set_shader_parameter("kick", Vector2(0.0, 3.25 * clampf(kick, -1.0, 1.0)))
 	if visible: queue_redraw()

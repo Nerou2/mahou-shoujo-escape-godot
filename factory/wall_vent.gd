@@ -9,7 +9,9 @@ var normal: Vector2
 var wall: Rect2
 var other
 var room := ""
-var exit_label := ""
+var exit_label: String:
+	get: return tr("通往%s") % tr(exit_room) if not exit_room.is_empty() else ""
+var exit_room := ""
 var hits := 0
 var _impact_left := 0.0
 const IMPACT := 0.38
@@ -136,9 +138,9 @@ func landing(actor: CharacterBody2D) -> Vector2:
 	return Vector2.INF
 
 func detail(_gamepad := false) -> Array:
-	var summary := "飞踢　%d / %d" % [hits, REQUIRED_KICKS]
+	var summary := tr("飞踢　%d / %d") % [hits, REQUIRED_KICKS]
 	if opened:
-		summary = "躺下进入"
+		summary = tr("躺下进入")
 	if not exit_label.is_empty():
 		summary += "\n" + exit_label
 	var model := "vent_open.tscn" if opened else "vent.tscn"

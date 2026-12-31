@@ -65,11 +65,9 @@ func _ready() -> void:
 			button.custom_minimum_size.x = 68
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			button.add_theme_font_size_override("font_size", 19)
+			button.add_theme_font_size_override("font_size", 16)
 			CommandFace.skin(button)
 			switches.add_child(button)
-		mode.tooltip_text = tr("远程冷却 %s 秒") % str(actor.skill_cooldown(Actor.Techniques.WAVE_COOLDOWN))
-		boost.tooltip_text = tr("每拳 %d 魔力 · 伤害 +50%% · 击退增强") % Actor.Techniques.WAVE_MANA
 		boost.visible = actor.techniques.wave_rank >= 3
 		mode.toggled.connect(func(on):
 			actor.techniques.cancel_input()
@@ -96,17 +94,20 @@ func _contact(move: Move) -> void:
 	(punch_face if move == Move.PUNCH else kick_face).hit()
 
 func _labels() -> void:
+	if actor.techniques.wave_rank:
+		mode.tooltip_text = tr("远程冷却 %s 秒") % str(actor.skill_cooldown(Actor.Techniques.WAVE_COOLDOWN))
+		boost.tooltip_text = tr("每拳 %d 魔力 · 伤害 +50%% · 击退增强") % Actor.Techniques.WAVE_MANA
 	var title := "波动拳" if actor.techniques.wave_rank else "近身打"
 	var rank := actor.techniques.gun_rank
 	if rank: title = Firearm.NAMES[rank]
-	punch.accessibility_name = title
-	kick.accessibility_name = "飞踢"
+	punch.accessibility_name = tr(title)
+	kick.accessibility_name = tr("飞踢")
 	punch.text = title if device.using_touch else "%s  %s" % ["LT" if device.using_gamepad else Keys.label(&"punch"),tr(title)]
 	kick.text = tr("飞踢") if device.using_touch else tr("%s  飞踢") % ("RT" if device.using_gamepad else Keys.label(&"kick"))
-	punch.accessibility_description = "按住连打，近战自动瞄准，远程向前发射。" if actor.techniques.wave_rank else "按住连打 · 自动瞄准"
+	punch.accessibility_description = tr("按住连打，近战自动瞄准，远程向前发射。" if actor.techniques.wave_rank else "按住连打 · 自动瞄准")
 	if rank:
-		punch.accessibility_description = ("按住连射" if rank == Firearm.RIFLE else "点按射击") + "，空弹时再按一次装填。"
-	kick.accessibility_description = "优先踢向前方最近的敌人。"
+		punch.accessibility_description = tr("按住连射，空弹时再按一次装填。" if rank == Firearm.RIFLE else "点按射击，空弹时再按一次装填。")
+	kick.accessibility_description = tr("优先踢向前方最近的敌人。")
 
 func describe_move(preview: Control) -> void:
 	var button: Button = preview.source
@@ -116,20 +117,20 @@ func describe_move(preview: Control) -> void:
 	var interval := moves.punch_interval() if fist else moves.kick_interval()
 	if fist and moves.gun_rank:
 		var rank := moves.gun_rank
-		var badge := "%d / %d 发　装填 %d 魔力 / 发" % [moves.rounds,actor.build.magazine_capacity(),Firearm.MANA[rank]]
-		var stats := "伤害 %d　射程 %d 米　间隔 %s 秒" % [Firearm.DAMAGE[rank],Firearm.RANGE[rank] / preload("res://factory/patrol.gd").UNITS_PER_METRE,str(interval)]
+		var badge := tr("%d / %d 发　装填 %d 魔力 / 发") % [moves.rounds,actor.build.magazine_capacity(),Firearm.MANA[rank]]
+		var stats := tr("伤害 %d　射程 %d 米　间隔 %s 秒") % [Firearm.DAMAGE[rank],Firearm.RANGE[rank] / preload("res://factory/patrol.gd").UNITS_PER_METRE,str(interval)]
 		preview.present(punch_face.weapon_icon,button.accessibility_name,badge,button.accessibility_description,stats,_blocked_reason(move) if button.disabled else "")
 		return
 	var cost := moves.PUNCH_DRAIN * interval if fist else moves.KICK_COST
-	var badge := "%s 体力" % String.num(snappedf(cost,.01)).trim_suffix(".0")
-	if fist and moves.strong_wave: badge += "　%d 魔力" % moves.WAVE_MANA
+	var badge := tr("%s 体力") % String.num(snappedf(cost,.01)).trim_suffix(".0")
+	if fist and moves.strong_wave: badge += tr("　%d 魔力") % moves.WAVE_MANA
 	if fist and moves.ranged_wave: interval = maxf(interval,actor.skill_cooldown(moves.WAVE_COOLDOWN))
 	var effect := button.accessibility_description
 	if not fist and actor.posture == Actor.Posture.SITTING:
 		var damage := moves.seated_kick_damage()
-		effect = "坐姿踢击造成 %d 点伤害。" % damage if damage else "坐姿踢击不造成伤害。"
+		effect = tr("坐姿踢击造成 %d 点伤害。") % damage if damage else tr("坐姿踢击不造成伤害。")
 	preview.present(CommandFace.symbol_texture(&"punch" if fist else &"kick"), button.accessibility_name,
-			badge, effect, "间隔 %s 秒" % String.num(snappedf(interval,.01)).trim_suffix(".0"), _blocked_reason(move) if button.disabled else "")
+			badge, effect, tr("间隔 %s 秒") % String.num(snappedf(interval,.01)).trim_suffix(".0"), _blocked_reason(move) if button.disabled else "")
 
 func _blocked_input(event: InputEvent, move: Move) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -138,7 +139,7 @@ func _blocked_input(event: InputEvent, move: Move) -> void:
 func _report_attempt(move: Move) -> void:
 	if actor.techniques.accepts_press(move): return
 	var label := punch.accessibility_name if move == Move.PUNCH else kick.accessibility_name
-	var reason := _blocked_reason(move)
+	var reason := tr(_blocked_reason(move))
 	actor.report_action("%s · %s" % [label, reason], &"blocked", punch_face.weapon_icon if move == Move.PUNCH and punch_face.weapon_icon else CommandFace.symbol_texture(&"punch" if move == Move.PUNCH else &"kick"), reason)
 
 func _blocked_reason(move: Move) -> String:
@@ -198,8 +199,8 @@ func _refresh() -> void:
 	var moves := actor.techniques
 	if moves.gun_rank:
 		var label := "%d/%d" % [moves.rounds,actor.build.magazine_capacity()]
-		if moves.reloading: label = "上膛中"
-		elif not moves.rounds: label = "装填"
+		if moves.reloading: label = tr("上膛中")
+		elif not moves.rounds: label = tr("装填")
 		if label != punch_face.ammunition:
 			punch_face.ammunition = label
 			punch_face.ammo_tint = Firearm.TINT[moves.gun_rank] if moves.rounds else CommandFace.Style.Gold

@@ -33,10 +33,35 @@ func check_custody_payout():
 	for pair in [[0,23],[1,25],[2,27],[3,29],[4,32],[5,34],[9,34]]:
 		cargo.custody_count = pair[0]
 		var award := profile.coin_reward(cargo,90)
-		check(award.total == pair[1] and award.custody_bonus == pair[1]-23,"custody: payout "+str(pair))
+		check(award.base_coins == pair[1] and award.total == floori(pair[1]*0.75) and award.custody_bonus == pair[1]-23,"custody: payout "+str(pair))
 	cargo.tiers = [0,0,0]
 	cargo.relics.clear()
 	check(profile.coin_reward(cargo,0).total == 0,"custody: no flat award")
+
+func check_income_carry():
+	var profile := Progress.new()
+	var cargo := Progress.Cargo.new(Progress.Inventory.new(),&"exit")
+	check(Progress.valid_archive(profile.archive) and profile.coin_income(100)==Vector2i(75,0),"income: legacy archive, 100 becomes 75")
+	for invalid in [-1,4,1.5]:
+		check(not Progress.valid_archive(profile.archive.merged({"coin_quarters":invalid},true)),"income: invalid carry "+str(invalid))
+	profile.run_id = "first"
+	check(profile.bank(0,{},cargo,10) and profile.archive.coins==0 and profile.archive.coin_quarters==3,"income: keep fractional first coin")
+	var stale := Progress.new()
+	stale.run_id = "failed"
+	var base := 1
+	for i in 11:
+		profile = Progress.new()
+		profile.run_id = "income_%d" % i
+		var alert := 90
+		base += 9
+		var quote := profile.coin_reward(cargo,alert)
+		check(quote==profile.coin_reward(cargo,alert),"income: preview is stable")
+		var before: int = profile.archive.coins
+		check(profile.bank(0,{},cargo,alert) and profile.archive.coins==before+quote.total,"income: quote matches payout")
+		check(profile.archive.coins==floori(base*0.75) and profile.archive.coin_quarters==base*3%4,"income: carry after reload "+str(i))
+	check(not stale.bank(0,{},cargo,10) and stale.archive.coin_quarters==3 and stale.archive.coins==0,"income: stale write cannot spend carry")
+	check(Progress.new().archive.coins==75,"income: 100 across multiple shipments becomes 75")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))
 
 func check_coin_curve():
 	for pair in [[0,0],[69,69],[70,70],[71,70],[72,71],[129,99],[130,100],[134,100],[135,101],[140,102],[210,116],[235,121],[300,134]]:
@@ -48,19 +73,20 @@ func check_coin_curve():
 	var cargo := Progress.Cargo.new(Progress.Inventory.new(),&"exit")
 	cargo.tiers = [0,0,13]
 	cargo.custody_count = 5
-	check(profile.defeat_iron()==1 and profile.archive.coins==10,"coin curve: immediate boss payout")
+	check(profile.defeat_iron()==1 and profile.archive.coins==7 and profile.archive.coin_quarters==2,"coin curve: immediate boss payout")
 	var report := preload("res://factory/escape_report.gd").new()
 	root.add_child(report)
 	report.present(profile,cargo,100,0,true)
-	check(report.coins==116 and profile.archive.coins==10,"coin curve: preview")
+	check(report.coins==87 and profile.archive.coins==7 and profile.archive.coin_quarters==2,"coin curve: preview")
 	report.present(profile,cargo,100,0,false)
 	var copy := Progress.new()
 	copy.run_id = profile.run_id
 	var row := copy.settlement(copy.run_id)
-	check(report.saved and row.coins==116 and copy.archive.coins==126,"coin curve: independent boss payout")
+	check(report.saved and row.coins==87 and row.base_coins==116 and row.coin_carry==2 and copy.archive.coins==94,"coin curve: independent boss payout")
 	check(row.custody_bonus==70 and row.gross_coins==210,"coin curve: custody before conversion")
+	check(Progress.income_formula(row)=="210 → 116 × 75% + 0.5","coin curve: receipt uses the original carry")
 	report.present(copy,cargo,100,0,false)
-	check(report.coins==0 and copy.defeat_iron()==0 and copy.archive.coins==126,"coin curve: no replay payout")
+	check(report.coins==0 and copy.defeat_iron()==0 and copy.archive.coins==94 and copy.archive.coin_quarters==2,"coin curve: no replay payout")
 	report.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))
 
@@ -134,7 +160,7 @@ func check_miracle_escape():
 	var report = stage.report
 	report._finish_gain()
 	check(report.saved and report.paid_bonus == 0 and report.cargo.bonus.rows.is_empty(), "miracle: no bonus in settlement")
-	check(report.cargo.count == 3 and report.coins == 10, "miracle: keep hand, garter and alert reward")
+	check(report.cargo.count == 3 and report.coins == 7, "miracle: keep hand, garter and alert reward")
 	var history := Progress.new().settlement(p.build.progress.run_id)
 	check(history.get("bound",-1) == 0 and history.get("bonus",[]).size() == 2 and history.get("tiers") == report.cargo.tiers, "miracle: saved summary without hidden gear")
 	unload_current_scene()
@@ -144,6 +170,7 @@ func check_miracle_escape():
 func run():
 	Progress.storage_path="user://bonus_test_%d.cfg" % OS.get_process_id()
 	check_custody_payout()
+	check_income_carry()
 	check_coin_curve()
 	for pair in [[0,0],[9.99,9],[10,10],[12,11],[30,20],[42,23],[90,35]]:
 		check(Bonus.payout(pair[0])==pair[1],"payout "+str(pair))
@@ -159,6 +186,15 @@ func run():
 	body.primary_family=Bonus.Binding.Family.LEATHER
 	for slot in body._worn.keys(): body.remove_binding(slot)
 	check(Bonus.new(p,100,true).coins==0,"unbound")
+	body.equip_binding(&"mouth",Kind.MOUTH_PLUG)
+	var core := Bonus.Binding.PLUG_CORE
+	check(body.is_worn(core) and p.escape.can_untie(&"mouth") and Bonus.new(p,100,true).rows.is_empty(),"plug: core alone never awards coins")
+	check(body.add_lock(&"mouth"),"plug: lock the outer piece")
+	var plug_reward := Bonus.new(p,0,false)
+	check(plug_reward.rows.size()==1 and plug_reward.subtotal==3.75 and plug_reward.coins==3,"plug: score only the locked body")
+	body.remove_binding(core)
+	check(body.binding_at(&"mouth").has_lock and Bonus.new(p,0,false).rows==plug_reward.rows,"plug: unchanged locked body reward without core")
+	body.remove_binding(&"mouth")
 	body.equip_binding(&"mid_thigh",Kind.BELT)
 	var item=body.binding_at(&"mid_thigh")
 	check(p.escape.can_untie(&"mid_thigh") and Bonus.new(p,100,true).rows.is_empty(),"direct removal")
@@ -188,7 +224,9 @@ func run():
 	report._finish_gain()
 	check(report.paid_bonus==reward.coins and report.saved,"same reward")
 	var total := floori((reward.coins+9)*1.5)
-	check(Progress.new().archive.coins==balance+total and report.coins==total,"custody: all escape coins multiplied once")
+	var net := floori(Progress.escape_coins(total)*0.75)
+	check(Progress.new().archive.coins==balance+net and report.coins==net,"custody: all escape coins multiplied once")
+	check(menu.estimate.text.contains("+%d 魔法币" % net),"custody: pause matches actual deposit")
 	var history := Progress.new().settlement(p.build.progress.run_id)
 	check(history.custody_count==6 and history.custody_bonus==total-reward.coins-9,"custody: history separates extra coins")
 	check(history.get("hard")==true and history.get("alert")==90 and history.get("bound")==reward.coins and history.get("bonus",[]).size()==reward.rows.size()+2,"escape history bonus breakdown")

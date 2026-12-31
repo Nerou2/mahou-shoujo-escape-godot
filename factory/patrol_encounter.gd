@@ -25,26 +25,38 @@ const Turret := preload("res://factory/restraint_turret.gd")
 const Routes := preload("res://factory/patrol_routes.gd")
 var _posts := []
 const IronReader := preload("res://factory/access_door.gd")
+const IronDock := preload("res://factory/iron_dock.gd")
+var iron_dock: IronDock
 var iron_unit
 var destroyed := 0
 
+func install_iron_dock() -> void:
+	# Choose after the seeded hazards so old saves retain their wire layout.
+	iron_dock = IronDock.new()
+	iron_dock.place(get_parent(),_posts,_mount_sites)
+	_floor_plan.add_child(iron_dock)
+
 func _awaken() -> void:
-	if iron_unit or not can_engage(): return
-	var entry := _entry_point(Patrol.Kind.BOX,-1,$"../Sight".view().grow(24))
-	if entry.x<0: return
+	if iron_unit or not iron_dock or not can_engage(): return
 	var boss := _create_unit(Patrol.Kind.BOX,true)
-	boss.assign_circuit(_posts[entry.x].points,entry.y)
+	iron_dock.dispatch(boss)
 	boss.investigate(actor.global_position)
 
+const IRON_WAKE := [5,3,1]
+
 func _check_iron() -> void:
-	if iron_unit: return
+	if iron_unit and (orders.gate_requested or not Terms.rank("gate_watch")): return
 	var cargo = get_parent().mission.cargo
-	if destroyed>=5 or (cargo and (cargo.held_card or cargo.stored_card or cargo.thigh_card)):
+	var has_card: bool = cargo != null and (cargo.held_card or cargo.stored_card or cargo.thigh_card)
+	if has_card and Terms.rank("gate_watch"): orders.gate_requested = true
+	if iron_unit: return
+	if destroyed >= IRON_WAKE[Terms.rank("early_iron")] or has_card:
 		_awaken()
 	elif alert.value>=100 and not actor.being_escorted and _room_door(actor.global_position)!=cell:
 		_awaken()
 
 var hunt_routes := Routes.new()
+var orders := preload("res://factory/patrol_orders.gd").new(self)
 var search_origin := Vector2.INF
 var field := preload("res://factory/field_inspection.gd").new(self)
 var _grids: Dictionary[Vector2, Patrol.Paths.Grid] = {}
@@ -178,6 +190,7 @@ func _ready() -> void:
 	actor.noise_made.connect(_on_noise_made)
 	actor.inventory.changed.connect(_apply_watch)
 	actor.collar_ping.connect(_on_collar_ping)
+	actor.body.tamper_broken.connect(_on_tag_broken)
 	field.bind(actor)
 
 func _inspection_waiting() -> bool:
@@ -190,6 +203,10 @@ func _cell_opened() -> void:
 func _grille_removed() -> void:
 	if _hunt_active and _inspection_waiting() and _tool_vents.filter(func(v): return v.opened).size() == 1:
 		_inspection_left *= OPEN_VENT_FACTOR
+
+func _on_tag_broken() -> void:
+	var sent: bool = dispatch_one(actor.global_position)
+	actor.action_reported.emit("防拆标签损坏，巡卫正在赶来" if sent else "防拆标签损坏", &"info")
 
 func _on_collar_ping(origin: Vector2) -> void:
 	var fronts := _sound_zones.propagate(_floor_plan.location_at(origin), origin, Actor.Bells.SMALL_RADIUS * 2.0)
@@ -302,7 +319,7 @@ func start_shift(point: Vector2, initial_alert: int, debug_factory := false, res
 	if restoring:
 		return
 	var material := "绳索" if actor.body.primary_family == Actor.Body.Binding.Family.ROPE else "皮革"
-	actor.action_reported.emit("本局主要拘束具 · " + material, &"info")
+	actor.action_reported.emit(tr("本局主要拘束具 · ") + tr(material), &"info")
 	if debug_factory:
 		alert.change(initial_alert)
 		_update_roster()
@@ -436,6 +453,7 @@ func apply_custody() -> void:
 func _record_custody(reapply := true) -> void:
 	_missing_reported = false
 	if reapply and Terms.rank("repeat"): _custody_rules().finish_order(actor.body,rng,&"footwear" in _fitting_slots)
+	actor.body.begin_security_round(rng)
 	_passed_last_check = false
 	_remember_loadout()
 	_begin_regular_interval(not reapply)
@@ -460,6 +478,12 @@ func support_zone(at: Vector2) -> int:
 func can_support(unit: Patrol, zone: int) -> bool:
 	return zone < 0 or unit.iron or unit.elite or support_zone(unit.global_position) == zone
 
+func dispatch_one(at: Vector2) -> bool:
+	return orders.investigate(at)
+
+func dispatch_junction(at: Vector2) -> void:
+	orders.junction(at)
+
 func dispatch_nearby(at: Vector2, radius: float) -> void:
 	var zone := support_zone(at)
 	for unit: Patrol in units:
@@ -471,7 +495,8 @@ func trigger_alarm(at: Vector2, points := 8, cause := "", patrol_radius := 0.0) 
 	field.alarm(at)
 	_interrupt_quiet()
 	var notice := change_alert(points)
-	var response := security.alarm(at)
+	var response := tr(security.alarm(at))
+	cause = tr(cause)
 	actor.emit_noise(Actor.NoiseCue.ALARM,at,false)
 	# A gate also radios patrols across walls, beyond the audible room.
 	if patrol_radius > 0.0:
@@ -479,14 +504,14 @@ func trigger_alarm(at: Vector2, points := 8, cause := "", patrol_radius := 0.0) 
 		# Keep the first wave of path searches off the gate's alarm/spawn tick.
 		for grid in _grids.values(): grid.reserve_background_search()
 	var brief := notice + " · " + response if cause.is_empty() else cause + " · " + notice
-	var detail := " · ".join(["警报" if cause.is_empty() else cause, notice, response])
+	var detail := " · ".join([tr("警报") if cause.is_empty() else cause, notice, response])
 	actor.report_action(detail, &"enemy", preload("res://factory/art/alert_dial.svg"), brief)
 
 func safe_opened(box: Node) -> void:
 	if box.door.opened and not _opened_safes.has(box):
 		_opened_safes[box] = true
 		var notice := change_alert(6)
-		actor.report_action("保险柜开启 · " + notice, &"enemy", preload("res://factory/art/alert_dial.svg"))
+		actor.report_action(tr("保险柜开启 · ") + notice, &"enemy", preload("res://factory/art/alert_dial.svg"))
 
 func disabled_enemy(unit: Patrol) -> void:
 	if unit.iron: clear_iron_turrets()
@@ -494,7 +519,7 @@ func disabled_enemy(unit: Patrol) -> void:
 	# Resolve existing cargo before the alert increase can issue elite cards.
 	enemy_disabled.emit(unit)
 	var notice := change_alert(2 if unit.kind == Patrol.Kind.DRONE else 4)
-	actor.report_action(unit.title + "已停机 · " + notice, &"info", unit.unit_portrait(), unit.title + "停机 · " + notice)
+	actor.report_action(tr("%s已停机 · %s") % [tr(unit.title),notice], &"info", unit.unit_portrait(), tr("%s停机 · %s") % [tr(unit.title),notice])
 	if unit.kind != Patrol.Kind.TURRET and not unit.iron:
 		security.disabled(unit)
 		destroyed += 1
@@ -512,7 +537,7 @@ func _exposed() -> bool:
 
 func _calm(reason: String, points: int) -> void:
 	if alert.value in [0,70]: return
-	actor.action_reported.emit(reason + " · " + change_alert(-points), &"machine")
+	actor.action_reported.emit(tr(reason) + " · " + change_alert(-points), &"machine")
 
 func checked_noise(epoch: int) -> void:
 	if epoch != _noise_epoch or _noise_cooldown > 0.0 or _exposed(): return
@@ -547,10 +572,11 @@ func change_alert(delta: int, forged := false) -> String:
 		var notice: String = alert.loadout.notice
 		if alert.security_stage == 4 and actor.body.primary_family == Actor.Body.Binding.Family.ROPE:
 			notice = "加固单手套或背祷拘束袋"
+		notice = tr(notice)
 		if alert.Options.shock_collar_enabled:
-			if alert.security_stage == 2: notice += "、电击项圈"
-			if alert.security_stage == 4: notice += "，收押时换用电击项圈"
-		actor.action_reported.emit("警戒 %d · 敌人可追加%s" % [alert.value,notice], &"enemy")
+			if alert.security_stage == 2: notice += tr("、电击项圈")
+			if alert.security_stage == 4: notice += tr("，收押时换用电击项圈")
+		actor.action_reported.emit(tr("警戒 %d · 敌人可追加%s") % [alert.value,notice], &"enemy")
 	alert_changed.emit()
 	var applied := alert.value - before
 	if applied > 0: return tr("警戒 +%d") % applied
@@ -618,7 +644,12 @@ func _spawn(kind: Patrol.Kind, post := -1, zone := -1) -> Patrol:
 
 func _create_unit(kind: Patrol.Kind, boss := false) -> Patrol:
 	var unit: Patrol = preload("res://factory/iron.gd").new() if boss else Patrol.new()
-	if boss: iron_unit = unit
+	if boss:
+		iron_unit = unit
+		if iron_dock and iron_dock.chassis:
+			unit.position = patrols.to_local(iron_dock.global_position)
+			var bounds := iron_dock.vacate()
+			_panel_moved(bounds,1)
 	unit.kind = kind
 	unit.max_health = Patrol.BOX_HEALTH if kind == Patrol.Kind.BOX else Patrol.DRONE_HEALTH
 	unit.speed = 32.0 if kind == Patrol.Kind.BOX else 48.0
@@ -784,7 +815,7 @@ func _say(unit: Patrol, words: String, seconds := 2.0, warning := false) -> void
 	if _hunt_active and unit == _visitor: return
 	if unit and _radio:
 		_radio.say(unit, words, seconds, warning)
-	actor.action_reported.emit(unit.title + " · " + words, &"enemy" if warning else &"machine")
+	actor.action_reported.emit(tr(unit.title) + " · " + tr(words), &"enemy" if warning else &"machine")
 
 func _check_result(passed: bool) -> String:
 	_missing_reported = false
@@ -820,7 +851,7 @@ func _inspection_result(check_decoy := false) -> void:
 			search_origin = Vector2.INF
 		var notice := _check_result(not failed)
 		# The copy retains the equipment visible at cast time. Never modify the caster.
-		actor.action_reported.emit("巡逻检查了替身，" + ("、".join(reasons) if failed else "一切正常") + " · " + notice, &"enemy" if failed else &"machine")
+		actor.action_reported.emit(tr("巡逻检查了替身，%s") % (tr("、").join(reasons) if failed else tr("一切正常")) + " · " + notice, &"enemy" if failed else &"machine")
 		if _visitor: _radio.say(_visitor, "检查异常，已上报。" if failed else "核对完毕。", 1.8, failed)
 		return
 	var seized: int = get_parent().confiscate_items(_visitor) if _factory_shift else 0
@@ -842,10 +873,10 @@ func _inspection_result(check_decoy := false) -> void:
 				added_lock = true
 				break
 		var result := "" if actor.body.miracle_rank else tr("，已加固上锁" if added_lock else "，已加固拘束具")
-		actor.action_reported.emit("、".join(reasons) + result + " · " + change, &"enemy")
+		actor.action_reported.emit(tr("、").join(reasons) + result + " · " + change, &"enemy")
 		if _visitor:
 			var notice := tr("物品已没收。" if seized else "检查异常。")
-			if not actor.body.miracle_rank: notice += tr("重新上锁。" if added_lock else "加固完成。")
+			if not actor.body.miracle_rank: notice = tr("%s重新上锁。" if added_lock else "%s加固完成。") % notice
 			_radio.say(_visitor, notice, 2.2, true)
 	else:
 		var notice := _check_result(true)
@@ -853,7 +884,7 @@ func _inspection_result(check_decoy := false) -> void:
 	actor.body.refill_beads()
 	var changes := actor.recharge_equipment(true)
 	var powered := not changes.is_empty()
-	if tightened: changes.insert(0,"收紧 %d 件" % tightened)
+	if tightened: changes.insert(0,tr("收紧 %d 件") % tightened)
 	_remember_loadout()
 	if not changes.is_empty():
 		actor.report_action(" · ".join(changes), &"machine", Patrol.portrait(Patrol.Kind.BOX))
@@ -919,7 +950,7 @@ func _search_room(delta: float) -> void:
 		_missing_reported = true
 		var delta_text := change_alert(8)
 		_radio.say(_visitor, "未发现目标，已上报。", 2.2, true)
-		actor.action_reported.emit("未发现目标 · " + delta_text, &"enemy")
+		actor.action_reported.emit(tr("未发现目标 · ") + delta_text, &"enemy")
 		_visit_phase(Visit.REPORT)
 
 func _advance_inspection(delta: float) -> void:
@@ -1192,6 +1223,7 @@ func _physics_process(delta: float) -> void:
 	if _reserve.size() > alert.security_stage: _withdraw_reserves()
 	if _factory_shift:
 		_check_iron()
+		orders.advance(delta)
 		security.advance(delta)
 		_advance_quiet(delta)
 	# Spread the initial collision scan over frames. An early detour finishes it on demand.
@@ -1476,7 +1508,9 @@ func door_waypoint(unit: Patrol, target: Vector2) -> Vector2:
 	if (side != _inside_side(door) or unit.mode == Patrol.Mode.CHASE) and local.distance_squared_to(approach) <= 40.0 * 40.0:
 		var wait := _yield_entry(door, unit, approach, local, lane)
 		if wait != Vector2.INF: return wait
-	if side * (local.y - approach.y) > 4.0 or not _aligned_for_entry(local.x, approach.x, lane):
+	# A parallel hall beyond the far wall can line up with this entrance.
+	# Bound both sides of the threshold while allowing a hull to finish crossing.
+	if absf(local.y) > absf(approach.y) + 4.0 or not _aligned_for_entry(local.x, approach.x, lane):
 		return door.to_global(approach)
 	if not _open_passage(door, unit):
 		return Vector2.INF if door.is_gripped() else door.to_global(approach)
@@ -1635,7 +1669,7 @@ func _advance_escort(delta: float) -> void:
 				actor.apply_fitted_posture(Actor.Posture.SUPINE, pose.origin)
 			_trail = PackedVector2Array([actor.global_position, _carrier.global_position])
 			_tow_actor(0.0)
-			actor.action_reported.emit(_carrier.title + ("正将你带回工具间" if _factory_shift else "正将你带回牢房"), &"enemy")
+			actor.action_reported.emit(tr("%s正将你带回工具间" if _factory_shift else "%s正将你带回牢房") % tr(_carrier.title), &"enemy")
 			# Stay beside the player so each fitting pulse is visible.
 			var handover := _return_point.move_toward(destination_door.global_position, 17.0) if _factory_shift else _return_point
 			_route_to(handover)
@@ -1655,7 +1689,7 @@ func _advance_escort(delta: float) -> void:
 			_stage = Transfer.FITTING
 			field.reset()
 			var notice := change_alert(8)
-			actor.action_reported.emit("已被捕获 · " + notice, &"enemy")
+			actor.action_reported.emit(tr("已被捕获 · ") + notice, &"enemy")
 			actor.body.refill_beads()
 			_recharge_for_custody()
 			if Terms.rank("k9_mode"):
@@ -1668,7 +1702,7 @@ func _advance_escort(delta: float) -> void:
 		Transfer.LEAVE_CELL:
 			if destination_door.secure_after_escort(actor):
 				if _factory_shift: _radio.say(_carrier, "房门已锁，返回巡逻。", 2.0)
-				actor.action_reported.emit(_carrier.title + ("已锁上工具间的门" if _factory_shift else "已锁上牢门"), &"enemy")
+				actor.action_reported.emit(tr("%s已锁上工具间的门" if _factory_shift else "%s已锁上牢门") % tr(_carrier.title), &"enemy")
 				_finish_escort()
 
 func _advance_fitting() -> void:

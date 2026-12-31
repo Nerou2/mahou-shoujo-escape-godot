@@ -138,5 +138,5 @@ func detail()->Array:
 	if kind in TABLES:
 		data.corner = tabletop_height()
 	var description:String = DETAILS[kind][1]
-	if surface:description = description.trim_suffix("。") + " · " + surface.description()
+	if surface:description = tr(description).trim_suffix("。") + " · " + tr(surface.description())
 	return [DETAILS[kind][0],description,picture if picture else -1,"",data]

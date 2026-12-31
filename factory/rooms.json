@@ -131,6 +131,9 @@
   },
   "我的卧室": {"residence": "bedroom", "desk_tool": "knife"},
   "客厅": {"residence": "living"},
+  "洗漱间": {"residence": "washroom"},
+  "开放式厨房": {"residence": "kitchen"},
+  "卧室走廊": {"residence": "hall"},
   "餐厅": {"residence": "dining"},
   "玄关": {"residence": "foyer"},
   "战斗训练室": {"residence": "training"}

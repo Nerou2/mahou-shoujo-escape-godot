@@ -204,6 +204,11 @@ func write_legacy() -> void:
 
 func check_legacy() -> void:
 	var old := OldSaves.new(OldSaves.FIRST_LAYOUT)
+	check(Loot.rates(3,false,0,false,0,old) == Vector2i(5500,1000), "legacy: original tier three")
+	check(Loot.rates(1,false,0,false,40,old) == Vector2i(5400,1500), "legacy: original danger curve")
+	check(Loot.rates(1,false,0,false,100,old) == Vector2i(3000,5000), "legacy: original high danger odds")
+	check(Loot.rates(1,true,0,false,0,old) == Vector2i(3000,600), "legacy: luck used the common share alone")
+	check(Loot.rates(1,true,0,false,100,old) == Vector2i(3000,5000), "legacy: luck stayed inside the danger cap")
 	check(old.TAPES[0].size() == 9 and &"bolt_mastery" not in old.TAPES[0], "legacy: early tapes")
 	check(OldSaves.new(OldSaves.CREVICE_LAYOUT).TAPES[0].back() == &"bolt_mastery", "legacy: later tapes")
 	var needle := [0,1,2,[],&"",3,"",false,&"",&"",{"needle":true}]

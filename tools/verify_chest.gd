@@ -17,7 +17,7 @@ func _stock_tool(method: int):
 
 func _paused_replacement() -> void:
 	for method in [Method.OIL, Method.CUT]:
-		seed(31417 if method == Method.OIL else 31416) # Keep each tool in the original cabinet stock.
+		seed(31416) # This layout stocks both a multi-use oil and a cutting tool.
 		change_scene_to_file(State.Slots.DEBUG_MAP)
 		await scene_changed
 		await physics_frame

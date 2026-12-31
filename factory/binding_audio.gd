@@ -39,6 +39,7 @@ const SOUND := {
 	Kind.LATEX_SUIT_II: MaterialType.RUBBER,
 	Kind.PLUG_CORE: MaterialType.RUBBER,
 	Kind.MOUTH_PLUG: MaterialType.RUBBER,
+	Kind.HARNESS_PLUG: MaterialType.RUBBER,
 	Kind.BALL_GAG: MaterialType.RUBBER,
 	Kind.ANKLE_STOCKS: MaterialType.WOOD,
 	Kind.CLOTH_WAD: MaterialType.FABRIC,
@@ -46,7 +47,9 @@ const SOUND := {
 	Kind.FINGER_CUFFS: MaterialType.CLASP,
 	Kind.TOE_CUFFS: MaterialType.CLASP,
 	Kind.BIT_GAG: MaterialType.CLASP,
+	Kind.HARNESS_BIT: MaterialType.CLASP,
 	Kind.OPENER: MaterialType.CLASP,
+	Kind.HARNESS_OPENER: MaterialType.CLASP,
 	Kind.ANAL_HOOK: MaterialType.CLASP,
 	Kind.TENSION_RING: MaterialType.CLASP,
 	Kind.VIBRATION_RING: MaterialType.CLASP,
@@ -54,6 +57,7 @@ const SOUND := {
 	Kind.VIBRATION_EGG: MaterialType.DEVICE,
 	Kind.WAND: MaterialType.DEVICE,
 	Kind.INSERT_WAND: MaterialType.DEVICE,
+	Kind.CLASSIC_INSERT: MaterialType.DEVICE,
 	Kind.BEADS: MaterialType.DEVICE,
 }
 

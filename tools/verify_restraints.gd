@@ -14,10 +14,9 @@ const PROBE := "res://factory/probe.gd"
 const ENTRY := "res://player/restraint_traits.gd"
 const REQUIRED := ["name", "grade", "durability", "durability_percent", "family", "traits"]
 const OPTIONAL := ["gear", "dildo_name"]
-# 这几种逃出时不计奖励，可以不写 escape_worth；别的种类漏写就拿不到奖励。
-const NO_ESCAPE_WORTH := ["GARTER", "SHOULDER_STRAP"]
-# 能上锁的规则：绳索、胶带、饰品不写 lockable，其余都要写；这两种是例外，不写。
-const NOT_LOCKABLE := ["PLUG_CORE", "LATEX_SUIT_II"]
+# These components never award coins independently.
+const NO_ESCAPE_WORTH := ["GARTER", "SHOULDER_STRAP", "PLUG_CORE"]
+const NOT_LOCKABLE := ["PLUG_CORE", "LATEX_SUIT_II", "CLOTH_GAG", "CLOTH_WAD", "X_GAG"]
 # 这些顶层目录不是产品代码。
 const NOT_PRODUCT := ["tools", "tmp", "art_source", "contrib", "third_party", "build"]
 # 按“文件＋常量名”登记的查表。槽位表（_BY_SLOT）之外只许按种类取值，不许 .has()／in 当名单。
@@ -98,6 +97,7 @@ func worth_problems(table: Dictionary) -> Array[String]:
 		if key not in NO_ESCAPE_WORTH and not table[key].traits.has("escape_worth"): found.append(key + " 没写 escape_worth")
 	for name in NO_ESCAPE_WORTH:
 		if not table.has(name): found.append(name + " 在豁免名单里却不在表中")
+		elif table[name].traits.has("escape_worth"): found.append(name + " 不该写 escape_worth")
 	return found
 
 # 能上锁按规则判：绳索、胶带、饰品不写 lockable；其余都写，NOT_LOCKABLE 里的例外不写。
@@ -391,6 +391,8 @@ func check_worth_detection(source: Dictionary) -> void:
 	var table := source.duplicate(true)
 	table.BELT.traits.erase("escape_worth")
 	check("BELT 没写 escape_worth" in worth_problems(table), "漏写 escape_worth 须判红")
+	table.PLUG_CORE.traits.escape_worth = 100
+	check("PLUG_CORE 不该写 escape_worth" in worth_problems(table), "口栓内件重复计分须判红")
 
 # 守门本身也要能红：去掉 push_error 就抓不住了。
 func check_guard_detection(entry: String) -> void:

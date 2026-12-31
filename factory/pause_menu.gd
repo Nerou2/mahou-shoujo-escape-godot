@@ -1,6 +1,8 @@
 extends ColorRect
 
+const Passage := preload("res://factory/scene_passage.gd")
 const Terms := preload("res://factory/terms.gd")
+const Progress := preload("res://player/escape_progress.gd")
 
 const Night := preload("res://factory/night_ui.gd")
 const Style := preload("res://factory/interface_finish.gd")
@@ -32,7 +34,7 @@ var save_button := Button.new()
 var load_button := Button.new()
 var open_console: Button
 var abandon := Button.new()
-var confirmation := VBoxContainer.new()
+var confirmation := HBoxContainer.new()
 var cancel_abandon := Button.new()
 var confirm_abandon := Button.new()
 var save_first := Button.new()
@@ -44,6 +46,7 @@ var fit_rows := {}
 var bead_buttons: Array[Button] = []
 var hook_buttons: Array[Button] = []
 var insert_button: Button
+var classic_insert_button: Button
 var wand_buttons: Array[Button] = []
 var egg_count: Label
 var egg_buttons: Dictionary[StringName, Button] = {}
@@ -93,11 +96,10 @@ func _ready() -> void:
 	)
 	for side in [commands,home]:
 		side.custom_minimum_size.x = 308
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		side.add_theme_constant_override("separation", 12)
 	_add_action(commands, resume, "继续游戏", _resume)
-	resume.custom_minimum_size.y = 68
 	resume.add_theme_font_size_override("font_size", 25)
-	resume.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	resume.draw.connect(func():
 		var c := Vector2(23, resume.size.y * .5)
 		resume.draw_colored_polygon(PackedVector2Array([c + Vector2(-6,-9), c + Vector2(9,0), c + Vector2(-6,9)]), Style.Ink)
@@ -105,6 +107,7 @@ func _ready() -> void:
 	var saves := HBoxContainer.new()
 	saves.add_theme_constant_override("separation", 8)
 	commands.add_child(saves)
+	saves.visible = hud.factory != null or hud.stage.has_method("capture_home")
 	_add_action(saves, save_button, "存档", _open_saves.bind(true))
 	_add_action(saves, load_button, "读档", _open_saves.bind(false))
 	save_button.draw.connect(func():
@@ -117,7 +120,7 @@ func _ready() -> void:
 	load_button.draw.connect(func(): SaveMenu.draw_tray(load_button, Vector2(23, load_button.size.y * .5), false))
 	catalog.name = "Catalog"
 	_add_action(commands, catalog, "图鉴", _open_guide)
-	if Terms.active or hud.factory.initial_alert: _add_action(commands,term_button,"收押条例　危险值 %d"%Terms.effective(Terms.danger+Terms.alert_points(hud.factory.initial_alert),hud.factory.hardcore),_show_terms)
+	if hud.factory and (Terms.active or hud.factory.initial_alert): _add_action(commands,term_button,"",_show_terms)
 	else: term_button.free()
 	catalog.draw.connect(func(): Style.draw_book(catalog, Vector2(23, catalog.size.y * .5)))
 	var pairing := Button.new()
@@ -143,23 +146,27 @@ func _ready() -> void:
 	var switch := preload("res://factory/marker_switch.gd").new()
 	switch.wears_hat = hud.player.build.progress.wears_santa_hat
 	home.add_child(switch)
+	switch.overhead.custom_minimum_size.y = 56
+	home.add_child(switch.overhead)
+	switch.overhead.toggled.connect(hud.player.marker.queue_redraw.unbind(1))
 	for setting in [switch,language,resolution]:
 		setting.custom_minimum_size.y = 56
 		Night.action(setting)
 	switch.changed.connect(func(enabled: bool): hud.player.marker.use_pixels(enabled))
 	column.add_child(confirmation)
 	confirmation.hide()
-	confirmation.add_theme_constant_override("separation",14)
-	confirmation.add_child(Style.label("返回标题后，本局不结算。\n已有存档会保留。", 18, Style.Paper))
-	var actions := HBoxContainer.new()
-	confirmation.add_child(actions)
-	actions.add_theme_constant_override("separation", 8)
-	_add_action(actions, cancel_abandon, "取消", _cancel_abandon)
-	_add_action(actions, save_first, "先存档", _open_saves.bind(true))
-	_add_action(actions, confirm_abandon, "确认放弃", _return_to_title)
+	var consequence := Style.label("本局不结算",18,Night.Gold)
+	header.add_child(consequence)
+	consequence.hide()
+	confirmation.visibility_changed.connect(func(): consequence.visible = confirmation.visible)
+	confirmation.add_theme_constant_override("separation",8)
+	_add_action(confirmation, cancel_abandon, "取消", _cancel_abandon)
+	_add_action(confirmation, save_first, "先存档", _open_saves.bind(true))
+	_add_action(confirmation, confirm_abandon, "投降", _surrender)
 	if preload("res://factory/build_mode.gd").allows_tools():
 		_mount_console(column, header)
-	_add_action(commands, abandon, "放弃本局", _ask_abandon)
+	_add_action(commands, abandon, "乖乖投降", _ask_abandon)
+	abandon.visible = hud.factory != null
 	abandon.flat = true
 	abandon.add_theme_color_override("font_color", Style.Quiet)
 	abandon.draw.connect(func():
@@ -169,6 +176,11 @@ func _ready() -> void:
 		abandon.draw_line(c - Vector2(4,0), c + Vector2(11,0), Style.Quiet, 2)
 		abandon.draw_polyline(PackedVector2Array([c + Vector2(6,-5), c + Vector2(11,0), c + Vector2(6,5)]), Style.Quiet, 2, true)
 	)
+	if hud.factory or hud.stage.has_method("leave_residence"):
+		var title := Button.new()
+		title.name = "ReturnToTitle"
+		var can_save: bool = SaveMenu.Slots.Session.current != null and not (hud.factory and hud.factory.debug_factory)
+		_add_action(commands,title,"保存并返回主页" if can_save else "返回主页",_return_to_title)
 	resized.connect(_layout)
 	panel.minimum_size_changed.connect(_layout,CONNECT_DEFERRED)
 	get_viewport().gui_focus_changed.connect(_keep_focus)
@@ -178,7 +190,7 @@ func _add_action(parent: Container, button: Button, caption: String, action: Cal
 	button.add_theme_font_size_override("font_size", 20)
 	Night.action(button, button == resume or button == cancel_abandon)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 56 if parent == home or parent == commands else 52
+	button.custom_minimum_size.y = 52 if parent == confirmation else 56
 	button.pressed.connect(action)
 	Device.bind_menu_accept(button)
 	parent.add_child(button)
@@ -193,7 +205,7 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 	console_actions.add_theme_constant_override("separation", 8)
 	var grades := []
 	for i in Binding.BELT_GRADES.size():
-		grades.append("%d 级 · %s" % [i + 2, Binding.BELT_GRADES[i]])
+		grades.append(tr("%d 级 · %s") % [i + 2, tr(Binding.BELT_GRADES[i])])
 	sample_grades = RopePage.choices(console_actions, "单件款式", grades)
 	for i in sample_grades.size():
 		var button := sample_grades[i]
@@ -237,7 +249,7 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 			if template.has("gear"):
 				var covered := PackedStringArray()
 				for point in template.gear.covered:
-					covered.append(inspector.names_by_point[point])
+					covered.append(tr(inspector.names_by_point[point]))
 				label = "／".join(covered)
 			if kind == Binding.Kind.CHASTITY_BELT: label = "外层"
 			var check := _sample_switch(slot, label, option)
@@ -251,7 +263,7 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 	# A site can hold multiple units, so a worn/not-worn switch cannot represent it.
 	var grid := console.get_tab_control(inspector.part_region[Binding.EGG_SLOTS[0]])
 	for site: StringName in Binding.EGG_SITES:
-		_egg_button(grid, site, "+ 跳蛋 · " + Binding.EGG_SITES[site])
+		_egg_button(grid, site, tr("+ 跳蛋 · ") + tr(Binding.EGG_SITES[site]))
 	for level in [3,4]:
 		var button := Button.new()
 		button.text = tr("+ 震动棒 · %d级") % level
@@ -259,15 +271,11 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 		Device.bind_menu_accept(button)
 		grid.add_child(button)
 		wand_buttons.append(button)
-	insert_button = Button.new()
-	var insert_row := Binding.Traits.row(Binding.Kind.INSERT_WAND)
-	insert_button.text = tr("+ %s · %d级") % [tr(insert_row.name),insert_row.grade]
-	insert_button.pressed.connect(inspector.body.equip_insert)
-	Device.bind_menu_accept(insert_button)
-	grid.add_child(insert_button)
+	insert_button = _add_insert(grid, Binding.Kind.INSERT_WAND)
+	classic_insert_button = _add_insert(grid, Binding.Kind.CLASSIC_INSERT)
 	for size_level in Binding.BEAD_SIZES:
 		var bead_button := Button.new()
-		bead_button.text = "+ " + Binding.BEAD_SIZES[size_level].label + tr("拉珠")
+		bead_button.text = "+ " + tr(Binding.BEAD_SIZES[size_level].label) + tr("拉珠")
 		bead_button.pressed.connect(inspector.body.equip_beads.bind(size_level))
 		Device.bind_menu_accept(bead_button)
 		grid.add_child(bead_button)
@@ -301,7 +309,7 @@ func _mount_console(column: VBoxContainer, header: HBoxContainer) -> void:
 
 func _sample_switch(slot: StringName, label: String, option: Dictionary) -> CheckBox:
 	var check := CheckBox.new()
-	check.text = "%s　%s" % [label, option.name]
+	check.text = "%s　%s" % [tr(label), tr(option.name)]
 	check.custom_minimum_size.y = 35
 	check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	check.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -367,7 +375,7 @@ func _sync_fit() -> void:
 		if not fit_rows.has(slot): fit_rows[slot] = _fit_row(slot)
 		var controls: Dictionary = fit_rows[slot]
 		controls.row.show()
-		controls.caption.text = inspector.names_by_point[slot] + "　" + item.display_name
+		controls.caption.text = tr(inspector.names_by_point[slot]) + "　" + tr(item.display_name)
 		controls.caption.tooltip_text = controls.caption.text
 		controls.state.text = Binding.STATE_NAMES[item.state()]
 		controls.slider.set_value_no_signal(roundi(item.state_ratio(Binding.Method.STRUGGLE) * 100))
@@ -398,6 +406,7 @@ func _sync(opening := false) -> void:
 	for hook_button in hook_buttons:
 		hook_button.disabled = bead_buttons[0].disabled or not inspector.body.has_hook_anchor()
 	insert_button.disabled = shielded or inspector.body.is_worn(Binding.INSERT) or inspector.body.covered_by_suit(Binding.INSERT)
+	classic_insert_button.disabled = insert_button.disabled
 	for button in wand_buttons:
 		button.disabled = shielded or inspector.body.is_worn(Binding.WAND) or inspector.body.covered_for_tools(&"thigh_root")
 	var count: int = inspector.body.egg_slots().size()
@@ -421,14 +430,14 @@ func _sync(opening := false) -> void:
 		if kind == Binding.Kind.TAPE_SEPARATE:
 			var other: bool = inspector.body.is_worn(Binding.TAPE_HANDS[1])
 			var label := "双手" if worn == other else ("左手" if worn else "右手")
-			check.text = "%s　%s" % [label, Binding.Traits.row(kind).name]
+			check.text = "%s　%s" % [tr(label), tr(Binding.Traits.row(kind).name)]
 			worn = worn or other
 		check.icon = Style.LockIcon if worn and item and item.has_lock else null
 		check.tooltip_text = "已上锁" if check.icon else ""
 		if Binding.Traits.of(kind, "upgradable"):
 			var belt_name: String = item.display_name if worn else Binding.belt_name(kind, advanced, navy, slot)
 			var part: String = inspector.names_by_point[slot] if slot in Binding.CHEST_SLOTS else check.get_meta(&"part_label")
-			check.text = "%s　%s" % [part, belt_name]
+			check.text = "%s　%s" % [tr(part), tr(belt_name)]
 		var blocked := ""
 		if inspector.body.fitting_blocked(slot, false):
 			blocked = "先脱下高跟鞋" if slot == &"toes" else "先脱下拘束衣"
@@ -449,7 +458,7 @@ func _sync(opening := false) -> void:
 		elif not worn and kind not in available[slot]:
 			blocked = "当前绑法下无法加装"
 		elif Binding.Traits.of(kind, "nipple_ring") and not worn and not inspector.body.can_fit_ring(kind):
-			blocked = "先取下" + item.display_name
+			blocked = tr("先取下%s") % tr(item.display_name)
 		check.disabled = not blocked.is_empty()
 		if check.disabled: check.tooltip_text = blocked
 		check.accessibility_description = check.tooltip_text
@@ -457,27 +466,36 @@ func _sync(opening := false) -> void:
 
 func _layout() -> void:
 	if not visible: return
+	if is_instance_valid(term_button):
+		term_button.text = tr("收押条例　危险值 %s") % Terms.score_text(Terms.effective(Terms.danger+Terms.alert_points(hud.factory.initial_alert),hud.factory.hardcore))
 	panel.size = panel.get_combined_minimum_size().max(Vector2(540 if console and console.visible else 352, 0))
 	var fit := 1.0
-	if console and console.visible and size.x > 24 and size.y > 24:
+	if size.x > 24 and size.y > 24:
 		fit = minf(1.0, minf((size.x - 24) / panel.size.x, (size.y - 24) / panel.size.y))
 	panel.scale = Vector2.ONE * fit
 	panel.position = ((size - panel.size * fit) * 0.5).round()
 
 func _home() -> void:
 	confirmation.hide()
-	var hardcore: bool = hud.factory.hardcore
-	var reward := preload("res://player/escape_bonus.gd").new(hud.player,hud.factory.get_node("PatrolEncounter").alert.value,hardcore)
-	if hud.player.build.progress.new_cargo():
-		estimate.text = tr("紧缚奖励　预计 +%d 魔法币") % hud.player.build.progress.check_bonus(reward)
-		var count: int = hud.factory.custody_count
-		if count:
-			estimate.text += tr("　　收押 %d 次　魔法币 ×%.1f") % [count, preload("res://player/escape_progress.gd").custody_percent(count)/100.0]
-	else:
-		estimate.text = "紧缚奖励　已结算"
+	var hardcore: bool = hud.factory != null and hud.factory.hardcore
+	estimate.visible = hud.factory != null
+	if hud.factory:
+		var profile: Progress = hud.player.build.progress
+		if profile.new_cargo():
+			var alert: int = hud.factory.get_node("PatrolEncounter").alert.value
+			var cargo := Progress.Cargo.new(hud.player.inventory,hud.factory.exit_gate.access_code)
+			cargo.bonus = Progress.Bonus.new(hud.player,alert,hardcore)
+			cargo.custody_count = hud.factory.custody_count
+			var reward := profile.coin_reward(cargo,alert)
+			estimate.text = tr("紧缚奖励 +%d  ") % reward.bound
+			if cargo.custody_count:
+				estimate.text += tr("收押 ×%.1f  ") % (Progress.custody_percent(cargo.custody_count)/100.0)
+			estimate.text += tr("大门撤离预计 +%d 魔法币") % reward.total
+		else:
+			estimate.text = "紧缚奖励　已结算"
 	heading.text = "暂停　硬核模式" if hardcore else "暂停"
 	save_button.disabled = hardcore
-	save_button.tooltip_text = "硬核模式无法存档" if hardcore else ("存档　F5" if not OS.has_feature("mobile") else "")
+	save_button.tooltip_text = "硬核模式仅在返回主页时自动存档" if hardcore else ("存档　F5" if not OS.has_feature("mobile") else "")
 	load_button.tooltip_text = "读档　F9" if not OS.has_feature("mobile") else ""
 	save_button.accessibility_description = save_button.tooltip_text
 	if console:
@@ -535,7 +553,7 @@ func _open_guide() -> void:
 	if not panel.visible: return
 	var guide = load("res://factory/field_guide.gd").new()
 	guide.return_label = "返回暂停菜单"
-	guide.preview_alert = hud.factory.get_node("PatrolEncounter").alert.value
+	if hud.factory: guide.preview_alert = hud.factory.get_node("PatrolEncounter").alert.value
 	guide.closed.connect(_restore_panel.bind(catalog))
 	panel.hide()
 	add_child(guide)
@@ -549,14 +567,26 @@ func _open_pairing(origin: Button) -> void:
 func _open_audio(origin: Button) -> void:
 	panel.hide()
 	var menu := AudioMenu.new()
-	if hud.factory.has_method("apply_lighting"):
+	if hud.factory and hud.factory.has_method("apply_lighting"):
 		menu.lighting_changed.connect(Callable(hud.factory,"apply_lighting"))
-	menu.interface_changed.connect(hud.factory.apply_interface)
+	if hud.factory: menu.interface_changed.connect(hud.factory.apply_interface)
+	menu.opacity_changed.connect(hud.console.apply_opacity)
+	if hud.factory:
+		# The room's regular visibility update is paused during live preview.
+		menu.opacity_changed.connect(func(_percent): hud.factory.get_node("RoomSight").sync())
 	menu.closed.connect(_restore_panel.bind(origin))
 	add_child(menu)
+	for slider in menu.opacity_sliders:
+		slider.drag_started.connect(func(): self_modulate.a = 0.0)
+		slider.drag_ended.connect(func(_changed): self_modulate.a = 1.0)
+	menu.tree_exiting.connect(func(): self_modulate.a = 1.0)
 
-func _open_saves(saving: bool) -> void:
-	if saving and hud.factory.hardcore: return
+func open_slots(saving: bool) -> void:
+	if open_menu(): _open_saves(saving,true)
+
+func _open_saves(saving: bool, direct := false) -> void:
+	if not hud.factory and not hud.stage.has_method("capture_home"): return
+	if saving and hud.factory and hud.factory.hardcore: return
 	panel.hide()
 	var menu := SaveMenu.new()
 	menu.stage = get_tree().current_scene
@@ -565,13 +595,17 @@ func _open_saves(saving: bool) -> void:
 		if menu.saved_slot:
 			if confirmation.visible: _home()
 			save_button.text = tr("已存 %02d") % menu.saved_slot
-		_restore_panel(save_first if confirmation.visible else (save_button if saving else load_button))
+		if direct:
+			panel.show()
+			_resume()
+		else:
+			_restore_panel(save_first if confirmation.visible else (save_button if saving else load_button))
 	)
 	add_child(menu)
 
 func _ask_abandon() -> void:
 	save_first.visible = SaveMenu.State.blocked(hud.factory).is_empty()
-	heading.text = "放弃本局？"
+	heading.text = "乖乖投降？"
 	spread.hide()
 	confirmation.show()
 	Style.reveal(confirmation)
@@ -595,9 +629,24 @@ func _draw_heading() -> void:
 	if start < c.x - 30:
 		heading.draw_line(Vector2(start,c.y), c - Vector2(23,0), Style.Rim)
 
-func _return_to_title() -> void:
+func _surrender() -> void:
 	var tree := get_tree()
-	if tree.change_scene_to_file("res://factory/title_screen.tscn") == OK:
+	var alert = hud.factory.get_node("PatrolEncounter").alert
+	var rescue := {"stage":alert.security_stage, "family":hud.player.body.primary_family}
+	if await Passage.change(tree,Passage.HOME,Passage.Journey.RESCUE) == OK:
+		tree.set_meta(Passage.rescue_key(),rescue)
+		tree.paused = false
+
+func _return_to_title() -> void:
+	if hud.stage.has_method("leave_residence"):
+		hud.stage.leave_residence()
+		return
+	var error := SaveMenu.State.autosave(hud.factory,true)
+	if not error.is_empty():
+		heading.text = tr(error)
+		return
+	var tree := get_tree()
+	if tree.change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) == OK:
 		tree.paused = false
 
 func _resume() -> void:
@@ -650,6 +699,7 @@ func _open(trial: Control) -> bool:
 	return true
 
 func _input(event: InputEvent) -> void:
+	if not hud.is_visible_in_tree(): return
 	if visible and not panel.visible: return
 	if spread.is_visible_in_tree() and event is InputEventKey and event.pressed and not event.echo and not event.get_modifiers_mask() and event.keycode in [KEY_F5,KEY_F9]:
 		get_viewport().set_input_as_handled()
@@ -663,9 +713,18 @@ func _input(event: InputEvent) -> void:
 		if confirmation.visible: _cancel_abandon()
 		elif console and console.visible: _home()
 		else: _resume()
-	elif not menu_press and (hud.event_log.expanded or hud.factory.aimed_spell):
+	elif not menu_press and ((hud.console.status_rail.visible and inspector.effects.selected >= 0) or hud.event_log.expanded or (hud.factory and hud.factory.aimed_spell)):
 		return
 	elif hud.get_node("MagicHUD").panel.visible or not open_menu():
 		return
 	hud.ui_sounds.click()
 	get_viewport().set_input_as_handled()
+
+func _add_insert(grid: Control, kind: int) -> Button:
+	var button := Button.new()
+	var row := Binding.Traits.row(kind)
+	button.text = tr("+ %s · %d级") % [tr(row.name),row.grade]
+	button.pressed.connect(inspector.body.equip_insert.bind(-1,false,kind))
+	Device.bind_menu_accept(button)
+	grid.add_child(button)
+	return button

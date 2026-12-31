@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/name="魔法少女又白给了 · 机械生产基地"
 config/name.public_release="魔法少女又白给了 · 逃出地下工厂"
-config/version="0.04"
+config/version="0.05"
 config/quit_on_go_back=false
 config/icon="res://factory/art/escape_icon.svg"
 run/main_scene="res://factory/title_screen.tscn"

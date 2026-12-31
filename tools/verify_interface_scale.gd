@@ -112,6 +112,9 @@ func run() -> void:
 	await tap(pause.home.get_node("Audio"))
 	var menu = pause.get_node("AudioMenu")
 	await tap(menu.video_tab)
+	var lower: HSlider = menu.opacity_sliders[0]
+	var right: HSlider = menu.opacity_sliders[1]
+	check(lower.value == 100 and right.value == 100,"HUD opacity defaults")
 	for index in Options.UI_SIZES.size():
 		await tap(menu.scale_choices[index])
 		var percent: int = Options.UI_SIZES[index]
@@ -120,13 +123,47 @@ func run() -> void:
 		check(root.get_visible_rect().encloses(menu.video_page.get_global_rect()),"video options visible")
 		check_commands(panel)
 	await snapshot("settings")
-	Options.settings_path = path
-	check(Options.ui_percent == 120,"scale retained")
+	var field: Rect2 = panel.Playfield.rect(root.get_visible_rect().size)
+	var previewed := [false]
+	lower.drag_started.connect(func(): previewed[0] = pause.self_modulate.a == 0)
+	await tap(lower)
+	check(previewed[0],"drag reveals HUD without pause dimming")
+	var render_area: Rect2 = panel.Playfield.render_rect(root.get_visible_rect().size)
+	check(render_area.size.x == field.size.x and render_area.end.y == root.get_visible_rect().end.y,"extend only below bottom bar")
+	check(lower.value == 50 and right.value == 100,"touch changes only bottom opacity")
+	var bottom := [panel.dock,panel.item_dock,panel.spell_dock,panel.poses,panel.moves,panel.spells.actions,panel.bag]
+	var sidebar := [panel.side,panel.anatomy,panel.gear_surface,panel.tab,panel.auto_fold,panel.status_rail,panel.bead_view,panel.portrait_flip,panel.opacity_rail]
+	for control in bottom:
+		check(is_equal_approx(control.modulate.a,.5),"bottom opacity " + control.name)
+	for control in sidebar:
+		check(control.modulate.a == 1,"sidebar unaffected " + control.name)
+	var rail := right.get_global_rect()
+	await drag(rail.get_center(),rail.position + Vector2(rail.size.x*.28,rail.size.y*.5))
+	check(right.value > 20 and right.value < 35 and lower.value == 50,"separate right drag")
+	var chosen := Vector2i(int(lower.value),int(right.value))
+	for control in sidebar:
+		check(is_equal_approx(control.modulate.a,right.value/100.0),"sidebar opacity " + control.name)
+	check(is_equal_approx(panel.portrait.self_modulate.a,right.value/100.0) and panel.portrait.modulate.a == 1,"only the portrait frame fades")
+	var room = stage.get_node("RoomSight")
+	var camera: Transform2D = room.get_canvas_transform().affine_inverse()
+	check(room._shadow_view.is_equal_approx(camera * root.get_visible_rect()),"map and shadows extend below both bars while paused")
+	check(room._view.is_equal_approx(camera * field),"HUD preview preserves sight limits")
+	for section in [panel.top_bar,panel.room_plate,panel.map_header,panel.shift_home]:
+		check(section.modulate.a == 1 and section.self_modulate.a == 1,"top bar opacity independent of sidebar")
+	check(pause.self_modulate.a == 1,"pause backdrop unaffected")
+	check(panel.Playfield.render_rect(root.get_visible_rect().size) == root.get_visible_rect(),"both translucent panels render over the scene")
+	check(panel.Playfield.rect(root.get_visible_rect().size) == field,"opacity keeps the gameplay area fixed")
+	await snapshot("opacity")
 	menu._back()
 	await settle()
+	Options.settings_path = path
+	check(Options.hud_opacity == chosen,"both opacities saved on quick exit")
+	check(Options.ui_percent == 120,"scale retained")
 	pause._resume()
 	await settle()
 	await snapshot("hud")
+	var objective: Rect2 = stage.mission.get_global_rect()
+	check(objective.end.x <= stage.miracle.button.global_position.x-4 and not objective.intersects(mini.get_global_rect()),"mission clears shortcuts after moving map")
 	check(mini._bounds.grow(.1).encloses(mini.get_global_rect()),"resized viewport contains minimap")
 	check(not mini.get_global_rect().intersects(stage.mission.get_global_rect()),"map clears objective")
 	await drag(mini.get_global_rect().get_center(),Vector2(-100,-400))
@@ -140,11 +177,23 @@ func run() -> void:
 	await tap(pause.home.get_node("Audio"))
 	menu = pause.get_node("AudioMenu")
 	await tap(menu.video_tab)
+	check(menu.opacity_sliders[0].value == chosen.x and menu.opacity_sliders[1].value == chosen.y,"reopen opacity controls")
 	await tap(menu.reset_minimap)
+	check(Options.hud_opacity == chosen,"map reset leaves opacity alone")
+	menu.opacity_sliders[0].value = 0
+	menu.opacity_sliders[1].value = 0
+	for control in bottom + sidebar:
+		check(control.modulate.a == 0,"HUD fully transparent " + control.name)
+	check(panel.portrait.self_modulate.a == 0 and panel.portrait.modulate.a == 1,"clear portrait frame without dimming figure")
+	# The TextureRect owns layout. Its child mesh displays the portrait.
+	check(panel.portrait.figure.modulate.a == 1,"portrait layer preserves its mesh")
+	var mesh = panel.portrait.figure.surface
+	check(mesh.modulate.a == 1 and mesh.self_modulate.a == 1,"portrait mesh stays opaque")
 	menu._back()
 	await settle()
 	pause._resume()
 	await settle()
+	await snapshot("clear")
 	check(mini.position.x == 12 and mini.scale == Vector2.ONE and Options.minimap_layout==Options.DEFAULT_MAP,"reset restores map only")
 	check(root.content_scale_factor > 1,"map reset keeps interface size")
 	await check_map_gestures(mini)

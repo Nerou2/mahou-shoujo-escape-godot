@@ -171,7 +171,7 @@ func _scan(view: Rect2) -> void:
 			continue
 		var bounds := _pickup_bounds(pickup)
 		if bounds.intersects(view):
-			_record(pickup.item, bounds, pickup.item.display_name, surface_detail(pickup), pickup)
+			_record(pickup.item, bounds, pickup.item.localized_name(), surface_detail(pickup), pickup)
 		var container: Node = _container_for(pickup)
 		if container.is_in_group(&"survey_fixtures"):
 			_fixture(container, view)
@@ -243,11 +243,12 @@ func _fixture(subject: Variant, view: Rect2) -> void:
 			if target_anchor(subject, bounds, null, _scanning_spell) == Vector2.INF:
 				return
 			in_sight = true
-		_record_visible(item, bounds, item.display_name, "", null, subject, concealed)
+		_record_visible(item, bounds, item.localized_name(), "", null, subject, concealed)
 
 static func fixture_summary(info: Array) -> String:
 	# Pixel exhibits include an empty door type before the model path.
-	return str(info[3]) + " · " + str(info[1]) if info.size() > 3 and info[3] != "" else str(info[1])
+	var detail := String(TranslationServer.translate(info[1]))
+	return String(TranslationServer.translate(info[3])) + " · " + detail if info.size() > 3 and info[3] != "" else detail
 
 func target_anchor(key: Variant, bounds: Rect2, pickup: Pickup = null, spell := false) -> Vector2:
 	if key is WallVent:
@@ -347,7 +348,7 @@ func _locate_item(index: int, pickup: Pickup, box: SearchFixture) -> void:
 	entry.pickup = weakref(pickup) if pickup else null
 	entry.box = box
 	if box:
-		entry.detail = box.title() + "内"
+		entry.detail = tr("%s内") % box.title()
 		entry.bounds = box.survey_bounds()
 	var item: Item = entry.key
 	entry.cover = Style.stack_face(item)
@@ -565,7 +566,7 @@ func sensed_cargo(unit: Patrol) -> Dictionary:
 func _count_item(stacks: Dictionary, item: Item, count: int, source: Item = null) -> void:
 	var key := [item.key_for, item.document_id, item.recording_id, item.icon, item.tier, item.rarity, item.use_method, item.effect_fraction, item.maximum_uses]
 	if not stacks.has(key):
-		stacks[key] = {"name":item.display_name, "icon":item.icon, "count":0, "rarity":item.rarity}
+		stacks[key] = {"name":item.localized_name(), "icon":item.icon, "count":0, "rarity":item.rarity}
 	stacks[key].count += count
 	if source:
 		if not stacks[key].has("sources"): stacks[key].sources = []
@@ -582,9 +583,9 @@ func _summarize(loot: Array, by_grade := false) -> Dictionary:
 	if by_grade: SearchFixture.order_by_grade(items)
 	var labels := PackedStringArray()
 	for stack: Dictionary in items:
-		stack.label = "%s ×%d" % [stack.name, stack.count] if stack.count > 1 else stack.name
+		stack.label = "%s ×%d" % [tr(stack.name), stack.count] if stack.count > 1 else tr(stack.name)
 		labels.append(stack.label)
-	var summary := "" if labels.is_empty() else "\n感知到：" + "、".join(labels)
+	var summary := "" if labels.is_empty() else tr("\n感知到：") + tr("、").join(labels)
 	return {"items":items, "summary":summary}
 
 func _has_tag(entry: Dictionary) -> bool:

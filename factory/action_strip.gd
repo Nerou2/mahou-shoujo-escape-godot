@@ -52,10 +52,13 @@ func present(hud, key: String) -> void:
 		stop.queue_redraw()
 	show()
 	stop.show()
+	sample(hud)
+
+func sample(hud) -> void:
 	var actor = hud.player
 	var field = hud.factory
 	var spell = actor.casting
-	var shown_spell = spell if spell else field.aimed_spell
+	var shown_spell = spell if spell else (field.aimed_spell if field else null)
 	accessibility_description = shown_spell.required_parts_text() if shown_spell else ""
 	if spell:
 		var duration: float = actor.cast_windup_seconds(spell)
@@ -64,21 +67,21 @@ func present(hud, key: String) -> void:
 		else:
 			var left := ceilf(duration * (1.0-actor.cast_progress)*10.0)*0.1
 			_set_action(spell.resource_name,actor.cast_progress,Face.spell_texture(spell),"%.1fs" % left)
-	elif field.aimed_spell:
+	elif field and field.aimed_spell:
 		_set_action(field.aimed_spell.resource_name,-1,Face.spell_texture(field.aimed_spell))
 	elif actor.escape.target:
 		var puncturing: bool = actor.body.needs_puncture(actor.escape.suit_hand_site)
 		_set_action("刺破" if puncturing else MethodNames[actor.escape.method],actor.escape.progress)
-	elif field.bed.transferring:
-		_set_action("下床" if field.bed.on_surface else "上床",field.bed.elapsed / field.bed.duration(actor))
+	elif actor.bed and actor.bed.transferring:
+		_set_action("下床" if actor.bed.on_surface else "上床",actor.bed.elapsed / actor.bed.duration(actor))
 	elif actor.posture_target >= 0:
 		_set_action(PoseNames[actor.posture_target],actor.posture_progress,Face.symbol_texture(PoseIcons[actor.posture_target]))
 	elif actor.transfer_destination >= 0:
 		_set_action("道具换位",actor.transfer_progress)
-	elif field.channel:
+	elif field and field.channel:
 		var spring = field.channel
 		_set_action("吸收魔力",1.0-spring.remaining / float(spring.CAPACITIES[spring.grade]),spring.Wisp)
-	elif field.hold_target:
+	elif field and field.hold_target:
 		if field.hold_target is FieldSupplies:
 			_set_action(field.hold_target.label(),field.hold_progress(),field.hold_target.item.icon)
 			return

@@ -63,7 +63,10 @@ func check_foot_install(stage,initial: int) -> void:
 	var p = stage.player
 	var bag = p.inventory
 	var item := Catalog.make(&"magnet_hook")
-	var rank: int = p.body.toe_rank
+	var previous_rank: int = p.body.toe_rank
+	p.body.toe_rank = 0
+	var placements := []
+	p.foot_item_placed.connect(func(placed): placements.append(placed))
 	p.body.equip_binding(Sleeve,State.Binding.Kind.ARMBINDER)
 	var site: Array = stage.magnet_plates.anchors[0]
 	var facing := Vector2.DOWN.angle_to(site[1])
@@ -72,10 +75,6 @@ func check_foot_install(stage,initial: int) -> void:
 	p.marker.global_rotation = facing
 	check(bag.hand_capacity == 0 and bag.receive(item,FEET,Hook.Height.LOW),"magnet: hold with feet while hands disabled")
 	bag.select(FEET)
-	p.body.toe_rank = 0
-	stage._use_remote()
-	check(bag.item_at(FEET)==item and p.hook_sources.size()==initial,"magnet: no foot installation without skill")
-	p.body.toe_rank = 1
 	p.marker.global_rotation = facing+PI
 	check(not stage.deployments.use(FEET) and bag.item_at(FEET)==item,"magnet: sitting feet cannot reach behind")
 	p.marker.global_rotation = facing
@@ -94,16 +93,18 @@ func check_foot_install(stage,initial: int) -> void:
 	p.marker.global_rotation = facing
 	p.body.equip_binding(&"toes")
 	check(p.body.is_worn(&"toes") and not stage.deployments.use(FEET) and bag.item_at(FEET)==item,"magnet: bound toes block mounting")
+	check(placements.is_empty() and p.hook_sources.size()==initial,"magnet: failed attempts play no placement")
 	p.body.remove_binding(&"toes")
 	stage._use_remote()
-	check(not bag.item_at(FEET) and p.hook_sources.size()==initial+1 and p.hook_sources.back().mount_height==Hook.Height.LOW,"magnet: rank one mounts low without hands")
+	check(not bag.item_at(FEET) and p.hook_sources.size()==initial+1 and p.hook_sources.back().mount_height==Hook.Height.LOW,"magnet: mount low without hands or toe skill")
+	check(placements==[item],"magnet: regular foot placement plays once")
 	Magnet.clear(stage)
 	p.body.equip_binding(&"sole")
-	check(p.body.is_worn(&"sole") and bag.receive(item,FEET,Hook.Height.LOW) and stage.deployments.use(FEET),"magnet: sole restraint leaves skilled toes free")
+	check(p.body.is_worn(&"sole") and bag.receive(item,FEET,Hook.Height.LOW) and stage.deployments.use(FEET),"magnet: sole restraint allows placement without skill")
 	Magnet.clear(stage)
 	p.body.remove_binding(&"sole")
 	p.body.remove_binding(Sleeve)
-	p.body.toe_rank = rank
+	p.body.toe_rank = previous_rank
 
 func exercise(stage,initial: int) -> void:
 	var p = stage.player

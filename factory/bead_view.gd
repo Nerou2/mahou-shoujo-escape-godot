@@ -38,7 +38,8 @@ func _show_free_back() -> void:
 	_fit_strand()
 
 var readout := Label.new()
-var strand := preload("res://factory/bead_strand.gd").new()
+const Strand := preload("res://factory/bead_strand.gd")
+var strand := Strand.new()
 var pulling := false
 var closing := false
 var linger := 0.0
@@ -82,7 +83,18 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size",16)
 	zoom.tooltip_text = "缩放特写"
 
+static func bind_strand(image: TextureRect, chain: Strand) -> void:
+	image.texture = White if Options.fabric_style == Options.Fabric.PEARL else Options.fabric(Plain.resource_path)
+	if chain.art != image.texture:
+		# The original sheets pack black and white side by side. Skin has its own column.
+		chain.plate_column = int(image.texture == White)
+		chain.size_plates = Options.fabric("res://factory/art/bead_sizes.png")
+		image.material.set_shader_parameter("plate",Options.fabric("res://factory/art/bead_backing.png"))
+		image.material.set_shader_parameter("plate_column",chain.plate_column)
+		chain.art = image.texture
+
 func sync(body, portrait: Control) -> void:
+	if Options.healthy: return
 	host = portrait
 	var next: Binding = body.binding_at(Binding.BEADS)
 	if not next and gear and gear.durability <= 0 and opened and visible:
@@ -120,15 +132,8 @@ func sync(body, portrait: Control) -> void:
 		return
 	strand.target = 10 - gear.bead_count()
 	set_process(strand.progress != strand.target)
-	picture.texture = White if Options.fabric_style == Options.Fabric.PEARL else Options.fabric(Plain.resource_path)
-	if strand.art != picture.texture:
-		# The original sheets pack black and white side by side. Skin has its own column.
-		strand.plate_column = int(picture.texture == White)
-		strand.size_plates = Options.fabric("res://factory/art/bead_sizes.png")
-		backing.set_shader_parameter("plate",Options.fabric("res://factory/art/bead_backing.png"))
-		backing.set_shader_parameter("plate_column",strand.plate_column)
-		strand.art = picture.texture
-	readout.text = "%s · %d%%" % [gear.display_name,ceili(gear.durability)]
+	bind_strand(picture,strand)
+	readout.text = "%s · %d%%" % [tr(gear.display_name),ceili(gear.durability)]
 	arrange()
 
 var pointer := -2
@@ -257,7 +262,7 @@ func show_pull(action) -> void:
 		strand.queue_redraw()
 	if gear and not closing:
 		if not active:
-			readout.text = "%s · %d%%" % [gear.display_name,ceili(gear.durability)]
+			readout.text = "%s · %d%%" % [tr(gear.display_name),ceili(gear.durability)]
 			strand.step_time = .18
 		elif action.bead_chain>0:
 			readout.text = "失控中…"

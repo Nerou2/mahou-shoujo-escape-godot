@@ -38,7 +38,7 @@ static var TOY_BINDINGS := [
 	{"id": &"strongest", "name": "最强玩具"},
 	{"id": &"nipples", "name": "震动乳环"},
 	{"id": &"wand", "name": "震动棒"},
-	{"id": Binding.INSERT, "name": String(Binding.Traits.row(Binding.Kind.INSERT_WAND).name)},
+	{"id": Binding.INSERT, "name": "内置设备"},
 	{"id": &"egg_1", "name": "跳蛋 1"},
 	{"id": &"egg_2", "name": "跳蛋 2"},
 	{"id": &"egg_3", "name": "跳蛋 3"},

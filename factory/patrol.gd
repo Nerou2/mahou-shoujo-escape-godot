@@ -42,7 +42,9 @@ const BOX_DAMAGE_PER_SECOND := 4.05 / BOX_INTERVAL
 			_sync_collision()
 			status_changed.emit()
 const DRONE_HEALTH := 30
-const BOX_HEALTH := 45
+const BOX_HEALTH := 34
+const RECOVERY_DELAY := 8.0
+const PATROL_RECOVERY_PER_SECOND := 1.0
 @export_range(1, 999) var max_health := DRONE_HEALTH
 @export_range(1, 300) var speed := 48.0
 @export_range(1, 179) var view_degrees := 120.0
@@ -69,6 +71,8 @@ var retaliate_left := 0.0
 var decoy_checked := false
 var reported_sighting := false
 var health: int
+var peace := 0.0
+var recovery := 0.0
 var mode := Mode.PATROL
 var cargo: Array[Item] = []
 var pickup_target: GroundPickup
@@ -138,13 +142,15 @@ var provoked_chase := false:
 const DAZZLE_FIELDS := ["dazzle_rank", "dazzle_left", "dazzle_stun"]
 var dazzle_rank := 0
 var dazzle_left := 0.0
+# Legacy save key for the stun indicator on short disables. Only dazzle changes resistance.
 var dazzle_stun := false
 var down_left := 0.0
 var down_duration := DOWN_SECONDS
 var _tilt := 0.0
 var _flash_left := 0.0
+const BOX_RADIUS := 7.8
 var hull_radius: float:
-	get: return 9.0 if kind == Kind.DRONE else 7.8
+	get: return 9.0 if kind == Kind.DRONE else BOX_RADIUS
 var heights: int:
 	get: return flight_height if kind == Kind.DRONE else Item.Height.MEDIUM | Item.Height.LOW
 var eye_height: int:
@@ -250,20 +256,21 @@ func dazzle() -> bool:
 
 func resistance_text() -> String:
 	if health <= 0 or dazzle_left <= 0.0: return ""
-	var effect := "眩晕 %.1f 秒" % Actor.Talents.DAZZLE.stun_seconds[dazzle_rank] if Actor.Talents.DAZZLE.stun_seconds[dazzle_rank] else "免疫"
-	return " · 耀光%s" % effect
+	var effect := tr("眩晕 %.1f 秒") % Actor.Talents.DAZZLE.stun_seconds[dazzle_rank] if Actor.Talents.DAZZLE.stun_seconds[dazzle_rank] else tr("免疫")
+	return tr(" · 耀光%s") % effect
 
 func take_hit(damage: int, knock_down: bool, duration := DOWN_SECONDS, source := HitSource.DIRECT) -> void:
 	if health <= 0 or damage < 0 or (damage == 0 and not knock_down):
 		return
+	_reset_recovery()
 	if encounter: encounter.field.provoked(self)
 	if damage > 0:
 		var loss := mini(health, damage)
 		health = maxi(0, health - damage)
 		if actor: actor.reveal_on_damage(loss)
 		if actor and (health > 0 or not encounter):
-			var outcome := "已停机" if health == 0 else "生命 −%d" % loss
-			actor.report_action("%s · %s" % [title, outcome], &"info", unit_portrait())
+			var outcome := tr("已停机") if health == 0 else tr("生命 −%d") % loss
+			actor.report_action("%s · %s" % [tr(title), outcome], &"info", unit_portrait())
 		_impact_axis = actor.global_position.direction_to(global_position) if actor else -global_transform.x
 		_wreck_tilt = _tilt
 		_flash_left = SHUTDOWN_FLASH if health == 0 else HIT_FLASH
@@ -355,9 +362,10 @@ func apply_alert(tier: int) -> void:
 	stock_limit = limit
 	status_changed.emit()
 
-func _apply_stun(duration: float, dazzle_hit: bool) -> void:
+func _apply_stun(duration: float, show_stun: bool) -> void:
 	if duration<down_left: return
-	dazzle_stun = dazzle_hit
+	_reset_recovery()
+	dazzle_stun = show_stun
 	down_duration = duration
 	down_left = duration
 
@@ -390,6 +398,7 @@ func _leave_route() -> void:
 func restore_service() -> void:
 	special.cooldown = 0.0
 	disengage()
+	_reset_recovery()
 	health = max_health
 	stock = stock_limit
 	repair_left = 0.0
@@ -418,7 +427,34 @@ func restore_service() -> void:
 func _exit_tree() -> void:
 	special.cancel(self)
 
+func _reset_recovery() -> void:
+	peace = 0.0
+	recovery = 0.0
+
+func _advance_recovery(delta: float, rate: float) -> void:
+	if rate <= 0.0 or health <= 0 or health >= max_health or down_left > 0.0 or mode not in [Mode.PATROL, Mode.RETURN, Mode.INVESTIGATE]:
+		_reset_recovery()
+		return
+	# Only the portion of this tick past the delay contributes to healing.
+	var wait := maxf(0.0, RECOVERY_DELAY - peace)
+	peace = minf(RECOVERY_DELAY, peace + delta)
+	recovery += maxf(0.0, delta - wait) * rate
+	var gain := floori(recovery + 0.000001)
+	if gain == 0: return
+	health = mini(max_health, health + gain)
+	recovery = maxf(0.0, recovery - gain)
+	if health == max_health: _reset_recovery()
+	status_changed.emit()
+
+func _recover(delta: float) -> void:
+	if kind == Kind.TURRET or special.phase != special.Phase.IDLE or (encounter and encounter.on_assignment(self)):
+		_reset_recovery()
+		return
+	_advance_recovery(delta, PATROL_RECOVERY_PER_SECOND)
+
 func _physics_process(delta: float) -> void:
+	# Iron settles recovery after its overheat check.
+	if not iron and health > 0 and health < max_health: _recover(delta)
 	special.cooldown = maxf(0.0,special.cooldown-delta)
 	if dazzle_left > 0.0:
 		dazzle_left = maxf(0.0, dazzle_left - delta)
@@ -588,6 +624,7 @@ func begin_chase(announce := true) -> void:
 	if mode == Mode.CHASE:
 		return
 	if not pursuing_decoy: encounter.field.combat(self)
+	_reset_recovery()
 	mode = Mode.CHASE
 	if iron: encounter.support.refresh()
 	else: encounter.support.join(self)
@@ -596,7 +633,7 @@ func begin_chase(announce := true) -> void:
 	if kind == Kind.DRONE:
 		flight_height = Item.Height.MEDIUM
 	if announce:
-		actor.report_action(("%s发现了替身" if pursuing_decoy else "%s发现了你") % title, &"enemy", unit_portrait())
+		actor.report_action(tr("%s发现了替身" if pursuing_decoy else "%s发现了你") % tr(title), &"enemy", unit_portrait())
 	status_changed.emit()
 
 func lose_actor() -> void:
@@ -696,7 +733,7 @@ func _update_behavior(delta: float) -> void:
 		if sight_cooldown <= 0.0:
 			sight_cooldown = 30.0
 			var change: String = encounter.change_alert(1)
-			actor.report_action(title + tr("发现了你 · ") + change, &"enemy", unit_portrait(), "被发现 · " + change)
+			actor.report_action(tr("%s发现了你 · ") % tr(title) + change, &"enemy", unit_portrait(), tr("被发现 · ") + change)
 	if mode == Mode.CHASE:
 		if seen:
 			last_seen = target
@@ -739,7 +776,7 @@ func _update_behavior(delta: float) -> void:
 						if _look_time >= encounter.SCAN_SECONDS:
 							decoy_checked = true
 							_look_time = 0.0
-							actor.report_action(title + "检查了替身", &"machine", unit_portrait())
+							actor.report_action(tr("%s检查了替身") % tr(title), &"machine", unit_portrait())
 							disengage()
 					return
 				actor.sync_focus(true)
@@ -809,7 +846,7 @@ func plan_attack(offset: Vector2, _delta: float) -> bool:
 func _remote_attack() -> bool:
 	if not actor.try_raise_motors(encounter.rng): return false
 	show_contact(true)
-	actor.action_reported.emit(title + "调高了震动档位", &"enemy")
+	actor.action_reported.emit(tr("%s调高了震动档位") % tr(title), &"enemy")
 	return true
 
 func _box_action(delta: float) -> void:
@@ -1123,7 +1160,7 @@ func _hunt(delta: float) -> void:
 		hunt_route = routes.pick_hunt(self,encounter.units)
 		hunt_lap += 1
 	var route: PackedVector2Array = routes.hunts[hunt_route]
-	var target := route[hunt_stop]
+	var target: Vector2 = encounter.orders.target(self,route[hunt_stop])
 	var distance := global_position.distance_squared_to(target)
 	if distance <= 12.0 * 12.0:
 		# Sweep from the direction of arrival, leaving sight checks active.
@@ -1144,6 +1181,7 @@ func _hunt(delta: float) -> void:
 	_look_time = 0.0
 	_blocked_time = 0.0
 	hunt_anchor = global_position
+	if encounter.orders.visited(self,distance <= 12.0 * 12.0): return
 	var next: int = routes.next_stop(self,encounter.units)
 	if next < route.size():
 		hunt_stop = next
@@ -1224,9 +1262,10 @@ func description() -> String:
 		state = "停机" if health <= 0 else ("眩晕" if is_stunned() else "倒地")
 		if boot_left > 0.0: state = "重启中"
 		elif repair_left > 0.0: state = "维修中"
+	state = tr(state)
 	if kind == Kind.DRONE:
-		state += " · 装填中" if reload_left > 0.0 else " · 余量 %d/%d" % [stock,stock_limit]
-	return "%s\n生命 %d / %d\n视野　%d° · %s 米\n攻击半径　%s 米" % [state + resistance_text(), health, max_health, roundi(view_degrees), String.num(view_distance / UNITS_PER_METRE, 1), String.num(attack_radius / UNITS_PER_METRE, 1)]
+		state += tr(" · 装填中") if reload_left > 0.0 else tr(" · 余量 %d/%d") % [stock,stock_limit]
+	return tr("%s\n生命 %d / %d\n视野　%d° · %s 米\n攻击半径　%s 米") % [state + resistance_text(), health, max_health, roundi(view_degrees), String.num(view_distance / UNITS_PER_METRE, 1), String.num(attack_radius / UNITS_PER_METRE, 1)]
 
 func _draw_beam() -> void:
 	var tint := Color("#73deec32") if kind == Kind.DRONE else Color("#f8bc6935")
@@ -1333,7 +1372,7 @@ func _draw() -> void:
 
 func _draw_status(y: float) -> void:
 	if health > 0 and down_left <= 0.0 and collecting():
-		var top := -32.0 if iron else -23.0
+		var top := y-4.0 if iron else -23.0
 		var face := Style.stack_face(pickup_target.item)
 		draw_circle(Vector2(-14,top+1.5), 5.6, Color("#152334"))
 		face.icon.draw_rect(get_canvas_item(), Rect2(-18.5,top-3,9,9), false)

@@ -26,10 +26,13 @@ class Device:
 			bolt_area=value.grow(10)
 	var room: String
 	var kind: int
+	var powered := false
+	var indicated_kind: int:
+		get: return kind % 3 + 1 if kind and not powered and Terms.rank("line_shift") else kind
 	var title: String:
 		get: return "红外线" if kind else "绊线"
 	var height: int:
-		get: return Actor.Item.Height.LOW if kind<=1 else (Actor.Item.Height.MEDIUM if kind==2 else Actor.Item.Height.HIGH)
+		get: return Actor.Item.Height.LOW if indicated_kind<=1 else (Actor.Item.Height.MEDIUM if indicated_kind==2 else Actor.Item.Height.HIGH)
 	var clock: float
 	var cooldown := 0.0
 	var spent := false
@@ -67,6 +70,7 @@ func install(world,access) -> void:
 		device.room=row[1]
 		device.kind=row[2]
 		device.clock=row[3]
+		device.powered=active(device)
 		devices.append(device)
 	surfaces.clear()
 
@@ -107,6 +111,10 @@ func _physics_process(delta: float) -> void:
 			continue
 		d.clock=fmod(d.clock+delta,PERIOD)
 		if d.cooldown>0:d.cooldown=maxf(0,d.cooldown-delta)
+		if d.kind:
+			var powered := active(d)
+			if powered and not d.powered: d.kind = d.indicated_kind
+			d.powered = powered
 		if not walk or not d.trigger_area.has_point(at):
 			d.crossed=false
 			continue
@@ -149,12 +157,14 @@ func _trigger(d: Device, at: Vector2, projection := false) -> void:
 			encounter.report_device_hit(10.0)
 			actor.action_reported.emit("踩中绊线",&"enemy")
 	else:
-		if not bypass: d.cooldown=RESET
+		if not bypass:
+			d.cooldown=RESET
+			d.powered=false
 		var band:=tier
 		_seal(d,10.0+5.0*band)
 		if not projection: encounter.report_device_hit(10.0)
-		encounter.trigger_alarm(at,Gate.ALARM_POINTS[band],("替身触发了" if projection else "") + d.title,Gate.RESPONSE_RANGE)
-	stage.traps.after_trigger(at,projection)
+		encounter.trigger_alarm(at,Gate.ALARM_POINTS[band],tr("替身触发了%s") % tr(d.title) if projection else tr(d.title),Gate.RESPONSE_RANGE)
+	stage.traps.after_trigger(at,projection,-1,d.kind!=0)
 
 func _seal(d: Device, duration: float) -> void:
 	for door in Layout.near_doors(stage,d.strip,d.room):
@@ -211,7 +221,7 @@ func destroy(d: Device, at: Vector2) -> void:
 	d.flash_at=at
 	d.pulse=.45
 	if focus==d:stage.perception.close_detail()
-	actor.action_reported.emit(d.title+"已拆除",&"info")
+	actor.action_reported.emit(tr("%s已拆除") % tr(d.title),&"info")
 
 func _blade() -> int:
 	for slot in [Inventory.Slot.LEFT_HAND,Inventory.Slot.RIGHT_HAND]:
@@ -291,6 +301,8 @@ func snapshot() -> Dictionary:
 	var rows:={}
 	for d in devices:
 		rows[d.strip.position]=[d.clock,d.cooldown,d.spent,d.scanned,d.crossed]
+		if d.kind and Terms.rank("line_shift"):
+			rows[d.strip.position].append_array([d.kind,d.powered])
 	var seals:={}
 	for door in locks:seals[stage.openables.find(door)]=locks[door].duplicate()
 	return {"rows":rows,"seals":seals}
@@ -301,7 +313,8 @@ static func valid_snapshot(data:Variant,door_count:int) -> bool:
 	if not data.get("rows") is Dictionary or not data.get("seals") is Dictionary:return false
 	for point in data.rows:
 		var row=data.rows[point]
-		if not point is Vector2 or not point.is_finite() or not row is Array or row.size()!=5:return false
+		if not point is Vector2 or not point.is_finite() or not row is Array or row.size() not in [5,7]:return false
+		if row.size()==7 and (not row[5] is int or row[5] not in [1,2,3] or not row[6] is bool):return false
 		if not row[0] is float or not (row[0]>=0 and row[0]<PERIOD):return false
 		if not row[2] is bool or not row[3] is bool or not row[4] is bool:return false
 		if not row[1] is float or not (row[1]>=0 and row[1]<=(120.0 if row[2] else RESET)):return false
@@ -323,6 +336,11 @@ func restore(data:Dictionary) -> void:
 		d.spent=row[2]
 		d.scanned=row[3]
 		d.crossed=row[4]
+		if d.kind and row.size()==7:
+			d.kind=row[5]
+			d.powered=row[6]
+		else:
+			d.powered=active(d)
 	for index in data.seals:locks[stage.openables[index]]=data.seals[index].duplicate()
 
 func _draw() -> void:

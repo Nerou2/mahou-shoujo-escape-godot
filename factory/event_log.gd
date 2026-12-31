@@ -129,6 +129,7 @@ var play_inset := 0.0:
 var _trial_top := 0.0
 var _trial_dock: Control
 var map_header: Control
+var sidebar_tab: Control
 var contents: Control
 
 func _ready() -> void:
@@ -452,18 +453,21 @@ func bind(actor: Actor, speech: Control, progress: Callable, names: Dictionary, 
 	actor.physical_reaction.connect(_physical)
 	actor.body.binding_notice.connect(_equipment_notice.bind(names))
 	actor.stamina_depleted.connect(func(): record("体力耗尽", &"exhausted"))
-	actor.fall_item_dropped.connect(func(item: Actor.Item): record("摔落了" + item.inventory_label(), &"discard", "摔落 " + item.inventory_label(), Style.stack_face(item).icon))
+	actor.fall_item_dropped.connect(func(item: Actor.Item): record(tr("摔落了%s") % item.inventory_label(), &"discard", tr("摔落 %s") % item.inventory_label(), Style.stack_face(item).icon))
 	speech.visibility_changed.connect(func(): visible = speech.visible)
 	visible = speech.visible
 	hidden.connect(func():
 		if expanded: _review())
 
-func attach(header: Control, inventory: Control) -> void:
+func attach(header: Control, inventory: Control, tab: Control) -> void:
 	map_header = header
+	sidebar_tab = tab
+	tab.item_rect_changed.connect(_place)
 	contents = inventory
 	map_header.item_rect_changed.connect(_place)
-	contents.item_rect_changed.connect(_place)
-	contents.visibility_changed.connect(_place)
+	if contents:
+		contents.item_rect_changed.connect(_place)
+		contents.visibility_changed.connect(_place)
 	_place()
 
 # Only transfer the live rows. History, radio and shortcuts belong to the HUD.
@@ -510,6 +514,7 @@ func _place() -> void:
 		right = map_header.get_rect().end.x
 		top = map_header.get_rect().get_center().y - toggle.size.y * 0.5
 	toggle.position = Vector2(right - toggle.size.x, top).round()
+	if sidebar_tab and not expanded: right = sidebar_tab.position.x-8.0
 	top = (map_header.get_rect().end.y if map_header else toggle.get_rect().end.y) + 6.0
 	if play_inset == 0.0 and contents and contents.visible:
 		top = maxf(top, contents.position.y + contents.size.y + 7.0)

@@ -4,13 +4,18 @@ const DT := 1.0/60
 const MID := Vector2(2850,524)
 
 func _health(b) -> void:
-	check(b.health==360 and b.max_health==360,"iron starts with 360 health")
+	check(b.health==432 and b.max_health==432 and is_equal_approx(b.speed,28.8),"iron starts at 432 health and 28.8 speed")
 	b.apply_alert(3)
-	check(b.health==360 and b.max_health==360,"alert scaling excludes iron")
-	for pair in [[241,1],[240,2],[121,2],[120,3]]:
+	check(b.health==432 and b.max_health==432,"alert scaling excludes iron")
+	for pair in [[289,1],[288,2],[145,2],[144,3]]:
 		b.health = pair[0]
 		check(b.phase_for_health()==pair[1],"phase boundary at "+str(b.health))
 	b.health = b.MAX_HP
+	for stage in [1,2,3]:
+		b.phase = stage
+		b.release()
+		check(is_equal_approx(b.attack_wait,[1.2,1.2,0.7][stage-1]),"iron: normal recovery at phase " + str(stage))
+	b.phase = 1
 
 func _pursuit(p,b) -> void:
 	b.global_position = MID
@@ -257,12 +262,15 @@ func _memory(e,p,b) -> void:
 		check(b.mode==b.Mode.RETURN and b.memory_left==0,"entrance cannot freeze expired sighting")
 		p.invisible_left = 0
 		e._visibility_changed(false)
+		# Reset the return step so the new sighting test is independent of the home circuit.
+		b.global_position = road
 		b.rotation = inward.angle()
 		b.investigate(p.global_position)
 		var visible_point: Vector2 = road+inward*9+inward.orthogonal()*24
 		p.global_position = visible_point
 		for i in 32: b._physics_process(DT)
 		p.global_position = road-inward*120
+		check(not b.sees_actor(),"entrance: move behind the current field of view")
 		for i in 12: b._physics_process(DT)
 		check(b.spotted_for==0,"broken sight clears identification at entrance")
 		p.global_position = visible_point

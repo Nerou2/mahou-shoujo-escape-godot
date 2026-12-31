@@ -16,4 +16,4 @@ func cooldown_left(now: float) -> int:
 	return maxi(0, ceili(ready_at - now - 0.000001))
 
 func description() -> String:
-	return "%s　%s　高度 %s　冷却 %d 秒" % [display_name, rarity_label(), height_label(), COOLDOWN]
+	return tr("%s　%s　高度 %s　冷却 %d 秒") % [localized_name(), tr(rarity_label()), height_label(), COOLDOWN]

@@ -3,6 +3,7 @@ extends ColorRect
 signal closed
 signal lighting_changed
 signal interface_changed
+signal opacity_changed(percent: Vector2i)
 
 const DisplayOptions := preload("res://factory/display_options.gd")
 
@@ -49,6 +50,9 @@ var video_tab: Button
 var video_page := VBoxContainer.new()
 var scale_choices: Array[Button] = []
 var reset_minimap: Button
+var opacity_sliders: Array[HSlider] = []
+var _opacity_dirty := false
+var notice: Label
 var qualities: Array[Button] = []
 var tabs: Array[Button] = []
 
@@ -121,18 +125,18 @@ func _page(selected: Button) -> void:
 		tabs[i].set_pressed_no_signal(active)
 
 func _make_video_page() -> void:
-	video_page.add_theme_constant_override("separation",12)
+	video_page.add_theme_constant_override("separation",8)
 	var header := HBoxContainer.new()
 	video_page.add_child(header)
 	var title := Style.label("场景光影",25,Style.Print,true)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
-	var notice := Style.label("",18,Night.Gold)
+	notice = Style.label("",18,Night.Gold)
 	header.add_child(notice)
 	var choices := [
-		["原版","保留像素原色，降低显卡负担"],
+		["原版","像素原色 · 低显卡负载"],
 		["均衡","动态光照、接触阴影和环境反射"],
-		["精细","更清晰的光影，金属地面映出周围景物"]
+		["精细","精细光影、金属地面反射"]
 	]
 	var group := ButtonGroup.new()
 	for level in choices.size():
@@ -181,19 +185,54 @@ func _make_video_page() -> void:
 			notice.text = "" if saved else "本次生效，尚未保存"
 			interface_changed.emit()
 		)
+	var bars := HBoxContainer.new()
+	bars.add_theme_constant_override("separation",32)
+	video_page.add_child(bars)
+	_opacity_control(bars,"底栏不透明度",Vector2i.AXIS_X)
+	_opacity_control(bars,"右栏不透明度",Vector2i.AXIS_Y)
 	var mini := HBoxContainer.new()
 	mini.add_theme_constant_override("separation",24)
 	video_page.add_child(mini)
-	mini.add_child(Style.label("小地图",23,Style.Print,true))
-	var hint := Style.label("拖动移位，拖动右上角缩放",19,Style.Paper)
-	hint.size_flags_horizontal = SIZE_EXPAND_FILL
-	mini.add_child(hint)
+	var map_title := Style.label("小地图",23,Style.Print,true)
+	map_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	mini.add_child(map_title)
 	reset_minimap = _button(mini,"恢复默认",140)
 	reset_minimap.pressed.connect(func():
 		var saved := DisplayOptions.store_option("interface","minimap",DisplayOptions.DEFAULT_MAP)
 		notice.text = "" if saved else "本次生效，尚未保存"
 		interface_changed.emit()
 	)
+
+func _opacity_control(row: HBoxContainer, caption: String, axis: int) -> void:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation",0)
+	row.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Style.label(caption,21,Style.Print,true)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.add_child(title)
+	var readout := Style.label("",21,Night.Gold)
+	header.add_child(readout)
+	var slider := HSlider.new()
+	opacity_sliders.append(slider)
+	slider.accessibility_name = caption
+	slider.custom_minimum_size.y = 48
+	slider.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	slider.value = DisplayOptions.hud_opacity[axis]
+	readout.text = "%d%%" % slider.value
+	slider.scrollable = false
+	slider.gui_input.connect(_wheel.bind(slider))
+	_style_slider(slider,Night.Gold)
+	slider.value_changed.connect(func(value: float):
+		readout.text = "%d%%" % value
+		DisplayOptions.hud_opacity[axis] = int(value)
+		opacity_changed.emit(DisplayOptions.hud_opacity)
+		_opacity_dirty = true
+		commit.start(0.35)
+	)
+	column.add_child(slider)
 
 func _draw_lighting(button: Button, level: int) -> void:
 	var tone := Night.Gold if button.button_pressed else Night.Violet
@@ -268,19 +307,15 @@ func _row(column: Container, key: StringName) -> void:
 	_restore[key] = pair[0] if pair[0] > 0 else 100
 	slider.scrollable = false
 	if not OS.has_feature("mobile"):
-		slider.tooltip_text = "滚轮 ±5%　Shift + 滚轮 ±1%　M 静音"
-		if key != &"Master": slider.tooltip_text += "　空格试听"
+		slider.tooltip_text = tr("滚轮 ±5%　Shift + 滚轮 ±1%　M 静音")
+		if key != &"Master": slider.tooltip_text += tr("　空格试听")
 	slider.gui_input.connect(_wheel.bind(slider))
 	slider.drag_started.connect(func():
 		_dragging = slider
 		if slider.value > 0: _restore[key] = slider.value
 	)
 	slider.drag_ended.connect(func(_changed): _dragging = null)
-	for state in ["grabber", "grabber_highlight"]:
-		slider.add_theme_icon_override(state, Dial)
-	slider.add_theme_stylebox_override("slider", Style.box(Style.Rim, Color.TRANSPARENT, 0, 4, 4))
-	for state in ["grabber_area", "grabber_area_highlight"]:
-		slider.add_theme_stylebox_override(state, Style.box(tone, Color.TRANSPARENT, 0, 4, 4))
+	_style_slider(slider,tone)
 	slider.draw.connect(func():
 		var x_tip := 12+(slider.size.x-24)*slider.ratio
 		if _playing == key:
@@ -306,7 +341,7 @@ func _row(column: Container, key: StringName) -> void:
 	var label := _button(row,"",82)
 	label.add_theme_font_size_override("font_size",18)
 	readouts[key] = label
-	label.tooltip_text = "恢复%s至 100%%" % caption
+	label.tooltip_text = tr("恢复%s至 100%%") % tr(caption)
 	label.pressed.connect(_set_level.bind(key,100,false))
 	mute.draw.connect(func():
 		var silent := mute.button_pressed or slider.value == 0
@@ -314,7 +349,7 @@ func _row(column: Container, key: StringName) -> void:
 	)
 	var refresh := func():
 		var silent := mute.button_pressed or slider.value == 0
-		mute.tooltip_text = ("取消静音" if silent else "静音") + " · " + caption
+		mute.tooltip_text = tr("取消静音" if silent else "静音") + " · " + tr(caption)
 		mute.accessibility_name = mute.tooltip_text
 		mute.queue_redraw()
 		slider.modulate.a = 0.52 if silent else 1.0
@@ -350,6 +385,13 @@ func _row(column: Container, key: StringName) -> void:
 		tests[key] = test
 	for control in row.get_children():
 		control.size_flags_vertical = SIZE_SHRINK_CENTER
+
+func _style_slider(slider: HSlider, tone: Color) -> void:
+	for state in ["grabber", "grabber_highlight"]:
+		slider.add_theme_icon_override(state, Dial)
+	slider.add_theme_stylebox_override("slider", Style.box(Style.Rim, Color.TRANSPARENT, 0, 4, 4))
+	for state in ["grabber_area", "grabber_area_highlight"]:
+		slider.add_theme_stylebox_override(state, Style.box(tone, Color.TRANSPARENT, 0, 4, 4))
 
 func _wheel(event: InputEvent, slider: HSlider) -> void:
 	if not event is InputEventMouseButton or not event.pressed: return
@@ -465,6 +507,9 @@ func _reset() -> void:
 	_apply_levels(snapshot)
 
 func _save() -> void:
+	if _opacity_dirty:
+		_opacity_dirty = not DisplayOptions.store_option("interface","hud_opacity",DisplayOptions.hud_opacity)
+		notice.text = "本次生效，尚未保存" if _opacity_dirty else ""
 	if not dirty: return
 	dirty = not Mix.save()
 	if dirty: push_warning("Could not save volume settings.")

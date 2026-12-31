@@ -11,5 +11,5 @@ func _init() -> void:
 	set_clip(Clip, preload("res://factory/display_options.gd").fabric("res://factory/art/qte/raised_feet.png"))
 
 func show_equipment(body) -> void:
-	shader_material.set_shader_parameter(&"bound_sole", body.is_worn(&"sole"))
-	shader_material.set_shader_parameter(&"bound_toes", body.is_worn(&"toes"))
+	shader_material.set_shader_parameter(&"bound_sole", body.effective_binding_at(&"sole") != null)
+	shader_material.set_shader_parameter(&"bound_toes", body.effective_binding_at(&"toes") != null)

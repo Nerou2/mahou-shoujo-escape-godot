@@ -24,12 +24,10 @@ static func pin(slot: StringName, item: Variant) -> Vector2:
 		slot = item.egg_site
 	return Pins.get(slot,Vector2(60,140))
 
-static func outline(c: Control, area: Rect2) -> Transform2D:
+static func outline(c: Control, area: Rect2, ink := Color("#718eac"), fill := Color("#263b53")) -> Transform2D:
 	var zoom := minf(area.size.x / 120.0,area.size.y / 300.0)
 	var origin := (area.get_center() - Vector2(60,150) * zoom).round()
 	var frame := Transform2D(0, origin).scaled_local(Vector2.ONE * zoom)
-	var ink := Color("#718eac")
-	var fill := Color("#263b53")
 	for i in range(31):
 		var start := frame * Vector2(0,10*i)
 		c.draw_line(start,start + Vector2(8 if i%5==0 else 3,0),Color(ink,.56))

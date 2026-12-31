@@ -32,6 +32,7 @@ var capacity := 0.0
 var band := 0
 var startup := true
 var switched_off := false
+var spare_used := false
 var overdrive := false
 var combat_tier := -1
 var continuous: bool:
@@ -134,12 +135,14 @@ static func clips_per_tier() -> int:
 
 func snapshot() -> Dictionary:
 	var row := {"combat_tier":combat_tier, "overdrive":overdrive, "switched_off":switched_off, "capacity":capacity, "rng":rng.state, "interrupts":[start_interrupt_cd,pulse_interrupt_cd]}
+	if spare_used: row.spare_used = true
 	row["clips_per_tier"] = clips_per_tier()
 	for key in SAVED: row[key] = get(key)
 	return row
 
 func restore(row: Dictionary) -> void:
 	switched_off = row.get("switched_off", false)
+	spare_used = row.get("spare_used", false)
 	combat_tier = row.get("combat_tier", -1)
 	overdrive = row.get("overdrive", false)
 	for key in SAVED: set(key,row[key])
@@ -184,8 +187,9 @@ func _pick_clip() -> int:
 	return first + rng.randi_range(0, REGULAR_COUNT - 1)
 
 # A sound, its LED and its pulses share the same game clock, including across saves.
-func advance(seconds: float, pulse: Callable, start: Callable) -> void:
-	if switched_off and not overdrive: return
+func advance(seconds: float, pulse: Callable, start: Callable, spare_ratio := 0.0) -> float:
+	if switched_off and not overdrive: return 0.0
+	var refilled := 0.0
 	start_interrupt_cd = maxf(0.0,start_interrupt_cd - seconds)
 	pulse_interrupt_cd = maxf(0.0,pulse_interrupt_cd - seconds)
 	var left := seconds * 1000.0
@@ -226,6 +230,11 @@ func advance(seconds: float, pulse: Callable, start: Callable) -> void:
 		charge = maxf(0.0,charge - step * rate)
 		elapsed += step
 		left -= step
+		# Switch to the reserve without restarting a clip or replaying prior pulses.
+		if charge < 0.000001 and not switched_off and not spare_used and spare_ratio > 0.0:
+			spare_used = true
+			refilled = capacity * spare_ratio
+			charge = refilled
 		if charge < 0.000001:
 			charge = 0
 			band = 0
@@ -237,17 +246,18 @@ func advance(seconds: float, pulse: Callable, start: Callable) -> void:
 			if elapsed == PERIOD:
 				if continuous: elapsed = 0.0
 				else: _cycle()
+	return refilled
 
 func readout() -> String:
-	if overdrive: return "高档　无限火力　电量 100%"
+	if overdrive: return tr("高档　无限火力")
 	if combat_tier >= 0 and charge > 0:
-		return "%s档　持续运行　电量 %d%%" % [NAMES[combat_tier],ceili(100.0 * charge/capacity)]
-	if switched_off: return "已关闭　电量 %d%%" % ceili(100.0 * charge/capacity)
-	var label: String = NAMES[mode] + "档" if mode != Mode.RANDOM else NAMES[mode]
+		return tr("%s档　持续运行") % tr(NAMES[combat_tier])
+	if switched_off: return tr("已关闭")
+	var label: String = tr("%s档") % tr(NAMES[mode]) if mode != Mode.RANDOM else tr(NAMES[mode])
 	if mode == Mode.RANDOM: label += "·" + NAMES[tier]
 	var state := "电量耗尽"
 	if charge > 0:
-		if running: state = "运行 %d秒" % ceili((offset + WINDOW[tier] - elapsed)/1000.0)
-		elif elapsed < offset: state = "等待 %d秒" % ceili((offset - elapsed)/1000.0)
+		if running: state = tr("运行 %d秒") % ceili((offset + WINDOW[tier] - elapsed)/1000.0)
+		elif elapsed < offset: state = tr("等待 %d秒") % ceili((offset - elapsed)/1000.0)
 		else: state = "待机"
-	return "%s　%s　电量 %d%%" % [label,state,ceili(100.0 * charge/capacity)]
+	return tr("%s　%s") % [label,tr(state)]

@@ -85,29 +85,29 @@ func display(binding: Binding, removed := false) -> void:
 	oil_count = binding.oiled_slips if method == Binding.Method.SLIP else 0
 	if show_in_qte:
 		caption.text = "滑脱耐久" if method == Binding.Method.SLIP else "挣扎耐久"
-		var state_label: String = Binding.STATE_NAMES[stage] + (" · 已锁" if binding.has_lock else "")
+		var state_label: String = tr(Binding.STATE_NAMES[stage]) + (tr(" · 已锁") if binding.has_lock else "")
 		if removed:
 			state_label = "已取下"
-		details.text = "%s　%s / %s" % [state_label, format_amount(remaining), format_amount(capacity)]
-		tooltip_text = "初始耐久　%s" % format_amount(initial)
+		details.text = "%s　%s / %s" % [tr(state_label), format_amount(remaining), format_amount(capacity)]
+		tooltip_text = tr("初始耐久　%s") % format_amount(initial)
 	elif method == Binding.Method.SLIP:
 		fraction = binding.slip_progress()
 		capacity_fraction = 1.0
-		details.text = "%s　%s%%" % [Binding.STATE_NAMES[stage], format_amount(fraction * 100.0)]
-		tooltip_text = "%s　%s / %s" % [caption.text, format_amount(fraction * initial), format_amount(initial)]
+		details.text = "%s　%s%%" % [tr(Binding.STATE_NAMES[stage]), format_amount(fraction * 100.0)]
+		tooltip_text = "%s　%s / %s" % [tr(caption.text), format_amount(fraction * initial), format_amount(initial)]
 		if remaining > initial:
-			tooltip_text += "　额外紧勒 %s" % format_amount(remaining - initial)
+			tooltip_text += tr("　额外紧勒 %s") % format_amount(remaining - initial)
 	else:
-		details.text = "%s　%s/%s" % [Binding.STATE_NAMES[stage], format_amount(remaining), format_amount(initial)]
+		details.text = "%s　%s/%s" % [tr(Binding.STATE_NAMES[stage]), format_amount(remaining), format_amount(initial)]
 		if capacity < initial:
 			details.text += tr("　上限 %s") % format_amount(capacity)
 		elif capacity > initial:
-			details.text = tr("%s　%s/%s　初始 %s") % [Binding.STATE_NAMES[stage], format_amount(remaining), format_amount(capacity), format_amount(initial)]
-		tooltip_text = caption.text + "　" + details.text
+			details.text = tr("%s　%s/%s　初始 %s") % [tr(Binding.STATE_NAMES[stage]), format_amount(remaining), format_amount(capacity), format_amount(initial)]
+		tooltip_text = tr(caption.text) + "　" + details.text
 	if method == Binding.Method.SLIP and binding.slip_floor_ratio() > 0.0:
-		tooltip_text += "　滑脱耐久 %s%% · 受加固带限制，最低 %s%%" % [format_amount(binding.state_ratio(method) * 100), format_amount(binding.slip_floor_ratio() * 100)]
+		tooltip_text += tr("　滑脱耐久 %s%% · 受加固带限制，最低 %s%%") % [format_amount(binding.state_ratio(method) * 100), format_amount(binding.slip_floor_ratio() * 100)]
 	accessibility_name = caption.text
-	accessibility_description = details.text + ("　润滑 %d 次" % oil_count if oil_count else "")
+	accessibility_description = details.text + (tr("　润滑 %d 次") % oil_count if oil_count else "")
 	drops.visible = oil_count > 0
 	drops.queue_redraw()
 	rail.queue_redraw()

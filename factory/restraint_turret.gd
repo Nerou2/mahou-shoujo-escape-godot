@@ -1,7 +1,7 @@
 extends "res://factory/patrol.gd"
 
 const Art := preload("res://factory/art/restraint_turret.svg")
-const HEALTH := 23
+const HEALTH := 35
 const IRON_HEALTH := roundi(HEALTH * 0.5)
 const BASE_COUNT := 4
 const MAX_COUNT := 6
@@ -19,11 +19,14 @@ const SHOT_COLORS := {2:Color("#ff3948"), 3:Color("#101018"), 4:Color("#2575ff")
 const FOLLOW_RATE := 6.0
 const COMMON_FIELDS := ["health", "down_left", "down_duration", "attack_wait", "spotted_for",
 	"pursuing_decoy", "last_seen", "warning_left", "stock", "reload_left", "reload_duration"]
-const SAVE_FIELDS := COMMON_FIELDS + DAZZLE_FIELDS + ["firing", "rounds"]
+const SAVE_FIELDS := COMMON_FIELDS + DAZZLE_FIELDS + ["firing", "rounds", "barrage_left", "barrage_used"]
 
 var reload_duration := 0.0
 var warning_left := 0.0
 var firing := false
+var barrage_left := 0
+var barrage_used := false
+var _fixed := true
 var rounds: Array = []
 # Impact sparks are visual only. Do not persist them or sample the encounter RNG.
 var _sparks: Array[Dictionary] = []
@@ -45,6 +48,9 @@ static func valid_snapshot(row: Variant, stage: int) -> bool:
 	if not row.has("rounds"):
 		return not row.has("firing") and _valid_flight(row, true)
 	if not row.get("firing") is bool or not row.rounds is Array: return false
+	var remaining = row.get("barrage_left", 0)
+	if not remaining is int or remaining < 0 or remaining > 6 or not row.get("barrage_used",false) is bool: return false
+	if remaining and (not row.get("barrage_used", false) or row.health == 0 or row.down_left > 0 or row.firing or row.warning_left > 0): return false
 	if row.firing and (row.health == 0 or row.down_left > 0.0 or row.stock == 0 or row.warning_left > 0.0 or row.spotted_for == 0.0): return false
 	if row.rounds.size() > ceili(MAX_RANGE / (SPEED * INTERVAL)): return false
 	for shot in row.rounds:
@@ -65,6 +71,7 @@ func restore_flight(row: Dictionary) -> void:
 	_sync_collision()
 
 func _init(deployed := false) -> void:
+	_fixed = not deployed
 	kind = Kind.TURRET
 	max_health = IRON_HEALTH if deployed else HEALTH
 	speed = 0.0
@@ -101,6 +108,7 @@ func disengage() -> void:
 	if spotted_for > 0.0: queue_redraw()
 	warning_left = 0.0
 	firing = false
+	barrage_left = 0
 	super()
 	if was_locked: status_changed.emit()
 
@@ -122,19 +130,30 @@ func _physics_process(delta: float) -> void:
 			for i in range(rounds.size() - 1, -1, -1):
 				if _advance_round(rounds[i], delta): rounds.remove_at(i)
 		encounter.queue_redraw()
+	var reloading := reload_left > 0.0
 	super(delta)
+	if reloading and reload_left == 0.0:
+		barrage_used = false
 	if visible and (animating or spotted_for > 0.0): queue_redraw()
 
 func _update_behavior(delta: float) -> void:
 	attack_wait = maxf(0.0, attack_wait - delta)
-	if reload_left > 0.0: return
 	if not encounter.can_engage() or encounter.is_towing():
 		disengage()
 		return
+	if barrage_left > 0:
+		if attack_wait < 0.000001:
+			_launch()
+			attack_wait = INTERVAL
+			barrage_left -= 1
+			if not barrage_left: disengage()
+		return
+	if reload_left > 0.0: return
 	var lure: Node2D = encounter.decoy
 	var use_lure := sees_preferred_decoy()
 	if not use_lure and not sees_actor():
-		if spotted_for > 0.0: disengage()
+		if firing: _finish_volley()
+		elif spotted_for > 0.0: disengage()
 		return
 	if pursuing_decoy != use_lure: disengage()
 	pursuing_decoy = use_lure
@@ -158,7 +177,17 @@ func _update_behavior(delta: float) -> void:
 	if attack_wait < 0.000001:
 		_fire()
 
-func _fire() -> void:
+# An extra magazine fires down the last line of aim, never tracking through cover.
+func _finish_volley() -> void:
+	var extra := 3 * Terms.rank("barrage") if _fixed and not barrage_used else 0
+	disengage()
+	if extra > 0:
+		barrage_used = true
+		barrage_left = extra
+		status_changed.emit()
+		queue_redraw()
+
+func _launch() -> void:
 	echo_action = true
 	var grade: int = encounter.alert.turret_grade(encounter.rng.randi_range(0,99))
 	_recoil_time = RECOIL_TIME
@@ -167,11 +196,15 @@ func _fire() -> void:
 	queue_redraw()
 	encounter.queue_redraw()
 	rounds.append({"dir":_launch_dir, "travel":0.0, "reach":view_distance, "grade":grade})
+
+func _fire() -> void:
+	_launch()
 	stock -= 1
 	if stock == 0:
 		reload_duration = RELOAD[encounter.alert.security_stage]
 		reload_left = reload_duration
-		disengage()
+		_finish_volley()
+		if barrage_left: attack_wait = INTERVAL
 	else:
 		attack_wait = INTERVAL
 		status_changed.emit()
@@ -215,7 +248,7 @@ func _advance_round(shot: Dictionary, delta: float) -> bool:
 					_impact(shot, closest, true)
 					show_contact(true)
 					encounter.report_device_hit(12.0)
-					actor.action_reported.emit("炮台命中 · " + actor.body.binding_at(slot).display_name, &"enemy")
+					actor.action_reported.emit(tr("炮台命中 · ") + tr(actor.body.binding_at(slot).display_name), &"enemy")
 			return true
 	if shot.travel >= shot.reach: return true
 	if sight.room.clear_between(start, end, eye_height): return false
@@ -230,18 +263,18 @@ func description() -> String:
 	var state := "警戒中"
 	if health <= 0: state = "停机"
 	elif down_left > 0.0: state = "眩晕"
-	elif firing: state = "连射中"
+	elif firing or barrage_left: state = "连射中"
 	elif warning_left > 0.0: state = "已锁定"
 	elif reload_left > 0.0: state = "装填中"
-	return "%s　生命 %d / %d\n射程 %s 米　余弹 %d / %d" % [
-		state + resistance_text(), health, max_health, String.num(view_distance / UNITS_PER_METRE, 3), stock, stock_limit]
+	return tr("%s　生命 %d / %d\n射程 %s 米　余弹 %d / %d") % [
+		tr(state) + resistance_text(), health, max_health, String.num(view_distance / UNITS_PER_METRE, 3), stock, stock_limit]
 
 func _draw_beam() -> void:
 	_beam.draw_set_transform_matrix(_beam.global_transform.affine_inverse())
 	Geometry.paint_regions(_beam, _visible_sector, Color("#ffa65512"))
 
 func is_locked() -> bool:
-	return firing or warning_left > 0.0
+	return firing or barrage_left > 0 or warning_left > 0.0
 
 func _draw() -> void:
 	var red := Color("#ff544a")

@@ -47,6 +47,18 @@ func run() -> void:
 	check(hook.first_available(p) == Left, "turn toward hook for shoulder")
 	p.marker.global_rotation = toward
 	body.take_off(Sleeve)
+	var tangent := Vector2(hook.inward.y,-hook.inward.x)
+	for side in [-1,0,1]:
+		p.apply_fitted_posture(p.Posture.SUPINE,at + tangent*side*4.)
+		p.marker.global_rotation = toward
+		var entry := Trial.new()
+		if entry.begin(p,hook):
+			check(entry.feet and is_equal_approx(entry.x-entry.pin.x,43.*side),"feet: scaled wall offset %d" % side)
+			entry._close()
+		else:
+			entry.free()
+			check(false,"feet: lateral approach within reach")
+	p.apply_fitted_posture(p.Posture.SUPINE,at)
 	for target in [Toes,Sole]:
 		hook.mount_height = hook.Height.LOW if target == Toes else hook.Height.MEDIUM
 		check(current_scene.interaction_target() == hook, "map hook prompt")

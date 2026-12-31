@@ -136,7 +136,14 @@ func saved_ids() -> void:
 	p.pleasure.calm(5.0, 0.2)
 	data = stage.RunState.capture(stage)
 	data.actor.values.spell_cooldowns = {FOLDER + "calm_spell.tres": 9.0, FOLDER + "blade_spell.tres": 4.0}
+	data.actor.values.erase("sage_cooldowns")
+	p.sage_cooldowns[Talents.CALM.id] = true
+	data.actor.values.vibration_pause_left = 0.15
+	data.actor.values.qte_input_left = 0.1
+	data.actor.values.qte_interrupt_left = 1.2
 	stage.RunState._restore_actor(p, data.actor)
+	check(p.sage_cooldowns.is_empty(), "旧存档不应继承上一次施法的大贤者冷却")
+	check(not p.vibration_pause_left and not p.qte_input_left and not p.qte_interrupt_left, "净心咒生效中的旧存档不应保留震动停顿或松手冷却")
 	check(p.pleasure.calm_left == 5.0 and p.spell_cooldowns == {"blade_spell": 4.0}, "净心咒生效中的旧存档，冷却应等效果结束再开始：%s" % p.spell_cooldowns)
 	p.pleasure.calm_left = 0.0
 	p.spell_cooldowns.clear()

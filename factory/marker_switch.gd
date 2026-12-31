@@ -7,6 +7,7 @@ signal changed(enabled: bool)
 const Labels := ["初版小人", "海绵布丁版", "原版箭头"]
 
 var wears_hat := false
+var overhead := CheckButton.new()
 
 func _next() -> int:
 	return (Options.marker_style + 1) % Labels.size()
@@ -19,19 +20,39 @@ func _ready() -> void:
 	add_theme_stylebox_override("normal",Style.box(Color("#161d34"),Color("#444966"),5,4,5))
 	add_theme_stylebox_override("hover",Style.box(Style.Plate,Style.Highlight,5,4,5))
 	add_theme_stylebox_override("pressed",Style.box(Style.Inset,Style.Gold,5,4,5))
-	preload("res://factory/input_device.gd").bind_menu_accept(self)
+	var device := preload("res://factory/input_device.gd")
+	device.bind_menu_accept(self)
+	overhead.name = "OverheadStanding"
+	overhead.text = "站立俯视 · 不影响判定"
+	overhead.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	overhead.add_theme_font_override("font",get_theme_font("font"))
+	overhead.add_theme_font_size_override("font_size",16)
+	for state: String in ["normal","hover","pressed","hover_pressed","disabled"]:
+		var active: bool = state in ["pressed","hover_pressed"]
+		var line := Style.Highlight if state.begins_with("hover") else (Style.Gold if active else Color("#444966"))
+		overhead.add_theme_stylebox_override(state,Style.box(Style.Plate if active else Color("#161d34"),line,10,4))
+	overhead.toggled.connect(_toggle_overhead)
+	device.bind_menu_accept(overhead)
 	_sync()
 	pressed.connect(_change)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready(): _sync()
+
 func _sync() -> void:
+	overhead.disabled = not Options.pixel_enabled()
+	overhead.set_pressed_no_signal(Options.overhead_standing)
 	text = Labels[Options.marker_style]
 	add_theme_font_size_override("font_size",16 if Options.marker_style == Options.MarkerStyle.PR4 else 18)
-	tooltip_text = "切换为" + Labels[_next()]
+	tooltip_text = tr("切换为%s") % tr(Labels[_next()])
 	accessibility_name = "地图标记　" + text
 	queue_redraw()
 
 func _get_tooltip(_at: Vector2) -> String:
-	return tooltip_text + "\n设置尚未保存" if Options.pixel_pending() else tooltip_text
+	return tooltip_text + tr("\n设置尚未保存") if Options.pixel_pending() else tooltip_text
+
+func _toggle_overhead(enabled: bool) -> void:
+	Options.store_option("map","overhead_standing",enabled)
 
 func _change() -> void:
 	Options.store_option("map", "pixel_actor", Options.MARKER_VALUES[_next()])

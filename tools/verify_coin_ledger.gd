@@ -44,7 +44,7 @@ func _new_profile(preset: bool) -> void:
 	_state(copy,balance+100,true,"remember change before first settlement")
 	copy.run_id = "first"
 	check(copy.defeat_iron()>0,"first award after wallet edit")
-	_state(_restart(preset),balance+100+Progress.IRON_COINS,true,"credit subsequent award normally")
+	_state(_restart(preset),balance+100+7,true,"credit subsequent award normally")
 	_state(Progress.new(not preset),80-balance,false,"other profile unaffected on disk")
 
 func _legacy(delta: int) -> void:
@@ -77,7 +77,7 @@ func _edited_wallet() -> void:
 	p.run_id = "clean"
 	var cargo := Progress.Cargo.new(Progress.Inventory.new(),&"exit")
 	check(p.bank(cargo.earned(90),{},cargo,90),"legitimate deposit before edit")
-	_state(p,9,false,"initial wallet")
+	_state(p,6,false,"initial wallet")
 	var stale := Progress.new(false)
 	p.archive.coins = 9999
 	check(p.draw_prizes(10).size()==10,"immediate ten draw after edit")
@@ -95,12 +95,12 @@ func _edited_wallet() -> void:
 	copy.archive.coins = 15
 	copy.run_id = "another"
 	check(copy.defeat_iron()>0,"award in the same frame as an edit")
-	_state(_restart(),25,true,"edited balance plus one reward")
+	_state(_restart(),23,true,"edited balance plus one reward")
 	for invalid in [-1,1.5,"bad"]:
 		copy.archive.coins = invalid
 		copy.check_balance()
-		_state(copy,25,true,"invalid wallet is not spendable")
-	_state(_restart(),25,true,"valid balance survives invalid inputs")
+		_state(copy,23,true,"invalid wallet is not spendable")
+	_state(_restart(),23,true,"valid balance survives invalid inputs")
 
 func _profile_generation() -> void:
 	_fixture("generation")
@@ -114,10 +114,10 @@ func _profile_generation() -> void:
 	original.archive.coins += 1
 	original.check_balance()
 	var current := Progress.new(false)
-	_state(current,10,false,"old generation cannot lock or update new wallet")
+	_state(current,7,false,"old generation cannot lock or update new wallet")
 	check(current.draw_prizes(1).size()==1,"spend in replacement")
 	var copy := _restart()
-	_state(copy,9,false,"persist replacement balance")
+	_state(copy,6,false,"persist replacement balance")
 	check(copy.profile_id==current.profile_id and not copy.profile_id.is_empty(),"persist identity on payment")
 
 func _transactions() -> void:
@@ -128,21 +128,22 @@ func _transactions() -> void:
 	var report := Report.new()
 	root.add_child(report)
 	report.present(p,cargo,90,0,true)
-	check(not report.saved and report.coins==9 and p.archive.coins==0,"preview does not pay")
+	check(not report.saved and report.coins==6 and p.archive.coins==0,"preview does not pay")
 	report.present(p,cargo,90,0,false)
-	check(report.saved and report.coins==9 and p.archive.coins==9,"first settlement")
+	check(report.saved and report.coins==6 and p.archive.coins==6,"first settlement")
 	report.present(p,cargo,100,0,false)
-	check(report.saved and report.coins==0 and p.archive.coins==9 and p.credit==cargo.earned(100),"replay pays only extra XP")
+	check(report.saved and report.coins==0 and p.archive.coins==6 and p.credit==cargo.earned(100),"replay pays only extra XP")
 	report.free()
 	check(p.defeat_iron()>0 and p.defeat_iron()==0,"iron award only once")
 	var stale := Progress.new(false)
 	check(p.draw_prizes(10).size()==10 and p.draw_prizes(1).size()==1,"ten draws and a single draw")
 	check(stale.draw_prizes(1).is_empty(),"reject stale writer")
-	_state(stale,19,false,"stale writer pays nothing")
-	_state(p,8,false,"legitimate transactions stay unlocked")
+	# The first shipment leaves 0.75 coins, so the boss pays 8 after the 6-coin shipment.
+	_state(stale,14,false,"stale writer pays nothing")
+	_state(p,3,false,"legitimate transactions stay unlocked")
 	var copy := _restart()
-	_state(copy,8,false,"reload after stale write")
-	check(copy.archive.draws==11 and copy.settlement("normal").get("coins")==9,"preserve draws and original shipment")
+	_state(copy,3,false,"reload after stale write")
+	check(copy.archive.draws==11 and copy.settlement("normal").get("coins")==6,"preserve draws and original shipment")
 
 	var cfg := ConfigFile.new()
 	check(cfg.load(Progress.storage_path)==OK,"read settlement history")
@@ -150,8 +151,8 @@ func _transactions() -> void:
 	records.normal.coins += 1
 	cfg.set_value("escape","settlements",records)
 	check(cfg.save(Progress.storage_path)==OK,"change only the historical payout")
-	_state(_restart(),8,true,"detect history edit with unchanged balance")
-	_state(_restart(),8,true,"remember history edit")
+	_state(_restart(),3,true,"detect history edit with unchanged balance")
+	_state(_restart(),3,true,"remember history edit")
 
 func _forged_summary() -> void:
 	_fixture("summary")
@@ -160,12 +161,12 @@ func _forged_summary() -> void:
 	var cargo := Progress.Cargo.new(Progress.Inventory.new(),&"exit")
 	var summary := Progress.coin_fields(cargo,p.coin_reward(cargo,90))
 	summary.coins = 999
-	check(p.bank(cargo.earned(90),{},cargo,90,summary) and summary.coins==9,"correct forged quote before banking")
-	_state(p,9,true,"bank original reward")
+	check(p.bank(cargo.earned(90),{},cargo,90,summary) and summary.coins==6,"correct forged quote before banking")
+	_state(p,6,true,"bank original reward")
 	check(p.bank(p.credit,{},cargo,90,summary),"repeat bank succeeds")
 	var copy := _restart()
-	_state(copy,9,true,"no duplicate payment")
-	check(copy.settlement(p.run_id).get("coins")==9,"save only the true reward")
+	_state(copy,6,true,"no duplicate payment")
+	check(copy.settlement(p.run_id).get("coins")==6,"save only the true reward")
 
 func _report_edit(field: String) -> void:
 	_fixture(field)
@@ -186,7 +187,8 @@ func _report_edit(field: String) -> void:
 	var report := Report.new()
 	root.add_child(report)
 	report.present(p,cargo,90,0,false)
-	var expected := 9+bound
+	var gross := 9+bound
+	var expected := floori(gross*0.75)
 	if field!="bonus": _state(p,expected,false,"clean settlement before "+field)
 	match field:
 		"balance": p.archive.coins -= 1
@@ -195,7 +197,7 @@ func _report_edit(field: String) -> void:
 	await process_frame
 	await process_frame
 	check(report.saved and report.error.is_empty() and not report.retry.visible,"silent correction of "+field)
-	check(report.coins==expected and report.summary.gross_coins==expected and report.paid_bonus==bound,"restore displayed "+field)
+	check(report.coins==expected and report.summary.gross_coins==gross and report.paid_bonus==bound,"restore displayed "+field)
 	if cargo.bonus: check(cargo.bonus.coins==bound,"restore bonus before settlement")
 	var balance := expected-1 if field=="balance" else expected
 	_state(p,balance,true,"detect "+field)
@@ -205,7 +207,7 @@ func _report_edit(field: String) -> void:
 	var copy := _restart()
 	_state(copy,balance,true,"persist exactly one payment after "+field)
 	var row := copy.settlement(field)
-	check(row.get("coins")==expected and row.get("gross_coins")==expected and row.get("bound")==bound,"preserve original history for "+field)
+	check(row.get("coins")==expected and row.get("gross_coins")==gross and row.get("bound")==bound,"preserve original history for "+field)
 
 func run() -> void:
 	if DirAccess.make_dir_absolute(folder)!=OK:

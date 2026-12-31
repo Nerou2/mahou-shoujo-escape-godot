@@ -6,6 +6,8 @@ const NAME_LIMIT := 20
 var entries := {}
 var encode := Callable()
 
+const Session := preload("res://player/save_session.gd")
+var session: Session = Session.current
 var file_path: String
 var section: String
 
@@ -16,7 +18,8 @@ func _init(location: String, group: String, keys := SLOTS) -> void:
 	file_path = location
 	section = group
 	var cfg := ConfigFile.new()
-	if cfg.load(location) != OK: return
+	var status := session.read(cfg,section) if session else cfg.load(location)
+	if status != OK: return
 	for key in keys:
 		var data = cfg.get_value(section,key,{})
 		if not data is Dictionary or data.is_empty(): continue
@@ -47,6 +50,10 @@ func _commit(key: String, snapshot: Dictionary) -> bool:
 	var cfg := ConfigFile.new()
 	for slot in next:
 		cfg.set_value(section,slot,encode.call(next[slot]) if encode.is_valid() else next[slot])
+	if session:
+		if not session.store(section,cfg): return false
+		entries = next
+		return true
 	var target := ProjectSettings.globalize_path(target_path())
 	var temp := target+".%d.tmp"%OS.get_process_id()
 	if cfg.save(temp)!=OK: return false

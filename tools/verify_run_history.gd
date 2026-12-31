@@ -3,6 +3,7 @@ extends "res://tools/touch_input.gd"
 const Progress := preload("res://player/escape_progress.gd")
 const Report := preload("res://factory/escape_report.gd")
 const Loot := preload("res://factory_loot.gd")
+const Language := preload("res://factory/game_language.gd")
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -36,12 +37,24 @@ func run():
 	report.present(profile,cargo,70,9,true)
 	check(profile.settled_runs().size()==1,"exclude preview")
 	var stale := Progress.new()
+	# Old payouts 2, 3, 4, 6, 8, 10, 12 total 45 after custody and before conversion.
+	var paid := [1,2,3,5,6,7,9]
+	Language.apply("en")
 	for i in 7:
 		if i==6: Report.Terms.install({"shock_detection":1})
 		profile.run_id = str(i)
 		cargo.custody_count = i
 		report.present(profile,cargo,22+i*10,7+i,false,317.0+i*67,10+i*5,i%2==0 and i>=6)
-		check(report.saved,"settlement %d" % i)
+		check(report.saved and report.coins==paid[i] and profile.settlement(str(i)).coins==paid[i],"settlement %d" % i)
+	var original: Array = profile.settlement("6").items
+	check(str(original).contains("耐久　"),"history: English run stores the source durability")
+	check(report.tapes.get_child(0).get_child(3).text.begins_with("Durability"),"report: English durability")
+	Language.apply("ja")
+	var translated := report.settlement_text.render(original[0][2])
+	check(translated.begins_with("耐久度") and not translated.contains("Durability"),"history: Japanese durability after English run")
+	check(report.settlement_text.render("升至3级 罕见映片 +3").contains("フィルム +3"),"history: combined level and surplus")
+	check(report.settlement_text.render("Custom item 7")=="Custom item 7","history: unknown custom names preserved")
+	Language.apply("zh_CN")
 	Report.Terms.install()
 	stale.run_id = "stale"
 	report.present(stale,cargo,50,9,false)
@@ -50,7 +63,7 @@ func run():
 	copy.run_id = "6"
 	var row := copy.settlement("6")
 	check(row.get("terms")=={"shock_detection":1} and Report.Terms.settlement_danger(row)==row.alert_danger+41,"history preserves detection and one danger point")
-	check(row.custody_count==6 and row.coins==12 and row.custody_bonus==4,"history: first shipment includes capped bonus")
+	check(row.custody_count==6 and row.gross_coins==12 and row.coins==9 and row.custody_bonus==4 and copy.archive.coins==33,"history: first shipment includes capped bonus")
 	cargo.custody_count = 0
 	check(row.get("seconds")==719 and row.get("searched")==13 and row.get("initial")==40 and row.get("hard")==true and row.get("items",[]).size()==3,"reload details")
 	report.present(copy,cargo,82,13,false)
@@ -59,7 +72,7 @@ func run():
 	report.present(copy,cargo,92,18,false)
 	var replay := Progress.new().settlement("6")
 	check(replay.get("extras",[]).size()==1 and replay.xp==960 and replay.alert==82 and replay.extras[0][2].home==1,"supplement preserves original")
-	check(copy.draw_prizes(1).size()==1 and Progress.new().settlement("6")==replay,"persist after unrelated commit")
+	check(copy.draw_prizes(1).size()==1 and copy.archive.coins==32 and Progress.new().settlement("6")==replay,"persist after unrelated commit")
 	report.free()
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed

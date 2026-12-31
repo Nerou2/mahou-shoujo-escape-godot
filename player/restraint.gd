@@ -5,7 +5,7 @@ const Terms := preload("res://factory/terms.gd")
 const SensitiveEquipment := preload("res://player/sensitive_equipment.gd")
 const Upper := preload("res://player/upper_rope_set.gd")
 const Traits := preload("res://player/restraint_traits.gd")
-enum Kind { BELT, FINE_BELT, BALL_GAG, BLINDFOLD, CROTCH_BELT, HANDCUFFS, HARNESS_GAG, COLLAR, LEATHER_ANKLE_CUFFS, TOE_CUFFS, HIGH_HEELS, ARMBINDER, SHOULDER_STRAP, REINFORCED_ARMBINDER, REINFORCEMENT_BELT, LATEX_SUIT, BIT_GAG, VIBRATION_RING, ROPE, FINE_ROPE, VIBRATION_EGG, FINGER_CUFFS, SHORT_ANKLE_SHACKLES, ANKLE_SHACKLES, UPPER_ROPE, TENSION_RING, TAPE_SEPARATE, TAPE_TOGETHER, CROTCH_ROPE, GARTER, CLOTH_GAG, CHASTITY_BELT, WAND, BEADS, X_GAG, OPENER, MUZZLE, CLOTH_WAD, MOUTH_PLUG, PLUG_CORE, BELL_RING, LATEX_SUIT_II, INSERT_WAND, JACKET, JACKET_BAND, BELL_COLLAR, ANAL_HOOK, PRAYER_ARMBINDER, ANKLE_STOCKS, PRAYER_BAG, K9_FRONT, K9_HIND, K9_TAIL, SHOCK_COLLAR }
+enum Kind { BELT, FINE_BELT, BALL_GAG, BLINDFOLD, CROTCH_BELT, HANDCUFFS, HARNESS_GAG, COLLAR, LEATHER_ANKLE_CUFFS, TOE_CUFFS, HIGH_HEELS, ARMBINDER, SHOULDER_STRAP, REINFORCED_ARMBINDER, REINFORCEMENT_BELT, LATEX_SUIT, BIT_GAG, VIBRATION_RING, ROPE, FINE_ROPE, VIBRATION_EGG, FINGER_CUFFS, SHORT_ANKLE_SHACKLES, ANKLE_SHACKLES, UPPER_ROPE, TENSION_RING, TAPE_SEPARATE, TAPE_TOGETHER, CROTCH_ROPE, GARTER, CLOTH_GAG, CHASTITY_BELT, WAND, BEADS, X_GAG, OPENER, MUZZLE, CLOTH_WAD, MOUTH_PLUG, PLUG_CORE, BELL_RING, LATEX_SUIT_II, INSERT_WAND, JACKET, JACKET_BAND, BELL_COLLAR, ANAL_HOOK, PRAYER_ARMBINDER, ANKLE_STOCKS, PRAYER_BAG, K9_FRONT, K9_HIND, K9_TAIL, SHOCK_COLLAR, HARNESS_BIT, HARNESS_OPENER, HARNESS_PLUG, CLASSIC_INSERT }
 const K9Plus = preload("res://mods/k9/plus.gd")
 const K9Catalog = preload("res://mods/k9/catalog.gd")
 const K9_IDS := {Kind.K9_FRONT: K9Catalog.FRONT, Kind.K9_HIND: K9Catalog.HIND, Kind.K9_TAIL: K9Catalog.TAIL}
@@ -37,15 +37,19 @@ const LEG_HOOKS := {
 	&"below_knee": Vector2(331,1739),
 	&"mid_calf": Vector2(331,1868),
 }
-const FACE_HOOKS := [&"mouth", &"muzzle", &"eyes"]
+const PLUG_CORE := &"plug_core"
+const FACE_ASSISTS := [&"mouth", &"muzzle", &"eyes"]
+const FACE_HOOKS := [PLUG_CORE] + FACE_ASSISTS
+const PLUG_PIN := Vector2(337,381)
 const FACE_PINS := {
 	Kind.BALL_GAG: Vector2(274,372), Kind.HARNESS_GAG: Vector2(274,372),
 	Kind.BIT_GAG: Vector2(277,376), Kind.CLOTH_GAG: Vector2(285,364),
 	Kind.X_GAG: Vector2(307,357), Kind.OPENER: Vector2(274,371),
-	Kind.MOUTH_PLUG: Vector2(337,381), Kind.MUZZLE: Vector2(274,374),
+	Kind.MOUTH_PLUG: PLUG_PIN, Kind.PLUG_CORE: PLUG_PIN, Kind.MUZZLE: Vector2(274,374),
+	Kind.HARNESS_BIT: Vector2(277,376), Kind.HARNESS_OPENER: Vector2(274,371), Kind.HARNESS_PLUG: PLUG_PIN,
 	Kind.BLINDFOLD: Vector2(433,314),
 }
-const HOOK_ASSISTS := [JACKET_WRIST, JACKET_UPPER, &"toes", &"sole"] + Upper.SHOULDERS + [&"armbinder_wrist_band", &"thigh_root", &"mid_thigh", &"above_knee", &"below_knee", &"mid_calf"] + ARM_HOOKS + FACE_HOOKS
+const HOOK_ASSISTS := [JACKET_WRIST, JACKET_UPPER, &"toes", &"sole"] + Upper.SHOULDERS + [&"armbinder_wrist_band", &"thigh_root", &"mid_thigh", &"above_knee", &"below_knee", &"mid_calf"] + ARM_HOOKS + FACE_ASSISTS
 const TAPE_HANDS := [&"tape_left", &"tape_right"]
 const TAPE_OUTER := &"tape_together"
 const TAPE_SLOTS := TAPE_HANDS + [TAPE_OUTER]
@@ -67,7 +71,7 @@ const CUFFS_BY_SLOT := {
 }
 # 可选款，排在默认款之后；口部没有默认款。次序参与抽取。
 const CHOICES_BY_SLOT := {
-	&"mouth": [Kind.BALL_GAG, Kind.HARNESS_GAG, Kind.OPENER, Kind.CLOTH_WAD, Kind.MOUTH_PLUG, Kind.BIT_GAG, Kind.CLOTH_GAG, Kind.X_GAG],
+	&"mouth": [Kind.BALL_GAG, Kind.HARNESS_GAG, Kind.OPENER, Kind.CLOTH_WAD, Kind.MOUTH_PLUG, Kind.BIT_GAG, Kind.CLOTH_GAG, Kind.X_GAG, Kind.HARNESS_BIT, Kind.HARNESS_OPENER, Kind.HARNESS_PLUG],
 	&"nipples": [Kind.TENSION_RING, Kind.VIBRATION_RING, Kind.BELL_RING],
 	&"armbinder": [Kind.REINFORCED_ARMBINDER, Kind.JACKET],
 }
@@ -84,7 +88,7 @@ const BEAD_SIZES := {
 	3: {"label":"中型","strength":10,"gain":5,"pulse":1.5},
 	4: {"label":"大型","strength":13,"gain":7,"pulse":2.0},
 }
-const PLUG_CORE := &"plug_core"
+const HOOK_PULL_SITES := [PLUG_CORE, BEADS]
 const MUZZLE := &"muzzle"
 const MUZZLE_STRUGGLE := [0.0, 0.25, 0.5, 0.75]
 const INSERT := &"vagina_inner"
@@ -209,6 +213,9 @@ const REAR_ROPES := [
 ]
 var zipper_open := false
 var upper_band := false
+# Hook tip (x, y) and the original reach (z). A negative radius means no return trip.
+const NO_BEAD_RETURN := Vector3(0,0,-1)
+var bead_return := NO_BEAD_RETURN
 var assist_hook: Node2D
 var hook_assisted: bool:
 	get: return is_instance_valid(assist_hook)
@@ -216,6 +223,18 @@ var hook_assisted: bool:
 var suit_locks := 0
 
 # 谓词等级，算进这一件当前的状态；只看种类用 Traits.of()。名称写字面量，静态检查靠它找调用者。
+func pull_base() -> float:
+	if trait_of("insert_pull"): return trait_of("insert_pull") * 0.01
+	if trait_of("pull_out"): return BEAD_SIZES[level].pulse
+	if kind == Kind.BELL_RING: return BELL_PULL[level]
+	if trait_of("nipple_ring") and not motor: return SensitiveEquipment.RING_BASE
+	return 0.0
+
+func vibration_base() -> float:
+	if trait_of("insert_pulse"): return trait_of("insert_pulse") * 0.01
+	if trait_of("nipple_ring"): return Motor.RING_BASE
+	return Motor.WAND_BASE if kind == Kind.WAND else Motor.EGG_BASE
+
 func trait_of(name: String) -> int:
 	var grade := Traits.of(kind, name)
 	match name:
@@ -320,6 +339,8 @@ var level: int:
 		if navy: return 4
 		if _practice_level > 0: return _practice_level
 		return ADVANCED_BELT_LEVEL if advanced else row.grade
+var was_cut := false
+var tamper_tag := false
 var worn_fit := Vector2.ZERO
 var original_durability: float
 var _struggle_durability: float
@@ -554,6 +575,7 @@ func apply_tool(method: Method, fraction: float) -> bool:
 		return false
 	var loss := initial_for(method) * (6 - difficulty) * fraction
 	if charm == Charm.GUARD: loss *= 0.85
+	if method==Method.CUT and loss>0.0: was_cut = true
 	if leaking:
 		receive_escape_damage(loss,Method.STRUGGLE,true)
 		return durability <= 0.0

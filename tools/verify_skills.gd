@@ -317,6 +317,13 @@ func packed_page() -> void:
 		check(page.title.text == Skills.NAMES[id] and page.rows[i].has_focus(), "review skill " + str(id))
 		if id == &"miracle":
 			check(build.skill(id)==3 and not build.skills.has(id) and not page.detail_action.visible and page.switches[i].disabled and page.status.text.contains("自带"),"innate transformation at full capacity")
+		if id == &"current":
+			check(page.summary.text.contains("震动装备") and page.summary.text.contains("%") and not page.note.visible, "conversion summary names its source once")
+			page.compare.button_pressed = true
+			page._rank_layout()
+			check(page.note.visible and not page.summary.visible, "conversion comparison retains the shared source")
+			page.compare.button_pressed = false
+			page._rank_layout()
 		if id == &"stride":
 			check(page.summary.text.contains("50%") and page.summary.text.contains("摔倒"), "stride: rank three shows both savings and fall prevention")
 		if id == &"bolt_mastery":
@@ -572,7 +579,7 @@ func run() -> void:
 		sheet.effects._refresh()
 		sheet.effects._hover(wave_icon,true)
 		var duration: String = ["1.5 秒","1.35 秒","1.2 秒","1.05 秒"][rank]
-		check(duration in sheet.effects.caption.text and "强化消耗 10 魔力" in sheet.effects.caption.text,"wave: live cooldown and cost at lucid rank %d" % rank)
+		check(duration in sheet.effects.caption.text and "强化波动拳消耗 10 魔力" in sheet.effects.caption.text,"wave: live cooldown and cost at lucid rank %d" % rank)
 		sheet.effects._hover(wave_icon,false)
 		var blade_hint: String = hud_magic._effect(Build.BLADE)
 		check(("切割 %d 次" % actor.blade_limit()) in blade_hint and ("不占道具栏" in blade_hint) == (rank == 3),"blade: concise charge count and direct mode %d" % rank)

@@ -27,6 +27,7 @@ var spent: Dictionary[Vector2i, bool] = {}
 var rearm: Dictionary[Vector2i, float] = {}
 var preferred: Array[Vector2] = []
 var line_exclusion: Callable
+var reserved_cell := Vector2i.MAX
 var _pulse := 0.0
 var _flash := Node2D.new()
 var _flash_kind := Kind.BIND
@@ -110,8 +111,9 @@ func _place(candidates: Array[Vector2]) -> bool:
 		candidates[index] = candidates.back()
 		candidates.pop_back()
 		var key := Vector2i(point/GRID)
-		if plates.has(key) or _previous.has(key) or actor.global_position.distance_squared_to(point) < 48*48: continue
+		if key == reserved_cell or plates.has(key) or _previous.has(key) or actor.global_position.distance_squared_to(point) < 48*48: continue
 		if line_exclusion.is_valid() and line_exclusion.call(point):continue
+		if encounter.iron_dock and encounter.iron_dock.global_position.distance_to(point) < encounter.iron_dock.CLEARANCE: continue
 		plates[key] = UNROLLED
 		return true
 	return false
@@ -179,25 +181,45 @@ func _trigger_at(at: Vector2, projection: bool) -> bool:
 	return true
 
 # Only a physical trigger can dispatch patrols or start a chain.
-func after_trigger(center: Vector2, projection: bool, primary := UNROLLED) -> void:
+func after_trigger(center: Vector2, projection: bool, primary := UNROLLED, infrared := false) -> void:
 	if Terms.rank("signal"):
 		encounter.dispatch_nearby(center,preload("res://factory/alarm_gate.gd").RESPONSE_RANGE)
-	if not Terms.rank("chain") or contact_rng.randf()>=Terms.factor("chain"): return
-	var last := Kind.VIBRATION if actor.has_motors() else Kind.HEAD
-	var exclude := primary>=0 and primary<=last
-	var extra := contact_rng.randi_range(0,last-int(exclude))
-	if exclude and extra>=primary: extra+=1
-	_apply_effect(extra,center,projection)
+	var extra := UNROLLED
+	if Terms.rank("chain") and contact_rng.randf()<Terms.factor("chain"):
+		var candidates := _chain_choices(primary)
+		if not candidates.is_empty():
+			extra = candidates[contact_rng.randi_range(0,candidates.size()-1)]
+			_apply_effect(extra,center,projection)
+	if Terms.rank("junction") and not infrared and primary!=Kind.ALARM and extra!=Kind.ALARM:
+		encounter.dispatch_junction(center)
+
+func _chain_choices(primary: int) -> Array:
+	var choices := range(Kind.VIBRATION+1 if actor.has_motors() else Kind.HEAD+1)
+	choices.erase(primary)
+	if Terms.old_run(): return choices
+	var body := actor.body
+	if actor.pleasure.permanent_mark or actor.pleasure.mark_left>=encounter.alert.trap.mark:
+		choices.erase(Kind.MARK)
+	if actor.overdrive_left>=encounter.alert.trap.overdrive: choices.erase(Kind.VIBRATION)
+	if body.covered_by_suit(&"nipples"): choices.erase(Kind.STIMULUS)
+	if body.wearing_heels or body.fitting_blocked(&"footwear"): choices.erase(Kind.HEELS)
+	var mask := body.binding_at(&"eyes")
+	var gag := body.binding_at(&"mouth")
+	if mask and gag and mask.has_lock and gag.has_lock and mask.level>=maxi(2,encounter.alert.tier+1) and gag.level>=(3 if encounter.alert.tier>=2 else 2):
+		choices.erase(Kind.HEAD)
+	if body.sealed_suit: choices.erase(Kind.BIND)
+	return choices
 
 func _apply_effect(kind: int, center: Vector2, projection: bool) -> void:
 	if projection:
-		actor.action_reported.emit("替身触发了" + str(NAMES[kind]),&"enemy")
+		actor.action_reported.emit(tr("替身触发了%s") % tr(NAMES[kind]),&"enemy")
 		if kind == Kind.ALARM: encounter.trigger_alarm(center,encounter.alert.trap.alarm)
 		return
-	var detail := str(NAMES[kind])
-	if kind == Kind.MARK and not actor.pleasure.permanent_mark: detail += " · %d 分钟" % (encounter.alert.trap.mark*(1.0+Terms.factor("mark")) / 60.0)
-	if kind == Kind.VIBRATION: detail += " · %d 秒" % encounter.alert.trap.overdrive
-	actor.report_action("触发了" + detail, &"enemy", preload("res://factory/art/commands/trap_mark.svg"), detail)
+	var name_text := tr(NAMES[kind])
+	var duration := ""
+	if kind == Kind.MARK and not actor.pleasure.permanent_mark: duration = tr(" · %d 分钟") % (encounter.alert.trap.mark*(1.0+Terms.factor("mark")) / 60.0)
+	if kind == Kind.VIBRATION: duration = tr(" · %d 秒") % encounter.alert.trap.overdrive
+	actor.report_action(tr("触发了%s") % name_text + duration, &"enemy", preload("res://factory/art/commands/trap_mark.svg"), name_text + duration)
 	encounter.report_device_hit(10.0)
 	match kind:
 		Kind.ALARM: encounter.trigger_alarm(center, encounter.alert.trap.alarm)

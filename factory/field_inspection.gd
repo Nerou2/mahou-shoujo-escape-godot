@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Terms := preload("res://factory/terms.gd")
+const Orders := preload("res://factory/patrol_orders.gd")
 const Patrol := preload("res://factory/patrol.gd")
 const Actor := preload("res://player/player.gd")
 const Actions := preload("res://factory/field_actions.gd")
@@ -30,6 +32,7 @@ var lost := 0.0
 var stalled := 0.0
 var last_seen := Vector2.ZERO
 var record_left := 0.0
+var clearance_zone := -1
 var recorded := 0
 var latched := false
 var unseen := 0.0
@@ -61,6 +64,7 @@ static func interval(cost: int) -> float:
 	return 60.0 + 30.0 * mini(3, cost / 3)
 
 static func restrictions(body) -> int:
+	if body.miracle_rank: return 0
 	var flags := 0
 	if body.arm_grade or body.hand_capacity < 2: flags |= HANDS
 	if body.leg_grade() or body.feet_bound: flags |= LEGS
@@ -108,7 +112,7 @@ func _start(guard: Patrol) -> void:
 	if unit.sight_cooldown <= 0.0:
 		unit.sight_cooldown = 30.0
 		var change: String = e.change_alert(1)
-		actor.report_action(unit.title + tr("发现了你 · ") + change, &"enemy", unit.unit_portrait())
+		actor.report_action(tr("%s发现了你 · ") % tr(unit.title) + change, &"enemy", unit.unit_portrait())
 	e._radio.say(unit, tr("扫描目标。") if unit.kind == Patrol.Kind.DRONE else tr("核对随身物品。"), 1.0)
 
 func _current_action() -> String:
@@ -126,6 +130,7 @@ func _end(outcome := Finish.INTERRUPTED) -> void:
 		alarm(last_seen)
 	elif outcome == Finish.COMPLETED:
 		record_left = interval(spent)
+		clearance_zone = e.support_zone(actor.global_position) if Terms.rank("zone_check") else -1
 		recorded = restrictions(actor.body)
 		latched = true
 		unseen = 0.0
@@ -135,13 +140,14 @@ func _end(outcome := Finish.INTERRUPTED) -> void:
 	if not is_instance_valid(guard) or guard.is_queued_for_deletion(): return
 	if outcome == Finish.COMPLETED:
 		e._radio.say(guard, "检查完毕。", 1.2)
-		actor.report_action(guard.title + tr("检查完毕 · ") + str(int(record_left)) + tr(" 秒内免检"), &"machine", guard.unit_portrait())
+		actor.report_action(tr("%s检查完毕 · %d 秒内免检") % [tr(guard.title),int(record_left)], &"machine", guard.unit_portrait())
 	guard.disengage()
 	guard.mode = Patrol.Mode.RETURN
 	guard.status_changed.emit()
 
 func invalidate() -> void:
 	record_left = 0.0
+	clearance_zone = -1
 	recorded = 0
 	latched = false
 	unseen = 0.0
@@ -195,6 +201,7 @@ func _on_strike(_move, _direction, _reach, _heights, _damage) -> void:
 	resist(true)
 
 func _on_spell(spell, result, _method) -> void:
+	e.orders.cast(result)
 	if result != Actor.Spell.Result.SUCCESS: return
 	match spell.effect:
 		Actor.Spell.Effect.BOLT, Actor.Spell.Effect.BURST, Actor.Spell.Effect.DAZZLE: resist(true)
@@ -275,7 +282,7 @@ func _step(delta: float) -> void:
 		unit.show_contact(tightened > 0, powered)
 		if not changes.is_empty():
 			e._radio.say(unit,"已收紧。" if tightened else "充电完成。", INTERVAL)
-			actor.report_action(unit.title + " · " + "，".join(changes), &"machine", unit.unit_portrait())
+			actor.report_action(tr(unit.title) + " · " + tr("、").join(changes), &"machine", unit.unit_portrait())
 		else:
 			e._radio.say(unit,"检查拘束具。", INTERVAL)
 		return
@@ -298,7 +305,7 @@ func _step(delta: float) -> void:
 	e.remember_field_changes()
 	unit.show_contact(true)
 	e._radio.say(unit,result.label,INTERVAL)
-	actor.report_action(unit.title + " · " + result.label, &"enemy",unit.unit_portrait())
+	actor.report_action(tr(unit.title) + " · " + tr(result.label), &"enemy",unit.unit_portrait())
 
 func advance(delta: float) -> void:
 	if not e._factory_shift: return
@@ -307,6 +314,11 @@ func advance(delta: float) -> void:
 	if record_left > 0.0:
 		record_left = maxf(0.0,record_left - delta)
 		if recorded & ~restrictions(actor.body): invalidate()
+		elif record_left > 0 and clearance_zone >= 0 and e.support_zone(actor.global_position) != clearance_zone:
+			clearance_zone = -1
+			record_left *= 0.5 if Terms.rank("zone_check") == 1 else 0.25
+			actor.action_reported.emit(tr("跨区复查 · 免检剩余 %d 秒") % ceili(record_left), &"enemy")
+			e.visit_changed.emit()
 	if latched:
 		unseen = 0.0 if _seen or unit else unseen + delta
 		if unseen >= CLEAR_SECONDS - 0.00001:
@@ -340,6 +352,9 @@ const VISIT := ["points","remaining","spent","charged","delay","lost","stalled",
 func snapshot(units: Array) -> Dictionary:
 	var data := {"inspector":units.find(unit),"origin":e.search_origin}
 	for key in STATE: data[key] = get(key)
+	if clearance_zone >= 0: data.clearance_zone = clearance_zone
+	if Terms.rank("gate_watch") or Terms.rank("spell_trace") or Terms.rank("junction"):
+		data.orders = e.orders.snapshot(units)
 	if data.inspector >= 0:
 		for key in VISIT: data[key] = get(key)
 		data.done = done.duplicate()
@@ -355,6 +370,8 @@ static func valid(shift: Dictionary) -> bool:
 	if not data.get("origin") is Vector2 or (data.origin != Vector2.INF and not data.origin.is_finite()): return false
 	if not _seconds(data,"record_left",150) or not _seconds(data,"search_left",SEARCH_SECONDS) or not _seconds(data,"unseen",CLEAR_SECONDS): return false
 	if not data.get("recorded") is int or data.recorded < 0 or data.recorded > 15 or not data.get("latched") is bool: return false
+	if data.has("clearance_zone") and (not data.clearance_zone is int or data.clearance_zone < 0 or data.clearance_zone > 3): return false
+	if data.has("orders") and not Orders.valid(data.orders,shift.units): return false
 	if data.inspector < 0: return true
 	if data.inspector in [shift.get("dispatch"),shift.get("visitor")] or shift.has("escort"): return false
 	var row = shift.units[data.inspector]
@@ -377,6 +394,8 @@ func restore(data: Dictionary, units: Array) -> void:
 		return
 	e.search_origin = data.origin
 	for key in STATE: set(key,data[key])
+	clearance_zone = data.get("clearance_zone",-1)
+	if data.has("orders"): e.orders.restore(data.orders,units)
 	if data.inspector >= 0:
 		unit = units[data.inspector]
 		for key in VISIT: set(key,data[key])

@@ -30,9 +30,9 @@ func execute(id: int) -> bool:
 	if id == Command.RECORDS and reduction() == 0: return false
 	command = id
 	remaining = DURATIONS[id]
-	var message := "%s · %d秒" % [ACTIONS[id],remaining]
+	var message := tr("%s · %d秒") % [tr(ACTIONS[id]),remaining]
 	if id == Command.RECORDS:
-		message = "警戒 −%d" % reduction()
+		message = tr("警戒 −%d") % reduction()
 		encounter.change_alert(-15,true)
 	elif id == Command.INSPECTION:
 		if encounter._visitor:
@@ -110,7 +110,7 @@ func advance(delta: float) -> void:
 	if remaining > 0.0:
 		if active(Command.MAINTENANCE): repair_delta = maxf(0.0,delta-remaining)
 		remaining = maxf(0.0,remaining-delta)
-		if remaining == 0.0: encounter.actor.action_reported.emit(ACTIONS[command]+"已结束",&"info")
+		if remaining == 0.0: encounter.actor.action_reported.emit(tr("%s已结束") % tr(ACTIONS[command]),&"info")
 	var count := live_count()
 	# Re-evaluate the cap when a terminal or a clean inspection lowers the alert.
 	if count > limit():
@@ -140,7 +140,7 @@ func advance(delta: float) -> void:
 			if unit.repair_left > 0.0 or count >= limit(): continue
 			if unit.global_position.distance_to(encounter.actor.global_position) <= WARNING_RANGE:
 				unit.boot_left = 3.0
-				encounter.actor.report_action(unit.title + "将在 3 秒后重启", &"enemy", unit.unit_portrait(), "即将重启 · 3 秒")
+				encounter.actor.report_action(tr("%s将在 3 秒后重启") % tr(unit.title), &"enemy", unit.unit_portrait(), "即将重启 · 3 秒")
 				unit.status_changed.emit()
 				continue
 		if count >= limit(): continue

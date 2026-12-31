@@ -7,7 +7,6 @@ const Width := 352.0
 
 var device: Device
 var source: Button
-var item_tray: Control
 var action_strip: Control
 var icon := TextureRect.new()
 var heading := Style.label("", 21, Style.Gold, true)
@@ -106,19 +105,22 @@ func present(texture: Texture2D, title: String, badge: String, description: Stri
 
 func _reposition() -> void:
 	if not visible: return
-	reset_size()
 	var screen := get_viewport_rect().grow(-10)
+	var row := source.get_parent() as Control
+	var console := get_parent()
+	var docked: bool = row == console.spells.actions or row == console.moves
+	var grid: Rect2 = console.spells.actions.get_global_rect()
+	var width := clampf(roundf(grid.size.x), Width, 520.0) if docked else Width
+	if custom_minimum_size.x != width:
+		custom_minimum_size.x = width
+	reset_size()
 	var anchor := source.get_global_rect()
-	var row := (source.get_parent() as Control).get_global_rect()
-	var y := row.position.y - size.y - 9
-	if item_tray and row.position.y >= item_tray.get_global_rect().end.y:
-		screen.end.x = minf(screen.end.x, item_tray.get_global_rect().end.x)
-		y = minf(y,item_tray.global_position.y - size.y - 14)
+	var x := grid.position.x if docked else anchor.get_center().x - size.x * .5
+	x = clampf(x,screen.position.x,screen.end.x - size.x)
+	var y: float = (console.shortcut_top if docked else row.global_position.y) - size.y - 8
 	if action_strip and action_strip.is_visible_in_tree():
 		var strip := action_strip.get_global_rect()
-		var x := clampf(anchor.get_center().x - size.x * .5, screen.position.x, screen.end.x - size.x)
 		if strip.intersects(Rect2(x,y,size.x,size.y)):
-			y = strip.position.y - size.y - 9
-	if y < screen.position.y: y = row.end.y + 9
-	global_position = Vector2(clampf(anchor.get_center().x - size.x * .5, screen.position.x, screen.end.x - size.x),
-			clampf(y, screen.position.y, screen.end.y - size.y)).round()
+			y = strip.position.y - size.y - 8
+	if y < screen.position.y and not docked: y = row.get_global_rect().end.y + 8
+	global_position = Vector2(x,clampf(y,screen.position.y,screen.end.y-size.y)).round()

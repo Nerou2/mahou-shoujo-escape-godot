@@ -10,6 +10,7 @@ var plate: AtlasTexture
 var zoomed := false
 
 static func mount(grid: GridContainer) -> void:
+	if Options.healthy: return
 	var zoom := Button.new()
 	zoom.name = "MouthPlugZoom"
 	zoom.toggle_mode = true
@@ -20,6 +21,9 @@ static func mount(grid: GridContainer) -> void:
 	preload("res://factory/input_device.gd").bind_menu_accept(zoom)
 	zoom.toggled.connect(func(active): zoom.text = "口栓预览 · 还原" if active else "口栓预览 · 放大")
 	grid.add_child(zoom)
+	# Keep both previews on the same row as the number of equipment choices changes.
+	if grid.get_child_count() % grid.columns:
+		grid.add_child(Control.new())
 	for index in Plugs.get_frame_count(&"plug"):
 		var preview := new()
 		preview.name = "MouthPlug%d" % (index + 1)
@@ -28,7 +32,7 @@ static func mount(grid: GridContainer) -> void:
 		preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		preview.custom_minimum_size.y = 240
 		grid.add_child(preview)
-		var label := Style.label("口栓 %02d" % (index + 1), 16, Style.Paper)
+		var label := Style.label(grid.tr("口栓 %02d") % (index + 1), 16, Style.Paper)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

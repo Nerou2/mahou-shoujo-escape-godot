@@ -704,7 +704,41 @@ func check_player_crossing(enc, unit: Patrol) -> void:
 			enc._close_passages()
 	unit.global_position = home
 
+func check_distant_patrol(map_seed: int) -> void:
+	# Parallel halls line up with a reader, a sliding door and a hinge on these maps.
+	set_meta(&"opening_seed", map_seed)
+	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
+	await scene_changed
+	var enc = current_scene.get_node("PatrolEncounter")
+	var doors := current_scene.get_node("Doors").get_children()
+	var closed := true
+	for tick in 9:
+		await physics_frame
+		for leaf in doors:
+			if not leaf.is_closed() or leaf in enc._passages:
+				closed = false
+				break
+		if not closed: break
+	check(closed, "no remote opening on the first tour, seed %d" % map_seed)
+	if map_seed != 214: return
+	var drone: Patrol = current_scene.get_node("Patrols/HallDrone")
+	var door = enc._doors_by_room[enc.Rooms.ARCHIVE][0]
+	var side: float = -enc._inside_side(door)
+	var approach: Vector2 = enc._door_approach(door, drone, side)
+	var target: Vector2 = door.to_global(Vector2(approach.x, -side * enc.Routes.READER_DEPTH))
+	var far: Vector2 = door.to_local(drone.global_position)
+	check(far.y * side < -200 and absf(far.x - approach.x) < 12, "archive aligned across the room")
+	check(not door.enemy_access, "distant drone cannot claim the archive reader")
+	check(enc.door_waypoint(drone, target).is_equal_approx(door.to_global(approach)), "approach the entrance from the far hall")
+	drone.global_position = door.to_global(approach + Vector2(0, side * 4.25))
+	enc.door_waypoint(drone, target)
+	check(door.is_closed() and door not in enc._passages, "outside approach tolerance")
+	drone.global_position = door.to_global(approach + Vector2(0, side * 4.0))
+	enc.door_waypoint(drone, target)
+	check(door.opened and door.enemy_access and door in enc._passages, "open at approach tolerance")
+
 func run() -> void:
+	for map_seed in [214, 298, 303]: await check_distant_patrol(map_seed)
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
 	await scene_changed
 	await physics_frame

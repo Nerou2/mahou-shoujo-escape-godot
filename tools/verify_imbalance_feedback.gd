@@ -93,6 +93,14 @@ func _check_layers() -> void:
 	check(w._kick.visible, "visual impact")
 	w.advance(0.13, true)
 	check(not w._kick.visible, "impact released")
+	var quality := Options.scene_quality
+	Options.scene_quality = Options.Quality.HIGH
+	w.advance(0.0,true)
+	check(w._refresh.visible, "refraction samples the cutin above the blurred room")
+	Options.scene_quality = Options.Quality.CLASSIC
+	w.advance(0.0,true)
+	check(not w._refresh.visible, "skip the extra copy without haze")
+	Options.scene_quality = quality
 	w.advance(0.42, true)
 	var run := w._runs[0]
 	var age := run.age

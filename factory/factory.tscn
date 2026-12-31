@@ -1,20 +1,16 @@
 [gd_scene load_steps=36 format=3]
 
+[ext_resource type="PackedScene" path="res://factory/field_overlay.tscn" id="hud"]
 [ext_resource type="Script" path="res://factory/floor.gd" id="1"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="2"]
 [ext_resource type="Script" path="res://factory/equipment.gd" id="3"]
-[ext_resource type="Script" path="res://factory/hud.gd" id="4"]
 [ext_resource type="Script" path="res://factory/factory.gd" id="5"]
-[ext_resource type="Script" path="res://factory/body_inspector.gd" id="6"]
-[ext_resource type="Script" path="res://factory/posture_controls.gd" id="7"]
 [ext_resource type="Script" path="res://factory/door.gd" id="8"]
 [ext_resource type="Script" path="res://factory/locker.gd" id="9"]
 [ext_resource type="Script" path="res://factory/input_device.gd" id="10"]
 [ext_resource type="Resource" path="res://items/sharp_knife.tres" id="11"]
 [ext_resource type="Script" path="res://factory/shelf_pickup.gd" id="12"]
-[ext_resource type="Script" path="res://factory/inventory_bar.gd" id="13"]
 [ext_resource type="Script" path="res://factory/perception.gd" id="14"]
-[ext_resource type="Script" path="res://factory/magic_hud.gd" id="15"]
 [ext_resource type="Script" path="res://factory/hinged_door.gd" id="16"]
 [ext_resource type="Script" path="res://factory/bed.gd" id="17"]
 [ext_resource type="Script" path="res://factory/wall_crevice.gd" id="18"]
@@ -24,9 +20,7 @@
 [ext_resource type="Resource" path="res://items/restraint_key.tres" id="26"]
 [ext_resource type="Resource" path="res://items/slender_wire.tres" id="27"]
 [ext_resource type="Resource" path="res://items/cell_door_key.tres" id="28"]
-[ext_resource type="Script" path="res://factory/struggle_trial.gd" id="22"]
 
-[ext_resource type="Script" path="res://factory/fall_hud.gd" id="23"]
 
 [ext_resource type="Script" path="res://factory/sight.gd" id="24"]
 
@@ -37,7 +31,6 @@
 [ext_resource type="Resource" path="res://items/exit_keycard.tres" id="31"]
 
 [ext_resource type="Script" path="res://factory/patrol.gd" id="32"]
-[ext_resource type="Script" path="res://factory/technique_bar.gd" id="33"]
 [ext_resource type="Script" path="res://factory/patrol_encounter.gd" id="34"]
 
 [ext_resource type="Script" path="res://factory/mana_spring.gd" id="35"]
@@ -150,7 +143,7 @@ flight_height = 2
 position = Vector2(476, 228)
 script = ExtResource("32")
 kind = 1
-max_health = 45
+max_health = 34
 speed = 32.0
 view_degrees = 150.0
 view_distance = 80.0
@@ -207,89 +200,7 @@ position = Vector2(207.0, 243.0)
 [node name="PatrolEncounter" type="Node2D" parent="."]
 script = ExtResource("34")
 
-[node name="Overlay" type="CanvasLayer" parent="."]
-
-[node name="Location" type="Control" parent="Overlay"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("4")
-
-[node name="PostureControls" type="PanelContainer" parent="Overlay/Location" node_paths=PackedStringArray("player")]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 20.0
-offset_top = -58.0
-offset_right = 20.0
-offset_bottom = -20.0
-grow_vertical = 0
-script = ExtResource("7")
-player = NodePath("../../../Player")
-
-[node name="InventoryBar" type="VBoxContainer" parent="Overlay/Location"]
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -348.0
-offset_top = -130.0
-offset_right = -20.0
-offset_bottom = -61.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-alignment = 2
-script = ExtResource("13")
-
-[node name="MagicHUD" type="Control" parent="Overlay/Location"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-script = ExtResource("15")
-
-[node name="TechniqueBar" type="HBoxContainer" parent="Overlay/Location"]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 312.0
-offset_top = -98.0
-offset_right = 494.0
-offset_bottom = -64.0
-mouse_filter = 2
-script = ExtResource("33")
-
-[node name="BodyInspector" type="Control" parent="Overlay/Location" node_paths=PackedStringArray("body")]
-process_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("6")
-body = NodePath("../../../Player/BodyParts")
-
-[node name="StruggleTrial" type="Control" parent="Overlay/Location"]
-process_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("22")
-
-[node name="FallHUD" type="Control" parent="Overlay"]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-script = ExtResource("23")
+[node name="Overlay" parent="." instance=ExtResource("hud")]
 
 [node name="InputDevice" type="Node" parent="."]
 process_mode = 3

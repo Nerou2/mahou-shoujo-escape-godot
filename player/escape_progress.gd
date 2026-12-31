@@ -1,13 +1,18 @@
 extends RefCounted
 
 const Bonus := preload("res://player/escape_bonus.gd")
+const Session := preload("res://player/save_session.gd")
 const Ledger := preload("res://player/coin_ledger.gd")
 const Skills := preload("res://player/skills.gd")
 const Remote := preload("res://items/remote.gd")
 const Inventory := preload("res://player/inventory.gd")
 const Pool := preload("res://player/star_pool.gd")
+const DrawCache := preload("res://player/draw_cache.gd")
+const Collection := preload("res://player/gear_collection.gd")
 const Terms := preload("res://factory/terms.gd")
-const MEDALS := [20,30,40,50,60,70,80,90,100]
+const MEDALS := [20,30,40,50,60,75,95,120,150]
+# The original thresholds also identify the plates and shader motifs.
+const MEDAL_IDS := [20,30,40,50,60,70,80,90,100]
 const INITIAL := 12
 const ATTRIBUTE_CAP := 10
 const EXTRA_SPELL_CAP := 3
@@ -15,6 +20,9 @@ const SPELL_SLOT_PRICE := 2
 const MAXIMUM := 3 * ATTRIBUTE_CAP + Skills.MAX_EXTRA + EXTRA_SPELL_CAP * SPELL_SLOT_PRICE
 const ESCAPE_XP := 1
 const IRON_COINS := 10
+const INCOME_PARTS := 3
+const PARTS_PER_COIN := 4
+const IRON_INCOME := IRON_COINS * float(INCOME_PARTS) / PARTS_PER_COIN
 # Store hundredths, so even a single low-tier file keeps its full alert bonus.
 const PER_LEVEL := 1000
 # The preset profile starts at this many levels before it is first saved.
@@ -87,6 +95,12 @@ static var active_slot: int = 0
 static func saves_root() -> String:
 	return profile_prefix.get_base_dir()
 
+static func active_name() -> String:
+	if Session.current:
+		if Session.current.number == Session.AUTO: return TranslationServer.translate("自动存档")
+		return TranslationServer.translate("存档 %02d") % Session.current.number
+	return TranslationServer.translate(slot_name(active_slot))
+
 static func slot_name(id: int) -> String:
 	if id == 0: return "个人档"
 	if id == 1: return "预设档"
@@ -156,39 +170,43 @@ var credit := 0
 var run_id := ""
 var _awards := {}
 var _settlements := {}
-var _best_danger := Vector2i(-1,-1)
+var _best_danger := Vector2(-1,-1)
 var _cleared_terms := {}
+var _former_clears := {}
 
 func _record_clear(row: Dictionary) -> void:
 	var mode := int(row.get("hard",false)==true)
-	_best_danger[mode] = maxi(_best_danger[mode],Terms.settlement_danger(row))
+	_best_danger[mode] = maxf(_best_danger[mode],Terms.settlement_danger(row))
 	var terms = row.get("terms")
-	if Terms.valid(terms):
+	var former: bool = row.get("term_revision",0)==0
+	if Terms.valid(terms,former):
 		for key in terms:
-			_cleared_terms[key] = maxi(_cleared_terms.get(key,0),terms[key])
+			if former: _former_clears[key] = maxi(_former_clears.get(key,0),terms[key])
+			var level := Terms.cleared_level(key,terms[key],former)
+			if level: _cleared_terms[key] = maxi(_cleared_terms.get(key,0),level)
 
 func _index_clears() -> void:
 	if _best_danger.x>=0: return
-	_best_danger = Vector2i.ZERO
+	_best_danger = Vector2.ZERO
 	for id in _settlements:
 		if _awards.has(id) and _settlements[id] is Dictionary:
 			_record_clear(_settlements[id])
 
-func best_danger(hard := false) -> int:
+func best_danger(hard := false) -> float:
 	_index_clears()
 	return _best_danger[int(hard)]
 
-func cleared_term_level(key: String) -> int:
+func cleared_term_level(key: String, former := false) -> int:
 	_index_clears()
-	return _cleared_terms.get(key,0)
+	return (_former_clears if former else _cleared_terms).get(key,0)
 
 func medal_limit(hard := false) -> int:
-	return medal_tier(best_danger(true) if hard else maxi(best_danger(),best_danger(true)))
+	return medal_tier(best_danger(true) if hard else maxf(best_danger(),best_danger(true)))
 
-func medal_number(tier: int, hard := false) -> int:
-	return maxi(tier,best_danger(hard)) if tier==MEDALS.back() else tier
+func medal_number(tier: int, hard := false) -> float:
+	return maxf(tier,best_danger(hard)) if tier==MEDALS.back() else tier
 
-static func medal_tier(score: int) -> int:
+static func medal_tier(score: float) -> int:
 	for i in range(MEDALS.size()-1,-1,-1):
 		if score>=MEDALS[i]: return MEDALS[i]
 	return 0
@@ -285,6 +303,7 @@ var budget: int:
 class Cargo:
 	var bonus: Bonus
 	var custody_count := 0
+	var iron_at_gate := false
 	var recordings := {}
 	var supplies := {}
 	var supply_samples := {}
@@ -295,12 +314,18 @@ class Cargo:
 	var held_card := false
 	var stored_card := false
 	var thigh_card := false
+	var lost_pockets := 0
 
-	func _init(inventory: Inventory, exit_code: StringName) -> void:
+	func _init(inventory: Inventory, exit_code: StringName, pocket_limit := Inventory.MAX_POCKETS) -> void:
 		var hands := Inventory.Slot.size()
 		for i in Inventory.THIGH_START + inventory.thighs.size():
 			var item := inventory.drag_item(i)
 			if not item: continue
+			if i >= hands and i < Inventory.THIGH_START:
+				if pocket_limit <= 0:
+					lost_pockets += 1
+					continue
+				pocket_limit -= 1
 			if item.has_key(exit_code):
 				if i < hands: held_card = true
 				elif Inventory.is_thigh(i): thigh_card = true
@@ -333,12 +358,20 @@ static func xp_label(amount: int) -> String:
 	if level_at(amount) == MAX_LEVEL: return "已满级"
 	return "%s / %s" % [format_credit(amount % PER_LEVEL), format_credit(PER_LEVEL)]
 
+static func income_formula(row: Dictionary) -> String:
+	var base: int = row.base_coins
+	var formula := str(base) if base == row.gross_coins else "%d → %d" % [row.gross_coins,base]
+	formula += " × %d%%" % (100.0 * INCOME_PARTS / PARTS_PER_COIN)
+	if row.get("coin_carry",0) > 0:
+		formula += " + " + str(float(row.coin_carry) / PARTS_PER_COIN)
+	return formula
+
 static func format_credit(amount: int) -> String:
 	return String.num(amount / 100.0, 2).trim_suffix(".0")
 
 func _init(selected = active_slot) -> void:
 	slot = int(selected)
-	_ledger = Ledger.new(profile_path(storage_path,slot))
+	_ledger = Ledger.new(profile_path(storage_path,slot),Session.for_origin(slot))
 	var amount := _read()
 	readable = amount >= 0
 	if readable: credit = amount
@@ -365,13 +398,24 @@ static func is_known_stock_key(key) -> bool:
 static func _is_known_prize(id) -> bool:
 	if not (id is StringName or id is String): return false
 	var sid := StringName(String(id))
-	return Pool.supply(sid) or Skills.NAMES.has(sid) or Pool.CHOICE_GROUPS.has(sid)
+	return Pool.supply(sid) or Skills.NAMES.has(sid) or Pool.CHOICE_GROUPS.has(sid) or Pool.Skins.LIST.has(sid)
+
+func cabinet() -> Array:
+	return archive.get("cabinet",[])
+
+func collect_gear(entry: Dictionary) -> bool:
+	if entry in cabinet(): return true
+	var next := archive.duplicate(true)
+	next.cabinet = cabinet()+[entry]
+	return _commit(next,tapes)
 
 # Unknown stock keys and history prizes pass a structural check and stay in
 # place; the official Pool.valid() still validates every entry this revision
 # knows. Unknown entries are never offered for packing or withdrawal.
 static func valid_archive(data: Variant) -> bool:
-	if not data is Dictionary: return false
+	if not data is Dictionary or not Collection.valid(data.get("cabinet",[])): return false
+	var carry = data.get("coin_quarters",0)
+	if not carry is int or carry < 0 or carry >= PARTS_PER_COIN: return false
 	var stock = data.get("stock")
 	var history = data.get("history")
 	if not stock is Dictionary or not history is Array: return false
@@ -452,10 +496,10 @@ static func compat_report(cfg: ConfigFile) -> Dictionary:
 
 func _read() -> int:
 	var config := ConfigFile.new()
-	var error := config.load(_ledger.path)
+	var error := _ledger.load_config(config)
 	if error == ERR_FILE_NOT_FOUND or (error == OK and not config.has_section("escape") and config.get_value("wallet","fixed",false)==true):
 		# Revision players could save a build or run before their first settlement.
-		if preset or storage_path.get_file() == "v0.03_escape_progress.cfg": _starter()
+		if preset or (not _ledger.session and storage_path.get_file() == "v0.03_escape_progress.cfg"): _starter()
 		if error == OK: _ledger.mark()
 		return credit
 	if error != OK: return -1
@@ -480,11 +524,17 @@ func _read() -> int:
 	# Resolve the legacy shared slot before a new settlement can change its provenance.
 	if archive.has("medal") and not archive.has("medal_mode"):
 		var tier = archive.medal
-		var hard: bool = tier is int and tier in MEDALS and tier<=best_danger(true) and (tier>best_danger() or (tier==MEDALS.back() and best_danger(true)>best_danger()))
+		var hard: bool = tier is int and tier in MEDAL_IDS and tier<=best_danger(true) and (tier>best_danger() or (tier==MEDAL_IDS.back() and best_danger(true)>best_danger()))
 		archive.medal_mode = hard
 		if hard:
 			archive.hard_medal = tier
 			archive.medal = 0
+	# Keep a legacy plate only if the original record qualifies for its new threshold.
+	for key in ["medal","hard_medal"]:
+		var old = archive.get(key,0)
+		if old is int and old in MEDAL_IDS and old not in MEDALS:
+			var limit := medal_limit(key=="hard_medal")
+			archive[key] = mini(MEDALS[MEDAL_IDS.find(old)],limit)
 	return config.get_value("escape","credit")
 
 # Use the escape bonus first, then whole files from lowest to highest grade.
@@ -508,6 +558,11 @@ static func escape_coins(gross: int) -> int:
 	var tail := maxi(0,gross-130)
 	return mini(gross,70) + floori(middle*0.5 + tail*0.2)
 
+# Apply the income rate after the original payout curve. Quotes never consume the carry.
+func coin_income(base: int) -> Vector2i:
+	var parts: int = base * INCOME_PARTS + archive.get("coin_quarters",0)
+	return Vector2i(floori(float(parts) / PARTS_PER_COIN),parts % PARTS_PER_COIN)
+
 func coin_reward(cargo: Cargo, alert: int) -> Dictionary:
 	var spare := conversion(cargo,alert)
 	var bonus := floori(clampi(alert,0,100)/10.0) if new_cargo() else 0
@@ -518,13 +573,15 @@ func coin_reward(cargo: Cargo, alert: int) -> Dictionary:
 	# Apply once to the shipment. Rounding each source separately loses coins.
 	var rate := custody_percent(cargo.custody_count)
 	var payout := floori(total * rate / 100.0)
-	var paid := escape_coins(payout)
-	return {"spare":spare,"alert":bonus,"total":paid,"bound":extra,
+	var base := escape_coins(payout)
+	return {"spare":spare,"alert":bonus,"total":coin_income(base).x,"bound":extra,
+		"base_coins":base,"coin_carry":archive.get("coin_quarters",0),
 		"custody_bonus":payout-total,"gross_coins":payout}
 
 static func coin_fields(cargo: Cargo, reward: Dictionary) -> Dictionary:
 	return {"coins":reward.total,"alert_bonus":reward.alert,"bound":reward.bound,
 		"custody_bonus":reward.custody_bonus,"gross_coins":reward.gross_coins,
+		"base_coins":reward.base_coins,"coin_carry":reward.coin_carry,
 		"relic_coins":cargo.relics.size()*Pool.RATES[2]}
 
 # One physical shipment per run across all its save slots.
@@ -536,15 +593,17 @@ func bank(target: int, carried := {}, cargo: Cargo = null, alert := 0, summary :
 	if target < credit or target > LIMIT: return false
 	var added := gains(carried)
 	var first := cargo != null and new_cargo()
-	if target == credit and added.is_empty() and not first: return true
+	var unlock := cargo != null and cargo.iron_at_gate and not cabinet().has(Collection.iron_suit())
+	if target == credit and added.is_empty() and not first and not unlock: return true
 	var next := archive.duplicate(true)
+	if unlock: next.cabinet = cabinet()+[Collection.iron_suit()]
 	var awards := _awards.duplicate()
 	if not run_id.is_empty():
 		awards[run_id] = awards.get(run_id,0) + target - credit
 	var payment := 0
 	if first:
 		var reward := coin_reward(cargo,alert)
-		payment = reward.total
+		payment = reward.base_coins
 		if not summary.is_empty(): check_reward(summary,coin_fields(cargo,reward))
 		for key in cargo.supplies:
 			next.stock[key] = next.stock.get(key,0) + cargo.supplies[key]
@@ -589,25 +648,30 @@ func defeat_iron() -> int:
 	if not _commit(next,totals,credit,_awards,history,_settlements,IRON_COINS): return -1
 	return 4 if extra else skill_level(&"miracle")
 
-func draw_prizes(count: int) -> Array:
+func draw_prizes(count: int, skin_pool := false) -> Array:
 	check_balance()
 	if count not in [1,10] or archive.coins < count: return []
 	var next := archive.duplicate(true)
 	var totals := tapes.duplicate()
 	var results := []
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	var cache := DrawCache.new(profile_prefix,next.get("draw_id",""))
+	if skin_pool: next.skin_pool = Pool.Skins.counters(next)
 	for i in count:
-		var prize := Pool.roll(next,rng)
+		var candidates := Pool.Skins.remaining(next) if skin_pool else []
+		if skin_pool and candidates.is_empty(): break
+		var prize := cache.pull(next.skin_pool if skin_pool else next,candidates)
+		if skin_pool: prize.skin_pool = true
 		Pool.grant(next,totals,prize)
 		results.append(prize.duplicate())
-	return results if _commit(next,totals,credit,_awards,_tape_awards,_settlements,-count) else []
+	if results.is_empty() or not _commit(next,totals,credit,_awards,_tape_awards,_settlements,-results.size(),true): return []
+	cache.flush()
+	return results
 
 var wears_santa_hat: bool:
 	get: return archive.santa_hat == Pool.Hat.ON
 
 func toggle_santa_hat() -> bool:
-	if archive.draws < Pool.HAT_DRAWS: return false
+	if archive.santa_hat == Pool.Hat.UNCLAIMED: return false
 	var next := archive.duplicate(true)
 	next.santa_hat = Pool.Hat.OFF if archive.santa_hat == Pool.Hat.ON else Pool.Hat.ON
 	return _commit(next,tapes)
@@ -641,12 +705,17 @@ func withdraw(keys: Array, magic: int) -> bool:
 
 # Commit pity, rewards, and costs in a single replacement. An older window
 # or a failed write must not rewind another successful transaction.
-func _commit(next: Dictionary, totals: Dictionary, target := credit, awards := _awards, history := _tape_awards, records := _settlements, payment := 0) -> bool:
+func _commit(next: Dictionary, totals: Dictionary, target := credit, awards := _awards, history := _tape_awards, records := _settlements, payment := 0, immediate := false) -> bool:
 	check_balance()
 	if not next.get("coins") is int or next.coins != archive.coins: _ledger.mark()
+	# Persist the fractional reward and whole coins together. Spending stays at face value.
+	if payment > 0:
+		var income := coin_income(payment)
+		next["coin_quarters"] = income.y
+		payment = income.x
 	next.coins = archive.coins + payment
 	if next.coins < 0: return false
-	if not _persist(next,totals,target,awards,history,records): return false
+	if not _persist(next,totals,target,awards,history,records,immediate): return false
 	archive = next
 	_ledger.remember(archive.coins)
 	_settlements = records
@@ -656,10 +725,14 @@ func _commit(next: Dictionary, totals: Dictionary, target := credit, awards := _
 	credit = target
 	return true
 
-func _persist(next: Dictionary, totals: Dictionary, target: int, awards: Dictionary, history: Dictionary, records: Dictionary) -> bool:
+func _persist(next: Dictionary, totals: Dictionary, target: int, awards: Dictionary, history: Dictionary, records: Dictionary, immediate := false) -> bool:
+	if _ledger.session != Session.for_origin(slot): return false
 	var disk = get_script().new(slot)
 	if not readable or not disk.readable or disk.profile_id != profile_id or disk.credit != credit or disk.archive.revision != archive.revision or disk.archive.coins != _ledger.saved_balance(): return false
 	next.revision = archive.revision + 1
+	return _ledger.save(_config(next,totals,target,awards,history,records),immediate)
+
+func _config(next := archive, totals := tapes, target := credit, awards := _awards, history := _tape_awards, records := _settlements) -> ConfigFile:
 	var config := ConfigFile.new()
 	if not profile_id.is_empty(): config.set_value("escape","profile_id",profile_id)
 	config.set_value("escape","credit",target)
@@ -669,4 +742,4 @@ func _persist(next: Dictionary, totals: Dictionary, target: int, awards: Diction
 	config.set_value("escape","archive",next)
 	config.set_value("escape","settlements",records)
 	_ledger.stamp(config,next.coins,records)
-	return _ledger.save(config)
+	return config

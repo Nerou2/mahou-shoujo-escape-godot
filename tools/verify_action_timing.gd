@@ -58,7 +58,9 @@ func check_strikes(p: Actor, bar) -> void:
 	p.step.begin(Vector2.LEFT,1.0,0.1,0.3,3.0,false)
 	var before := p.stamina
 	key_tap(KEY_K)
-	for i in 7: p.advance_condition(Tick,true)
+	for i in 5: p.advance_condition(Tick,true)
+	check(p.step.active and attacks.is_empty(), "kick waits through the last airborne tick")
+	p.advance_condition(Tick,true) # The 0.1 s hop lands on tick six at 60 Hz.
 	bar._refresh()
 	check(bar.kick_pending.is_visible_in_tree() and not bar.punch_pending.visible, "only the pending kick is marked")
 	check(not p.step.active and attacks.is_empty() and is_equal_approx(before - p.stamina,3.0), "jump pays only its landing cost")
@@ -231,7 +233,7 @@ func check_bolts(p: Actor, magic) -> void:
 	var fired := []
 	p.bolt_fired.connect(func(dir,_target,_charge,_damage): fired.append(dir))
 	p.magic_proficiency=10
-	p.mana=80
+	p.mana=p.mana_limit
 	p.marker.global_rotation=0
 	p.press_bolt(&"aim_test")
 	Input.action_press("move_east")
@@ -245,7 +247,7 @@ func check_bolts(p: Actor, magic) -> void:
 	var damage_samples := []
 	p.bolt_fired.connect(func(_dir,_target,_charge,damage): damage_samples.append(damage))
 	var saved_skills := p.build.skills
-	var expected := [[4,8,12],[5,10,15],[6,12,18],[6,12,18]]
+	var expected := [[6,12,18],[7,14,21],[8,16,24],[8,16,24]]
 	for rank in 4:
 		p.build.skills = {&"bolt_mastery":rank} if rank else {}
 		damage_samples.clear()
@@ -280,7 +282,7 @@ func check_mouse_bolts(stage, p: Actor, magic) -> void:
 	root.content_scale_factor = 1.1
 	await refresh()
 	p.magic_proficiency = 10
-	p.mana = 80
+	p.mana = p.mana_limit
 	p.marker.global_rotation = 0
 	p._advance_cooldowns(1.0)
 	var saved_skills := p.build.skills
@@ -413,6 +415,27 @@ func check_mouse_bolts(stage, p: Actor, magic) -> void:
 	press(KEY_L,false)
 	check(launched.size()==4 and not launched.back().target and launched.back().direction.is_equal_approx(Vector2.LEFT), "bolt: movement keys override a selected enemy on a tap")
 	survey.close_detail()
+	var origin := p.global_position
+	for key in [KEY_L, digit, KEY_NONE]:
+		p.mana = 7.5
+		p.mana_clock = 0.0
+		p._advance_cooldowns(1.0)
+		p.marker.global_rotation = 0.0
+		magic._process(Tick)
+		check(magic.readouts[p.BOLT].cost.text == "7.5", "bolt: show the exact cost on the spell bar")
+		bolt_mouse(at)
+		if key == KEY_NONE: bolt_mouse(at, MOUSE_BUTTON_RIGHT, true)
+		else: press(key)
+		p.advance_condition(Tick, true)
+		var rear := center + Vector2.DOWN * 90
+		bolt_mouse(rear)
+		for i in 60: p.advance_condition(Tick, true)
+		check(p.casting == p.BOLT and p.bolt_charge > 0 and p.mana == 0.0, "bolt: full price starts a stationary charge once")
+		check(p.global_position.is_equal_approx(origin) and p.bolt_aim.is_equal_approx(Vector2.DOWN) and Vector2.UP.rotated(p.marker.global_rotation).is_equal_approx(Vector2.DOWN), "bolt: turn in place to aim behind during charge")
+		launched.clear()
+		if key == KEY_NONE: bolt_mouse(rear, MOUSE_BUTTON_RIGHT, false)
+		else: press(key, false)
+		check(launched.size() == 1 and launched[0].direction.is_equal_approx(Vector2.DOWN), "bolt: release matches the rotated aim")
 	p.build.skills = saved_skills
 	root.content_scale_factor = scale_before
 

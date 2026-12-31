@@ -54,9 +54,36 @@ func walking(p):
 	Input.action_release("move_north")
 	Input.action_release("sprint")
 
+func blindfold_casting(p):
+	p.magic_proficiency = 5
+	p.strength = 5
+	p.pleasure.value = 0.0
+	var calm = p.Talents.CALM
+	var bar = current_scene.perception.magic_hud
+	var standard: float = p.action_time_factor()
+	var charge: float = p.cast_seconds(p.BOLT)
+	check(is_equal_approx(charge, 0.5), "bolt: higher price keeps original charge timing")
+	check(is_equal_approx(p.cast_seconds(calm),3.0),"calm: three-second base chant")
+	p.mana = 100
+	check(p.cast_spell(calm) == p.Spell.Result.STARTED and p.mana == 70,"calm: pay thirty on start")
+	p._advance_cast(1.5)
+	check(is_equal_approx(p.cast_progress,0.5),"calm: halfway before blindfold")
+	p.body.equip_binding(&"eyes",p.body.Binding.Kind.BLINDFOLD)
+	check(p.body.blindfold_level > 0 and p.action_time_factor() > standard,"blindfold: physical actions still slower")
+	check(is_equal_approx(p.cast_seconds(p.BOLT),charge),"blindfold: standard bolt charge unaffected")
+	check(is_equal_approx(bar.spell_readout(calm).windup,3.0),"blindfold: HUD shows unchanged windup")
+	p._advance_cast(1.49)
+	check(p.casting == calm and not p.pleasure.calm_left,"calm: still chanting before three seconds")
+	p._advance_cast(0.01)
+	check(not p.casting and p.pleasure.calm_left == 20.0,"blindfold: no mid-chant delay")
+	p.body.remove_binding(&"eyes")
+	p.advance_condition(20.0,true)
+	check(is_equal_approx(p.cooldown_left(calm),25.0),"calm: cooldown starts at exact expiry")
+	p._advance_cooldowns(25.0)
+
 func spells(p):
 	p.magic_proficiency = 10
-	p.mana = 0
+	p.mana = 7.49
 	check(p.cast_spell(p.BOLT) == p.Spell.Result.NO_MANA and p.cooldown_left(p.BOLT) == 0, "no cooldown on rejection")
 	p.mana = 100
 	p.cast_spell(p.PERCEPTION)
@@ -65,12 +92,12 @@ func spells(p):
 	check(p.cooldown_left(p.PERCEPTION) == 0, "no cooldown on interruption")
 	p.mana = 100
 	p.cast_spell(p.BOLT, &"", null, &"bolt_button")
-	check(p.casting == p.BOLT and p.mana == 95, "charge pays five mana")
+	check(p.casting == p.BOLT and p.mana == 92.5, "charge pays 7.5 mana")
 	var hud = current_scene.get_node("Overlay/Location")
 	hud._sync_interrupt()
 	tap(hud.interrupt_button)
 	p.release_bolt(&"bolt_button")
-	check(not p.casting and p.mana == 97.5 and not p.cooldown_left(p.BOLT), "canceling charge returns 2.5 without firing")
+	check(not p.casting and p.mana == 96.25 and not p.cooldown_left(p.BOLT), "canceling charge returns 3.75 without firing")
 	for spell in [p.PERCEPTION,p.BOLT,p.UNLOCK]+p.Talents.OPTIONS:
 		if spell == p.Talents.INVISIBLE: continue # Timed from reveal in verify_invisibility.
 		var slot := &""
@@ -90,7 +117,7 @@ func spells(p):
 		check(result == p.Spell.Result.STARTED,"cast " + name)
 		if p.casting: p._advance_cast(21.0)
 		if spell == p.Talents.CALM:
-			check(p.cooldown_left(spell) == 0 and p.pleasure.calm_left == 10.0,"calm defers cooldown")
+			check(p.cooldown_left(spell) == 0 and p.pleasure.calm_left == 20.0,"calm defers cooldown")
 		else:
 			check(spell.cooldown > 0 and is_equal_approx(p.cooldown_left(spell),spell.cooldown),"cooldown " + name)
 		var paid = p.mana
@@ -107,11 +134,11 @@ func spells(p):
 	p._advance_cooldowns(60)
 	check(p.spell_cooldowns.is_empty(),"all timers cleared")
 	var calm = p.Talents.CALM
-	p.advance_condition(9.5,true)
+	p.advance_condition(19.5,true)
 	check(not p.recast_block(calm).is_empty() and p.cooldown_left(calm)==0,"calm active only")
 	p.advance_condition(0.75,true)
-	check(is_equal_approx(p.cooldown_left(calm),14.75),"calm cooldown uses only elapsed time after expiration")
-	p.advance_condition(14.75,true)
+	check(is_equal_approx(p.cooldown_left(calm),24.75),"calm cooldown uses only elapsed time after expiration")
+	p.advance_condition(24.75,true)
 	check(p.recast_block(calm).is_empty(),"calm available after cooldown")
 
 func teleport(p):
@@ -144,6 +171,7 @@ func teleport(p):
 	preview.show()
 	preview._reposition()
 	check(not preview.get_global_rect().intersects(strip.get_global_rect()),"preview clears action strip")
+	check(absf(preview.global_position.x-strip.global_position.x)<1,"preview and cast share left edge")
 	preview.dismiss()
 	var key := InputEventKey.new()
 	key.physical_keycode = hud.Keys.bindings[&"interrupt"]
@@ -155,6 +183,9 @@ func teleport(p):
 	Input.parse_input_event(key)
 	Input.flush_buffered_events()
 	check(not p.casting and not hud.interrupt_button.visible,"keyboard interrupts chant")
+	var ghost = hud.interruption
+	check(ghost.visible and ghost.cause == p.Disruption.CANCEL and ghost.fraction > 0 and ghost.glyph == strip.glyph,"cancel captures the chant before its timer clears")
+	check(ghost.mouse_filter == Control.MOUSE_FILTER_IGNORE and not strip.visible,"cancel trail cannot take input")
 	var after_cancel: float = 100.0 - spell.mana_cost * 0.5
 	check(p.mana == after_cancel,"manual interrupt refunds half the paid mana")
 	p.cancel_cast(true)
@@ -165,6 +196,7 @@ func teleport(p):
 	p.being_escorted = false
 	hud._sync_interrupt()
 	check(strip.fraction < 0 and strip.value.is_empty(),"aim has no timer")
+	check(not ghost.visible, "new aim replaces previous cancel trail")
 	tap(hud.interrupt_button)
 	check(not field.aimed_spell and not hud._can_interrupt(), "button cancels aim and hides when idle")
 	check(p.mana == after_cancel, "canceling unpaid aim does not refund an earlier cast")
@@ -174,6 +206,10 @@ func teleport(p):
 	check(hud.interrupt_button.visible and p.posture_target == p.Posture.SITTING,"can stop posture change")
 	tap(hud.interrupt_button)
 	check(p.posture_target == -1 and p.posture == p.Posture.STANDING,"cancel retains original posture")
+	check(ghost.visible and ghost.caption==strip.title and ghost.cause==p.Disruption.CANCEL,"posture cancellation snapshots action")
+	ghost.clear()
+	p.cancel_current_action()
+	check(not ghost.visible, "idle cleanup has no interruption feedback")
 	var sites = field.traps.sites.duplicate()
 	field.traps.sites.clear()
 	var before = p.mana
@@ -210,7 +246,7 @@ func proficiency(p):
 	p.pleasure.value = p.pleasure.maximum * 0.75
 	var spell = p.PERCEPTION
 	var method = spell.best_method(p.body)
-	var base: float = spell.mana_cost * 0.1 * p.action_time_factor()
+	var base: float = spell.mana_cost * 0.1 / (1.0 + 0.04 * (p.current_strength - 5))
 	for rank in 11:
 		p.magic_proficiency = rank
 		p.mana = 0.0
@@ -240,6 +276,7 @@ func run():
 	proficiency(p)
 	turning(p)
 	walking(p)
+	blindfold_casting(p)
 	spells(p)
 	teleport(p)
 	unload_current_scene()

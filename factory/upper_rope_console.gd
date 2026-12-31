@@ -25,7 +25,7 @@ func _init(actor_body: Body, labels: Dictionary, handcuffs: CheckBox) -> void:
 	back = choices(self, "背面", Upper.BACK_NAMES)
 	var grades := []
 	for index in Binding.BELT_GRADES.size():
-		grades.append("%d 级 · %s" % [index + 2, Binding.BELT_GRADES[index]])
+		grades.append(tr("%d 级 · %s") % [index + 2, tr(Binding.BELT_GRADES[index])])
 	grade = choices(self, "等级", grades)
 	var actions := HBoxContainer.new()
 	add_child(actions)
@@ -132,7 +132,7 @@ func sync(opening := false) -> void:
 		else: check.tooltip_text = "补回这处绳缚"
 		check.accessibility_description = check.tooltip_text
 	if combo:
-		summary.text = "已穿戴　%s＋%s　%d 级 · %s　%d / %d 段" % [Upper.FRONT_LABELS[combo.front],
-				Upper.BACK_LABELS[combo.back], combo.grade, Binding.BELT_GRADES[combo.grade - 2], count, slots.size()]
+		summary.text = tr("已穿戴　%s＋%s　%d 级 · %s　%d / %d 段") % [tr(Upper.FRONT_LABELS[combo.front]),
+				tr(Upper.BACK_LABELS[combo.back]), combo.grade, tr(Binding.BELT_GRADES[combo.grade - 2]), count, slots.size()]
 	else:
 		summary.text = "先取下乳胶全身拘束衣" if suited else "未穿戴上身绳缚"

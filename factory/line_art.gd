@@ -40,9 +40,10 @@ static func paint(layer, d) -> void:
 			if d.kind:
 				var light:=.58 if hidden else .76
 				layer.draw_circle(point,.96 if warning else .67,Color(Red,1 if warning else (light if active else .09)))
-				for j in d.kind:
+				for j in d.indicated_kind:
 					var tick:Vector2=point+n*(2.5+j*1.3)
-					layer.draw_line(tick-axis,tick+axis,Color(Gold,.94 if marked else .27),.52)
+					var preview := not active and Terms.rank("line_shift")>0
+					layer.draw_line(tick-axis,tick+axis,Color(Cold if preview else Gold,.94 if marked else (.68 if preview and not hidden else .27)),.52)
 			if marked:
 				layer.draw_arc(point,4.1,0,TAU,16,Gold,.68,true)
 	if d.pulse>0:

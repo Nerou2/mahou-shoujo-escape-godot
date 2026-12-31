@@ -63,7 +63,7 @@ offset_bottom = 72.0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("3")
 theme_override_font_sizes/font_size = 28
-text = "开始游戏"
+text = "新游戏"
 alignment = 0
 
 [node name="Arrow" type="Label" parent="Menu/Actions/Start"]

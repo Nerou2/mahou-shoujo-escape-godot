@@ -115,6 +115,99 @@ func check_anchors() -> void:
 		body.free()
 	check(rolled.size()==2,"hook in trap and accessory pools")
 
+func check_ring_entry() -> void:
+	change_scene_to_file(Slots.DEBUG_MAP)
+	await scene_changed
+	await physics_frame
+	var p = current_scene.player
+	var hook = p.hook_sources[0]
+	var hud = current_scene.get_node("Overlay/Location")
+	var at: Vector2 = hook.global_position + hook.inward*14.
+	var tangent := Vector2(hook.inward.y,-hook.inward.x)
+	check(p.body.equip_beads(),"beads: equip for ring alignment")
+	var wear: float = hook.remaining
+	for lateral: float in [-6.,-2.,-.125,.125,2.,6.,0.]:
+		p.apply_fitted_posture(p.Posture.STANDING,at + tangent*lateral)
+		p.marker.global_rotation = Vector2.DOWN.angle_to(-hook.inward)
+		p.velocity = tangent * 25.
+		if lateral == 0.: Input.action_press("move_west")
+		var opened: bool = current_scene._finish_interaction(hook,0,&"interact")
+		var trial = hud.hook_trial
+		if not opened or not trial:
+			Input.action_release("move_west")
+			check(false,"beads: missing ring trial at offset %s" % lateral)
+			return
+		trial.set_process(false)
+		check(is_equal_approx(trial.x - trial.pin.x,lateral*324./16.),"beads: signed wall offset %s" % lateral)
+		if lateral != 0.:
+			trial._close()
+			continue
+		check(trial.x==trial.FIELD.x*.5 and trial.pin.x==trial.x,"beads: stationary center is not biased by approach velocity")
+		trial._process(.05)
+		Input.action_release("move_west")
+		trial._process(.05)
+		for i in 180: trial.advance(.05,0.,0.)
+		check(not trial.finished and trial.x==trial.pin.x and not p.zipper_hook and hook.remaining==wear,
+				"beads: incoming key and a full sway cycle cannot latch on entry")
+		trial.advance(.025,0.,1.)
+		check(trial.finished and p.zipper_hook==hook,"beads: deliberate adjustment catches centered ring")
+		hook.release()
+	p.velocity = Vector2.ZERO
+
+func check_return_to_hook() -> void:
+	change_scene_to_file(Slots.DEBUG_MAP)
+	await scene_changed
+	await physics_frame
+	var p = current_scene.player
+	var hook = p.hook_sources[3]
+	var start: Vector2 = hook.global_position + hook.inward*12.
+	p.apply_fitted_posture(p.Posture.SITTING,start)
+	p.marker.global_rotation = Vector2.DOWN.angle_to(-hook.inward)
+	check(p.body.equip_beads(),"beads: equip for return trip")
+	check_bead_trial(p,hook,false)
+	if p.zipper_hook != hook: return
+	hook.pull(hook.inward,.16)
+	var wear: float = hook.remaining
+	check(p.body.binding_at(Site).bead_count()==9 and hook.in_contact_range(p),"beads: one out inside ordinary reach")
+	check(current_scene._finish_interaction(hook,hook.RELEASE_SLOT,&"interact"),"beads: release after one")
+	var hud = current_scene.get_node("Overlay/Location")
+	check(not current_scene._finish_interaction(hook,0,&"interact") and not hud.hook_trial and not p.zipper_hook,
+			"beads: cannot retry from the end of a pull")
+	check(not hook.attach(p,Site) and hook.remaining==wear,"beads: rejected latch costs no wear")
+	var data = State.capture(current_scene)
+	var bad = data.duplicate(true)
+	bad.actor.wear[Site].bead_return = Vector3(0.,0.,p.Footprint.CONTACT_REACH+1.)
+	check(not Slots._can_restore(bad),"beads: invalid return radius")
+	bad.actor.wear[Site].bead_return = Vector3(NAN,0.,1.)
+	check(not Slots._can_restore(bad),"beads: invalid hook tip")
+	if not Slots.load_run(self,data):
+		check(false,"beads: load detached")
+		return
+	await scene_changed
+	await physics_frame
+	p = current_scene.player
+	hook = p.hook_sources[3]
+	check(not hook.available(p,Site) and p.body.binding_at(Site).bead_count()==9,"beads: reload still requires return")
+	p.apply_fitted_posture(p.Posture.SITTING,start+hook.inward*.5)
+	check(not hook.available(p,Site),"beads: incomplete return")
+	p.apply_fitted_posture(p.Posture.SITTING,start)
+	check(hook.first_available(p)==Site,"beads: original reach is sufficient")
+	check_bead_trial(p,hook,true)
+	check_bead_trial(p,hook,false)
+	if p.zipper_hook != hook: return
+	hook.pull(hook.inward,.5)
+	hook.release()
+	check(not hook.available(p,Site) and p.body.binding_at(Site).bead_count()==6,"beads: second pull advances from previous count")
+	p.body.refill_beads()
+	check(hook.available(p,Site),"beads: refill resets return range")
+	p.apply_fitted_posture(p.Posture.SITTING,start)
+	check(hook.attach(p,Site),"beads: start fresh after refill")
+	hook.pull(hook.inward,.09)
+	hook.release()
+	check(p.body.binding_at(Site).bead_count()==10 and not hook.available(p,Site),"beads: short pull still needs return")
+	p.body.refill_beads()
+	check(hook.available(p,Site),"beads: inspection also resets a partial step")
+
 func check_interrupted_pull() -> void:
 	change_scene_to_file(Slots.DEBUG_MAP)
 	await scene_changed
@@ -205,6 +298,52 @@ func check_saved_pull() -> void:
 		check(p.muscle_active and p.muscle_uses==int(old) and p.escape.drag_bead(1.,1.) and p.muscle_uses==0,"charge once across legacy and current saves")
 		p.escape.cancel()
 
+func check_bead_trial(p,hook,cancel: bool) -> void:
+	var hud = current_scene.get_node("Overlay/Location")
+	var item = p.body.binding_at(Site)
+	var wear: float = hook.remaining
+	var durability: float = item.durability
+	var step: int = 10-item.bead_count()
+	var start: Vector2 = p.global_position
+	check(current_scene._finish_interaction(hook,0,&"interact"),"beads: map interaction")
+	var trial = hud.hook_trial
+	if not trial or not trial.strand or not trial.points.has(Site):
+		check(false,"beads: missing hook trial or ring")
+		if trial: trial._close()
+		return
+	trial.set_process(false)
+	var ring = trial.points[Site]
+	check(trial.back and trial.points.size()==1 and ring.enabled and not ring.zipper and ring.radius>0.,"beads: single rear ring")
+	check(p.restraint_controls and not p.zipper_hook and hook.remaining==wear,"beads: no latch on entry")
+	trial.advance(.05,0,1)
+	var handle: Vector2 = trial.strand.to_global(trial.strand.handle(step))
+	check(trial.strand.is_visible_in_tree() and trial.strand.art!=null and trial.strand.progress==step and
+			ring.aim.is_equal_approx(trial.field.get_global_transform().affine_inverse()*handle),"beads: moving ring tracks visible handle at step %d" % step)
+	if cancel:
+		# A sweep from the canvas origin would cross the pin, though the ring stood still.
+		trial.lift = -0.8
+		trial._pose(0.)
+		trial.x += trial.pin.x * ring.aim.y / trial.pin.y - ring.aim.x
+		trial._pose(0.)
+		check(ring.aim.distance_to(trial.pin)>ring.radius,"beads: ring is clear of the hook")
+		p.body.settle_equipment()
+		trial.advance(0.,0.,0.)
+		check(not trial.finished and not p.zipper_hook,"beads: equipment refresh cannot latch a stationary ring")
+		var event := InputEventAction.new()
+		event.action = &"ui_cancel"
+		event.pressed = true
+		root.push_input(event,true)
+		check(not p.zipper_hook and hook.remaining==wear,"beads: cancel without latch or wear")
+	else:
+		for i in 240:
+			if trial.finished: break
+			var offset: Vector2 = trial.pin-ring.aim
+			trial.advance(.025,clampf(offset.x/8.,-1.,1.),clampf(-offset.y/5.,-1.,1.))
+		check(p.zipper_hook==hook and hook.bead_start==durability and hook.remaining==wear-2,"beads: ring hit latches once at current progress")
+	check(trial.finished and not hud.hook_trial and not p.restraint_controls and
+			p.global_position==start and item.durability==durability,"beads: return to map before pulling")
+	if not trial.finished: trial._close()
+
 func check_hook_scene() -> void:
 	change_scene_to_file(Slots.DEBUG_MAP)
 	await scene_changed
@@ -240,13 +379,17 @@ func check_hook_scene() -> void:
 	var wall = p.hook_sources[3]
 	p.apply_fitted_posture(p.Posture.SITTING,wall.global_position + wall.inward*12.)
 	p.marker.global_rotation=Vector2.DOWN.angle_to(-wall.inward)
-	check(wall.attach(p,Site),"wall hook attach")
+	check(current_scene._finish_interaction(wall,0,&"interact") and p.zipper_hook==wall and
+			not current_scene.get_node("Overlay/Location").hook_trial,"anal hook: direct wall attachment")
 	if not p.zipper_hook: return
 	wall.pull(wall.inward,.5)
 	check(b.binding_at(Site).durability==70,"partial wall pull")
 	b.take_off(Neck)
 	var data=State.capture(current_scene)
 	check(Slots._can_restore(data) and data.actor.wear[Site].durability==35,"save without anchor")
+	var bad = data.duplicate(true)
+	bad.actor.wear[Site].bead_return = Vector3(0.,0.,8.)
+	check(not Slots._can_restore(bad),"anal hook: reject bead return state")
 	if not Slots.load_run(self,data):
 		check(false,"load unlinked hook")
 		return
@@ -348,7 +491,9 @@ func run() -> void:
 	p.marker.global_rotation=Vector2.DOWN.angle_to(hook.inward)
 	check(not hook.available(p,Site),"wrong facing")
 	p.marker.global_rotation=Vector2.DOWN.angle_to(-hook.inward)
-	check(hook.first_available(p)==Site and hook.attach(p,Site),"attach")
+	check(hook.first_available(p)==Site,"beads: rear hook available")
+	check_bead_trial(p,hook,true)
+	check_bead_trial(p,hook,false)
 	if p.zipper_hook:
 		hook.pull(hook.inward,.5)
 		var low = item.durability
@@ -427,11 +572,20 @@ func run() -> void:
 		b.pull_beads(30)
 		p.pleasure.value=0.
 		check(p.escape.bead_margin()==0 and p.escape.can_start(Site,B.Method.STRUGGLE),"large after hook")
+		b.pull_beads(20)
+		p.pleasure.value=0.
+		hook=p.hook_sources[3]
+		p.apply_fitted_posture(p.Posture.SITTING,hook.global_position+hook.inward*12.)
+		p.marker.global_rotation=Vector2.DOWN.angle_to(-hook.inward)
+		check(b.binding_at(Site).bead_count()==5,"beads: half removed before re-entry")
+		check_bead_trial(p,hook,false)
 		b.take_off(Site)
 		check(b.equip_beads(2) and view.strand.radius_px==31.,"small art")
 		p.pleasure.value=0.
 		p.strength=7
 		check(p.escape.bead_margin()==0 and p.escape.can_start(Site,B.Method.STRUGGLE),"small strength gate")
+	await check_ring_entry()
+	await check_return_to_hook()
 	await check_interrupted_pull()
 	await check_saved_pull()
 	await check_hook_scene()

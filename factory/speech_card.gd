@@ -42,10 +42,18 @@ func compose(layers: Array[Texture2D], small: bool, max_width: float) -> void:
 	margin = face_size + (15.0 if small else 21.0)
 	magic = StringName(String(voice_cue).trim_suffix("_muffled")) in SpellCues
 	accent = SpellAccent if magic else Accents[tier]
-	var split := speech.find("（")
-	var inner := speech.substr(split+1).trim_suffix("）") if split >= 0 else ""
-	var sound := speech.left(split) if split >= 0 else speech
-	emphasis = sound.ends_with("！")
+	var sound := tr(speech)
+	var inner := ""
+	if speech.contains("（"):
+		var split := maxi(sound.find("（"), sound.find("("))
+		if split >= 0:
+			inner = sound.substr(split + 1).trim_suffix("）").trim_suffix(")")
+			sound = sound.left(split).strip_edges()
+			# Random thoughts are composed at runtime and have separate translation keys.
+			if not inner.is_empty() and tr(speech) == speech:
+				sound = tr(sound)
+				inner = tr(inner)
+	emphasis = sound.ends_with("！") or sound.ends_with("!")
 	var points := 17 if small else 22
 	var secondary := 14 if small else 17
 	var available := max_width - margin - 16.0
@@ -69,7 +77,7 @@ func compose(layers: Array[Texture2D], small: bool, max_width: float) -> void:
 	if thought:
 		thought.position = Vector2(margin + 14, spoken.position.y + spoken.size.y + 1)
 	lifetime = maxf(lifetime, timing[-1] + 1.95) if not timing.is_empty() else lifetime
-	accessibility_description = speech
+	accessibility_description = sound + ("\n" + inner if inner else "")
 
 func _label(text: String, font: Font, points: int, color: Color, width: float) -> Label:
 	var label := Label.new()
@@ -81,6 +89,7 @@ func _label(text: String, font: Font, points: int, color: Color, width: float) -
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Shape the whole line once. Revealing a character must never move earlier text.
 	label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.text = text
 	add_child(label)
 	label.size = Vector2(width, 0)

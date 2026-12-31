@@ -8,6 +8,7 @@ var door: Node2D
 var _digits := ""
 var _cells: Array[Label] = []
 var _confirm: Button
+var _error := Label.new()
 
 func _ready() -> void:
 	name = "VaultKeypad"
@@ -44,6 +45,13 @@ func _ready() -> void:
 		digit.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(digit)
 		_cells.append(digit)
+	_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_error.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_error.custom_minimum_size.y = 66
+	_error.size_flags_horizontal = SIZE_EXPAND_FILL
+	_error.add_theme_color_override("font_color",Color("#ff9e99"))
+	_error.add_theme_stylebox_override("normal", Style.box(Style.Ink, Style.Edge, 0, 0))
+	row.add_child(_error)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
@@ -64,9 +72,14 @@ func _ready() -> void:
 	get_tree().paused = true
 
 func _refresh(wrong := false) -> void:
+	var message := tr("密码错误") if wrong else ""
+	_error.visible = wrong and message.length() != 4
+	_error.text = message if _error.visible else ""
 	for i in 4:
+		_cells[i].visible = not _error.visible
+		if _error.visible: continue
 		var border := Style.Mint if i == _digits.length() else Style.Edge
-		_cells[i].text = "密码错误"[i] if wrong else _digits.substr(i, 1)
+		_cells[i].text = message[i] if wrong else _digits.substr(i, 1)
 		_cells[i].add_theme_color_override("font_color", Color("#ff9e99") if wrong else Style.Paper)
 		_cells[i].add_theme_stylebox_override("normal", Style.box(Style.Ink, Style.Edge if wrong else border, 0, 0))
 	_confirm.disabled = _digits.length() < 4

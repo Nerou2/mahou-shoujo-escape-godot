@@ -212,17 +212,24 @@ func _layout_filters() -> void:
 	_reset_filter.position = Vector2(size.x-308,y)
 	_reset_filter.size = Vector2(72,48)
 
+func _filter_name(index: int) -> String:
+	match index:
+		Landmarks.Kind.CLOSED: return tr("箱已关闭")
+		Landmarks.Kind.OPEN: return tr("已打开")
+		Landmarks.Kind.LOCKED: return tr("已上锁")
+	return tr(Landmarks.Titles[index])
+
 func _draw_filter(button: Button, index: int) -> void:
 	var active := index == _kind
 	if active:
 		button.draw_rect(Rect2(1,1,button.size.x-2,48),Color(Mint,.15))
 		button.draw_rect(Rect2(2,47,button.size.x-4,3),Mint)
 	var wide := button.size.x>=98
-	var caption: String = Landmarks.Titles[index]
+	var caption := _filter_name(index)
 	var tone := Mint if active else Paper
 	Landmarks.symbol(button,Vector2(19,25),index,1.25)
 	if wide:
-		button.draw_string(FontFace,Vector2(36,22),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tone)
+		button.draw_string(FontFace,Vector2(36,22),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,Keys.fit_key(FontFace,caption,button.size.x-40,16),tone)
 	button.draw_string(FontFace,Vector2(36,42 if wide else 32),str(_counts[index]),HORIZONTAL_ALIGNMENT_LEFT,-1,17,tone if active else Style.Print)
 
 # Only discovered, usable sites participate. Never enumerate the scene for this list.
@@ -238,7 +245,7 @@ func _index_sites() -> void:
 		var button := _filters[i]
 		button.disabled = _counts[i]==0
 		button.modulate.a = .46 if button.disabled else 1.0
-		button.accessibility_name = "%s　%d" % [Landmarks.Titles[i],_counts[i]]
+		button.accessibility_name = "%s　%d" % [_filter_name(i),_counts[i]]
 		button.queue_redraw()
 	if _matches.is_empty(): _kind = -1
 	if not _matches.has(_preview): _preview = null
@@ -289,7 +296,7 @@ func _sync_preview() -> void:
 	_mark_preview.accessibility_name = _mark_preview.tooltip_text
 	_mark_preview.add_theme_color_override("font_color",Mint if selected else Gold)
 	var symbol := "✓" if selected else "＋"
-	_mark_preview.text = symbol if _mark_preview.size.x < 112 else symbol + " " + label
+	_mark_preview.text = symbol if _mark_preview.size.x < 112 else symbol + " " + tr(label)
 
 func _draw_scrub() -> void:
 	var n := _matches.size()
@@ -412,12 +419,12 @@ func _draw_locate() -> void:
 	for axis in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
 		_locate.draw_line(center + axis * 8, center + axis * 14, Gold, 2, true)
 	if _locate.size.x<100: return
-	_locate.draw_string(FontFace, Vector2(44,31), "定位角色", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Paper)
+	_locate.draw_string(FontFace, Vector2(44,31), tr("定位角色"), HORIZONTAL_ALIGNMENT_LEFT, -1, Keys.fit_key(FontFace,tr("定位角色"),82,18), Paper)
 
 func _draw_target() -> void:
 	if not landmarks.tracked: return
 	Landmarks.site_symbol(_target, Vector2(24,24), landmarks.tracked, 1.35)
-	_target.draw_string(FontFace, Vector2(46,31), _target_text, HORIZONTAL_ALIGNMENT_LEFT, _target.size.x - 60, 18, Mint)
+	_target.draw_string(FontFace, Vector2(46,31), tr(_target_text), HORIZONTAL_ALIGNMENT_LEFT, _target.size.x - 60, 18, Mint)
 	var at := Vector2(_target.size.x - 16, 24)
 	_target.draw_polyline(PackedVector2Array([at+Vector2(-4,-6), at+Vector2(2,0), at+Vector2(-4,6)]), Mint, 2, true)
 
@@ -526,6 +533,11 @@ func _to_plan(world: Rect2) -> Rect2:
 	return Rect2((world.position - MapFloor.OFFSET) / MapFloor.PLAN_SCALE, world.size / MapFloor.PLAN_SCALE)
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_marks.queue_redraw()
+		if _locate: _locate.queue_redraw()
+		if _target: _target.queue_redraw()
+		for button in _filters: button.queue_redraw()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_SIZE_CHANGED]:
 		_clear_gesture()
 
@@ -764,16 +776,16 @@ func _draw_legend() -> void:
 		_marks.draw_line(Vector2(0,at),Vector2(size.x,at),Style.Rim)
 	Night.orbit(_marks,Vector2(36,34),21,Night.Violet)
 	Style.spark(_marks, Vector2(36,34), 13, Night.Gold)
-	if size.x>=1180: _marks.draw_string(FontFace, Vector2(73,44), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Paper)
+	if size.x>=1180: _marks.draw_string(FontFace, Vector2(73,44), tr(title), HORIZONTAL_ALIGNMENT_LEFT, -1, Keys.fit_key(FontFace,tr(title),145,27), Paper)
 	if _kind<0:
 		_marks.draw_colored_polygon(PackedVector2Array([Vector2(182,y+22),Vector2(193,y+42),Vector2(182,y+38),Vector2(171,y+42)]),Gold)
-		_marks.draw_string(FontFace, Vector2(203,y+41), "朝向", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.Print)
+		_marks.draw_string(FontFace, Vector2(203,y+41), tr("朝向"), HORIZONTAL_ALIGNMENT_LEFT, -1, Keys.fit_key(FontFace,tr("朝向"),50,18), Style.Print)
 		_marks.draw_rect(Rect2(258,y+31,24,6),Gold)
-		_marks.draw_string(FontFace, Vector2(293,y+41), "门", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.Print)
+		_marks.draw_string(FontFace, Vector2(290,y+41), tr("门"), HORIZONTAL_ALIGNMENT_LEFT, -1, Keys.fit_key(FontFace,tr("门"),38,18), Style.Print)
 		if not landmarks.tracked or size.x >= 1280:
 			_marks.draw_dashed_line(Vector2(333,y+34),Vector2(367,y+34),DistrictLine,2.5,7)
 			var label: String = "支援区界" if reveal_all and _zoom == 0 else DistrictNames[_district]
-			_marks.draw_string(FontFace, Vector2(377,y+41), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.Print)
+			_marks.draw_string(FontFace, Vector2(377,y+41), tr(label), HORIZONTAL_ALIGNMENT_LEFT, -1, Keys.fit_key(FontFace,tr(label),80,18), Style.Print)
 	if _kind<0 and not landmarks.tracked and size.x>=1060:
 		var help := "长按标记 · 点图标追踪" if device.using_touch else "中键标记 · 长按选类型"
 		_marks.draw_string(FontFace,Vector2(460,y+41),tr(help),HORIZONTAL_ALIGNMENT_CENTER,size.x-820,17,Style.Quiet)
@@ -781,7 +793,7 @@ func _draw_legend() -> void:
 		_marks.draw_rect(Rect2(size.x-224+i*50,y+4,46,3),Mint if i <= _zoom else Style.Rim)
 	var hint := "拖动 · 双指缩放" if device.using_touch else "拖动 · 滚轮缩放"
 	if _kind>=0 or (landmarks.tracked and size.x < 1140): return
-	_marks.draw_string(FontFace, Vector2(size.x-410,y+41), tr(hint), HORIZONTAL_ALIGNMENT_RIGHT, 166, 18, Style.Quiet)
+	_marks.draw_string(FontFace, Vector2(size.x-410,y+41), tr(hint), HORIZONTAL_ALIGNMENT_RIGHT, 166, Keys.fit_key(FontFace,tr(hint),166,18), Style.Quiet)
 
 # A district can change only at an aisle split or a room edge. Sample the
 # exact cells once per layout and merge consecutive edges for continuous dashes.
@@ -848,7 +860,7 @@ func _district_names(t: Transform2D) -> void:
 			p.y += 12*side
 		if p.y <= BarHeight+16 or p.y >= size.y-BarHeight-16: continue
 		var tint := DistrictLine if zone == _district else Color("#dfacaf")
-		_marks.draw_string(FontFace,(p+Vector2(-48,8)).round(),DistrictNames[zone],HORIZONTAL_ALIGNMENT_CENTER,96,21,tint)
+		_marks.draw_string(FontFace,(p+Vector2(-48,8)).round(),tr(DistrictNames[zone]),HORIZONTAL_ALIGNMENT_CENTER,96,Keys.fit_key(FontFace,tr(DistrictNames[zone]),96,21),tint)
 
 # Zoom changes stroke widths. Panning only moves the cached plan.
 func _paint_plan() -> void:
@@ -872,8 +884,8 @@ func _known(point: Vector2) -> bool:
 func _room_label(label: String, point: Vector2, room_size: Vector2, player: Vector2) -> void:
 	var center := _geometry.transform * point
 	var at := center
-	var points := clampi(floori((room_size.x - 6) / label.length()), 16, LabelSize)
 	var translated := tr(label)
+	var points := maxi(16, Keys.fit_key(FontFace, translated, maxf(1,room_size.x - 6), LabelSize))
 	var width := FontFace.get_string_size(translated, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
 	var half := Vector2(width * .5 + 5, 14)
 	# Small edge rooms need an outside label to keep the door and walls legible.
@@ -1066,11 +1078,11 @@ func _paint_units(t: Transform2D) -> void:
 		_marks.draw_rect(Rect2(12,BarHeight+6,380,34),Ink)
 		_marks.draw_circle(Vector2(30,BarHeight+23),5,Color("#ff887c"))
 		_marks.draw_rect(Rect2(119,BarHeight+18,10,10),Color("#df9eff"))
-		_marks.draw_string(FontFace,Vector2(43,BarHeight+29),"无人机",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Paper)
-		_marks.draw_string(FontFace,Vector2(137,BarHeight+29),"拘束盒",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Paper)
+		_marks.draw_string(FontFace,Vector2(43,BarHeight+29),tr("无人机"),HORIZONTAL_ALIGNMENT_LEFT,-1,17,Paper)
+		_marks.draw_string(FontFace,Vector2(137,BarHeight+29),tr("拘束盒"),HORIZONTAL_ALIGNMENT_LEFT,-1,Keys.fit_key(FontFace,tr("拘束盒"),75,17),Paper)
 		var top := Vector2(221,BarHeight+17)
 		_marks.draw_colored_polygon(PackedVector2Array([top,top+Vector2(6,11),top+Vector2(-6,11)]),Color("#ffc65a"))
-		_marks.draw_string(FontFace,Vector2(235,BarHeight+29),"炮台",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Paper)
+		_marks.draw_string(FontFace,Vector2(235,BarHeight+29),tr("炮台"),HORIZONTAL_ALIGNMENT_LEFT,-1,17,Paper)
 		_marks.draw_string(FontFace,Vector2(306,BarHeight+29),tr("%d 秒") % ceili(security.remaining),HORIZONTAL_ALIGNMENT_LEFT,-1,17,Mint)
 
 func _focused_route() -> int:

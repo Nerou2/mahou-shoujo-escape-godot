@@ -1,6 +1,7 @@
 extends Control
 
 const Style := preload("res://factory/interface_finish.gd")
+const Pleasure := preload("res://player/pleasure.gd")
 
 const GAUGE_LEFT := 34.0
 const GAUGE_TOP := 17.0
@@ -24,6 +25,20 @@ var glyph: int
 var _trail := -1.0
 var _spark_left := 0.0
 const PulseTime := 0.32
+
+const Rose := Color("#ff608f")
+const Lilac := Color("#d6a6ff")
+const Mint := Color("#8feede")
+var _high := false
+var _lock_arc := 0
+var _afterglow := false
+var _tolerance := 0
+var _calm := false
+var _beat_phase := 0.0
+var heartbeat := 0.0
+var _crossing := 0.0
+var _gain := 0.0
+var _gain_start := 0.0
 
 func _init(title: String, kind: int, tone: Color, mark := -1.0) -> void:
 	caption = title
@@ -53,6 +68,37 @@ func display_stamina(player: CharacterBody2D) -> void:
 		threshold = player.RESUME_FRACTION
 	display(player.stamina, maximum, player.exhausted)
 
+func display_pleasure(state: Pleasure, restoring := false) -> void:
+	var lock := ceili(90.0 * state.lock_left / state.lock_duration) if state.lock_duration > 0.0 else 0
+	var after := state.after_left > 0.0
+	var calm := state.calm_left > 0.0
+	var rank := state.tolerance_level
+	if not restoring and state.value == _last_value and state.maximum == _last_max and lock == _lock_arc and after == _afterglow and calm == _calm and rank == _tolerance:
+		return
+	var high := state.penalty() > 0
+	if ratio >= 0.0 and high != _high and is_visible_in_tree():
+		_crossing = 1.0
+	_high = high
+	_lock_arc = lock
+	_afterglow = after
+	_calm = calm
+	_tolerance = rank
+	if restoring or lock > 0 or _last_max != state.maximum or state.value < _last_value:
+		_gain = 0.0
+	elif state.value > _last_value:
+		if _gain <= 0.0: _gain_start = ratio
+		_gain = minf(1.0, maxf(.29,_gain)+7.0*(state.value-_last_value)/state.maximum)
+	display(state.value, state.maximum)
+	if lock > 0 or restoring:
+		# Never leave a full-width ghost over the retained amount.
+		_spark_left = 0.0
+		_crossing = 0.0
+	if not high or calm or lock > 0 or restoring:
+		_beat_phase = 0.0
+		heartbeat = 0.0
+	set_process(_gain > 0.0 or _spark_left > 0.0 or _crossing > 0.0 or (high and not calm and lock == 0))
+	queue_redraw()
+
 func display(current: float, maximum: float, alert := false, base := 0.0) -> void:
 	var portion := clampf(base / maximum, 0.0, 1.0)
 	if current == _last_value and maximum == _last_max and warning == alert and base_ratio == portion:
@@ -74,10 +120,41 @@ func display(current: float, maximum: float, alert := false, base := 0.0) -> voi
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	if glyph == 2 and get_tree().paused: return
+	var beating := _high and not _calm and _lock_arc == 0
+	if beating:
+		_beat_phase = fmod(_beat_phase + delta * lerpf(1.05, 1.95, (ratio - threshold) / (1.0 - threshold)), 1.0)
+		var previous := heartbeat
+		heartbeat = 1.0 - smoothstep(0.0, 0.14, absf(_beat_phase - 0.14))
+		heartbeat += 0.5 * (1.0 - smoothstep(0.0, 0.11, absf(_beat_phase - 0.37)))
+		if heartbeat == previous and _crossing == 0.0 and _spark_left == 0.0 and _gain == 0.0:
+			return
+	if _gain > 0.0:
+		_gain = maxf(0.0,_gain-1.55*delta)
+		_gain_start = lerpf(_gain_start,ratio,1.0-exp(-delta*4))
+	_crossing = maxf(0.0, _crossing - delta * 2.5)
 	_spark_left = maxf(0.0, _spark_left - delta)
 	_trail = lerpf(_trail,ratio,1.0 - exp(-delta * 11))
-	if _spark_left == 0.0: set_process(false)
+	if _gain == 0.0 and _spark_left == 0.0 and _crossing == 0.0 and not beating: set_process(false)
 	queue_redraw()
+
+func _heart(at: Vector2) -> Color:
+	var tint := Rose if _high else color
+	if _lock_arc > 0:
+		tint = Rose
+		draw_circle(at, 15, Color(tint,.16), true, -1, true)
+		draw_arc(at, 15, -PI/2, -PI/2 + TAU * _lock_arc / 90.0, 48, tint.lightened(.3), 2, true)
+	elif _afterglow:
+		tint = tint.lerp(Lilac, .45 if _high else .85)
+		for angle in [0.0, PI]:
+			draw_arc(at, 15, angle - .68, angle + .68, 16, Lilac, 1.6, true)
+	if _calm:
+		tint = Mint
+		draw_line(at + Vector2(-8,14), at + Vector2(8,14), Mint, 1.6, true)
+	if heartbeat > 0.0:
+		draw_circle(at, 13 + 3 * heartbeat, Color(Rose,.2 * heartbeat), true, -1, true)
+	symbol(self, glyph, at, 26 + 3 * heartbeat, tint.lightened(.22 * heartbeat))
+	return tint
 
 func _fill(rail: Rect2, fraction: float, tint: Color) -> void:
 	var fill := Rect2(rail.position, Vector2(rail.size.x * fraction, rail.size.y))
@@ -99,7 +176,10 @@ func _draw() -> void:
 	var hovered := get_viewport().gui_get_hovered_control()
 	var focus := get_viewport().gui_get_focus_owner()
 	var selected := has_focus() or hovered == self or (hovered and is_ancestor_of(hovered)) or (focus and is_ancestor_of(focus))
-	symbol(self, glyph, Vector2(13, 19), 26, tint)
+	if glyph == 2:
+		tint = _heart(Vector2(13, 19))
+	else:
+		symbol(self, glyph, Vector2(13, 19), 26, tint)
 	if recovery_lock > 0.0:
 		draw_arc(Vector2(13,19),15,-PI/2,TAU*recovery_lock-PI/2,48,Style.Gold,2,true)
 	if selected or (warning and glyph != 0):
@@ -134,13 +214,31 @@ func _draw() -> void:
 	for i in range(1, 4):
 		var x := rail.position.x + roundf(rail.size.x * i / 4)
 		draw_line(Vector2(x+2, rail.position.y), Vector2(x-2, rail.end.y), Style.Midnight, 2, true)
+	if _gain > 0.0:
+		var end := Vector2(rail.position.x+ratio*rail.size.x,rail.get_center().y)
+		var tail := maxf(rail.position.x,minf(end.x-3.0,rail.position.x+_gain_start*rail.size.x))
+		var shine := Color("#fff8ec",_gain*.86)
+		draw_rect(Rect2(tail,rail.position.y,end.x-tail,rail.size.y),Color("#ffd4de",.58*_gain))
+		draw_circle(end,7.0+7.0*_gain,Color(Rose,.20*_gain),true,-1,true)
+		draw_line(end-Vector2(0,7),end+Vector2(0,7),shine,2.0,true)
+		var left := maxf(rail.position.x,end.x-17.0)
+		draw_line(Vector2(left,end.y),end,shine,1.2,true)
 	if _spark_left > 0.0:
 		var life := _spark_left / PulseTime
 		var at := Vector2(rail.position.x + rail.size.x * ratio,rail.get_center().y)
 		draw_circle(at,9*life,Color(tint,.24*life),true,-1,true)
-		Style.spark(self,at,7*life,Color(Color.WHITE,life))
+		if glyph != 2: Style.spark(self,at,7*life,Color(Color.WHITE,life))
 	if threshold >= 0:
 		var x := rail.position.x + roundf(rail.size.x * threshold)
+		if _high:
+			draw_line(Vector2(x+2,rail.position.y), Vector2(x-2,rail.end.y), Style.Print, 1.2, true)
+		if _crossing > 0.0:
+			var center := Vector2(x,rail.get_center().y)
+			draw_circle(center, 12 - 9 * _crossing, Color(tint,_crossing), false, 1.5, true)
+			draw_circle(center,3*_crossing,Style.Print)
+		for i in _tolerance:
+			var end := Vector2(rail.end.x - 3 - 6 * i, rail.end.y + 3)
+			draw_line(end, end + Vector2(-3,5), Lilac, 2.5, true)
 		draw_colored_polygon(PackedVector2Array([Vector2(x - 4, rail.end.y + 6), Vector2(x, rail.end.y + 1), Vector2(x + 4, rail.end.y + 6)]), tint)
 
 static func mana_symbol(canvas: CanvasItem, at: Vector2, height: float, tint: Color) -> void:

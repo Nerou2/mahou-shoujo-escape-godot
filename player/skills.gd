@@ -37,20 +37,20 @@ const PROJECTION_SECONDS := 30.0
 const DIRECT_BLADE_COST := 2
 static var _blade: Resource = preload("res://player/blade_spell.tres")
 const RANKS := {
-	&"reserve":["开局时，身旁随机掉落一件普通消耗品。","额外掉落一件随机罕见消耗品。","再掉落一根锐利的针，耐久 1/1，可刺破Ⅱ型拘束衣。"],
+	&"reserve":["开局时，身旁随机掉落一件普通消耗品。","开局额外掉落一件随机罕见消耗品。","开局再掉落一根锐利的针，耐久 1/1，可刺破Ⅱ型拘束衣。"],
 	&"miracle":["星辉满时变身，回满体力和魔力。\n行动不受拘束，力量、灵巧、法力各 +3。","免疫新增拘束，瞬发法术，\n魔力消耗减半。","可施放星光终幕，贯穿造成 200 伤害，\n解除 3 件未上锁的拘束具，结束变身。"],
-	&"ecstasy":["快感不足一半时，越低越难施法。","高潮时损失的魔力减半。","高潮后获得「大贤者」，上限 1 层。\n下次施法不限部位，必定成功。"],
-	&"plumber":["本局多生成 1 条通风管道。","本局多生成 2 条通风管道。","本局多生成 2 条通风管道。发现通风口时，显示出口房间。"],
+	&"ecstasy":["快感低于一半后，施法成功率随快感降低。","高潮时损失的魔力减半。","高潮后获得「大贤者」，最多 1 层。\n下次施法不限部位且必定成功，冷却翻倍。"],
+	&"plumber":["通风管道 +1 条。","通风管道 +2 条。","通风管道 +2 条。发现通风口时显示出口房间。"],
 	&"speaker":["战败后播放《关羽之歌》至收押完毕。","近身打附带随机肘击音效。","战斗中，体力 ≤25% 时播放《雨爱》。"],
-	&"projection":["替身持续时间增加 %d 秒。" % PROJECTION_SECONDS,"可在自身 1.5 米内放置替身。","点选替身，可控制它在自身 3 米内移动。触发陷阱后替身消失。"],
-	&"toes":["脚趾自由时，可用工具解开能碰到的手部拘束，也能安装低位磁力钩。脚趾敏感度 +1。","脚趾自由且能碰到手部时，挣扎的基础力量和灵巧翻倍。脚趾敏感度再 +1。","脚趾自由时可代替手施法。脚趾敏感度再 +3。"],
-	&"luck":["震动装备只使用特殊频率。","成功率高于 75% 的法术必定成功。","箱柜中稀有物品的出现几率 +5%。"],
-	&"wave":["可切换远程波动拳，冷却 1.5 秒。与炮弹相撞时一同消失。","近战命中时击退敌人。","强化每拳消耗 10 魔力，伤害 +50%，击退更远。挡下首发后伤害减半，挡下第 2 发后消失。"],
+	&"projection":["替身持续时间增加 %d 秒。" % PROJECTION_SECONDS,"可在自身 1.5 米内放置替身。","点选替身可控制它在身边 3 米内移动。替身触发陷阱后消失。"],
+	&"toes":["脚趾自由时，可用工具解开能碰到的手部拘束。脚趾敏感度 +1。","脚趾自由且能碰到手部时，挣扎的基础力量和灵巧翻倍。脚趾敏感度再 +1。","脚趾自由时可代替手施法。脚趾敏感度再 +3。"],
+	&"luck":["震动装备只使用特殊频率。","成功率高于 75% 的法术必定成功。","箱柜稀有率额外提高 5 个百分点，满档仍生效。"],
+	&"wave":["可切换远程波动拳，冷却 1.5 秒。与炮弹相撞时一同消失。","近战命中时击退敌人。","强化波动拳每发消耗 10 魔力，伤害 +50%，击退更远。挡下首发后伤害减半，挡下第 2 发后消失。"],
 	&"affinity":["吸收魔力漩涡的速度翻倍。","地图上多出 5 个魔力漩涡。","所有魔力恢复量 +20%。"],
-	&"eye":["背后的挂钩也会显示。","视野内的墙缝自动显现。","显示视野内敌人的随身物品。"],
+	&"eye":["身后的挂钩可见。","视野内的墙缝自动显现。","显示视野内敌人的随身物品。"],
 	&"sense":["感知术指向视野外最近的未知魔力漩涡。","感知术追踪视野外最近的敌人 10 秒。","感知术指向视野外最近的未知保险柜。"],
 	&"breath":["堵嘴时，呼吸法失效。","堵嘴但呼吸顺畅时，体力恢复 +12.5%。","堵嘴但呼吸顺畅时，加成不减。「呼吸不畅」时，呼吸法失效。"],
-	&"blade":["魔力小刀可切割 %d 次。","魔力小刀可切割 %d 次。","魔力刃消耗翻倍，可直接切割 %d 次，不占道具栏。"]
+	&"blade":["魔力小刀可切割 %d 次。","魔力小刀可切割 %d 次。","魔力刃的魔力消耗翻倍，可直接切割 %d 次，不占道具栏。"]
 }
 
 static func blade_uses(rank: int) -> int:
@@ -78,7 +78,7 @@ static func progress(count: int, id := &"") -> String:
 # The skill page shows these conditions once above all three ranks.
 const CONTEXT := {
 	&"miracle":"每局首次击败铁男获得 1 盘「变身」录像带。首次解锁时立即变身。",
-	&"firearms":"满 4 个法术位时，魔法枪械替代近身打。\n至少留空 4 格，空位越多，弹量越大。",
+	&"firearms":"法术位 ≥4 时，魔法枪械替代近身打。\n至少留空 4 格，空位越多，弹量越大。",
 	&"focus":"战斗中，体力恢复不会被打断。",
 	&"home":"仅在旧工具间和员工休息室生效。",
 	&"lucid":"适用于法术、控物、飞踢和远程波动拳。",
@@ -100,17 +100,19 @@ static func rank_effect(id: StringName, rank: int) -> String:
 			return rate + (String(TranslationServer.translate("每场战斗自动闪避 1 次。")) if rank == 3 else "")
 		&"endurance": return String(TranslationServer.translate("每件拘束具增加 %d 点体力上限。")) % (2*rank)
 		&"lucid": return String(TranslationServer.translate("冷却时间 −%d%%。")) % (10*rank)
-		&"pyramid": return "收押时保留所有可用道具栏里的物品。" if rank==3 else String(TranslationServer.translate("收押时随机保留 %d 栏物品，仅限可用的道具栏。")) % rank
+		&"pyramid":
+			var custody := String(TranslationServer.translate("收押时，保留所有可用随身栏内的物品。")) if rank == 3 else String(TranslationServer.translate("收押时，随机保留 %d 栏随身物品。")) % rank
+			return custody + "\n" + String(TranslationServer.translate("经魔法阵撤离，带走背包左起 %d 组物品。")) % rank
 		&"contortion": return String(TranslationServer.translate("每点灵巧增加 %s%% 初始滑脱进度。")) % str(SLIP_PER_DEX[rank]*100)
 		&"balance": return String(TranslationServer.translate("摔倒值积累速度 −%d%%。")) % (20*rank)
-		&"current": return String(TranslationServer.translate("震动装备所耗电量的 %d%% 转为魔力。")) % roundi(100*CONVERSION[rank])
+		&"current": return String(TranslationServer.translate("震动装备消耗的电量有 %d%% 转为魔力。")) % roundi(100*CONVERSION[rank])
 		&"patience": return String(TranslationServer.translate("快感上限 +%d。")) % (20*rank)
 		&"home": return String(TranslationServer.translate("力量和灵巧各 +%d，体力上限 +%d。")) % [rank,10*rank]
 		&"swift": return String(TranslationServer.translate("移动速度 +%d%%。")) % (5*rank)
 		&"power": return String(TranslationServer.translate("基础力量 +%d。")) % rank
-		&"bolt_mastery": return String(TranslationServer.translate("魔法弹基础伤害 +%d。")) % BOLT_BONUS[rank] + (String(TranslationServer.translate("可向任意方向瞄准。")) if rank == 3 else "")
+		&"bolt_mastery": return String(TranslationServer.translate("魔法弹基础伤害 +%d。")) % BOLT_BONUS[rank] + (String(TranslationServer.translate("魔法弹可全向瞄准。")) if rank == 3 else "")
 		# The caller translates the finished sentence.
-		&"blade": return RANKS[id][rank-1] % blade_uses(rank)
+		&"blade": return String(TranslationServer.translate(RANKS[id][rank-1])) % blade_uses(rank)
 	return RANKS[id][rank-1]
 
 static func cost(loadout: Dictionary) -> int:

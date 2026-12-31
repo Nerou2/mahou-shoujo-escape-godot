@@ -114,13 +114,15 @@ func run():
 	var profile = Progress.new()
 	profile.run_id="blink-test"
 	var cargo = Progress.Cargo.new(inv,&"exit")
-	check(profile.coin_reward(cargo,0).total==30 and cargo.relics.size()==3,"three rare payouts including pocket")
+	var reward: Dictionary = profile.coin_reward(cargo,0)
+	check(reward.gross_coins==30 and reward.total==22 and cargo.relics.size()==3,"three rare payouts including pocket")
 	var extra := Progress.Inventory.new()
 	var extras := [&"magnet_hook",&"stone",&"watch",&"silence"]
 	for slot in extras.size():
 		check(extra.receive(Catalog.make(extras[slot]),slot,1),"receive "+String(extras[slot]))
 	var bonus := Progress.Cargo.new(extra,&"exit")
-	check(bonus.supplies.is_empty() and bonus.relics.size()==2 and profile.coin_reward(bonus,0).total==20,"rare uniques pay once, no invalid stash keys")
+	reward = profile.coin_reward(bonus,0)
+	check(bonus.supplies.is_empty() and bonus.relics.size()==2 and reward.gross_coins==20 and reward.total==15,"rare uniques pay once, no invalid stash keys")
 	profile._awards[profile.run_id]=0
 	check(profile.coin_reward(cargo,0).total==0,"single settlement")
 	set_meta(Slots.PENDING,data)

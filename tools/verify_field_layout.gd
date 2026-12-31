@@ -53,7 +53,7 @@ func check_bar_icons(magic) -> void:
 		var button: Button = magic.buttons[spell]
 		var bounds := Rect2(Vector2.ZERO, button.size)
 		check(not info.title.visible and not info.odds.visible and button.icon != null and button.accessibility_name == spell.resource_name, "named desktop glyph " + spell.resource_name)
-		check(bounds.encloses(info.parts_box) and info.parts_box.has_area() and info.cost.is_visible_in_tree() and info.cost.text == str(spell.mana_cost), "visible desktop marks " + spell.resource_name)
+		check(bounds.encloses(info.parts_box) and info.parts_box.has_area() and info.cost.is_visible_in_tree() and info.cost.text == str(spell.mana_cost).trim_suffix(".0"), "visible desktop marks " + spell.resource_name)
 		check(bounds.encloses(info.key_box) and info.key_box.end.x < info.jewel.x - 6, "keycap clears mana symbol " + spell.resource_name)
 		check(not info.parts_box.intersects(info.cost.get_rect()), "desktop method clears cost")
 		if info.clock.visible:
@@ -63,6 +63,68 @@ func touch_layout(panel) -> void:
 	point_at(Vector2(3,3), true)
 	await settle()
 	check(not panel.preview.visible and panel.spells.device.show_action_names, "touch dismisses hover and restores labels")
+
+func check_rail(panel) -> void:
+	var rail: Rect2 = panel.status_rail.get_global_rect()
+	check(rail.end.x <= panel.portrait.global_position.x and rail.position.y > panel.tab.get_global_rect().end.y,"rail clears portrait and toggle")
+	check(rail.end.y < panel.spells.context.global_position.y - 150,"rail clears messages and actions")
+	var seen: Array[Rect2] = []
+	for button in panel.sheet.effects.buttons:
+		if not button.is_visible_in_tree(): continue
+		var box: Rect2 = button.get_global_rect()
+		check(rail.encloses(box) and box.size.x >= 32,"readable icon inside rail")
+		if seen.size() == 1: check(seen[0].position.x == box.position.x and seen[0].end.y < box.position.y,"top to bottom")
+		for other in seen: check(not other.intersects(box),"icons do not overlap")
+		seen.append(box)
+	check(seen.size() == panel.sheet.effects.effect_count and not seen.is_empty(),"all effects in rail")
+
+func check_drawer(panel) -> void:
+	await tap(panel.auto_fold)
+	var box: Rect2 = panel.portrait.get_global_rect()
+	var width: float = panel.dock.size.x
+	check(panel.auto_fold.button_pressed and not panel.drawer.visible and panel.portrait.is_visible_in_tree(),"auto keeps portrait")
+	point_at(panel.auto_fold.get_global_rect().get_center())
+	await settle()
+	check(not panel.drawer.visible and box.encloses(panel.auto_fold.get_global_rect()),"switch reachable inside portrait without triggering hover")
+	var strip = panel.sheet.effects
+	check(panel.status_rail.is_visible_in_tree() and strip.is_visible_in_tree(),"folded status icons always visible")
+	check_rail(panel)
+	for icon in strip.buttons:
+		if not icon.visible: continue
+		await tap(icon)
+		check(strip.caption.is_visible_in_tree() and not paused and panel.portrait.get_global_rect()==box,"touch reads effect in place")
+		break
+	var feed = panel.hud.action_feed
+	feed.post_speech("呼……",panel.portrait,0,4.0)
+	for frame in 16: await process_frame
+	var card = feed.lines[0]
+	var message_gap: float = box.position.x - card.get_global_rect().end.x
+	var log_gap: float = box.position.x - panel.hud.event_log.list.get_global_rect().end.x
+	point_at(box.get_center())
+	var moving := false
+	for frame in 16:
+		await process_frame
+		var edge: float = panel.portrait.global_position.x
+		if edge < box.position.x and edge > box.position.x-panel.Playfield.INSPECTOR: moving = true
+		check(absf(edge-card.get_global_rect().end.x-message_gap)<1.1,"speech follows portrait during slide")
+		check(absf(edge-panel.hud.event_log.list.get_global_rect().end.x-log_gap)<1.1,"event feed follows portrait during slide")
+	var opened: Rect2 = panel.portrait.get_global_rect()
+	check(moving and panel.drawer.visible and absf(opened.end.x-panel.anatomy.global_position.x)<1 and panel.anatomy.get_global_rect().end.x == panel.size.x,"portrait slides left, equipment occupies right edge")
+	check(not panel.status_rail.visible and strip.get_parent()==panel.anatomy_list,"restore statuses in open drawer")
+	check(opened.encloses(panel.auto_fold.get_global_rect()),"switch travels with portrait")
+	point_at(panel.anatomy.get_global_rect().get_center())
+	for frame in 32: await process_frame
+	check(panel.drawer.visible,"drawer stays open over equipment")
+	point_at(Vector2(320,300))
+	for frame in 36: await process_frame
+	check(not panel.drawer.visible and panel.portrait.get_global_rect()==box,"moving away restores portrait")
+	check(absf(box.position.x-card.get_global_rect().end.x-message_gap)<1.1,"speech follows retraction")
+	feed.clear_messages()
+	await tap(panel.portrait)
+	for frame in 16: await process_frame
+	check(panel.drawer.visible and not paused and panel.portrait.get_global_rect()==opened and panel.dock.size.x==width,"touch opens drawer without reframing")
+	await tap(panel.auto_fold)
+	check(not panel.fold.button_pressed and panel.drawer.visible,"restore manual sidebar")
 
 func check_layout(stage, panel, extent: Vector2i) -> void:
 	root.content_scale_size = extent
@@ -88,7 +150,8 @@ func check_layout(stage, panel, extent: Vector2i) -> void:
 		if button.visible:
 			check(button.size.y >= 100 and button.size.x >= 64 and bag.panel_bounds.get_global_rect().encloses(button.get_global_rect()), "inventory slot " + str(slot))
 			check(button.accessibility_name.begins_with(bag.inventory.slot_label(slot)) and button.tooltip_text.begins_with(bag.inventory.slot_label(slot)), "slot icon identifies location " + str(slot))
-	check(panel.shift_home.get_global_rect().end.x <= panel.fold.global_position.x, "header clears fold toggle")
+	check(panel.shift_home.get_parent() == panel.top_bar and panel.top_bar.size.x == screen.size.x,"unified top bar")
+	check(panel.tab.get_global_rect().end.x <= panel.portrait.global_position.x and panel.tab.position.y >= panel.top_bar.size.y,"fold outside portrait")
 	check(not panel.anatomy.get_global_rect().intersects(panel.portrait.get_global_rect()), "portrait clears inspector")
 	check(panel.portrait.get_global_rect().position.y >= panel.map_header.size.y - .01 and panel.portrait.get_global_rect().end.y <= panel.dock.position.y + .01, "portrait clears both bars")
 	# Preserve the pre-redesign portrait size, including its separate flip control.
@@ -162,10 +225,10 @@ func check_bar_titles(magic) -> void:
 		var info = magic.readouts[spell]
 		var title := check_caption(magic.buttons[spell], info.title, spell)
 		if info.clock.visible:
-			var center: Vector2 = magic.buttons[spell].glyph_center() + info.global_position
+			var center: Vector2 = info.get_global_transform() * magic.buttons[spell].glyph_center()
 			check(info.clock.get_global_rect().get_center().distance_to(center) <= 1 and not text_rect(info.clock).intersects(text_rect(info.cost)), "touch timer stays on glyph and clears mana " + spell.resource_name)
-		var parts: Rect2 = info.parts_box
-		parts.position += info.global_position
+		# The command row scales to fit a full loadout.
+		var parts: Rect2 = info.get_global_transform() * info.parts_box
 		check(not title.intersects(parts) and not title.intersects(info.cost.get_global_rect()), "spell marks clear " + spell.resource_name)
 		for state: Label in [info.odds, info.clock]:
 			if state.visible:
@@ -241,7 +304,19 @@ func check_loaded_inventory(stage, panel) -> void:
 		check(not control.get_global_rect().intersects(tray) and not control.get_global_rect().intersects(bar.get_global_rect()), "loaded tray and bag clear " + control.name)
 	check_bar_titles(panel.spells)
 	await check_hover(panel,panel.spells.unlock)
+	tray = bar.item_row.get_global_rect()
 	check(not panel.preview.get_global_rect().intersects(tray), "hover clears loaded tray")
+	var star: Rect2 = stage.miracle.button.get_global_rect()
+	var painted := tray.grow(bar.TrayPadding * bar.item_row.scale.x)
+	var grid: Rect2 = panel.spells.actions.get_global_rect()
+	var tip: Rect2 = panel.preview.get_global_rect()
+	check(absf(grid.position.x-star.position.x)<1 and absf(grid.position.x-tip.position.x)<1, "spell preview and transformation align with spell grid")
+	check(tip.end.y <= minf(star.position.y,painted.position.y)-7, "preview clears shortcut backgrounds")
+	if painted.position.x >= star.end.x:
+		check(absf(painted.position.y-star.position.y)<1 and absf(painted.end.y-star.end.y)<1 and absf(painted.position.x-star.end.x-8)<1, "aligned transformation and carried item %s %s" % [star,painted])
+	else:
+		check(painted.end.y<=star.position.y-7, "wrapped item clears transformation")
+	check(painted.end.x<=panel.side.global_position.x+0.5, "item clears sidebar")
 	check_bar_icons(panel.spells)
 	await touch_layout(panel)
 
@@ -256,6 +331,7 @@ func check_full_bar() -> void:
 	current_scene = stage
 	await physics_frame
 	var panel = stage.get_node("Overlay/Location").console
+	check(not panel.auto_fold.button_pressed and panel.drawer.visible, "manual preference survives scene change")
 	var magic = panel.spells
 	clear_equipment(actor.body)
 	await settle()
@@ -272,7 +348,7 @@ func check_full_bar() -> void:
 		point_at(Vector2(3,3))
 		await settle()
 	await check_hover(panel, magic.unlock)
-	check(panel.preview.tag.text.contains(str(actor.unlock_spell().mana_cost)) and panel.preview.facts.text.contains("成功率"), "desktop spell details include cost and chance")
+	check(panel.preview.tag.text.contains(str(actor.unlock_spell().mana_cost).trim_suffix(".0")) and panel.preview.facts.text.contains("成功率"), "desktop spell details include cost and chance")
 	await touch_layout(panel)
 	check_bar_titles(magic)
 	await check_unlock_row(stage,panel)
@@ -341,7 +417,7 @@ func check_spell_marks(actor, magic) -> void:
 	check(info.title.text == spell.resource_name and info.title.visible, "spell name without hover")
 	check(info.mouth.required and info.hands.required and not info.require_both, "either casting method")
 	check(info.parts_box.has_area() and not info.title.get_rect().intersects(info.parts_box.grow(-3)), "casting marks clear title")
-	check(info.cost.text == str(spell.mana_cost) and magic.cast.tooltip_text.is_empty(), "numeric cost and no repeated popup")
+	check(info.cost.text == str(spell.mana_cost).trim_suffix(".0") and magic.cast.tooltip_text.is_empty(), "numeric cost and no repeated popup")
 	actor.mana = spell.mana_cost - 1
 	await settle()
 	check(info.low_mana and magic.cast.disabled, "missing mana before press")
@@ -380,6 +456,9 @@ func check_unlock_hud(stage, hud) -> void:
 	p.mana = spell.mana_cost - 1
 	await settle()
 	check(hud.prompt_target == door and stage.spell_lock_in_reach(door), "lock prompt at reachable handle with mouth selected")
+	var primary: Rect2 = hud.door_prompt.get_global_rect()
+	var alternate: Rect2 = prompt.get_global_rect()
+	check(hud.door_prompt.visible and primary.position.x == alternate.position.x and primary.size.x == alternate.size.x and not primary.intersects(alternate), "door and spell share one column")
 	check(prompt.visible and prompt._unlock == readout and readout.low_mana and prompt._key.is_empty(), "lock prompt shares blocked mana state")
 	check(prompt.text == spell.resource_name and prompt._icon != null and readout.summary_text in prompt.accessibility_description, "lock prompt keeps cost and chance off the action name")
 	p.mana = spell.mana_cost
@@ -412,7 +491,7 @@ func check_unlock_hud(stage, hud) -> void:
 		p.cancel_cast()
 		p.mana = scene_price
 		await settle()
-		check(readout.cost.text == str(spell.mana_cost) and prompt.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "bar resets and door enables at exact distance price")
+		check(readout.cost.text == str(spell.mana_cost).trim_suffix(".0") and prompt.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "bar resets and door enables at exact distance price")
 		await tap(prompt)
 		check(p.casting_fixture() == door and p._paid_mana == scene_price and readout.cost.text == str(scene_price), "door shortcut pays its own price during the chant")
 		p.cancel_cast()
@@ -516,6 +595,10 @@ func check_dense(body, panel, family: Binding.Family) -> void:
 	print("FIELD GRID ", "rope" if rope else "leather", " ", expected.size(), " sites, ", panel.worn_slots.size(), " shortcuts")
 	check(expected.size() == (34 if rope else 33), "dense fixture coverage")
 	check(panel.worn_slots.size() == expected.size() and expected.all(panel.worn_slots.has), "all occupied sites listed")
+	await tap(panel.fold)
+	check_rail(panel)
+	check(panel.status_rail.size.x > 48,"dense effects wrap to more columns")
+	await tap(panel.fold)
 	var grid = panel.worn_grid
 	check(grid.icon_mode(), "dense field keeps site names out of the grid")
 	var original: StringName = panel.sheet.selected
@@ -654,9 +737,13 @@ func check_history(feed) -> void:
 	root.push_input(cancel,true)
 	check(feed.expanded and feed.topic==feed.Topic.ITEMS,"history: cancel returns to filter before dismissal")
 	await tap(feed.tabs[feed.Topic.ALL])
+	# Door events can scroll the page while the pointer settles.
+	var chosen = feed._page()[4]
 	await _history_click(feed,4)
-	check(feed._focus_entry==feed._page()[4],"history: highlight row in all")
-	await _history_click(feed,4)
+	check(feed._focus_entry==chosen,"history: highlight row in all")
+	var current_index: int = feed._page().find(chosen)
+	check(current_index>=0,"history: highlighted row still on page")
+	await _history_click(feed,current_index)
 	check(feed._focus_entry==null,"history: tap to clear highlight")
 	await tap(feed.tabs[feed.Topic.ALERT])
 	for n in 60: feed.record("其他 %d"%n,&"info")
@@ -679,14 +766,21 @@ func run() -> void:
 	seed(31416)
 	var debug := OS.get_cmdline_user_args().has("debug")
 	var scene: String = Save.DEBUG_MAP if debug else ProjectSettings.get_setting_with_override("application/run/play_scene")
+	const Options := preload("res://factory/display_options.gd")
+	var config := Options.settings_path
+	Options.settings_path = "user://layout-%d.cfg" % Time.get_ticks_usec()
 	change_scene_to_file(scene)
 	await scene_changed
 	await physics_frame
 	var stage = current_scene
 	var hud = stage.get_node("Overlay/Location")
 	var panel = hud.console
+	check(panel.auto_fold.button_pressed and not panel.drawer.visible, "new profile starts folded")
+	await tap(panel.auto_fold)
+	check(not Options._saved_auto_fold() and panel.drawer.visible, "explicit off overrides default")
 	for extent in [Vector2i(1440,900),Vector2i(1600,900)]:
 		await check_layout(stage, panel, extent)
+	await check_drawer(panel)
 	var actor = stage.player
 	var body = actor.body
 	clear_equipment(body)
@@ -779,6 +873,8 @@ func run() -> void:
 	unload_current_scene()
 	await create_timer(.6).timeout
 	await check_full_bar()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Options.settings_path))
+	Options.settings_path = config
 	await create_timer(.6).timeout
 	print("FIELD LAYOUT ",checks," checks ",errors," errors")
 	quit(int(errors > 0))

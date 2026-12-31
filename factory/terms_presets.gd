@@ -24,9 +24,16 @@ func _init() -> void:
 	for key in entries.keys():
 		var data: Dictionary = entries[key]
 		var alert = data.get("alert")
-		if not Terms.valid(data.get("selected")) or not alert is int or alert<0 or alert>100 or alert%10!=0 \
+		var former: bool = data.get("term_revision",0)==0
+		if not Terms.valid(data.get("selected"),former) or not alert is int or alert<0 or alert>100 or alert%10!=0 \
 				or not data.get("hardcore") is bool or (data.hardcore and alert<40):
 			entries.erase(key)
+		elif former:
+			data.selected = Terms.for_new_run(data.selected,true)
+			data.term_revision = Terms.REVISION
+
+static func snapshot(selected: Dictionary, alert: int, hardcore: bool) -> Dictionary:
+	return {"term_revision":Terms.REVISION,"selected":selected,"alert":alert,"hardcore":hardcore}
 
 func save(key: String, selected: Dictionary, alert: int, hardcore: bool) -> bool:
-	return store(key,{"selected":selected,"alert":alert,"hardcore":hardcore})
+	return store(key,snapshot(selected,alert,hardcore))

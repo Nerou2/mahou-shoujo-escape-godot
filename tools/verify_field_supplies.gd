@@ -68,12 +68,18 @@ func check_hand() -> void:
 	press(KEY_X)
 	press(KEY_X, false)
 	check(not stage.hold_target and not pouch.opened, "supplies: interrupt keeps the sealed pouch")
+	check(hud.interruption.visible and hud.interruption.cause==p.Disruption.CANCEL and hud.interruption.fraction>.98,"supplies: one manual stop preserves paid progress")
+	paused = true
+	paused = false
+	check(not hud.interruption.visible,"supplies: stop cue does not replay on unpause")
 	use_key()
 	stage._advance_hold(0.5)
 	give(p, driver, Right)
 	bag.select(Left)
 	stage._advance_hold(0.5)
 	check(not stage.hold_target and not pouch.opened, "supplies: losing the spare hand interrupts tear")
+	check(hud.interruption.visible and hud.interruption.cause==p.Disruption.ACTION and is_equal_approx(hud.interruption.fraction,.5),"supplies: losing a hand breaks the actual hold")
+	hud.interruption.clear()
 	bag.remove_at(Right)
 	p.body.equip_binding(&"palm")
 	use_key()
@@ -87,15 +93,10 @@ func check_hand() -> void:
 	use_key()
 	stage._advance_hold(1.0)
 	check(pouch.opened and bag.item_at(Left) == pouch and not stage.hold_target, "supplies: one second only opens")
+	check(not hud.interruption.visible,"supplies: a completed hold never breaks")
 	use_key()
 	check(not stage.hold_target and bag.item_at(Mouth) != null, "supplies: occupied mouth cannot drink")
 	bag.remove_at(Mouth)
-	for slot in [Mouth, Feet]:
-		var spare := Catalog.make(&"energy_pouch")
-		give(p, spare, slot)
-		use_key()
-		check(not stage.hold_target and not spare.opened and bag.item_at(slot) == spare, "supplies: sealed pouch requires a hand")
-		bag.remove_at(slot)
 	bag.select(Left)
 	p.body.equip_binding(&"wrist")
 	use_key()
@@ -168,6 +169,16 @@ func check_drink() -> void:
 	use_key()
 	check(not stage.hold_target, "supplies: feet cannot drink")
 	p.inventory.remove_at(Feet)
+	p.apply_fitted_posture(p.Posture.SITTING, p.global_position)
+	var bag = p.inventory
+	for slot in [Mouth, Feet]:
+		var spare := Catalog.make(&"energy_pouch")
+		give(p, spare, slot)
+		check(bag.has_room(Left) and p.transfer_targets(slot) & (1 << Left), "supplies: spare hand is reachable")
+		use_key()
+		check(not stage.hold_target and not spare.opened and bag.item_at(slot) == spare, "supplies: sealed pouch requires a hand")
+		bag.remove_at(slot)
+	p.apply_fitted_posture(p.Posture.STANDING, p.global_position)
 
 func check_ground() -> void:
 	var stage = current_scene

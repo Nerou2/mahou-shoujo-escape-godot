@@ -55,6 +55,9 @@ var previous_stamina := 0.0
 var recovery_started_ms := -1
 var last_recovery_ms := -1
 var next_breath_ms := 0
+var breaths := preload("res://factory/climax_breaths.gd").new()
+var _breath_until := -1.0
+var _breath_level := NORMAL_DB
 var active_priority := -1
 var last_voice_tier := 0
 var next_play_ms := 0
@@ -97,6 +100,7 @@ func bind(player: Actor, menu: Control) -> void:
 	player.physical_reaction.connect(_queue_physical)
 	player.balance.threshold_reached.connect(_queue_physical.bind(Actor.PhysicalCue.UNSTEADY))
 	player.pleasure.value_changed.connect(_pleasure_changed)
+	player.pleasure.changed.connect(_follow_climax)
 	player.body.equipment_changed.connect(_equipment_changed)
 	was_muffled = actor.body.effective_gag() != null
 	player.body.binding_equipped.connect(_binding_equipped)
@@ -267,7 +271,46 @@ func field_action(cue: StringName, tone: int, index: int, muffled: bool) -> void
 	if muffled and not climax and cue != &"strained_muffled":
 		_react("gag_murmur" if tone < 2 else "gag_tense", Priority.FIELD)
 		return
-	_line("field/%s/%d-%02d" % [cue, tone + 1, index + 1], Priority.CLIMAX if climax else Priority.FIELD)
+	var key := "field/%s/%d-%02d" % [cue, tone + 1, index + 1]
+	if not climax:
+		_line(key, Priority.FIELD)
+	elif actor.pleasure.lock_left > 0.0 and _line(key, Priority.CLIMAX):
+		# Keep the authored result in sync with its caption. Skip its silent tail.
+		_breath_until = actor.pleasure.voice_elapsed + stream.get_length() - .68
+		_breath_level = volume_db
+
+func _stop_climax() -> void:
+	if _breath_until < 0.0: return
+	_breath_until = -1.0
+	if active_priority == Priority.CLIMAX:
+		stop()
+		volume_db = NORMAL_DB
+		active_priority = -1
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _follow_climax() -> void:
+	var meter := actor.pleasure
+	if meter.lock_left <= 0.0:
+		_stop_climax()
+		return
+	if muted_by_menu or (playing and active_priority == Priority.EXIT): return
+	# Advance on the same clock as the cutin, including extended and restored locks.
+	# Only the actual result may emit a caption, a world noise or a burst.
+	if meter.voice_elapsed >= _breath_until or not playing:
+		var available := meter.lock_left
+		if meter.voice == Actor.Pleasure.Voice.WAITING:
+			available = minf(available, meter.VOICE_TIMEOUT - meter.voice_elapsed)
+		if available < .33:
+			_stop_climax()
+			return
+		var clip := breaths.pick(actor.body.effective_gag() != null, available)
+		var key: String = clip[0]
+		if not _speak(key, PackedStringArray([key]), Priority.CLIMAX, 0, Actor.Pleasure.ExpressionStage.BREATHLESS, clip[1]): return
+		_breath_until = meter.voice_elapsed + clip[2] - clip[1] + breaths.rng.randf_range(.01,.09)
+		_breath_level = volume_db + clip[3]
+		if meter.voice == Actor.Pleasure.Voice.WAITING: _breath_level -= 4.0
+	if active_priority == Priority.CLIMAX:
+		volume_db = _breath_level + linear_to_db(maxf(.001, smoothstep(.0,.20,meter.lock_left)))
 
 func trial_action(group: StringName, index: int, beat: TrialVoice.Beat) -> void:
 	var priority := Priority.TRIAL
@@ -353,6 +396,7 @@ func _equipment_changed() -> void:
 	_update_delivery(actor.voice_tier() > last_voice_tier)
 
 func _pleasure_changed(amount: float) -> void:
+	if amount == 0.0: _stop_climax()
 	_update_delivery(amount > 0.0 and actor.pleasure.value < actor.pleasure.maximum)
 
 func _update_delivery(rising: bool) -> void:
@@ -408,7 +452,7 @@ func _finish_line() -> void:
 	if next.is_valid() and not muted_by_menu and actor.body.effective_gag() != null == pending_muffled and actor.body.has_bindings() == pending_bound and (pending_expression < 0 or actor.voice_tier() == pending_expression):
 		next.call()
 
-func _speak(group: String, keys: PackedStringArray, priority: Priority, cooldown: int, take := -1) -> bool:
+func _speak(group: String, keys: PackedStringArray, priority: Priority, cooldown: int, take := -1, start := 0.0) -> bool:
 	var now := Time.get_ticks_msec()
 	# A hop belongs to the takeoff frame. Never queue it behind the previous step.
 	var hop := priority == Priority.FIELD and keys[0].begins_with("field/hop")
@@ -457,11 +501,15 @@ func _speak(group: String, keys: PackedStringArray, priority: Priority, cooldown
 			restrained_paths[key] = alternate if ResourceLoader.exists(alternate) else path
 		path = restrained_paths[key]
 	chant_end.stop()
+	if priority == Priority.CLIMAX:
+		process_mode = Node.PROCESS_MODE_PAUSABLE
+	elif _breath_until >= 0.0:
+		_stop_climax()
 	stream = load(path)
 	active_priority = priority
 	volume_db = -17.0 if priority == Priority.CLIMAX and actor.pleasure.voice == Actor.Pleasure.Voice.QUIET else NORMAL_DB
 	next_play_ms = now + cooldown
-	play()
+	play(start)
 	if hop and playing:
 		next_hop_ms = Time.get_ticks_msec() + HOP_COOLDOWN_MS
 	return playing

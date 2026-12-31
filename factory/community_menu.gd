@@ -41,17 +41,17 @@ func _ready() -> void:
 	header.add_child(back)
 	back.pressed.connect(_close)
 	_section(column,"imbalance_fx","屏幕水痕","@JunnyHUI",Water,
-		"快感达到上限时，水花随语音溅起，沿屏幕滑落。\n简化模式保留水痕，减少水珠和画面晃动。",
+		"快感满时，屏幕随语音溅起水花。\n简化模式减少水珠和画面晃动。",
 		["关闭","简化","完整"],Options.imbalance_fx)
 	_section(column,"k9","K9 收押","@xinghuozhong",Paw,
-		"新增前后爪套、尾巴和爬行动作。警戒越高，配发的装备越强。\n启用后，在「特别收押条例」的「收押规格」里选择 K9 档位。",
+		"K9 包含爪套、尾巴和爬行动作。装备强度随警戒提高。\n档位可在「收押规格」中选择。",
 		["关闭","启用"],int(Options.k9_enabled))
 	_section(column,"shock_collar","电击项圈","@Mitki-code",Color("#ffd27d"),
-		"警戒达到 40 后可能配发，90 起收押时必配。可选条例「挣扎检测」。\n关闭后停止配发，存档中已有的项圈仍会生效。",
+		"电击项圈在警戒 40 起可能配发，90 起收押必配。\n启用后可选「挣扎检测」。关闭后已有项圈仍生效。",
 		["关闭","启用"],int(Options.shock_collar_enabled))
 	if preload("res://factory/build_mode.gd").allows_tools():
 		_section(column,"moonlight","月光工坊","@cjw28166 · @Annywer",Night.Gold,
-			"重启后按 F10 管理本地模组，或连接模组市场。\n模组会在电脑上运行代码，请只安装你信任的模组。",
+			"重启后按 F10 管理模组或打开市场。\n模组会在电脑上运行代码，请只安装你信任的模组。",
 			["关闭","启用"],int(Options.moonlight_enabled))
 	choices.imbalance_fx.get_pressed_button().grab_focus()
 	Style.reveal(panel)

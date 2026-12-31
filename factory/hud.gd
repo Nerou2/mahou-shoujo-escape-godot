@@ -7,13 +7,15 @@ var hook_trial: HookTrial
 const Keys := preload("res://factory/key_bindings.gd")
 var action_strip := preload("res://factory/action_strip.gd").new()
 var interrupt_button := action_strip.stop
+var interruption := preload("res://factory/break_feedback.gd").new()
 var transformation_button: Button
 const Factory := preload("res://factory/factory.gd")
 const SearchFixture := preload("res://search_fixture.gd")
 const FixtureArt := preload("res://factory/art/fixture_details.webp")
 const ArtSize := Vector2i(480, 240)
 
-@onready var factory: Factory = $"../.."
+@onready var stage = $"../.."
+@onready var factory := stage as Factory
 @onready var floor_plan = $"../../Floor"
 @onready var player: Actor = $"../../Player"
 var _drag_interrupted := false
@@ -128,6 +130,8 @@ func _ready() -> void:
 	add_child(info_panel)
 	move_child(info_panel, 0)
 	info_panel.hide()
+	if not factory:
+		for control in [door_prompt, nudge_prompt, pickup_list]: control.hide()
 	console.name = "CommandPanel"
 	add_child(console)
 	move_child(console, 0)
@@ -149,7 +153,7 @@ func _ready() -> void:
 		move_child(prompt,acquisition.get_index())
 	add_child(action_feed)
 	move_child(action_feed,$BodyInspector.get_index())
-	factory.hold_notice_changed.connect(event_log.attempt)
+	if factory: factory.hold_notice_changed.connect(event_log.attempt)
 	player.action_reported.connect(action_feed.report)
 	player.posture_changed.connect(_report_posture)
 	player.spell_cast.connect(func(_spell: Actor.Spell, result: int, _method: int):
@@ -181,7 +185,7 @@ func _ready() -> void:
 			event_log.restore_from_trial(trial.shade)
 			value_feedback.move_to(self)
 			move_child(value_feedback, 0))
-	player.inventory.received.connect(_item_received)
+	if factory: player.inventory.received.connect(_item_received)
 	detail_window.name = "DetailWindow"
 	add_child(detail_window)
 	var bag = $InventoryBar
@@ -194,7 +198,17 @@ func _ready() -> void:
 	findings_lens = DetailWindow.mount_lens($MagicHUD.finding_heading, _inspect_finding)
 	$MagicHUD.finding_heading.move_child(findings_lens,1)
 	findings_lens.visible = $MagicHUD.picture.visible
-	add_child(preload("res://factory/pleasure_vignette.gd").new(player.pleasure))
+	var vignette := preload("res://factory/pleasure_vignette.gd").new(player, console.pleasure)
+	add_child(vignette.echo)
+	move_child(vignette.echo, 0)
+	add_child(vignette)
+	player.vibration_started.connect(vignette.vibrate)
+	player.spell_cast.connect(vignette.sync.unbind(3))
+	player.pleasure.voice_resolved.connect(func():
+		match player.pleasure.voice:
+			Actor.Pleasure.Voice.QUIET: ui_sounds.result(true)
+			Actor.Pleasure.Voice.MISSED: ui_sounds.result(false)
+	)
 	var cutin := preload("res://factory/climax_cutin.gd").new(player, input_device)
 	add_child(cutin)
 	action_feed.climax_line_selected.connect(cutin.present)
@@ -202,13 +216,13 @@ func _ready() -> void:
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)
 	add_child(event_log)
-	event_log.bind(player, action_feed, factory.hold_progress, $BodyInspector.names_by_point, console.run_clock)
+	event_log.bind(player, action_feed, factory.hold_progress if factory else Callable(), $BodyInspector.names_by_point, console.run_clock)
 	add_child(hero_voice)
 	hero_voice.bind(player, pause_menu)
-	if preload("res://factory/display_options.gd").imbalance_fx:
+	if factory and preload("res://factory/display_options.gd").imbalance_fx:
 		feedback = Feedback.new()
 		feedback.install(self, hero_voice, player, action_feed, cutin)
-	factory.mana_absorption_started.connect(hero_voice.effort)
+	if factory: factory.mana_absorption_started.connect(hero_voice.effort)
 	action_feed.spoken_action.connect(hero_voice.field_action)
 	hero_voice.balance_spoken.connect(action_feed.show_balance_line)
 	$BodyInspector.backdrop.add_child(sheet_feed)
@@ -228,6 +242,10 @@ func _ready() -> void:
 	console.pause_button.pressed.connect(pause_menu.open_menu)
 	interrupt_button.pressed.connect(_interrupt_action)
 	add_child(action_strip)
+	add_child(interruption)
+	player.disrupted.connect(_on_disrupted)
+	if factory: factory.hold_broken.connect(_on_hold_broken)
+	player.pleasure.value_changed.connect(_reset_interruption)
 	console.preview.action_strip = action_strip
 	action_feed.configure(player, console.portrait, console, [$BodyInspector.backdrop, trial.shade, detail_window, pause_menu])
 
@@ -262,9 +280,26 @@ func _show_event_line(family: StringName, take: int, seconds: float) -> void:
 			words = ActionFeed.Barks.EVENT_LINES[family][take]
 		feed.post_speech(words, console.portrait, player.voice_tier(), seconds, family)
 
+func use_hook(source: HookTrial.Hook) -> bool:
+	if hook_trial: return false
+	var site := source.first_available(player)
+	if site == &"": return false
+	# Practice hooks at home still attach ordinary straps immediately.
+	if not factory and site not in Actor.Body.Binding.HOOK_PULL_SITES:
+		return source.attach(player,site)
+	if source.direct_latch(player,site):
+		if not source.attach(player,site): return false
+		player.action_reported.emit(source.latch_hint(),&"release")
+		player.action_resolved.emit(true)
+		return true
+	var trial := HookTrial.new()
+	if trial.begin(player,source): return true
+	trial.free()
+	return false
+
 func set_restraint_controls(active: bool) -> void:
 	player.set_restraint_controls(active)
-	factory.set_field_input_enabled(not active)
+	stage.set_field_input_enabled(not active)
 	for control: Control in [$PostureControls, $InventoryBar, $TechniqueBar, $MagicHUD, door_prompt, nudge_prompt, pickup_list]:
 		control.process_mode = Node.PROCESS_MODE_DISABLED if active else Node.PROCESS_MODE_INHERIT
 
@@ -558,6 +593,12 @@ func _prompt_bounds(avoid_contents := false) -> Rect2:
 	return Rect2(0, top, width, bottom - top).grow(-10)
 
 func _place_prompts(anchor: Vector2, above: bool, actor_screen: Vector2, upper_gap := 23.0) -> void:
+	# Keep both choices in one column, including when the fixture card shifts them.
+	var width := door_prompt.get_combined_minimum_size().x if door_prompt.visible else 0.0
+	if nudge_prompt.visible:
+		width = maxf(width,nudge_prompt.get_combined_minimum_size().x)
+		nudge_prompt.size.x = width
+	if door_prompt.visible: door_prompt.size.x = width
 	var extra := nudge_prompt.size.y + 4.0 if nudge_prompt.visible else 0.0
 	var group_height := door_prompt.size.y + extra if door_prompt.visible else nudge_prompt.size.y
 	var bounds := _prompt_bounds(true)
@@ -570,19 +611,18 @@ func _place_prompts(anchor: Vector2, above: bool, actor_screen: Vector2, upper_g
 		above = upper >= bounds.position.y
 	var top := upper if above else lower
 	top = clampf(top, bounds.position.y, maxf(bounds.position.y, bounds.end.y - group_height))
-	var x := clampf(anchor.x - door_prompt.size.x * 0.5, bounds.position.x, maxf(bounds.position.x, bounds.end.x - door_prompt.size.x))
+	var x := clampf(anchor.x - width * 0.5, bounds.position.x, maxf(bounds.position.x, bounds.end.x - width))
 	if info_panel.visible and prompt_target is SearchFixture:
 		var card := info_panel.get_global_rect().grow(8)
 		card.position -= global_position
-		if card.intersects(Rect2(x, top, door_prompt.size.x, group_height)):
-			if card.end.x + door_prompt.size.x <= bounds.end.x:
+		if card.intersects(Rect2(x, top, width, group_height)):
+			if card.end.x + width <= bounds.end.x:
 				x = card.end.x
 			else:
 				top = minf(card.end.y, bounds.end.y - group_height)
 	var y := top + extra if above else top
 	door_prompt.position = Vector2(x, y).round()
 	if nudge_prompt.visible:
-		x = clampf(anchor.x - nudge_prompt.size.x * 0.5, bounds.position.x, maxf(bounds.position.x, bounds.end.x - nudge_prompt.size.x))
 		nudge_prompt.position = Vector2(x, top if above or not door_prompt.visible else top + door_prompt.size.y + 4.0).round()
 
 func _can_interrupt() -> bool:
@@ -590,10 +630,33 @@ func _can_interrupt() -> bool:
 		return false
 	if player.escape.bead_chain > 0 or player.escape.picking or $BodyInspector.backdrop.visible:
 		return false
+	return _has_action()
+
+func _has_action(include_hold := true) -> bool:
 	return player.casting != null or player.bolt_pending or player.escape.target != null \
-		or player.transfer_destination >= 0 or player.posture_target >= 0 or factory.bed.transferring \
-		or factory.aimed_spell != null or factory.hold_target != null or factory.channel != null \
-		or factory.throw_button.button_pressed
+		or player.transfer_destination >= 0 or player.posture_target >= 0 or (player.bed and player.bed.transferring) \
+		or (factory != null and (factory.aimed_spell != null or (include_hold and is_instance_valid(factory.hold_target)) or factory.channel != null \
+		or factory.throw_button.button_pressed))
+
+func _reset_interruption(amount: float) -> void:
+	if amount == 0.0: interruption.clear()
+
+func _on_hold_broken() -> void:
+	# A new spell already owns the strip when its start signal drops the old hold.
+	if interruption.visible or _has_action(false): return
+	_on_disrupted(Actor.Disruption.ACTION)
+
+func _on_disrupted(reason: Actor.Disruption) -> void:
+	if get_tree().paused or player.menu_paused or player.being_escorted: return
+	if reason in [Actor.Disruption.RELEASE,Actor.Disruption.MOTOR_RELEASE]:
+		var area := preload("res://factory/playfield.gd").rect(size)
+		interruption.disrupted(Vector2(area.get_center().x,area.size.y*.24),reason)
+		return
+	if not _has_action() or hook_trial or $StruggleTrial.shade.visible or $BodyInspector.backdrop.visible or player.escape.picking: return
+	if factory and factory.hold_target != null and not is_instance_valid(factory.hold_target): return
+	_position_strip()
+	action_strip.sample(self)
+	interruption.broken(action_strip,reason)
 
 func _interrupt_action() -> void:
 	if not _can_interrupt(): return
@@ -601,7 +664,9 @@ func _interrupt_action() -> void:
 	_sync_interrupt()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_END:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_room_position = Vector2.INF
+	elif what == NOTIFICATION_DRAG_END:
 		_drag_interrupted = false
 	elif what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_SIZE_CHANGED]:
 		if is_inside_tree() and get_viewport().gui_is_dragging():
@@ -623,24 +688,24 @@ func _input(event: InputEvent) -> void:
 		_interrupt_action()
 		get_viewport().set_input_as_handled()
 
+func _position_strip() -> void:
+	var left := minf(console.spells.actions.position.x, console.side.position.x - action_strip.size.x - 12)
+	action_strip.position = Vector2(left, console.shortcut_top - action_strip.size.y - 8).round()
+
 func _sync_interrupt() -> void:
 	if not _can_interrupt():
 		action_strip.hide()
 		interrupt_button.hide()
 		return
 	var key := "" if input_device.using_touch or input_device.using_gamepad else Keys.label(&"interrupt")
-	var dock := console.dock.get_rect()
-	action_strip.position = Vector2(dock.get_center().x - action_strip.size.x * 0.5, minf(dock.position.y,console.spell_dock.position.y) - action_strip.size.y - 10).round()
-	if transformation_button and transformation_button.is_visible_in_tree():
-		var star := transformation_button.get_global_rect()
-		if action_strip.get_global_rect().grow(8).intersects(star):
-			action_strip.global_position.y = star.position.y - action_strip.size.y - 8
+	if interruption.visible: interruption.clear()
+	_position_strip()
 	if not action_strip.visible:
 		console.preview.dismiss()
 	action_strip.present(self,key)
 
 func _process(_delta: float) -> void:
-	if hook_trial:
+	if not factory or hook_trial:
 		_sync_interrupt()
 		return
 	prompt_target = factory.interaction_target()
@@ -661,12 +726,12 @@ func _process(_delta: float) -> void:
 		var keep_clear := Rect2()
 		if pickup_list.visible:
 			keep_clear = pickup_list.get_rect()
-			if nudge_prompt.visible:
-				keep_clear = keep_clear.merge(nudge_prompt.get_rect())
 		elif target is Factory.ManaSpring:
 			keep_clear = target.get_canvas_transform() * target.survey_bounds()
-		if door_prompt.visible and not in_detail:
-			keep_clear = keep_clear.merge(door_prompt.get_rect()) if keep_clear.has_area() else door_prompt.get_rect()
+		if not in_detail:
+			for prompt in [door_prompt,nudge_prompt]:
+				if prompt.visible:
+					keep_clear = keep_clear.merge(prompt.get_rect()) if keep_clear.has_area() else prompt.get_rect()
 		var contents: Control = factory.get("contents_panel")
 		if contents and contents.visible:
 			keep_clear = keep_clear.merge(contents.get_rect()) if keep_clear.has_area() else contents.get_rect()
@@ -675,10 +740,12 @@ func _process(_delta: float) -> void:
 		_room_position = player.position
 		_on_bed = factory.bed.on_surface
 		room = floor_plan.location_at(_room_position)
+		var location := tr(room)
 		if _on_bed:
 			room += " · 床面"
-		if console.location.text != room:
-			console.location.text = room
+			location += tr(" · 床面")
+		if console.location.text != location:
+			console.location.text = location
 
 func _present_fixture(info: Array) -> void:
 	info_panel.visible = not info.is_empty()

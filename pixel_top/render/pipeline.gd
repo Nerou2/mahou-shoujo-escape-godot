@@ -90,7 +90,7 @@ func apply_quality() -> void:
 
 func _process(_delta: float) -> void:
 	var main := get_viewport()
-	geometry.update_view(main.canvas_transform.affine_inverse() * Playfield.rect(main.get_visible_rect().size))
+	geometry.update_view(main.canvas_transform.affine_inverse() * Playfield.render_rect(main.get_visible_rect().size))
 
 func _exit_tree() -> void:
 	RenderingServer.frame_pre_draw.disconnect(_frame)
@@ -323,7 +323,7 @@ func _lights(view: Rect2) -> void:
 
 func _frame() -> void:
 	var main := get_viewport()
-	var area := Playfield.rect(main.get_visible_rect().size)
+	var area := Playfield.render_rect(main.get_visible_rect().size)
 	var scale := main.get_final_transform().get_scale()
 	var pixels := (area.size * scale).round().max(Vector2(16,16))
 	var factor := minf(1.,(800. if compact else 1440.)/pixels.y)

@@ -85,6 +85,7 @@ func _ready() -> void:
 	copy.add_child(heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
+	title.resized.connect(_fit_title)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.add_child(title)
 	heading.add_child(counter)
@@ -153,6 +154,16 @@ func _ready() -> void:
 	copy.add_child(description)
 	_build_pager(copy)
 	hide()
+
+func _fit_title() -> void:
+	if title.size.x < 1: return
+	var face := title.get_theme_font("font")
+	var words := tr(title.text)
+	var points := 28
+	while points > 17 and face.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x > title.size.x-2:
+		points -= 1
+	if title.get_theme_font_size("font_size") != points:
+		title.add_theme_font_size_override("font_size",points)
 
 func _show_caption() -> void:
 	caption.visible = measure.has_focus() or get_viewport().gui_get_hovered_control() == measure
@@ -242,7 +253,7 @@ func _swap() -> void:
 func _update_reference() -> void:
 	rail.queue_redraw()
 	pin_button.text = "取消固定" if _pinned >= 0 else "固定对比"
-	pin_button.tooltip_text = pin_button.text if OS.has_feature("mobile") else pin_button.text + "　C"
+	pin_button.tooltip_text = pin_button.text if OS.has_feature("mobile") else tr(pin_button.text) + "　C"
 	difference.hide()
 	reference.visible = _pinned >= 0
 	if _pinned < 0: return
@@ -256,10 +267,10 @@ func _update_reference() -> void:
 			difference.show()
 	reference.disabled = _index == _pinned
 	reference.icon = Style.stack_face(other).icon
-	reference.text = other.inventory_label()
+	reference.text = tr(other.inventory_label())
 	if Style.shows_wear(other): reference.text += "  " + other.wear_label()
 	if not reference.disabled: reference.text += "  ⇄"
-	reference.tooltip_text = _locations[other] + "　" + reference.text
+	reference.tooltip_text = tr(_locations[other]) + "　" + reference.text
 	if not reference.disabled: reference.tooltip_text += tr("　交换")
 
 func _draw_rail() -> void:
@@ -342,15 +353,15 @@ static func mount_lens(heading: Control, action: Callable, inline := false) -> B
 
 func _item_note(summary: String) -> String:
 	if item.document_id:
-		var note := summary if summary else "撤离经验 +%d / 份" % item.tier
+		var note := summary if summary else tr("撤离经验 +%d / 份") % item.tier
 		for record in item.stack_items():
 			if record.document_id == &"shift" and record.handover_room:
-				return note + "\n监控室钥匙卡已交回%s。" % record.handover_room
+				return note + tr("\n监控室钥匙卡已交回%s。") % tr(record.handover_room)
 		return note
 	if item.relic == Item.Relic.STONE:
-		return item.inspection_note + "\n已储存 %s / 15" % str(item.stored_mana)
+		return tr(item.inspection_note) + tr("\n已储存 %s / 15") % str(item.stored_mana)
 	if summary: return summary
-	if item.inspection_note: return item.inspection_note
+	if item.inspection_note: return item.localized_note()
 	if item.recording_id: return ""
 	match item.use_method:
 		Item.Binding.Method.CUT: return "切割会降低挣扎耐久上限。"
@@ -412,7 +423,7 @@ func _browse(index: int) -> void:
 			var face := Style.stack_face(other)
 			tile.icon = face.icon
 			tile.add_theme_stylebox_override("normal",tile_skins[face.rarity])
-			tile.tooltip_text = other.inventory_label()
+			tile.tooltip_text = tr(other.inventory_label())
 			if not other.reusable and not other.stackable(): tile.tooltip_text += "　" + other.wear_label()
 			tile.queue_redraw()
 			tile.accessibility_name = tile.tooltip_text
@@ -424,7 +435,7 @@ func _browse(index: int) -> void:
 		_turn.tween_method(_turn_page,1.0,0.0,.18)
 	var previous := item
 	item = _items[_index]
-	locate_button.visible = item.key_group()==&"card" and "annotations" in hud.factory and hud.factory.annotations.card_entry(item)!=null
+	locate_button.visible = item.key_group()==&"card" and hud.factory and "annotations" in hud.factory and hud.factory.annotations.card_entry(item)!=null
 	exhibit.dragging = false
 	var summary := item.stack_summary()
 	section.text = _locations[item]
@@ -432,19 +443,20 @@ func _browse(index: int) -> void:
 	title.add_theme_color_override("font_color", Style.QualityInk[cover.rarity])
 	title.text = item.stack_name()
 	title.tooltip_text = title.text
+	_fit_title()
 	description.text = _item_note(summary)
 	description.visible = not description.text.is_empty()
 	clock.visible = item is Remote
 	value.add_theme_color_override("font_color",Style.wear_color(item) if Style.shows_wear(item) else Style.Mint)
-	var kind := item.category_label()
-	if not summary: kind += " · " + item.rarity_label()
+	var kind := tr(item.category_label())
+	if not summary: kind += " · " + tr(item.rarity_label())
 	if item is Remote:
-		kind += "　冷却"
+		kind += tr("　冷却")
 		value.text = tr("%d 秒") % Remote.COOLDOWN
 	elif item.is_shard:
 		value.text = tr("剩余使用次数　%d 次") % item.quantity
 	elif item.stackable():
-		kind += "　数量"
+		kind += tr("　数量")
 		value.text = "×%d" % item.quantity
 	elif item.supply_id == &"magnet_hook":
 		value.text = "可安装 1 次"
@@ -485,6 +497,7 @@ func show_facility(info: Array, show_contents: bool, launcher: Control, site: No
 	var compact := fixture_marks.present(info if data.has("state") else [])
 	title.text = data.title if compact else info[0]
 	title.tooltip_text = info[0]
+	_fit_title()
 	description.text = data.hint if compact else info[1]
 	if compact and description.text == FixtureMarks.States[data.state]:
 		description.text = ""

@@ -1,5 +1,8 @@
 extends OptionButton
 
+const Skins := preload("res://player/skins.gd")
+const Session := preload("res://player/save_session.gd")
+
 static var _pending := ConfigFile.new()
 static var settings_path := "user://display.cfg":
 	set(path):
@@ -7,9 +10,16 @@ static var settings_path := "user://display.cfg":
 		_pending.clear()
 		fabric_style = _saved_fabric()
 		suit_black = _saved_suit_black()
+		iron_skin = &""
+		home_skin = &""
 		marker_style = _saved_marker()
+		overhead_standing = _saved_overhead()
 		scene_quality = _saved_quality()
 		ui_percent = _saved_percent()
+		hud_opacity = _saved_opacity()
+		auto_fold = _saved_toggle("auto_fold",true)
+		Skins.healthy = _saved_toggle("healthy",false)
+		health_skin = Skins.CASUAL
 		minimap_layout = _saved_minimap()
 		imbalance_fx = _community("imbalance_fx",2)
 		k9_enabled = _community("k9",1) == 1
@@ -25,7 +35,28 @@ const DEFAULT_MAP := Vector3(0, 1, 1)
 const MAP_MIN := 0.7
 const MAP_MAX := 2.0
 static var ui_percent := _saved_percent()
+# Percentages for the bottom command bar (x) and right sidebar (y).
+static var hud_opacity := _saved_opacity()
+static var auto_fold := _saved_toggle("auto_fold",true)
+static var healthy: bool:
+	get: return Skins.healthy
+static var health_skin := Skins.CASUAL
 static var minimap_layout := _saved_minimap()
+
+static func _static_init() -> void:
+	Skins.healthy = _saved_toggle("healthy",false)
+
+static func _saved_toggle(key: String, fallback: bool) -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)
+	return cfg.get_value("interface",key,fallback) == true
+
+static func _saved_opacity() -> Vector2i:
+	var cfg := ConfigFile.new()
+	var full := Vector2i(100,100)
+	if cfg.load(settings_path) != OK: return full
+	var value: Variant = cfg.get_value("interface","hud_opacity",full)
+	return value.clamp(Vector2i.ZERO,full) if value is Vector2i else full
 
 static func _saved_percent() -> int:
 	var cfg := ConfigFile.new()
@@ -42,6 +73,10 @@ static func _saved_minimap() -> Vector3:
 
 static var portrait_compat := _portrait_default()
 static var suit_black := _saved_suit_black()
+static var iron_skin: StringName
+static var home_skin: StringName
+static var iron_triad: bool:
+	get: return iron_skin == Skins.DEFECT
 
 enum Fabric { BLACK, PEARL, SKIN }
 # Existing profiles store a bool under portrait/pearl.
@@ -64,6 +99,39 @@ static var pearl: bool:
 static func _saved_suit_black() -> bool:
 	var cfg := ConfigFile.new()
 	return cfg.load(settings_path) == OK and cfg.get_value("portrait", "suit_black", false) == true
+
+# The home portrait has no field equipment layers. Keep the last field fabric.
+static var home_casual: bool:
+	get: return home_skin == Skins.CASUAL
+
+# Old saves inherit the original device preference once. New games start in black.
+static func restore_wardrobe() -> void:
+	var game: Session = Session.current
+	var archive: Dictionary = game.files.get("progress",{}).get("escape",{}).get("archive",{}) if game else {}
+	var outfit: Dictionary = game.files.wardrobe.portrait if game and game.files.has("wardrobe") else {}
+	fabric_style = FABRIC_VALUES.find(outfit.pearl) if outfit else _saved_fabric()
+	if fabric_style == Fabric.SKIN and not Skins.owns(archive,Skins.NUDE_TONE): fabric_style = Fabric.BLACK
+	home_skin = _equipped(outfit,archive,"home")
+	var chosen: StringName = outfit.get("health_skin",home_skin)
+	health_skin = chosen if health_available(archive,chosen) else Skins.CASUAL
+	iron_skin = _equipped(outfit,archive,"iron")
+	suit_black = outfit.get("suit_black",_saved_suit_black())
+	if game and not outfit: _remember_wardrobe(game)
+
+static func health_art() -> Texture2D:
+	return load(Skins.LIST[health_skin].pose)
+
+static func health_available(archive: Dictionary, id: StringName) -> bool:
+	return id == Skins.CASUAL or (id in Skins.LIST and Skins.LIST[id].slot == "home" and Skins.owns(archive,id))
+
+static func _equipped(outfit: Dictionary, archive: Dictionary, slot: String) -> StringName:
+	var id = outfit.get(slot+"_skin",&"")
+	if id is StringName and id in Skins.LIST and Skins.LIST[id].slot == slot and Skins.owns(archive,id): return id
+	return &""
+
+static func _remember_wardrobe(game: Session) -> void:
+	game.files.wardrobe = {"portrait":{"pearl":FABRIC_VALUES[fabric_style],"home_casual":home_casual,
+		"home_skin":home_skin,"health_skin":health_skin,"iron_skin":iron_skin,"suit_black":suit_black}}
 
 static func _saved_fabric() -> int:
 	var cfg := ConfigFile.new()
@@ -118,6 +186,7 @@ enum MarkerStyle { ORIGINAL, PR4, ARROW }
 # Existing profiles store a bool. Named styles share the same key and pending writes.
 const MARKER_VALUES := [true, "pr4", false]
 static var marker_style := _saved_marker()
+static var overhead_standing := _saved_overhead()
 
 # The offline comparison tool can still opt into classic assets.
 static var foundry := true
@@ -127,20 +196,42 @@ static func _saved_marker() -> int:
 	cfg.load(settings_path)
 	return maxi(0, MARKER_VALUES.find(cfg.get_value("map", "pixel_actor", true)))
 
+static func _saved_overhead() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK: return true
+	return cfg.get_value("map","overhead_standing",true) != false
+
 static func pixel_pending() -> bool:
-	return _pending.has_section_key("map", "pixel_actor")
+	return _pending.has_section_key("map", "pixel_actor") or _pending.has_section_key("map","overhead_standing")
 
 static func pixel_enabled() -> bool:
 	return marker_style != MarkerStyle.ARROW
 
 static func store_option(section: String, key: String, value: Variant) -> bool:
+	if section == "portrait":
+		if healthy and key in ["pearl","home_skin","iron_skin","suit_black"]: return false
+		if key == "health_skin" and (not healthy or not Session.current): return false
+	if section == "portrait" and Session.current:
+		var archive: Dictionary = Session.current.files.get("progress",{}).get("escape",{}).get("archive",{})
+		if key == "health_skin" and not health_available(archive,value): return false
+		if key in ["home_skin","iron_skin"] and value != &"":
+			if not value in Skins.LIST or Skins.LIST[value].slot+"_skin" != key or not Skins.owns(archive,value): return false
+		if key == "pearl" and value is String and value == "skin" and not Skins.owns(archive,Skins.NUDE_TONE): return false
 	# Keep session changes across scenes and retry them together on the next write.
 	if section == "map" and key == "pixel_actor":
 		marker_style = maxi(0, MARKER_VALUES.find(value))
+	elif section == "map" and key == "overhead_standing":
+		overhead_standing = value
 	elif section == "map" and key == "lighting":
 		scene_quality = value
 	elif section == "interface" and key == "percent":
 		ui_percent = value
+	elif section == "interface" and key == "hud_opacity":
+		hud_opacity = value
+	elif section == "interface" and key == "healthy":
+		Skins.healthy = value
+	elif section == "interface" and key == "auto_fold":
+		auto_fold = value
 	elif section == "interface" and key == "minimap":
 		minimap_layout = value
 	elif section == "community" and key == "imbalance_fx":
@@ -153,8 +244,17 @@ static func store_option(section: String, key: String, value: Variant) -> bool:
 		moonlight_enabled = value == 1
 	elif section == "portrait" and key == "suit_black":
 		suit_black = value
+	elif section == "portrait" and key == "iron_skin":
+		iron_skin = value
+	elif section == "portrait" and key == "health_skin":
+		health_skin = value
+	elif section == "portrait" and key == "home_skin":
+		home_skin = value
 	elif section == "portrait" and key == "pearl":
 		fabric_style = maxi(Fabric.BLACK, FABRIC_VALUES.find(value))
+	if Session.current and section == "portrait" and key in ["pearl","health_skin","home_skin","iron_skin","suit_black"]:
+		_remember_wardrobe(Session.current)
+		return true
 	_pending.set_value(section, key, value)
 	var cfg := ConfigFile.new()
 	var result := cfg.load(settings_path)

@@ -34,7 +34,7 @@ func take_hit(damage: int, _knock_down: bool) -> void:
 	get_parent().player.reveal_on_damage(damage)
 	_damage = damage
 	_flash = FLASH_SECONDS
-	get_parent().player.action_reported.emit("木柱 · 伤害 %d　累计 %d" % [damage, total_damage], &"info")
+	get_parent().player.action_reported.emit(tr("木柱 · 伤害 %d　累计 %d") % [damage, total_damage], &"info")
 	set_process(true)
 	queue_redraw()
 

@@ -159,19 +159,23 @@ func economy() -> void:
 	var report := Report.new()
 	root.add_child(report)
 	report.present(p,cargo,0,0,true)
-	check(p.archive.stock.is_empty() and p.archive.coins==0,"preview")
+	check(p.archive.stock.is_empty() and p.archive.coins==0 and report.coins==9,"preview: 13 gross pays 9 without spending the carry")
 	report.present(p,cargo,0,0,false)
-	check(report.saved and p.archive.coins==13 and p.archive.shards==[2,2,2],"settlement and overflow")
+	check(report.saved and report.coins==9 and p.archive.coins==9 and p.archive.shards==[2,2,2],"settlement and overflow")
 	check(p.archive.stock.has("knife/4") and p.archive.stock.has("capsule/0"),"wear and capsule")
 	report.free()
 	var copy := Progress.new()
 	copy.run_id = p.run_id
 	check(copy.readable and copy.archive==p.archive and copy.bank(Progress.LIMIT,cargo.recordings,cargo),"reload settlement")
-	check(copy.archive.coins==13 and copy.archive.stock["knife/4"]==1 and copy.archive.shards==[2,2,2],"one shipment across slots")
+	check(copy.archive.coins==9 and copy.archive.stock["knife/4"]==1 and copy.archive.shards==[2,2,2],"one shipment across slots")
 	check(not copy.choose(&"luck",false) and not copy.choose(&"toes",true),"prevent maxed and unowned redemptions")
 	check(copy.choose(&"toes",false) and copy.choose(&"home",false)==false and copy.choose(&"eye",false) and copy.choose(&"current",false),"per-quality exchange")
 	check(copy.archive.shards==[0,0,0] and copy.skill_level(&"toes")==1,"consume exactly two")
-	check(p.draw_prizes(1).is_empty() and p.archive.coins==13,"stale writers cannot charge")
+	check(p.draw_prizes(1).is_empty() and p.archive.coins==9,"stale writers cannot charge")
+	# A fresh 5-coin shipment carries the previous 3/4 into its 3.75 award.
+	copy.run_id = "draw_funds"
+	var supplies := Progress.Cargo.new(Progress.Inventory.new(),&"exit")
+	check(copy.bank(Progress.LIMIT,{},supplies,50) and copy.archive.coins==13,"carry survives reload and shard exchange before draws")
 	check(not copy.withdraw(["knife/4","knife/4"],5) and not copy.withdraw(["unknown/0"],5),"reject excess")
 	check(copy.draw_prizes(2).is_empty(),"no invalid count")
 	var old := copy.archive.duplicate(true)
@@ -262,14 +266,16 @@ func alert_rewards() -> void:
 	root.add_child(report)
 	var balance: int = p.archive.coins
 	var expected := {0:0,9:0,10:1,19:1,89:8,90:9,99:9,100:10}
+	var gross := 0
 	for value in expected:
 		p.run_id = "alert_%d" % value
-		var award: int = expected[value]
+		gross += expected[value]
+		var award := floori(gross * .75) - balance
 		report.present(p,cargo,value,0,true)
-		check(report.coins==award and p.archive.coins==balance,"preview at %d"%value)
+		check(report.alert_bonus==expected[value] and report.coins==award and p.archive.coins==balance,"preview at %d"%value)
 		report.present(p,cargo,value,0,false)
 		balance += award
-		check(report.saved and report.coins==award and p.archive.coins==balance,"alert before level cap at %d"%value)
+		check(report.saved and report.alert_bonus==expected[value] and report.coins==award and p.archive.coins==balance,"alert before level cap at %d"%value)
 		p = Progress.new()
 		p.run_id = "alert_%d" % value
 		report.present(p,cargo,100,0,false)
@@ -279,7 +285,7 @@ func alert_rewards() -> void:
 	p.run_id = "files_and_alert"
 	cargo.tiers = [1,1,1]
 	report.present(p,cargo,89,0,false)
-	check(report.saved and report.alert_bonus==8 and report.coins==22 and Progress.new().archive.coins==balance+22,"stack alert coins and files")
+	check(report.saved and report.alert_bonus==8 and report.summary.gross_coins==22 and report.coins==17 and Progress.new().archive.coins==balance+17,"stack alert coins and files with prior half-coin")
 	report.free()
 
 func press(b: Button) -> void:
@@ -290,58 +296,101 @@ func press(b: Button) -> void:
 		event.pressed = down
 		root.push_input(event,true)
 
-func hat_reward() -> void:
+func skin_rewards() -> void:
+	const Skins := Pool.Skins
+	const Wardrobe := preload("res://pixel_top/residence/outfits.gd")
 	var config := ConfigFile.new()
 	var old := Pool.initial()
 	old.erase("santa_hat")
-	old.draws = 199
-	old.coins = 11
+	old.draws = 200
+	old.coins = 100
+	old.five = 89
+	old.choice_due = true
 	config.set_value("escape","credit",0)
+	config.set_value("escape","archive",old)
+	config.save(Progress.storage_path)
+	var p := Progress.new()
+	check(p.readable and not p.toggle_santa_hat(), "200 legacy draws no longer unlock hat")
+	var stale := Progress.new()
+	var all := Skins.remaining(p.archive)
+	check(all.size()==7, "seven unique skins")
+	var preview := Menu.new()
+	preview.view = Menu.View.BANNER
+	root.add_child(preview)
+	preview._switch_pool(true)
+	check(preview.cover_buttons.size()==5 and not preview.cover_buttons.has(Skins.HAT) and not preview.cover_buttons.has(Skins.NUDE_TONE),"only full illustrations featured")
+	preview.cover_buttons[Skins.SWIM].pressed.emit()
+	preview._cover(Skins.HAT)
+	check(preview.cover_id==Skins.SWIM and preview.cover_texture==load(Skins.LIST[Skins.SWIM].card),"preview cannot select unfeatured rewards")
+	preview.free()
+	var next := p.archive.duplicate(true)
+	next.skin_pool = Skins.counters(next)
+	next.skin_pool.five = 89
+	check(p._commit(next,p.tapes),"seed independent skin pity")
+	check(stale.draw_prizes(10,true).is_empty() and stale.archive.coins==100 and not stale.archive.has("skin_pool"),"stale skin roll rolls back")
+	for i in all.size():
+		if i:
+			next = p.archive.duplicate(true)
+			next.skin_pool.five = 89
+			check(p._commit(next,p.tapes),"seed skin pity")
+		var prizes := p.draw_prizes(1,true)
+		if prizes.is_empty():
+			check(false,"skin draw failed")
+			return
+		var prize: Dictionary = prizes.front()
+		check(prize.stars==5 and prize.id in all and Skins.owns(p.archive,prize.id),"new skin")
+		all.erase(prize.id)
+		p = Progress.new()
+		check(p.readable and Skins.remaining(p.archive)==all and p.archive.skin_pool.five==0,"skin persists without duplicates")
+		check(p.archive.five==89 and p.archive.choice_due and p.archive.draws==200,"ordinary pity unchanged")
+	check(p.draw_prizes(1).front().id==Pool.CHOICE and p.archive.skin_pool.draws==7,"ordinary draw preserves skin pity")
+	check(p.toggle_santa_hat() and Progress.new().wears_santa_hat,"hat can be worn after unlock")
+	var full := p.archive.duplicate(true)
+	check(p.draw_prizes(10,true).is_empty() and p.archive==full,"empty pool does not charge")
+	var bad := full.duplicate(true)
+	bad.skins.append(bad.skins.front())
+	check(not Pool.valid(bad),"duplicate ownership rejected")
+	bad = full.duplicate(true)
+	bad.skin_pool.five = 90
+	check(not Pool.valid(bad),"invalid skin pity rejected")
+	old.santa_hat = Pool.Hat.ON
+	check(Skins.HAT not in Skins.remaining(old) and Pool.valid(old),"legacy equipped hat never drops again")
+	old.santa_hat = Pool.Hat.UNCLAIMED
+	old.skins = Skins.LIST.keys()
+	old.skins.erase(Skins.HAT)
+	old.skin_pool = Skins.counters(old)
+	old.skin_pool.five = 88
+	old.draw_id = "11111111111111111111111111111111"
 	config.set_value("escape","archive",old)
 	config.save(Progress.storage_path)
 	var menu := Menu.new()
 	menu.view = Menu.View.BANNER
 	root.add_child(menu)
 	await process_frame
-	var p := menu.profile
-	var button := menu.sheet.get_node("SantaHat/Toggle") as Button
-	check(p.readable and not p.wears_santa_hat and button.disabled and not p.toggle_santa_hat(), "legacy 199 draws: hat locked")
-	var invalid := p.archive.duplicate(true)
-	invalid.santa_hat = Pool.Hat.ON
-	check(not Pool.valid(invalid), "reject early hat unlock")
-	menu._pull(1)
-	menu.stage.end()
-	await process_frame
-	var stale := Progress.new()
-	var before := p.archive.duplicate(true)
-	button = menu.sheet.get_node("SantaHat/Toggle")
-	check(p.archive.draws == 200 and not button.disabled and not p.wears_santa_hat, "single reaches claim on result page")
-	press(button)
-	check(p.wears_santa_hat and Progress.new().wears_santa_hat and not stale.toggle_santa_hat(), "claim equips, persists and rejects stale toggle")
-	before.revision += 1
-	before.santa_hat = Pool.Hat.ON
-	check(p.archive == before, "hat leaves wallet, history and pity intact")
-	menu._back()
-	await process_frame
-	press(menu.sheet.get_node("SantaHat/Toggle"))
-	check(Progress.new().archive.santa_hat == Pool.Hat.OFF, "unequip persists after leaving results")
+	menu._switch_pool(true)
+	check(menu.skin_pool and menu.cover_buttons.is_empty() and not menu.cover_texture,"last unfeatured reward keeps pool open without art")
 	menu._pull(10)
+	check(menu.results.back().id==Skins.HAT and menu._award(menu.results.back()).icon==load(Skins.LIST[Skins.HAT].card),"unfeatured hat has reveal art")
+	var n := menu.results.size()
+	check(n>0 and n<=2 and menu.stage.highlights.size()==1,"ten stops on last skin")
 	menu.stage.end()
 	await process_frame
-	check(p.archive.draws == 210 and p.archive.santa_hat == Pool.Hat.OFF, "more draws preserve choice")
-	press(menu.sheet.get_node("SantaHat/Toggle"))
-	check(Progress.new().wears_santa_hat and p.archive.coins == 0, "free re-equip on result page")
+	p = Progress.new()
+	check(p.archive.coins==100-n and p.archive.skin_pool.draws==n and p.archive.draws==200,"only actual rolls paid")
+	check(p.archive.santa_hat==Pool.Hat.OFF and Skins.remaining(p.archive).is_empty(),"drawn hat owned but not auto-worn")
+	menu._pull(1)
+	check(menu.view==Menu.View.RESULT and menu.profile.archive.coins==100-n,"closed pool cannot be pulled")
+	menu._back()
+	check(not menu.skin_pool and menu.view==Menu.View.BANNER,"empty banner returns to ordinary")
 	menu.free()
-	old.draws = 195
-	config.set_value("escape","archive",old)
-	config.save(Progress.storage_path)
-	var crossing := Progress.new()
-	check(crossing.draw_prizes(10).size() == 10 and crossing.archive.draws == 205 and crossing.toggle_santa_hat(), "ten pulls cross milestone")
-	old.draws = 250
-	config.set_value("escape","archive",old)
-	config.save(Progress.storage_path)
-	var veteran := Progress.new()
-	check(veteran.readable and veteran.archive.santa_hat == Pool.Hat.UNCLAIMED and veteran.toggle_santa_hat(), "past draws qualify without another pull")
+	var wardrobe := Wardrobe.new()
+	wardrobe.profile = p
+	root.add_child(wardrobe)
+	wardrobe.tabs[1].pressed.emit()
+	wardrobe.filters[2].pressed.emit()
+	wardrobe.choices[Wardrobe.Hat].pressed.emit()
+	check(Progress.new().wears_santa_hat,"wardrobe equips hat")
+	wardrobe.free()
 
 func common_choice() -> void:
 	var cfg := ConfigFile.new()
@@ -508,13 +557,15 @@ func expedition() -> void:
 		check(window.selection == keys.slice(0,-1),"remove final packed item at %d" % rank)
 		window.free()
 	host.free()
-	build.points.z = 5
-	build.sensitivity[&"sole"] = 2
+	# The restart scenario below selects rank 2 of the strength penalty.
+	build.points = Vector3i(2,0,5)
+	build.adjust_sensitivity(&"sole",build.sensitivity_remaining())
 	check(build.save(),"loadout")
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	await create_timer(.5).timeout
-	press(current_scene.get_node("Menu/Actions/Start"))
+	press(current_scene.get_node("Menu/Load"))
+	current_scene.get_node("SaveMenu").rows[0].pressed.emit()
 	await scene_changed
 	var home = current_scene
 	home.player.position = home.spring.position
@@ -527,7 +578,7 @@ func expedition() -> void:
 	if not pool is Menu: return
 	pool._back()
 	await process_frame
-	home.player.position = Vector2(148,40)
+	home.player.position = home.storage.position + Vector2.UP*18
 	await process_frame
 	await process_frame
 	press(home.prompt)
@@ -893,10 +944,11 @@ func check_previous_bag(count: int) -> void:
 
 func run() -> void:
 	var base := "user://archive_test_%d" % Time.get_ticks_usec()
+	Progress.profile_prefix = base+"_"
 	Build.storage_path = base+"_build.cfg"
 	rates()
 	Progress.storage_path = base+"_hat.cfg"
-	await hat_reward()
+	await skin_rewards()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))
 	Progress.storage_path = base+"_common.cfg"
 	await common_choice()
@@ -908,6 +960,7 @@ func run() -> void:
 	economy()
 	await packing_controls()
 	await expedition()
+	Progress.Session.current = null
 	var archive := Progress.storage_path
 	Progress.storage_path = base+"_cards.cfg"
 	await keycards()

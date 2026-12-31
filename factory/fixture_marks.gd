@@ -31,6 +31,10 @@ func _init() -> void:
 	note.hide()
 	add_child(note)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		previous = {}
+
 func mount(preview: HBoxContainer, column: VBoxContainer) -> void:
 	preview.add_child(self)
 	column.add_child(contents)
@@ -106,7 +110,7 @@ func present(info: Array) -> bool:
 		_door_type = info[3]
 		_clear(facts)
 		if data.tier:
-			_add(facts, "tier", "%d级" % data.tier, data.tier)
+			_add(facts, "tier", tr("%d级") % data.tier, data.tier)
 		_add(facts, data.kind, info[3])
 		_height = HeightBadge.new()
 		facts.add_child(_height)
@@ -122,7 +126,7 @@ func present(info: Array) -> bool:
 		if not rebuild:
 			_remove(facts.get_child(-1))
 		var label: String = States[data.state]
-		_add(facts, data.state, data.hint if data.hint.begins_with(label) else label + "\n" + data.hint)
+		_add(facts, data.state, tr(data.hint) if data.hint.begins_with(label) else tr(label) + "\n" + tr(data.hint))
 	previous = data
 	return true
 

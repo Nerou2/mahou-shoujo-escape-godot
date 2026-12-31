@@ -111,7 +111,7 @@ func _custody_variants(family: Binding.Family) -> void:
 			var mouth := body.binding_at(&"mouth")
 			mouths[mouth.kind] = true
 			if mouth.kind in LIGHT_GAGS: light += 1
-			check(body.is_worn(Binding.PLUG_CORE) == (mouth.kind == Kind.MOUTH_PLUG),"custody: plug core belongs to plug only")
+			check(body.is_worn(Binding.PLUG_CORE) == (mouth.trait_of("plug_socket") > 0),"custody: plug core belongs to plug only")
 			if body.nipple_rings: rings[body.binding_at(Chest).kind] = true
 			var fitted := legs.filter(body.is_worn)
 			check(fitted.size() == (3 if band == 2 else 1),"custody: stable leg count")
@@ -129,7 +129,7 @@ func _custody_variants(family: Binding.Family) -> void:
 			body.free()
 		var expected: int = [2,5,20 if family == Family.LEATHER else 5][band]
 		check(variants.size() == expected,"custody: all limb layouts at tier %d" % band)
-		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else LIGHT_GAGS + [Kind.BALL_GAG,Kind.CLOTH_WAD]
+		var pool := [Kind.HARNESS_GAG,Kind.OPENER,Kind.MOUTH_PLUG] if band == 2 else LIGHT_GAGS + [Kind.BALL_GAG,Kind.CLOTH_WAD,Kind.HARNESS_BIT]
 		check(mouths.size() == pool.size() and pool.all(mouths.keys().has),"custody: mouthpiece pool by alert")
 		if band < 2: check((light > 96) == (band == 0),"custody: light items favored only below 20")
 		var ring_pool: Array = [[],[Kind.TENSION_RING],[Kind.BELL_RING,Kind.VIBRATION_RING]][band]
@@ -138,14 +138,29 @@ func _custody_variants(family: Binding.Family) -> void:
 	for points in [0,20,40,69,70,100]:
 		rules.value = points
 		var body := _body(family)
-		body.equip_binding(&"mouth",Kind.BALL_GAG,false,true)
-		rules.fit_uniform_piece(body,&"mouth",rng,true)
-		var gag := body.binding_at(&"mouth")
-		check(gag.has_lock and gag.kind not in LIGHT_GAGS,"custody: no downgrade of locked ball gag")
-		if points >= 70:
-			check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag,"custody: high alert preset")
+		for origin in [Kind.BALL_GAG, Kind.BIT_GAG]:
+			for sample in (8 if points < 40 else 1):
+				rng.seed = sample
+				body.equip_binding(&"mouth",origin,false,true)
+				rules.fit_uniform_piece(body,&"mouth",rng,true)
+				var gag := body.binding_at(&"mouth")
+				check(gag.has_lock,"custody: retain mouth lock for %d at %d seed %d" % [origin,points,sample])
+				if origin == Kind.BALL_GAG:
+					check(gag.kind not in LIGHT_GAGS,"custody: no downgrade of locked ball gag")
+				if points >= 70:
+					check(gag.kind == Kind.HARNESS_GAG and gag.dildo_gag,"custody: high alert preset")
 		body.free()
 		body = _body(family)
+		if points >= 70:
+			var top := {}
+			for sample in 48:
+				rules.fit_uniform_piece(body,&"mouth",rng,true)
+				var drawn := body.binding_at(&"mouth")
+				check(drawn != null and drawn.has_lock and drawn.dildo_gag == (drawn.kind == Kind.HARNESS_GAG), "custody: only the ball takes the deep variant")
+				if not drawn: break
+				top[drawn.kind] = drawn.level
+				body.remove_binding(&"mouth")
+			check(top == {Kind.HARNESS_GAG:3,Kind.HARNESS_PLUG:4,Kind.HARNESS_OPENER:4}, "custody: vacant mouth top pool")
 		rules.order = {"repeat":1,"harness":1}
 		rules.fit_uniform_piece(body,&"mouth",rng,true)
 		check(body.binding_at(&"mouth").kind == Kind.HARNESS_GAG,"custody: mandatory harness precedes random mouthpieces")
@@ -559,6 +574,8 @@ func _layered_custody(bag: bool) -> void:
 	body.equip_binding(&"armbinder")
 	check(not body.is_worn(&"armbinder") and body.upper_rope.back == Upper.Back.PRAYER, "layers: incompatible rear blocks direct fitting")
 	patrol.rng.seed = 5
+	# Keep the outer suit fixture independent of the random ankle stocks, which block it.
+	body.equip_binding(&"ankle", Kind.ANKLE_SHACKLES)
 	patrol.alert.value = 70
 	patrol.apply_custody()
 	check(body.upper_rope.front == Upper.Front.JAPANESE and body.upper_rope.back == Upper.Back.STRAIGHT, "layers: custody retains front and changes rear")

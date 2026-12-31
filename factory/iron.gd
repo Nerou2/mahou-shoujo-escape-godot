@@ -3,7 +3,8 @@ extends "res://factory/patrol.gd"
 enum Act { FREE, CLAW, SWEEP, PULSE, WINDUP, CHARGE, HOLD, BREACH, JAB, LEAD, HAMMER, ANCHOR, DEPLOY, RETRACT }
 const Openable := preload("res://factory/openable.gd")
 const Lanes := preload("res://factory/iron_lanes.gd")
-const MAX_HP := 360
+const MAX_HP := 432
+const WALL_STUN := 2.0
 const HAMMER_RADIUS := 60.0
 const CORE_RADIUS := 25.0
 const SWEEP_HALF := PI * 105 / 180
@@ -28,6 +29,8 @@ const SHIELD_DURATION := 5.0
 const SHIELD_COOLDOWN := 10.0
 const DEPLOY_WINDUP := 2.0
 const DEPLOY_RECOVERY := 1.25
+# Leave room for the gun and its ammo strip above the shield bearer.
+const DEPLOY_RANGE := 62.0
 const SHIELD_HALF := PI/3
 const SHIELD_RADIUS := 23.0
 const TIMERS := ["shield_left","shield_cooldown","peek_left","overheat","interrupt_guard","rest","idle_heat","lane_wait","withdraw","lure_time","peace"]
@@ -55,7 +58,6 @@ var recognized_decoy := false
 var last_move := Act.FREE
 var prior_move := Act.FREE
 var fooled := 0
-var peace := 0.0
 var cooldowns := {}
 var misses := 0
 var follow := false
@@ -71,7 +73,6 @@ const STRIKE_TIME := .72
 const CLAW_RADIUS := 12.0
 const SWEEP_RADIUS := 47.0
 const PULSE_RADIUS := 96.0
-const RECOVERY_DELAY := 8.0
 const RECOVERY_PER_SECOND := 6.0
 const HP := [24.0,24.0]
 const INTERVAL := [4.0,3.0]
@@ -88,7 +89,6 @@ var turn := 0
 var fault := 0.0
 var introduced := false
 var distant := 0.0
-var recovery := 0.0
 var panel
 var controls
 var world
@@ -141,8 +141,9 @@ static func valid_state(state: Variant, door_count: int) -> bool:
 
 func _ready() -> void:
 	iron = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	max_health = MAX_HP
-	speed = 25.6
+	speed = 28.8
 	view_degrees = 210
 	view_distance = 156
 	world = get_parent().get_parent()
@@ -163,6 +164,7 @@ func _sync_collision() -> void:
 func restore_ai() -> void:
 	phase = maxi(phase,phase_for_health())
 	global_position = lanes.redirect(global_position)
+	_art.deploy_site = _deployment_site() if act==Act.DEPLOY else Vector2.INF
 	if not lanes.edges.has(peek_road): _forget_peeks()
 	if shield_road!=Vector2.ZERO and not lanes.edges.has(shield_road): shield_left = 0
 
@@ -208,7 +210,7 @@ func release() -> void:
 		controls.detach()
 	act = Act.FREE
 	panel = null
-	attack_wait = 1.4 if phase < 3 else .85
+	attack_wait = 1.2 if phase < 3 else .7
 	follow = false
 	capture = 0
 
@@ -275,8 +277,12 @@ func _cycle() -> void:
 	cycle = (cycle+1)%5
 	left = 3.0 if capture>=100 else INTERVAL[tier]
 
+func _can_reach_panel(door: Openable) -> bool:
+	if door == encounter.exit_gate or global_position.distance_squared_to(door.global_position) > 85.0 * 85.0: return false
+	return sight.room.clear_between(global_position,door.global_position,0,door)
+
 func breach(door) -> void:
-	if act != Act.FREE: return
+	if act != Act.FREE or not _can_reach_panel(door): return
 	panel = door
 	act = Act.BREACH
 	rotation = global_position.angle_to_point(door.global_position)
@@ -371,18 +377,7 @@ func _physics_process(delta: float) -> void:
 		world.miracle.say("sight")
 
 func _recover(delta: float) -> void:
-	if health <= 0 or health >= max_health or down_left > 0 or act != Act.FREE or mode not in [Mode.PATROL,Mode.RETURN,Mode.INVESTIGATE]:
-		recovery = 0.0
-		peace = 0
-		return
-	peace = minf(RECOVERY_DELAY+delta,peace+delta)
-	recovery += clampf(peace-RECOVERY_DELAY,0,delta) * RECOVERY_PER_SECOND
-	var gain := floori(recovery + 0.000001)
-	if gain == 0: return
-	health = mini(max_health,health + gain)
-	recovery = 0.0 if health == max_health else maxf(0.0,recovery - gain)
-	status_changed.emit()
-
+	_advance_recovery(delta, RECOVERY_PER_SECOND if act == Act.FREE else 0.0)
 
 func shield_axis() -> Vector2:
 	return global_position.direction_to(shield_source if shield_road==Vector2.ZERO else lanes.edges[shield_road])
@@ -409,7 +404,28 @@ func _begin_deployment() -> void:
 	act = Act.DEPLOY
 	left = DEPLOY_WINDUP
 	aim = shield_axis()
+	if aim.is_zero_approx(): aim = Vector2.from_angle(rotation)
+	rotation = aim.angle()
 	follow = false
+	_art.deploy_site = _deployment_site()
+
+func _deployment_site() -> Vector2:
+	var grid: Paths.Grid = encounter.grid_for(self)
+	var rear := -aim.normalized()
+	# Check the entire path so a clear floor on the far side of a door never qualifies.
+	for angle in [0,30,-30,50,-50,70,-70]:
+		var direction := rear.rotated(deg_to_rad(angle))
+		for distance: float in [DEPLOY_RANGE,46.0,34.0,26.0]:
+			var site := global_position + direction*distance
+			if not grid.can_stand(site) or not grid.clear_between(global_position,site): continue
+			if site.distance_to(actor.global_position)<BOX_RADIUS+Actor.RIM_RADIUS: continue
+			var occupied := false
+			for unit in encounter.enemies:
+				if unit.health>0 and site.distance_to(unit.global_position)<BOX_RADIUS+unit.hull_radius:
+					occupied = true
+					break
+			if not occupied: return site
+	return Vector2.INF
 
 func raise_shield(source: Vector2, road := Vector2.ZERO) -> bool:
 	if shield_cooldown>0 or source==global_position: return false
@@ -594,7 +610,10 @@ func _update_behavior(delta: float) -> void:
 			if act==Act.DEPLOY:
 				act = Act.RETRACT
 				left = DEPLOY_RECOVERY
-				encounter.deploy_iron_turret(global_position)
+				# A door can close or the chassis can be pushed during the windup.
+				var site := _deployment_site()
+				_art.deploy_site = site
+				if site.is_finite(): encounter.deploy_iron_turret(site)
 			else:
 				act = Act.FREE
 				left = 0.0
@@ -602,7 +621,7 @@ func _update_behavior(delta: float) -> void:
 	var offset := actor.global_position-global_position
 	if act == Act.BREACH:
 		if panel.opened: tactics.opened(self,panel)
-		if panel.breached or (panel.opened and not tactics.forcing(self,panel)) or global_position.distance_to(panel.global_position)>85:
+		if panel.breached or (panel.opened and not tactics.forcing(self,panel)) or not _can_reach_panel(panel):
 			act = Act.FREE
 		elif left<=0:
 			_art.resolve(self,panel.global_position,true)
@@ -684,8 +703,7 @@ func _advance_charge(delta: float) -> void:
 			door.break_panel()
 		else:
 			heat = minf(100,heat+30)
-			down_duration = 3
-			down_left = down_duration
+			_apply_stun(WALL_STUN,true)
 	_finish(landed)
 	face_last_sighting()
 
@@ -850,7 +868,7 @@ func _start_attack(move: Act, offset: Vector2) -> bool:
 	return true
 
 func description() -> String:
-	return super()+"\n阶段 %d · 热量 %d / 100" % [phase,roundi(heat)]+"\n捕缚强化  %d / 4" % upgrade
+	return super()+tr("\n阶段 %d · 热量 %d / 100") % [phase,roundi(heat)]+tr("\n捕缚强化  %d / 4") % upgrade
 
 func unit_portrait() -> Texture2D:
 	return _art.portrait
@@ -861,8 +879,9 @@ func _draw() -> void:
 	special.draw(self)
 	var lift := 7 if down_left>0 else 0
 	draw_set_transform(Vector2(0,-lift).rotated(-global_rotation),-global_rotation)
-	_draw_status(-24+lift)
+	var status_y := _art.status_y() + lift
+	_draw_status(status_y)
 	if health>0:
 		var shade := Color("#ff5346") if overheat>0 or phase==3 else Color("#ff9044") if phase==2 else Color("#ffd064")
-		draw_rect(Rect2(-9,-21+lift,18,1.6),Color("#161e29"))
-		draw_rect(Rect2(-9,-21+lift,18*(overheat/5 if overheat>0 else heat/100),1.6),shade)
+		draw_rect(Rect2(-9,status_y+3,18,1.6),Color("#161e29"))
+		draw_rect(Rect2(-9,status_y+3,18*(overheat/5 if overheat>0 else heat/100),1.6),shade)
