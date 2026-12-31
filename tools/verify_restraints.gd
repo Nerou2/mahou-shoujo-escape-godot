@@ -493,25 +493,28 @@ func check_state_names() -> void:
 	check(rope.trait_of("slip_track") == Traits.of(Binding.Kind.ROPE, "slip_track"), "其余状态下 slip_track 为表值")
 
 # 收尾只有一条路：身体脚本之外不得调它的 _ 方法、替它发汇总信号、或静音它。
+# 按名字认，不猜接收者；只有直接写的 set_block_signals 别的节点也在用，才看接收者是不是身体。
 func funnel_problems(sources: Dictionary) -> Array[String]:
-	var emit := RegEx.create_from_string("\\b(?:equipment_changed|durability_changed)\\s*\\.\\s*emit\\b|\\bemit_signal\\(\\s*&?\"(?:equipment|durability)_changed\"")
-	# 别名：类型写成 Body 的变量与参数，或从 .body／BodyParts 节点取来的变量。
-	var alias := RegEx.create_from_string("(?m)\\b(\\w+)\\s*:\\s*(?:[A-Za-z_]\\w*\\.)*Body\\b|\\bvar\\s+(\\w+)\\s*(?::=|=)\\s*(?:[\\w.]+\\.body\\b(?![.(\\[])|[^\\n]*BodyParts[\"')]*\\s*$)")
+	var declared := RegEx.create_from_string("(?m)^(?:static )?func (_\\w+)").search_all(FileAccess.get_file_as_string(BODY))
+	var own := "|".join(PackedStringArray(declared.map(func(hit: RegExMatch): return hit.get_string(1))))
+	var private := RegEx.create_from_string("(?<!\\bself|\\bsuper)\\.\\s*(?:%s)\\b|[\"'](?:%s)[\"']" % [own, own])
+	# 汇总信号名只许拿来接线；取出来、按字符串发都算。
+	var emit := RegEx.create_from_string("\\b(?:equipment|durability)_changed\\b(?!\\s*\\.\\s*(?:dis)?connect\\b)")
+	# 别名：类型写成 Body 的变量与参数，或从 body／.body／BodyParts 节点取来的变量。
+	var alias := RegEx.create_from_string("(?m)\\b(\\w+)\\s*:\\s*(?:[A-Za-z_]\\w*\\.)*Body\\b|\\bvar\\s+(\\w+)\\s*(?::=|=)\\s*(?:(?:[\\w.]+\\.)?body\\b(?![.(\\[])|[^\\n]*BodyParts[\"')]*\\s*$)")
 	var found: Array[String] = []
 	for path: String in sources:
 		if path == BODY: continue
 		var text := scrub(sources[path], true)
-		var strings := RegEx.create_from_string("\"(?:\\\\.|[^\"\\\\\\n])*\"").search_all(text)
+		var strings := RegEx.create_from_string("\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'").search_all(text)
 		var names := {"\\w*[Bb]ody": true, "BodyParts[\"')]*": true}
 		for hit in alias.search_all(text):
 			names[hit.get_string(1) if hit.get_string(1) else hit.get_string(2)] = true
-		var receiver := "(?<!\\w)(?:%s)\\s*\\." % "|".join(PackedStringArray(names.keys()))
-		var private := RegEx.create_from_string(receiver + "(?:_\\w+\\s*\\(|call(?:v|_deferred)?\\(\\s*&?\"_|_\\w+\\.(?:call|bind))")
-		var mute := RegEx.create_from_string(receiver + "set_block_signals\\b")
+		var mute := RegEx.create_from_string("(?<!\\w)(?:%s)\\s*\\.\\s*set_block_signals\\b|[\"']set_block_signals[\"']" % "|".join(PackedStringArray(names.keys())))
 		for rule in [["调身体的私有方法", private], ["对身体发汇总信号", emit], ["静音身体", mute]]:
 			for hit in rule[1].search_all(text):
-				# 整个落在一个字符串里的只是文字。
-				if strings.any(func(span: RegExMatch): return span.get_start() < hit.get_start() and hit.get_end() < span.get_end()): continue
+				# 落在一句更长的字符串里的只是文字；字符串就是这个名字的，是按名字调用。
+				if strings.any(func(span: RegExMatch): return span.get_start() < hit.get_start() and hit.get_end() < span.get_end() and span.get_string().length() > hit.get_string().length() + 2): continue
 				found.append("%s:%d %s %s" % [path, text.left(hit.get_start()).count("\n") + 1, rule[0], hit.get_string().strip_edges()])
 	return found
 
