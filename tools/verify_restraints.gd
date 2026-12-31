@@ -3,11 +3,16 @@ extends SceneTree
 # Checks player/restraints.json against the Kind enum, and the trait list in docs/spec/restraints.md.
 # Reads the files directly, so a broken table is named here instead of failing somewhere in the game.
 # 静态检查：产品脚本不得用名单按种类判断；每个谓词要有调用者，问到的名称要登记过。
+# 全身谓词另在真实身体类上逐项核对取值；换掉的旧汇总名不得再出现。
 const Binding := preload("res://player/restraint.gd")
 const Traits := preload("res://player/restraint_traits.gd")
 const RoomsCheck := preload("res://tools/verify_rooms.gd")
 const DOC := "res://docs/spec/restraints.md"
 const BODY := "res://player/body_parts.gd"
+const Body := preload("res://player/body_parts.gd")
+# 全身谓词换掉的旧名称。写成标识符一律红；不是谓词名的那些，写成整段字符串（按名字取值）也红。
+const RETIRED := ["arm_grade", "leg_grade", "leg_impairment", "fully_bound", "ankles_only", "hands_bound", "feet_bound",
+	"ankles_together", "blindfold_level", "gag_pressure", "gag_cast_chance", "breathless"]
 # 静态检查的用例写在这个假文件里，不落盘。
 const PROBE := "res://factory/probe.gd"
 # 谓词名字写错要立刻报错，不能当 0 用掉；报错打印没法在进程内观测，所以守 of() 的判断本身。
@@ -80,16 +85,37 @@ func problems(table) -> Array[String]:
 		else: found.append_array(row_problems(key, table[key]))
 	return found
 
-# The first column of the table under "## 谓词" must be exactly the registered names.
+# The first column of the tables under "## 谓词" and "## 全身谓词" must be exactly the registered names.
 func doc_problems(doc: String) -> Array[String]:
-	var section := doc.replace("\r", "").get_slice("\n## 谓词\n", 1).get_slice("\n## ", 0)
 	var pattern := RegEx.create_from_string("(?m)^\\| `([^`]+)` \\|")
-	var listed: Array = pattern.search_all(section).map(func(hit: RegExMatch): return hit.get_string(1))
 	var found: Array[String] = []
-	for id: String in Traits.NAMES:
-		if id not in listed: found.append("文档缺少谓词 " + id)
-	for id: String in listed:
-		if id not in Traits.NAMES: found.append("文档多出谓词 " + id)
+	for table in [["谓词", Traits.NAMES], ["全身谓词", Traits.BODY_NAMES]]:
+		var section := doc.replace("\r", "").get_slice("\n## %s\n" % table[0], 1).get_slice("\n## ", 0)
+		var listed: Array = pattern.search_all(section).map(func(hit: RegExMatch): return hit.get_string(1))
+		for id: String in table[1]:
+			if id not in listed: found.append("文档缺少%s %s" % [table[0], id])
+		for id: String in listed:
+			if id not in table[1]: found.append("文档多出%s %s" % [table[0], id])
+	return found
+
+# “嘴有没有被占”靠全身谓词 mouth_bound 大于 0 判断，能占嘴的种类都得写它。
+func mouth_problems(table: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	for key: String in table:
+		var traits: Dictionary = table[key].traits
+		if (traits.has("mouth_piece") or key == "LATEX_SUIT_II") and traits.get("mouth_bound", 0) <= 0:
+			found.append(key + " 占嘴却没写 mouth_bound")
+	return found
+
+func retired_problems(sources: Dictionary) -> Array[String]:
+	var alt := "|".join(PackedStringArray(RETIRED))
+	var gone := "|".join(PackedStringArray(RETIRED.filter(func(id: String): return id not in Traits.BODY_NAMES)))
+	var used := RegEx.create_from_string("\\b(%s)\\b" % alt)
+	var named := RegEx.create_from_string("[\"'](%s)[\"']" % gone)
+	var found: Array[String] = []
+	for path: String in sources:
+		for hit in used.search_all(scrub(sources[path])) + named.search_all(scrub(sources[path], true)):
+			found.append("%s 用了换掉的旧名称 %s" % [path, hit.get_string(1)])
 	return found
 
 func worth_problems(table: Dictionary) -> Array[String]:
@@ -283,16 +309,19 @@ func table_problems(sources: Dictionary) -> Array[String]:
 func caller_problems(sources: Dictionary) -> Array[String]:
 	var call := RegEx.create_from_string("(?:\\b([A-Za-z_]\\w*)(?:\\([^()\\n]*\\)|\\[[^\\[\\]\\n]*\\])?\\s*\\.\\s*)?(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
 	var asked := {}
+	var asked_body := {}
 	var found: Array[String] = []
 	for path: String in sources:
 		for hit in call.search_all(scrub(sources[path], true)):
 			var receiver := hit.get_string(1)
 			var id := hit.get_string(2)
 			var whole_body := receiver.to_lower().ends_with("body") or (path == BODY and receiver in ["", "self"])
-			if not whole_body: asked[id] = true
+			(asked_body if whole_body else asked)[id] = true
 			if id not in (Traits.BODY_NAMES if whole_body else Traits.NAMES): found.append("%s 问了没登记的%s %s" % [path, "全身谓词" if whole_body else "谓词", id])
 	for id: String in Traits.NAMES:
 		if not asked.has(id): found.append("谓词没有调用者 " + id)
+	for id: String in Traits.BODY_NAMES:
+		if not asked_body.has(id): found.append("全身谓词没有调用者 " + id)
 	return found
 
 # Each edit breaks one thing. The report must name it.
@@ -331,14 +360,16 @@ func check_doc_detection(doc: String) -> void:
 	check("文档缺少谓词 special_lock" in doc_problems(missing), "文档漏列谓词须判红")
 	var extra := doc.replace("| `lockable` |", "| `locked` | 多余 |\n| `lockable` |")
 	check("文档多出谓词 locked" in doc_problems(extra), "文档多列谓词须判红")
+	check("文档缺少全身谓词 blinded" in doc_problems(doc.replace("| `blinded` |", "| blinded |")), "文档漏列全身谓词须判红")
+	check("文档多出全身谓词 sighted" in doc_problems(doc.replace("| `blinded` |", "| `sighted` | 多余 |\n| `blinded` |")), "文档多列全身谓词须判红")
 
-# 未登记的谓词名不能当 0 悄悄用掉（契约第 3 节）。守住 of() 里的那段判断。
-func guard_problems(source: String) -> Array[String]:
-	var body := source.get_slice("func of(", 1).get_slice("\nstatic func ", 0)
-	if body.is_empty(): return ["restraint_traits.gd 里找不到 of()"]
+# 未登记的谓词名不能当 0 悄悄用掉（契约第 3 节）。守住 of() 和身体 trait_of() 里的那段判断。
+func guard_problems(source: String, head := "func of(", test := "name not in NAMES") -> Array[String]:
+	var body := source.replace("\r", "").get_slice(head, 1).get_slice("\nfunc ", 0).get_slice("\nstatic func ", 0)
+	if body.is_empty(): return ["找不到 " + head]
 	var found: Array[String] = []
-	if not "name not in NAMES" in body: found.append("of() 须先把名字和 NAMES 比一遍")
-	if not "push_error" in body: found.append("of() 对没登记的名字须 push_error，不能当 0")
+	if not test in body: found.append(head + " 须先核对名字是否登记")
+	if not "push_error" in body: found.append(head + " 对没登记的名字须 push_error，不能当 0")
 	return found
 
 # 名单检查的反例与正例：每种写法各造一段，前者必须点名，后者不许误报。别名、三元、match 相邻分支、名字写的名单都在这里。
@@ -389,6 +420,92 @@ func check_caller_detection(sources: Dictionary) -> void:
 	var dropped := {}
 	for path: String in sources: dropped[path] = sources[path].replace("\"metal\"", "\"weakens\"")
 	check("谓词没有调用者 metal" in caller_problems(dropped), "没有调用者的谓词须判红")
+	for asked: String in ["actor.body.trait_of(\"arm_grade\")", "body.trait_of(\"tape\")"]:
+		var extra := sources.duplicate()
+		extra[PROBE] = "\tif %s: pass" % asked
+		check(caller_problems(extra).any(func(message: String): return "问了没登记的全身谓词" in message), "问全身没登记的名称须判红：" + asked)
+	var mute := {}
+	for path: String in sources: mute[path] = sources[path].replace("body.trait_of(\"hands_bound\")", "body.trait_of(\"feet_bound\")")
+	check("全身谓词没有调用者 hands_bound" in caller_problems(mute), "没有调用者的全身谓词须判红")
+
+# 旧名称写成字段、局部名或按名字取值都要点名；注释、同形的谓词名字符串和带下划线的缓存不算。
+func check_retired_detection() -> void:
+	for snippet: String in ["\tif body.arm_grade > 0: pass", "\tvar breathless := true", "\tbody.get(\"blindfold_level\")", "\tif p.body.ankles_together: pass"]:
+		check(not retired_problems({PROBE: snippet}).is_empty(), "旧名称须判红：" + snippet)
+	for snippet: String in ["\t# arm_grade", "\tif body.trait_of(\"breathless\"): pass", "\t_ankles_together = true", "\tvar s := \"res://breathless.svg\""]:
+		check(retired_problems({PROBE: snippet}).is_empty(), "旧名称检查误报：" + snippet)
+
+func check_mouth_detection(source: Dictionary) -> void:
+	for key: String in ["BIT_GAG", "LATEX_SUIT_II"]:
+		var table := source.duplicate(true)
+		table[key].traits.erase("mouth_bound")
+		check(key + " 占嘴却没写 mouth_bound" in mouth_problems(table), "占嘴的种类漏写 mouth_bound 须判红：" + key)
+
+# 全身谓词的取值：真实身体类上穿真实实物，逐项给期望等级；没列出的名称应为 0。
+func check_body_values() -> void:
+	var K := Binding.Kind
+	var mouth: StringName = &"mouth"
+	var cases: Array = [["什么都没戴", [], {}]]
+	for level in range(1, 6): cases.append(["眼罩 %d 级" % level, [[&"eyes", K.BLINDFOLD, {"level": level}]], {"blinded": level}])
+	# 口部举例表（契约第 5 节）各行，含口套另加的 8。
+	for row in [["口衔", K.BIT_GAG], ["X形胶带", K.X_GAG], ["白布口塞", K.CLOTH_GAG]]:
+		cases.append([row[0], [[mouth, row[1], {}]], {"mouth_bound": 20, "voice_strain": 4}])
+	cases.append_array([
+		["开口器", [[mouth, K.OPENER, {}]], {"mouth_bound": 50, "voice_strain": 8}],
+		["普通口球", [[mouth, K.BALL_GAG, {}]], {"mouth_bound": 50, "voice_strain": 12}],
+		["取出内件的口栓", [[mouth, K.MOUTH_PLUG, {"open": true}]], {"mouth_bound": 50, "voice_strain": 12}],
+		["布团", [[mouth, K.CLOTH_WAD, {}]], {"mouth_bound": 50, "voice_strain": 16, "breathless": 1}],
+		["马具口球", [[mouth, K.HARNESS_GAG, {}]], {"mouth_bound": 50, "voice_strain": 20}],
+		["马具口球加口套", [[mouth, K.HARNESS_GAG, {}], [Binding.MUZZLE, K.MUZZLE, {}]], {"mouth_bound": 50, "voice_strain": 28, "breathless": 1}],
+		["马具口球加松脱的口套", [[mouth, K.HARNESS_GAG, {}], [Binding.MUZZLE, K.MUZZLE, {"fit": 0.4}]], {"mouth_bound": 50, "voice_strain": 20}],
+		["假阳具口球松脱", [[mouth, K.BALL_GAG, {"dildo": true, "fit": 0.4}]], {"mouth_bound": 75, "voice_strain": 30, "breathless": 1}],
+		["带内件的口栓松脱", [[mouth, K.MOUTH_PLUG, {"fit": 0.4}]], {"mouth_bound": 75, "voice_strain": 30, "breathless": 1}],
+		["假阳具口球", [[mouth, K.BALL_GAG, {"dildo": true}]], {"mouth_bound": 100, "voice_strain": 30, "breathless": 1}],
+		["带内件的口栓", [[mouth, K.MOUTH_PLUG, {}]], {"mouth_bound": 100, "voice_strain": 30, "breathless": 1}],
+		["马具假阳具口球", [[mouth, K.HARNESS_GAG, {"dildo": true}]], {"mouth_bound": 100, "voice_strain": 40, "breathless": 1}],
+		["马具假阳具口球加口套", [[mouth, K.HARNESS_GAG, {"dildo": true}], [Binding.MUZZLE, K.MUZZLE, {}]], {"mouth_bound": 100, "voice_strain": 48, "breathless": 1}],
+		["项圈紧勒", [[&"neck", K.COLLAR, {"fit": 1.0}]], {"neck_pressure": 25}],
+		["项圈贴身", [[&"neck", K.COLLAR, {"fit": 0.7}]], {"neck_pressure": 10}],
+		["项圈松动", [[&"neck", K.COLLAR, {"fit": 0.4}]], {}],
+		["大臂带", [[&"mid_upper_arm", K.BELT, {}]], {"arm_bound": 1}],
+		["小臂带", [[&"mid_forearm", K.BELT, {}]], {"arm_bound": 2}],
+		["腕带", [[&"wrist", K.BELT, {}]], {"arm_bound": 2, "hands_bound": 1}],
+		["腕带加小臂带", [[&"wrist", K.BELT, {}], [&"mid_forearm", K.BELT, {}]], {"arm_bound": 3, "hands_bound": 1}],
+		["大腿带", [[&"mid_thigh", K.BELT, {}]], {"leg_bound": 1}],
+		["小腿带", [[&"mid_calf", K.BELT, {}]], {"leg_bound": 2}],
+		["踝带", [[&"ankle", K.BELT, {}]], {"feet_bound": 1, "ankles_together": 1}],
+		["脚趾铐", [[&"toes", K.TOE_CUFFS, {}]], {"feet_bound": 1}],
+		["大腿带加踝带", [[&"mid_thigh", K.BELT, {}], [&"ankle", K.BELT, {}]], {"leg_bound": 1, "feet_bound": 1, "ankles_together": 1}],
+		["大腿带、小腿带加脚趾铐", [[&"mid_thigh", K.BELT, {}], [&"mid_calf", K.BELT, {}], [&"toes", K.TOE_CUFFS, {}]], {"leg_bound": 3, "feet_bound": 1}],
+		["短链脚镣", [[&"ankle", K.SHORT_ANKLE_SHACKLES, {}]], {"leg_bound": 2}],
+		["未勒紧的皮革踝铐", [[&"ankle", K.LEATHER_ANKLE_CUFFS, {"fit": 1.0}]], {"leg_bound": 2}],
+		["勒紧的皮革踝铐", [[&"ankle", K.LEATHER_ANKLE_CUFFS, {"fit": 1.5}]], {"leg_bound": 2, "feet_bound": 1, "ankles_together": 1}],
+		["Ⅱ型全身衣", [[Binding.SUIT_FRONT, K.LATEX_SUIT_II, {}]], {"arm_bound": 3, "leg_bound": 3, "hands_bound": 1, "feet_bound": 1, "ankles_together": 1, "mouth_bound": 100, "voice_strain": 40, "breathless": 1}],
+	])
+	for row: Array in cases:
+		var body := Body.new()
+		root.add_child(body)
+		for piece: Array in row[1]:
+			var options: Dictionary = piece[2]
+			var item := Binding.new(piece[1], options.get("level", body.binding_at(mouth).level if piece[1] == K.MUZZLE else 0))
+			item.dildo_gag = options.get("dildo", false)
+			if options.has("fit"): item.set_fit(options.fit)
+			check(body.commit_binding(piece[0], item), row[0] + "：穿不上")
+			if options.get("open", false): body.remove_binding(Binding.PLUG_CORE)
+		check_levels(body, row[0], row[2])
+		# 变身期间全部归零，解除后回到原值。
+		body.miracle_rank = 1
+		body.settle_equipment()
+		check_levels(body, row[0] + "（变身中）", {})
+		body.miracle_rank = 0
+		body.settle_equipment()
+		check_levels(body, row[0] + "（解除变身）", row[2])
+		body.free()
+
+func check_levels(body: Body, label: String, expected: Dictionary) -> void:
+	for id: String in Traits.BODY_NAMES:
+		var got := body.trait_of(id)
+		check(got == expected.get(id, 0), "%s 的全身 %s 应为 %d，实际 %d" % [label, id, expected.get(id, 0), got])
 
 func check_worth_detection(source: Dictionary) -> void:
 	var table := source.duplicate(true)
@@ -398,6 +515,8 @@ func check_worth_detection(source: Dictionary) -> void:
 # 守门本身也要能红：去掉 push_error 就抓不住了。
 func check_guard_detection(entry: String) -> void:
 	check(not guard_problems(entry.replace("push_error(", "print(")).is_empty(), "of() 去掉 push_error 须判红")
+	var body := FileAccess.get_file_as_string(BODY)
+	check(not guard_problems(body.replace("push_error(\"Unknown body trait", "print(\"Unknown body trait"), "func trait_of(", "id not in Binding.Traits.BODY_NAMES").is_empty(), "身体 trait_of() 去掉 push_error 须判红")
 
 # 游戏读到的行须与文件相同。读不到的种类只报它自己，不再逐条往下比。
 func check_entry(table: Dictionary) -> void:
@@ -498,8 +617,8 @@ func check_state_names() -> void:
 # 收尾只有一条路：身体脚本之外不得调它的 _ 方法、替它发汇总信号、或静音它。
 # 按名字认，不猜接收者；只有直接写的 set_block_signals 别的节点也在用，才看接收者是不是身体。
 func funnel_problems(sources: Dictionary) -> Array[String]:
-	var declared := RegEx.create_from_string("(?m)^(?:static )?func (_\\w+)").search_all(FileAccess.get_file_as_string(BODY))
-	var own := "|".join(PackedStringArray(declared.map(func(hit: RegExMatch): return hit.get_string(1))))
+	var declared := RegEx.create_from_string("(?m)^(?:(?:static )?func (_\\w+)|var (_(?:%s))\\b)" % "|".join(PackedStringArray(Traits.BODY_NAMES))).search_all(FileAccess.get_file_as_string(BODY))
+	var own := "|".join(PackedStringArray(declared.map(func(hit: RegExMatch): return hit.get_string(1) + hit.get_string(2))))
 	var private := RegEx.create_from_string("(?<!\\bself|\\bsuper)\\.\\s*(?:%s)\\b|[\"'](?:%s)[\"']" % [own, own])
 	# 汇总信号名只许拿来接线；取出来、按字符串发都算。
 	var emit := RegEx.create_from_string("\\b(?:equipment|durability)_changed\\b(?!\\s*\\.\\s*(?:dis)?connect\\b)")
@@ -514,7 +633,7 @@ func funnel_problems(sources: Dictionary) -> Array[String]:
 		for hit in alias.search_all(text):
 			names[hit.get_string(1) if hit.get_string(1) else hit.get_string(2)] = true
 		var mute := RegEx.create_from_string("(?<!\\w)(?:%s)\\s*\\.\\s*set_block_signals\\b|[\"']set_block_signals[\"']" % "|".join(PackedStringArray(names.keys())))
-		for rule in [["调身体的私有方法", private], ["对身体发汇总信号", emit], ["静音身体", mute]]:
+		for rule in [["用身体的私有成员", private], ["对身体发汇总信号", emit], ["静音身体", mute]]:
 			for hit in rule[1].search_all(text):
 				# 落在一句更长的字符串里的只是文字；字符串就是这个名字的，是按名字调用。
 				if strings.any(func(span: RegExMatch): return span.get_start() < hit.get_start() and hit.get_end() < span.get_end() and span.get_string().length() > hit.get_string().length() + 2): continue
@@ -525,7 +644,7 @@ func funnel_problems(sources: Dictionary) -> Array[String]:
 func check_funnel_detection() -> void:
 	var here := PROBE
 	var red := {
-		"调身体的私有方法": ["\tbody._recompute_equipment()", "\tactor.body._wear_new(&\"a\", item)", "\tif p.body._summary(): pass", "\t$\"Player/BodyParts\"._summary()",
+		"用身体的私有成员": ["\tbody._blinded = 5", "\tif actor.body._leg_bound == 3: pass", "\tbody._recompute_equipment()", "\tactor.body._wear_new(&\"a\", item)", "\tif p.body._summary(): pass", "\t$\"Player/BodyParts\"._summary()",
 			"\tvar b := actor.body\n\tb._summary()", "func f(worn: Body) -> void:\n\tworn._summary()", "\tvar parts = get_node(\"Player/BodyParts\")\n\tparts._summary()",
 			"\tbody.call(\"_summary\")", "\tbody.call('_summary')", "\tbody.call_deferred(\"_summary\")", "\tbell.connect(body._summary.bind())",
 			"\tvar alias = body\n\talias._summary()", "\tCallable(body, \"_summary\").call()"],
@@ -556,7 +675,9 @@ func run() -> void:
 	var found := problems(table) + doc_problems(doc) + guard_problems(entry)
 	if table is Dictionary: found += RoomsCheck.repeats(source)
 	var sources := product_sources()
-	for message in list_problems(sources) + table_problems(sources) + caller_problems(sources) + funnel_problems(sources): check(false, message)
+	found += guard_problems(FileAccess.get_file_as_string(BODY), "func trait_of(", "id not in Binding.Traits.BODY_NAMES")
+	for message in list_problems(sources) + table_problems(sources) + caller_problems(sources) + funnel_problems(sources) + retired_problems(sources): check(false, message)
+	check_retired_detection()
 	check_funnel_detection()
 	check_list_detection()
 	check_registry_detection(sources)
@@ -564,6 +685,7 @@ func run() -> void:
 	if found.is_empty():
 		found += worth_problems(table)
 		found += lock_problems(table)
+		found += mouth_problems(table)
 	for message in found: check(false, message)
 	if found.is_empty():
 		check_worth_detection(table)
@@ -572,5 +694,7 @@ func run() -> void:
 		check_guard_detection(entry)
 		check_entry(table)
 		check_state_names()
+		check_mouth_detection(table)
+		check_body_values()
 	print("Restraints: %d kinds, %d failures" % [table.size() if table is Dictionary else 0, failures])
 	quit(1 if failures else 0)
