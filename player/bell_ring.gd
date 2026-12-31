@@ -32,7 +32,7 @@ func setup(player) -> void:
 
 func can_hold(slot: int) -> bool:
 	var inv: Inventory = actor.inventory
-	return actor.body.loudest_bell() != null and actor.body.arm_grade == 0 and Inventory.is_hand(slot) and inv.slot_enabled(slot) and inv.handle_slot != slot and inv.item_at(slot) == null
+	return actor.body.loudest_bell() != null and actor.body.trait_of("arm_bound") == 0 and Inventory.is_hand(slot) and inv.slot_enabled(slot) and inv.handle_slot != slot and inv.item_at(slot) == null
 
 func toggle(slot: int) -> void:
 	if hand == slot:

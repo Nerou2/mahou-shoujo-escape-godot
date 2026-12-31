@@ -88,8 +88,7 @@ func part_chance(method: Method, body: Node) -> float:
 		return 0.0
 	if method == Method.HANDS:
 		return 0.0 if body.palm_finger_count != 0 and not body.can_cast_with_toes else 1.0
-	var gag = body.effective_gag()
-	return gag.gag_cast_chance() if gag else 1.0
+	return 1.0 - body.trait_of("mouth_bound") / 100.0
 
 static func pleasure_penalty(pleasure_fraction: float) -> float:
 	return 2.0 * maxf(0.0, pleasure_fraction - 0.5)

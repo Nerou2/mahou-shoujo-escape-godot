@@ -86,7 +86,7 @@ func can_untie(point: StringName) -> bool:
 func reachable_fastening(point: StringName) -> Binding:
 	var item := body.effective_binding_at(point)
 	if item and item.kind == Binding.Kind.K9_TAIL and body.hand_capacity == 0: return null
-	if body.arm_grade > 1 or not item or not item.trait_of("hand_fastening") or not hand_reaches(point):
+	if body.trait_of("arm_bound") > 1 or not item or not item.trait_of("hand_fastening") or not hand_reaches(point):
 		return null
 	return item
 
@@ -102,14 +102,14 @@ func hand_reaches(point: StringName) -> bool:
 	if Body.K9.no_hands(body): return false
 	if point == body.Binding.WAND or not body.effective_binding_at(point) or body.egg_blocked(point) or body.covered_for_tools(point):
 		return false
-	if body.arm_grade <= 1:
+	if body.trait_of("arm_bound") <= 1:
 		return true
 	if body.hand_point(point):
 		return true
 	# Physical reach doesn't require a free item slot. Tool use checks the slot separately.
 	if point in Body.FOOT_POINTS:
 		return foot_in_reach(point)
-	if body.arm_grade > 2 or actor.posture == actor.Posture.SUPINE:
+	if body.trait_of("arm_bound") > 2 or actor.posture == actor.Posture.SUPINE:
 		return false
 	return point == &"thigh_root" or (point == &"footwear" and actor.posture == actor.Posture.SITTING)
 
@@ -123,7 +123,7 @@ func toe_assists(point: StringName) -> bool:
 
 func hand_assists(point: StringName) -> bool:
 	# Contact can still permit a tool in a shared slot, but leverage needs both sites free.
-	return (body.arm_grade > 1 and body.palm_finger_count == 0 and hand_reaches(point)) or toe_assists(point)
+	return (body.trait_of("arm_bound") > 1 and body.palm_finger_count == 0 and hand_reaches(point)) or toe_assists(point)
 
 func has_reach_hint(point: StringName) -> bool:
 	return hand_reaches(point) or toes_reach(point)

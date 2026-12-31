@@ -75,8 +75,8 @@ func _physics_process(delta: float) -> void:
 
 static func _pose_row(body: Actor.Body) -> int:
 	if not body: return 0
-	var arms := body.arm_grade > 0 or body.upper_rope != null or body.is_worn(&"shoulder_left") or body.is_worn(&"shoulder_right")
-	var legs := body.leg_grade() > 0 or body.is_worn(&"ankle")
+	var arms: bool = body.trait_of("arm_bound") > 0 or body.upper_rope != null or body.is_worn(&"shoulder_left") or body.is_worn(&"shoulder_right")
+	var legs: bool = body.trait_of("leg_bound") > 0 or body.is_worn(&"ankle")
 	return int(arms) + 2 * int(legs)
 
 static func base_sheet(style: int, pose: int) -> Texture2D:
@@ -268,7 +268,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, -global_rotation, Vector2(1.0, 0.46))
 			draw_circle(Vector2.ZERO, RIM_RADIUS, Color("#19203465"), true, -1, true)
 		if Actor.Inventory.is_hand(player.inventory.selected) or (player.inventory.hand_capacity == 0 and player.inventory.selected != Actor.Inventory.Slot.FEET):
-			var half_angle: float = Actor.HAND_HALF_ANGLE[player.body.arm_grade]
+			var half_angle: float = Actor.HAND_HALF_ANGLE[player.body.trait_of("arm_bound")]
 			var sources := Actor.Contact.hand_sources(pose, player.body.upper_back_method)
 			if player.body.wearing_jacket():
 				half_angle = PI * 0.5
