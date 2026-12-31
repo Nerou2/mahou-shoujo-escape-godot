@@ -7,6 +7,9 @@ const Binding := preload("res://player/restraint.gd")
 const Traits := preload("res://player/restraint_traits.gd")
 const RoomsCheck := preload("res://tools/verify_rooms.gd")
 const DOC := "res://docs/spec/restraints.md"
+const BODY := "res://player/body_parts.gd"
+# 静态检查的用例写在这个假文件里，不落盘。
+const PROBE := "res://factory/probe.gd"
 # 谓词名字写错要立刻报错，不能当 0 用掉；报错打印没法在进程内观测，所以守 of() 的判断本身。
 const ENTRY := "res://player/restraint_traits.gd"
 const REQUIRED := ["name", "grade", "durability", "durability_percent", "family", "traits"]
@@ -337,7 +340,7 @@ func guard_problems(source: String) -> Array[String]:
 
 # 名单检查的反例与正例：每种写法各造一段，前者必须点名，后者不许误报。别名、三元、match 相邻分支、名字写的名单都在这里。
 func check_list_detection() -> void:
-	var here := "res://factory/probe.gd"
+	var here := PROBE
 	var red := {
 		"数组里列了多种种类": ["\tif item.kind in [Binding.Kind.BELT, Binding.Kind.ROPE]: pass", "\tvar a := [Kind.BELT,\n\t\tKind.ROPE]", "const CHOICES_BY_SLOT := {&\"m\": [Kind.BELT, Kind.ROPE]}",
 			"\tvar a := Kind.BELT\n\tvar b := Kind.ROPE\n\tif item.kind in [a, b]: pass", "const K := Binding.Kind\nif item.kind in [K.BELT, K.ROPE]: pass", "var _a := Kind.BELT\nvar _b := Kind.ROPE\nif item.kind in [_a, _b]: pass"],
@@ -378,7 +381,7 @@ func check_registry_detection(sources: Dictionary) -> void:
 func check_caller_detection(sources: Dictionary) -> void:
 	for asked: String in ["item.trait_of(\"tapes\")", "Binding.Traits.of(rows.get(\"kind\", -1), \"tapes\")"]:
 		var extra := sources.duplicate()
-		extra["res://factory/probe.gd"] = "\tif %s: pass" % asked
+		extra[PROBE] = "\tif %s: pass" % asked
 		check(caller_problems(extra).any(func(message: String): return message.ends_with("问了没登记的谓词 tapes")), "问了没登记的名称须判红：" + asked)
 	var dropped := {}
 	for path: String in sources: dropped[path] = sources[path].replace("\"metal\"", "\"weakens\"")
@@ -490,8 +493,6 @@ func check_state_names() -> void:
 	check(rope.trait_of("slip_track") == Traits.of(Binding.Kind.ROPE, "slip_track"), "其余状态下 slip_track 为表值")
 
 # 收尾只有一条路：身体脚本之外不得调它的 _ 方法、替它发汇总信号、或静音它。
-const BODY := "res://player/body_parts.gd"
-
 func funnel_problems(sources: Dictionary) -> Array[String]:
 	var emit := RegEx.create_from_string("\\b(?:equipment_changed|durability_changed)\\s*\\.\\s*emit\\b|\\bemit_signal\\(\\s*&?\"(?:equipment|durability)_changed\"")
 	# 别名：类型写成 Body 的变量与参数，或从 .body／BodyParts 节点取来的变量。
@@ -516,7 +517,7 @@ func funnel_problems(sources: Dictionary) -> Array[String]:
 
 # 每条规则一组反例，外加不许误报的写法。
 func check_funnel_detection() -> void:
-	var here := "res://factory/probe.gd"
+	var here := PROBE
 	var red := {
 		"调身体的私有方法": ["\tbody._recompute_equipment()", "\tactor.body._wear_new(&\"a\", item)", "\tif p.body._summary(): pass", "\t$\"Player/BodyParts\"._summary()",
 			"\tvar b := actor.body\n\tb._summary()", "func f(worn: Body) -> void:\n\tworn._summary()", "\tvar parts = get_node(\"Player/BodyParts\")\n\tparts._summary()",

@@ -132,7 +132,7 @@
 
 ## 改在身拘束具
 
-改完在身拘束具后的收尾只有 `player/body_parts.gd` 的 `settle_equipment()` 一处：整套重算、与重算前的缓存值比较、发信号。下面这些公开方法自己会走到它，优先用它们：
+改完在身拘束具后的收尾只有 `player/body_parts.gd` 的 `settle_equipment()` 一处：整套重算，再按改动性质发信号。下面这些公开方法自己会走到它，优先用它们：
 
 | 要做的事 | 方法 |
 |---|---|
@@ -142,13 +142,15 @@
 | 款式与绳缚背型 | `upgrade_site()`、`apply_belt_preset()`、`straighten_upper_rope()` |
 | 开局整套穿戴 | `dress()` |
 
-`install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。直接改了在身实物的字段也一样：穿脱、锁、款式调 `settle_equipment()`；只动耐久一类调 `settle_equipment(false)`，缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种，听众重画整页要几毫秒，所以不能一律发 `equipment_changed`。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
+`install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。直接改了在身实物的字段也一样：穿脱、锁、款式调 `settle_equipment()`；只动耐久一类调 `settle_equipment(false)`，缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种：这些听众要整页重画，比重算贵得多。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
+
+重算写进缓存的每个值都要列进 `_summary()`。漏一个，只动耐久的那类收尾就判不出变化，旧值会留在界面上。
 
 变身的进出不改任何在身件，但会改变 `effective_binding_at()` 和汇总值：改了 `miracle_rank` 之后照样调 `settle_equipment()`。玩法读生效值用 `effective_binding_at()`，存档、穿脱和终幕读实物用 `binding_at()`。
 
-批量穿戴只能压住信号，不能推迟重算：抓捕与开局逐件挑选时要读前一件留下的绳缚、覆盖和受限状态，推迟会改变发到身上的装备。重算缓存新值时同批写进 `_summary()`。
+批量穿戴只能压住信号，不能推迟重算：抓捕与开局逐件挑选时要读前一件留下的绳缚、覆盖和受限状态，推迟会改变发到身上的装备。
 
-`tools/verify_restraints.gd` 判红：身体脚本之外调身体的 `_` 方法、发 `equipment_changed` 或 `durability_changed`、对身体用 `set_block_signals`。`tools/verify_hud_refresh.gd` 核对各公开方法改完缓存已是最新、发的信号种类对。
+产品脚本里，`player/body_parts.gd` 之外不得调身体的 `_` 方法、发 `equipment_changed` 或 `durability_changed`、对身体用 `set_block_signals`。`tools/verify_restraints.gd` 判红这三条，`tools/verify_hud_refresh.gd` 核对各公开方法改完缓存已是最新、信号按改动性质发。
 
 ## 加一种拘束具
 

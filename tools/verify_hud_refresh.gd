@@ -20,7 +20,8 @@ const Magnet := preload("res://factory/magnet_hook.gd")
 const Hook := preload("res://pixel_top/thin_hook.gd")
 const CACHED := ["blindfold_level", "hands_bound", "restraint_count", "worn_restraints", "leg_pieces", "upper_rope",
 	"upper_back_method", "ankles_together", "impairment_sources", "forefoot_binding_count", "feet_bound", "ankles_only",
-	"leg_impairment", "hand_capacity", "palm_finger_count", "arm_impairment", "arm_grade", "fully_bound", "active_effects", "_has_wet_ropes"]
+	"leg_impairment", "hand_capacity", "palm_finger_count", "arm_impairment", "arm_grade", "fully_bound", "active_effects",
+	"_has_wet_ropes"]
 var body
 var actor
 var heard := ""
@@ -37,6 +38,7 @@ func wear(slot: StringName, kind: int, fit := 0.0) -> void:
 	body.equip_binding(slot, kind, false, false, false, false, fit)
 	check(body.binding_at(slot) != null, "setup: wear %s %d" % [slot, kind])
 
+# 缓存的每一项，加上现读的派生值和每件在身实物上收尾会写的字段。
 func snapshot() -> Array:
 	var out := []
 	for key in CACHED:
@@ -46,21 +48,26 @@ func snapshot() -> Array:
 	for slot in body._worn:
 		var item = body._worn[slot]
 		var gear = body.active_gear.get(item)
-		out.append([slot, item.kind, item.plug_open, item.bag_strap, item.durability, [gear.stamina_interval, gear.spent] if gear else null])
+		out.append([slot, item.kind, item.has_lock, item.zipper_open, item.level, item.dildo_gag, item.durability,
+			item.slip_durability, item.wet_left, is_instance_valid(item.assist_hook), item.plug_open, item.bag_strap,
+			[gear.stamina_interval, gear.spent] if gear else null])
 	return out
 
-# signals 是按次序发出的汇总信号：E 为 equipment_changed，D 为 durability_changed。
-func settles(label: String, signals: String, act: Callable) -> void:
-	var before := var_to_str([snapshot(), body._worn.values().map(func(item): return [item.has_lock, item.zipper_open, item.level, item.dildo_gag, item.slip_durability, item.wet_left, is_instance_valid(item.assist_hook)])])
+# 走一次公开入口，核对收尾：缓存已是最新；signals 按次序比（E 为 equipment_changed，D 为 durability_changed），
+# 写 * 开头只要求出现过，留空不核对。changed 为 false 时允许这次什么都没改（连续配发、变身里的某些步骤）。
+func settles(label: String, signals: String, act: Callable, changed := true) -> void:
+	var before := snapshot()
 	heard = ""
 	act.call()
 	var got := heard
 	var left := snapshot()
-	var after := var_to_str([left, body._worn.values().map(func(item): return [item.has_lock, item.zipper_open, item.level, item.dildo_gag, item.slip_durability, item.wet_left, is_instance_valid(item.assist_hook)])])
-	check(before != after, label + ": the change happened")
+	if changed: check(before != left, label + ": the change happened")
 	body._recompute_equipment()
 	check(snapshot() == left, label + ": cache is current")
-	check(got == signals, "%s: signals %s, expected %s" % [label, got, signals])
+	if signals.begins_with("*"):
+		check(got.contains(signals.substr(1)), "%s: signals %s" % [label, got])
+	elif not signals.is_empty():
+		check(got == signals, "%s: signals %s, expected %s" % [label, got, signals])
 
 func settlement() -> void:
 	bare()
@@ -166,11 +173,12 @@ func custody_and_transform() -> void:
 	var stage := current_scene
 	var encounter := stage.get_node("PatrolEncounter")
 	encounter.rng.seed = 41
+	var recapture := func() -> void: encounter.apply_custody()
 	bare()
 	wear(&"wrist", B.Kind.BELT)
 	for value in [0, 45, 100]:
 		encounter.alert.change(value - encounter.alert.value, true)
-		current("recapture at %d" % value, "E", func(): encounter.apply_custody())
+		settles("recapture at %d" % value, "*E", recapture, false)
 	for tier in [1, 2, 3]:
 		bare()
 		wear(&"wrist", B.Kind.BELT)
@@ -182,19 +190,9 @@ func custody_and_transform() -> void:
 		stage.miracle._end_intro()
 		check(body.miracle_rank == tier, "setup: transformed at rank %d" % tier)
 		check(body.effective_binding_at(&"wrist") == null and body.restraint_total() == 1, "transform %d: only the garter counts" % tier)
-		current("recapture while transformed %d" % tier, "", func(): encounter.apply_custody())
+		settles("recapture while transformed %d" % tier, "", recapture, false)
 		settles("transform %d ends" % tier, "E", func(): stage.miracle.finish())
 	actor.build.rank_choices.erase(&"miracle")
-
-# 一件或多件连续配发：发出的信号条数不定，只核对缓存；kind 非空时必须出现过。
-func current(label: String, kind: String, act: Callable) -> void:
-	heard = ""
-	act.call()
-	var got := heard
-	var left := snapshot()
-	body._recompute_equipment()
-	check(snapshot() == left, label + ": cache is current")
-	check(got.contains(kind) if kind else true, "%s: signals %s" % [label, got])
 
 # 换着钢板、姿势和朝向挂磁力钩，直到够得到该部位。
 func mount_magnet(slot: StringName) -> Hook:
@@ -254,13 +252,15 @@ func magnet() -> void:
 	check(hook != null, "setup: magnet in reach")
 	if not hook: return
 	check(hook.quality == Hook.MAGNETIC, "setup: magnetic quality")
-	current("magnet catches the zipper", "D", func(): check(hook.attach(actor, &"armbinder"), "magnet: attaches to the sleeve"))
-	current("magnet lets the zipper go", "D", func(): hook.release())
+	var catch_zipper := func() -> void: check(hook.attach(actor, &"armbinder"), "magnet: attaches to the sleeve")
+	settles("magnet catches the zipper", "*D", catch_zipper, false)
+	settles("magnet lets the zipper go", "*D", hook.release, false)
 	check(actor.zipper_hook == null, "magnet: released")
 	check(hook.attach(actor, &"armbinder"), "magnet: attaches again")
-	current("magnet unzips and drops", "E", func():
+	var unzip := func() -> void:
 		actor.posture = actor.Posture.STANDING
-		hook.posture_settled())
+		hook.posture_settled()
+	settles("magnet unzips and drops", "*E", unzip, false)
 	check(actor.zipper_hook == null and body.binding_at(&"armbinder") == null, "magnet: sleeve unzipped off")
 	Magnet.clear(stage)
 

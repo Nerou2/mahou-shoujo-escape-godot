@@ -1024,6 +1024,7 @@ func restore_missing(snapshot: Dictionary[StringName, Binding]) -> void:
 			_prepare_sleeve(saved)
 		elif target == Binding.SUIT_FRONT and not wearing_stocks and not can_wear_suit():
 			# A suit can also have been issued without a sleeve.
+			# Straighten in place: straighten_upper_rope() settles, and this restore settles once at the end.
 			upper_rope.back = Upper.Back.STRAIGHT
 		if install_binding(target, saved):
 			restored.append(point)
@@ -1178,7 +1179,7 @@ func equip_upper_rope(front: int, back: int, grade := 2, fit := 1.0, sample := f
 		return false
 	if not can_equip_upper_rope(back, sample, replace_wrist):
 		return false
-	# Replace the whole set before refreshing held items and emitting notices.
+	# Replace the whole set before settling and emitting notices.
 	erase_upper_rope()
 	_fit_upper_rope(Upper.new(front, back, grade), fit, true, wrist_fit)
 	return true
@@ -1804,7 +1805,7 @@ func padlock(items: Array[Binding]) -> void:
 	for item in items: item.has_lock = true
 	settle_equipment()
 
-# A hook only marks the piece it pulls. It settles once it is fully attached or gone.
+# A hook only marks the piece it pulls. The caller settles once it is fully attached or gone.
 func set_assist_hook(item: Binding, hook: Node2D) -> void:
 	item.assist_hook = hook
 
