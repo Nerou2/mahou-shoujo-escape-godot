@@ -139,7 +139,7 @@ func _ready() -> void:
 		var hook := Hook.new()
 		hook.position = Art.HOOK + offset
 		hook.mount_height = HEIGHTS[i]
-		hook.configure_quality(50)
+		hook.unlimited = true
 		add_child(hook)
 		player.hook_sources.append(hook)
 		var site := Fixed.new()
