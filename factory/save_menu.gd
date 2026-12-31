@@ -342,8 +342,9 @@ func _describe_slot(button: Button, title: String, record: Dictionary) -> Dictio
 	if record.has("data"):
 		var data: Dictionary = record.data
 		record = record.duplicate()
-		var seconds := int(data.get("run_seconds",0))
-		var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60] if data.has("run_seconds") else ""
+		var total := Slots.Session.duration(data.get("profile",{}))
+		var seconds := int(total if total > 0 else data.get("run_seconds",0))
+		var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60] if total > 0 or data.has("run_seconds") else ""
 		record.data = {"time":data.time, "room":data.room, "debug":data.debug, "duration":duration, "alert":-1 if data.has("residence") or data.has("start") else data.shift.alert}
 		record.data.hardcore = data.get("hardcore",false)
 		if data.has("profile"): record.data.level = Slots.Progress.level_at(data.profile.progress.escape.credit)
@@ -352,7 +353,8 @@ func _describe_slot(button: Button, title: String, record: Dictionary) -> Dictio
 	var caption := tr(record.get("error","空存档"))
 	if record.has("data"):
 		caption = ("%s %s %s" % [tr(record.data.room), record.data.time, _slot_flags(record)]).strip_edges()
-		if record.data.alert >= 0: caption += tr("　%s　警戒 %s") % [record.data.duration,record.data.alert]
+		if not record.data.duration.is_empty(): caption += "　"+record.data.duration
+		if record.data.alert >= 0: caption += tr("　警戒 %s") % record.data.alert
 		if stage and button == auto_row and record.data.hardcore: caption += "　" + tr("仅限主界面读取")
 	button.accessibility_name = title + "　" + caption
 	button.tooltip_text = caption if not record.is_empty() else ""
@@ -447,7 +449,7 @@ func _draw_slot(i: int) -> void:
 		button.draw_string(font,center+Vector2(16,6),data.duration,HORIZONTAL_ALIGNMENT_LEFT,130,18,Style.Print)
 	var alert: int = data.alert
 	if alert < 0:
-		button.draw_string(font,Vector2(22,210),tr("自宅"),HORIZONTAL_ALIGNMENT_LEFT,140,18,Style.Mint)
+		button.draw_string(font,Vector2(w-162,210),tr("自宅"),HORIZONTAL_ALIGNMENT_RIGHT,140,18,Style.Mint)
 		return
 	var rank := Slots.Alert.tier_for(alert)
 	var color: Color = [Style.Mint,Style.Highlight,Style.Gold,Color("#ff9c9c")][rank]

@@ -72,8 +72,11 @@ static func capture(stage) -> Dictionary:
 static func _snapshot(stage, automatic: bool) -> Dictionary:
 	var game: Slots.Session = stage.player.build.progress._ledger.session
 	if game != Slots.Session.current: return {}
+	# Home and paused saves can precede the next live balance check.
+	if game: stage.player.build.progress.check_balance()
 	var data := _capture(stage,automatic)
 	if game and not data.is_empty():
+		game.files.progress.escape["play_seconds"] = game.play_seconds
 		data.profile = game.files.duplicate(true)
 	return data
 

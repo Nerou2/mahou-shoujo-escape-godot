@@ -55,8 +55,9 @@ func _ready() -> void:
 	var previous: Slots.Session = Slots.Session.current
 	Slots.Session.current = null
 	Build.Progress.active_slot = 0
+	var conversion := {}
 	if not FileAccess.file_exists("user://moon_progress_g3/pending"):
-		var problem := Slots.import_profiles()
+		var problem := Slots.import_profiles({},conversion)
 		if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
 	if previous:
 		var saved := Slots.read(previous.number)
@@ -176,6 +177,85 @@ func _ready() -> void:
 		_open_saves()
 	if (OS.has_feature("android") or OS.has_feature("progress_test")) and not OS.has_feature("moonlight_integrated"):
 		preload("res://factory/portable_progress/entry.gd").mount(self)
+
+	if conversion: _show_conversion(conversion)
+
+var conversion_close: Button
+
+func _show_conversion(report: Dictionary) -> void:
+	$Menu.hide()
+	var overlay := ColorRect.new()
+	overlay.name = "Conversion"
+	overlay.color = Color("#060920bc")
+	overlay.theme = Finish.make_theme(preload("res://factory/art/fonts/body.otf"),24)
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	Night.frame(panel)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 660
+	column.add_theme_constant_override("separation",20)
+	panel.add_child(column)
+	if report.has("error"):
+		column.add_child(Finish.label("旧档尚未转换",32,Night.Gold,true))
+		column.add_child(Finish.label(report.error,24))
+	else:
+		var heading := tr("旧档已转入 %d 号位") % report.number
+		if report.replaced: heading += tr("　·　已替换预设档")
+		column.add_child(Finish.label(heading,32,Night.Gold,true))
+		var stats := HBoxContainer.new()
+		column.add_child(stats)
+		for cell in [["角色等级",report.before,report.level],["魔法币",report.balance,report.coins]]:
+			var box := VBoxContainer.new()
+			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			stats.add_child(box)
+			box.add_child(Finish.label(cell[0],21,Finish.Quiet))
+			box.add_child(Finish.label("%d  →  %d" % [cell[1],cell[2]],32,Night.Violet))
+		column.add_child(HSeparator.new())
+		column.add_child(Finish.label(tr("保留 %d 项技能、%d 件仓库物品。") % [report.skills,report.items],25))
+		column.add_child(Finish.label("技能降低 1 级，最低保留 1 级。天赋点可重新分配。\n勋章、历史危险值、预设和局内进度已重置。",22,Finish.Quiet))
+		column.add_child(Finish.label("原存档已保留。",21,Finish.Quiet))
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation",18)
+	column.add_child(buttons)
+	var close := Button.new()
+	close.name = "Close"
+	close.text = "知道了"
+	var browse := Button.new()
+	browse.name = "Browse"
+	browse.text = "查看存档"
+	browse.visible = not report.has("error") or report.has("full")
+	for action in [close,browse]:
+		action.custom_minimum_size = Vector2(184,64)
+		Night.action(action,action == browse or not browse.visible)
+		Device.bind_menu_accept(action)
+		buttons.add_child(action)
+	close.pressed.connect(func():
+		overlay.queue_free()
+		$Menu.show()
+		$Menu/Load.grab_focus()
+	)
+	browse.pressed.connect(func():
+		overlay.queue_free()
+		_open_saves()
+		var menu = get_node("SaveMenu")
+		if report.has("full"):
+			menu.closed.connect(_retry_conversion,CONNECT_DEFERRED)
+		else:
+			var slot: int = report.number-1
+			menu._show_page(slot / menu.PAGE_SIZE,slot)
+	)
+	conversion_close = close
+	overlay.tree_exiting.connect(func(): conversion_close = null)
+	(browse if browse.visible else close).grab_focus()
+
+func _retry_conversion() -> void:
+	if Slots.first_empty(): get_tree().reload_current_scene()
 
 var profile_level: int
 
@@ -416,6 +496,11 @@ func _close_credits() -> void:
 	$Menu/Credits.grab_focus()
 
 func _input(event: InputEvent) -> void:
+	if conversion_close:
+		if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+			get_viewport().set_input_as_handled()
+			conversion_close.pressed.emit()
+		return
 	if not credits_view.visible and not ($Menu.visible and back_button.visible): return
 	var secondary: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT
 	if secondary and $Menu/Medal.is_visible_in_tree() and $Menu/Medal.get_global_rect().has_point(event.position): return

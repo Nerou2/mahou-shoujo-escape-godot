@@ -5675,3 +5675,15 @@ K9 已覆盖该部位	K9 already covers this slot	この部位はK9が使用中
 穿过通风管后，声音从出口传出。同一条管道的两端共用 15 秒冷却。	Noise comes from the vent exit. Both ends of the same duct share a 15-second cooldown.	ダクトを通り抜けると出口で音が鳴る。両端で共通のクールダウンは15秒。
 刷卡时，随身栏或腿环里有从档案室带出的资料，大门只需 2 秒就能打开。放在空间背包里仍需 8 秒。	The gate opens in 2 seconds if you have archive files in a carry slot or leg band when you swipe. Files in the Spatial Backpack still take 8 seconds.	カードをかざす時、資料室の資料が携帯枠かレッグバンドにあれば2秒で開く。空間バックパックに入れている場合は8秒かかる。
 借固定挂钩滑脱或借拉手挣扎时，取得进展就会发出%s	Progress slipping off a hook or pulling on a handle makes %s.	固定フックですり抜けるか取っ手でもがくと、進むたびに%sがする
+旧档尚未转换	Save conversion pending	旧データは未変換です
+旧档已转入 %d 号位	Old save converted to slot %d	旧データをスロット%dに移行しました
+　·　已替换预设档	 · Preset replaced	（プリセットを上書き）
+保留 %d 项技能、%d 件仓库物品。	Kept %d skills and %d items in storage.	スキル%d種と倉庫のアイテム%d個を引き継ぎました。
+技能降低 1 级，最低保留 1 级。天赋点可重新分配。\n勋章、历史危险值、预设和局内进度已重置。	Skills drop one level, down to level 1.\nYou can reassign talent points. Medals, peak danger,\npresets and run progress have been reset.	スキルは1段階下がります（最低レベル1）。\n才能ポイントは再配分できます。勲章、最高危険度、\nプリセットとプレイ中の進行状況はリセットされました。
+原存档已保留。	Your original save is unchanged.	元のセーブデータは残っています。
+查看存档	View saves	セーブ一覧
+旧档读取失败，原文件已保留。	Couldn’t read the old save. The original file is unchanged.	旧データを読み込めませんでした。元のファイルは残っています。
+存档已满。请腾出一个存档位，再回到标题页。	All slots are full. Free up a slot, then return to the title screen.	空きがありません。スロットを1つ空けてタイトルに戻ってください。
+旧档数据异常，原文件已保留。	Invalid save data. The original file is unchanged.	旧データに問題があります。元のファイルは残っています。
+旧档转换保存失败，请检查存储空间和存档目录权限。	Couldn’t save. Check free space and folder permissions.	保存できませんでした。空き容量と書き込み権限を確認してください。
+　警戒 %s	　Alert %s	　警戒度 %s

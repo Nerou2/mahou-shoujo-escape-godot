@@ -10,15 +10,26 @@ var number := 0
 var revision := {}
 var auto_revision := {}
 var wallet_fixed := false
+var play_seconds := 0.0
 var save_draw := Callable()
 
 func _init(source: int, data := {}, legacy_id := "") -> void:
 	origin = source
 	files = data.duplicate(true)
+	play_seconds = duration(files)
 	# Old saves have no lineage. Use the original snapshot ID before any Save As.
 	if not legacy_id.is_empty():
 		var archive: Dictionary = files.progress.escape.archive
 		if not archive.has("draw_id"): archive.draw_id = legacy_id.sha256_text().left(32)
+
+static func duration(profile: Dictionary) -> float:
+	return _seconds(profile.get("progress",{}).get("escape",{}).get("play_seconds",0.0))
+
+static func played(cfg: ConfigFile) -> float:
+	return _seconds(cfg.get_value("escape","play_seconds",0.0))
+
+static func _seconds(value: Variant) -> float:
+	return float(value) if (value is float or value is int) and is_finite(value) and value >= 0 else 0.0
 
 static func for_origin(id: int):
 	return current if current and current.origin == id else null

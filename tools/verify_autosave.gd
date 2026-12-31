@@ -35,10 +35,12 @@ func run() -> void:
 	await launch(false)
 	var stage = current_scene
 	var menu = stage.get_node("Overlay/Location/PauseMenu")
+	var active_time: float = Session.current.play_seconds
 	stage.run_seconds = 599.9
 	check(menu.open_menu(),"pause just before ten minutes")
 	for i in 12: await physics_frame
 	check(Slots.read(Slots.AUTO).is_empty() and stage.run_seconds<600,"paused time ignored")
+	check(Session.current.play_seconds==active_time,"profile clock paused with game")
 	menu._resume()
 	for i in 10: await physics_frame
 	var timed := Slots.read(Slots.AUTO)
@@ -46,6 +48,7 @@ func run() -> void:
 		check(false,"missing timed save")
 		quit(1)
 		return
+	check(Session.duration(timed.data.profile)>active_time and Session.duration(timed.data.profile)<10,"factory play clock independent of run timer")
 	check(timed.data.run_seconds>=600 and timed.data.run_seconds<600.05 and not timed.data.hardcore,"timed save at ten minutes")
 	check(Session.current.number==24 and Slots.same_revision(preset,Slots.read(24)),"periodic save isolated from manual binding")
 	check(not Slots.write(Slots.AUTO,timed.data) and not Slots.checkpoint(Slots.AUTO,State.capture(stage),timed),"manual writes refused on auto")
@@ -62,6 +65,7 @@ func run() -> void:
 	stage.run_seconds = 1199.99
 	for i in 4: await physics_frame
 	var second := Slots.read(Slots.AUTO)
+	check(Session.duration(second.data.profile)>Session.duration(timed.data.profile),"loaded clock continues")
 	check(second.data.run_seconds>=1200 and not Slots.same_revision(timed,second),"second ten-minute save")
 	await title_from_pause(stage.get_node("Overlay/Location/PauseMenu"))
 	var ordinary := Slots.read(Slots.AUTO)

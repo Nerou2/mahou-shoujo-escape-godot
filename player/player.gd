@@ -2439,6 +2439,8 @@ func _lose_balance(hook_broke := false) -> void:
 	_land_fall(Posture.SUPINE if posture != Posture.STANDING or body.leg_grade() >= 2 else Posture.SITTING, true, hook_broke)
 
 func _physics_process(delta: float) -> void:
+	var game: Talents.Progress.Session = Talents.Progress.Session.current
+	if game and not get_tree().paused: game.play_seconds += delta
 	if seat: sync_seat()
 	sync_skill_room()
 	advance_condition(delta, true)

@@ -40,7 +40,7 @@ static func path(slot: int) -> String:
 	return Progress.profile_prefix + "run_%d.sav" % slot
 
 # Seed the existing profiles once. Deleted slots stay deleted and backups count as occupied.
-static func import_profiles(imported := {}) -> String:
+static func import_profiles(imported := {}, conversion = null) -> String:
 	var index := ConfigFile.new()
 	var file := Progress.profile_prefix + "rpg.cfg"
 	var status := index.load(file)
@@ -63,13 +63,74 @@ static func import_profiles(imported := {}) -> String:
 				if read(i).is_empty():
 					number = i
 					break
-		if not number: return "旧档案需要空存档位"
+		if not number:
+			if origin == 1 and not hashes: continue
+			return "旧档案需要空存档位"
 		var data := Profiles.entry(origin,true)
 		if not write(number,data,{}): return "旧档案导入失败"
 		imported[origin] = number
 		index.set_value("sources",str(origin),signature)
-		if index.save(file) != OK: return "旧档案索引保存失败"
+		if not _save_index(index,file): return "旧档案索引保存失败"
+	if conversion != null and not index.get_value("previous","done",false):
+		_convert_previous(index,file,conversion)
 	return ""
+
+const Previous := preload("res://factory/previous_progress.gd")
+
+static func first_empty() -> int:
+	for number in range(1,COUNT+1):
+		if not FileAccess.file_exists(path(number)) and not FileAccess.file_exists(path(number)+".bak"):
+			return number
+	return 0
+
+static func _convert_previous(index: ConfigFile, file: String, report: Dictionary) -> void:
+	# A crash after the slot commit must not cause a second copy on startup.
+	var pending = index.get_value("previous","pending",{})
+	if pending is Dictionary and pending.get("number") is int and pending.number in range(1,COUNT+1):
+		var saved: Dictionary = read(pending.number).get("data",{})
+		if saved.get("id") == pending.get("id") and saved.has("id"):
+			report.merge(pending)
+			_finish_conversion(index,file)
+			return
+	var cfg := Previous.source(_previous_run,report)
+	if not cfg: return
+	var number := first_empty()
+	var expected := {}
+	if not number and index.get_value("sources","1","-") == "":
+		for i in range(COUNT,0,-1):
+			if FileAccess.file_exists(path(i)+".bak"): continue
+			var record := read(i)
+			var row: Dictionary = record.get("data",{})
+			if row.get("start",false) and Progress.run_slot(row) == 1:
+				number = i
+				expected = record
+				break
+	if not number:
+		report.error = "存档已满。请腾出一个存档位，再回到标题页。"
+		report.full = true
+		return
+	var data := Previous.convert(cfg,report)
+	if data.is_empty():
+		report.error = "旧档数据异常，原文件已保留。"
+		return
+	report.merge({"number":number,"id":data.id,"replaced":not expected.is_empty()})
+	index.set_value("previous","pending",report.duplicate())
+	if not _save_index(index,file) or not write(number,data,expected):
+		report.error = "旧档转换保存失败，请检查存储空间和存档目录权限。"
+		return
+	_finish_conversion(index,file)
+
+static func _finish_conversion(index: ConfigFile, file: String) -> void:
+	index.erase_section("previous")
+	index.set_value("previous","done",true)
+	if not _save_index(index,file): push_warning("旧档转换标记保存失败")
+
+static func _save_index(index: ConfigFile, file: String) -> bool:
+	var temp := file + ".%d.tmp" % OS.get_process_id()
+	if index.save(temp) != OK: return false
+	if DirAccess.rename_absolute(temp,file) == OK: return true
+	DirAccess.remove_absolute(temp)
+	return false
 
 static func _hash(data: PackedByteArray) -> PackedByteArray:
 	var ctx := HashingContext.new()
@@ -745,14 +806,20 @@ static func _valid_residence(data: Dictionary) -> bool:
 	if not _valid_sage_cooldowns(a.values): return false
 	return _valid_bindings(a,a.wear) and preload("res://player/pleasure.gd").valid_tolerance(a.effects)
 
-static func _read(file: String) -> Dictionary:
+# Only the conversion selector reads pre-0.05 envelopes. Their world state is never restored.
+static func _previous_run(file: String) -> Dictionary:
+	var record := _envelope(file,true)
+	if not record.has("data"): record = _envelope(file+".bak",true)
+	return record.get("data",{})
+
+static func _envelope(file: String, previous: bool) -> Dictionary:
 	if not FileAccess.file_exists(file):
 		return {}
 	var f := FileAccess.open(file, FileAccess.READ)
 	if not f or f.get_length() < 41 or f.get_length() > 16777216 or f.get_buffer(4).get_string_from_ascii() != MAGIC:
 		return {"error":"存档损坏"}
 	var version := f.get_32()
-	if version not in [LEGACY_VERSION,VERSION]:
+	if version not in ([3] if previous else [LEGACY_VERSION,VERSION]):
 		return {"error":"存档版本不兼容","incompatible":true}
 	var digest := f.get_buffer(32)
 	var bytes := f.get_buffer(f.get_length() - f.get_position())
@@ -763,8 +830,15 @@ static func _read(file: String) -> Dictionary:
 		return {"error":"存档不完整"}
 	if not data.id is String or data.id.length() != 32 or not data.time is String or not data.room is String:
 		return {"error":"存档信息异常"}
-	if version == VERSION and not data.has("profile"): return {"error":"存档不完整"}
+	if version in [3,VERSION] and not data.has("profile"): return {"error":"存档不完整"}
 	if data.has("profile") and not Profiles.valid(data): return {"error":"养成数据异常"}
+	return {"data":data,"digest":digest}
+
+static func _read(file: String) -> Dictionary:
+	var record := _envelope(file,false)
+	if not record.has("data"): return record
+	var data: Dictionary = record.data
+	var digest: PackedByteArray = record.digest
 	if data.has("start"):
 		if data.start != true or not data.has("profile") or data.debug != false or Progress.run_slot(data) < 0:
 			return {"error":"存档数据异常"}
