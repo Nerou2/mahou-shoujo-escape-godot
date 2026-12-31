@@ -131,7 +131,7 @@ func run() -> void:
 		p.body.equip_binding(&"sole")
 		trial.inspector._select(&"sole")
 		trial.inspector._act(Method.STRUGGLE)
-		check(trial.round_state.strength == 18 and not p.escape.can_untie(&"sole"), "rope: sitting reach doubles base strength only, got %s" % [[family,p.body._worn.keys(),p.body.arm_grade,p.posture,trial.round_state.strength,p.struggle_strength_at(&"sole"),p.escape.can_untie(&"sole")]])
+		check(trial.round_state.strength == 18 and not p.escape.can_untie(&"sole"), "rope: sitting reach doubles base strength only, got %s" % [[family,p.body._worn.keys(),p.body.trait_of("arm_bound"),p.posture,trial.round_state.strength,p.struggle_strength_at(&"sole"),p.escape.can_untie(&"sole")]])
 		for step in 5:
 			_score(trial)
 		check(not p.body.is_worn(&"sole") and trial.round_state.result_damage == 65.0, "rope: full round removes fine binding")

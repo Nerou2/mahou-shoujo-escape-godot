@@ -420,15 +420,21 @@ func tighten_collar() -> void:
 		settle_equipment(false)
 
 var miracle_rank := 0
-var blindfold_level := 0
+# 全身谓词里整套重算时存下的几个。只有 _recompute_equipment() 写，别处一律问 trait_of()。
+var _blinded := 0
+var _arm_bound := 0
+var _leg_bound := 0
+var _hands_bound := false
+var _feet_bound := false
+var _ankles_together := false
 var stamina_cost_factor: float:
 	get: return 1.0 + trait_of("neck_pressure") / 100.0
 var action_time_factor: float:
-	get: return 1.0 + 0.4 * blindfold_level
+	get: return 1.0 + 0.4 * trait_of("blinded")
 var pleasure_factor: float:
-	get: return 1.0 + 0.15 * blindfold_level
+	get: return 1.0 + 0.15 * trait_of("blinded")
 var fall_factor: float:
-	get: return 1.0 + 0.5 * blindfold_level
+	get: return 1.0 + 0.5 * trait_of("blinded")
 var sealed_suit: bool:
 	get: return _worn.has(Binding.SUIT_FRONT) and _worn[Binding.SUIT_FRONT].kind == Binding.Kind.LATEX_SUIT_II
 var wearing_heels: bool:
@@ -437,13 +443,6 @@ var wearing_heels: bool:
 func effective_gag() -> Binding:
 	if miracle_rank: return null
 	return binding_at(Binding.SUIT_FRONT) if sealed_suit else binding_at(&"mouth")
-
-func gag_pressure() -> float:
-	var gag := effective_gag()
-	if not gag: return 0.0
-	# 塞芯掉了的口栓按普通口球算，由 voice_strain 归零深喉表达。口套是另一件实物，加成留在这里。
-	var cover := 0.08 if gag.kind == Binding.Kind.HARNESS_GAG and muzzle_state() < Binding.State.LOOSE else 0.0
-	return gag.trait_of("voice_strain") / 100.0 + cover
 
 func suit_hand(point: StringName) -> bool:
 	return sealed_suit and point in Binding.SUIT_HANDS
@@ -466,28 +465,17 @@ var can_hold_with_toes: bool:
 	get: return foot_slot_available and forefoot_binding_count == 0
 
 var active_effects: Array[int] = []
-var breathless: bool:
-	get:
-		if miracle_rank: return false
-		var gag := binding_at(&"mouth")
-		return sealed_suit or muzzle_state() < Binding.State.LOOSE or (gag != null and (gag.trait_of("deep_gag") > 0 or gag.kind == Binding.Kind.CLOTH_WAD))
 var restraint_count := 0
 var worn_restraints := 0
 var impairment_sources := 0
 var leg_pieces := 0
-var leg_impairment := 0
+# 只表示大臂还是小臂被绑（0–2），立绘和状态图标用；手部被绑由它推不出，玩法问 trait_of("arm_bound")。
 var arm_impairment := 0
-var arm_grade := 0
 var upper_rope: Upper
 var upper_back_method := -1
-var hands_bound := false
 var palm_finger_count := 0
 var hand_capacity := 2
 var forefoot_binding_count := 0
-var feet_bound := false
-var ankles_together := false
-var ankles_only := false
-var fully_bound := false
 
 func _init() -> void:
 	for inner in Upper.INNER_SHOULDERS.values():
@@ -1327,7 +1315,7 @@ func equip_binding(slot: StringName, kind := -1, dildo_gag := false, locked := f
 		if current:
 			erase_equipment(slot)
 		_prepare_sleeve(item)
-		if Binding.Traits.of(desired, "sleeve") >= 2:
+		if item.trait_of("sleeve") >= 2:
 			for band in BAND_SITES:
 				var belt := Binding.new(Binding.Kind.REINFORCEMENT_BELT, item.level)
 				if fit > 0.0: belt.set_fit(fit)
@@ -1826,10 +1814,10 @@ func straighten_upper_rope() -> void:
 
 # Every value _recompute_equipment() caches. A new cached value belongs here too.
 func _summary() -> Array:
-	return [blindfold_level, hands_bound, restraint_count, worn_restraints, leg_pieces, upper_rope,
-		upper_back_method, ankles_together, impairment_sources, forefoot_binding_count, feet_bound,
-		ankles_only, leg_impairment, hand_capacity, palm_finger_count, arm_impairment, arm_grade,
-		fully_bound, _has_wet_ropes, _rope_sites.duplicate(), active_effects.duplicate()]
+	return [_blinded, _hands_bound, restraint_count, worn_restraints, leg_pieces, upper_rope,
+		upper_back_method, _ankles_together, impairment_sources, forefoot_binding_count, _feet_bound,
+		_leg_bound, hand_capacity, palm_finger_count, arm_impairment, _arm_bound,
+		_has_wet_ropes, _rope_sites.duplicate(), active_effects.duplicate()]
 
 func _recompute_equipment() -> void:
 	var hook := binding_at(Binding.BEADS)
@@ -1847,14 +1835,14 @@ func _recompute_equipment() -> void:
 	if chest and chest.is_chest_rope and not Binding.chest_rope_supported(_worn):
 		erase_equipment(chest_slot, &"detached")
 	var blindfold := binding_at(&"eyes")
-	blindfold_level = blindfold.level if blindfold else 0
+	_blinded = blindfold.level if blindfold else 0
 	var suited := is_worn(Binding.SUIT_FRONT)
 	var thigh := suited
 	var calf := suited
 	var upper_arm := suited or is_worn(&"armbinder")
 	var forearm := upper_arm
 	upper_arm = upper_arm or jacket_upper()
-	hands_bound = upper_arm
+	_hands_bound = upper_arm
 	restraint_count = 0
 	leg_pieces = int(suited)
 	worn_restraints = 0
@@ -1888,42 +1876,39 @@ func _recompute_equipment() -> void:
 			&"calf": calf = true
 			&"upper_arm": upper_arm = true
 			&"forearm": forearm = true
-			&"hand": hands_bound = true
+			&"hand": _hands_bound = true
 	var ankle := binding_at(&"ankle")
 	var cuffed := ankle != null and ankle.trait_of("hobbles") > 0
-	ankles_together = _ankles_drawn_together()
+	_ankles_together = _ankles_drawn_together()
 	impairment_sources = int(thigh) + int(calf or cuffed) + int(upper_arm) + int(forearm)
 	forefoot_binding_count = 2 if sealed_suit else int(is_worn(&"sole")) + int(is_worn(&"toes"))
-	feet_bound = ankles_together or forefoot_binding_count > 0
-	ankles_only = ankles_together and forefoot_binding_count == 0
-	leg_impairment = 2 if calf or cuffed else int(thigh)
+	_feet_bound = _ankles_together or forefoot_binding_count > 0
 	hand_capacity = Binding.hand_capacity(_worn)
 	# A separate wrap limits both contact sites but still permits a shared grip.
 	palm_finger_count = 2 if Binding.has_separate_tape(_worn) else 2 - hand_capacity
 	arm_impairment = 2 if forearm else int(upper_arm)
-	arm_grade = arm_impairment
-	if hands_bound:
-		arm_grade = 3 if forearm else 2
-	fully_bound = feet_bound and thigh and calf
+	_arm_bound = arm_impairment
+	if _hands_bound:
+		_arm_bound = 3 if forearm else 2
+	# 3 级是腿脚全缚：脚被绑且大腿、小腿都有拘束。
+	_leg_bound = 3 if _feet_bound and thigh and calf else (2 if calf or cuffed else int(thigh))
 	# Keep the worn items and durability intact. Recompute the same projection at expiry.
 	if miracle_rank:
 		restraint_count = 0
 		worn_restraints = 0
-		blindfold_level = 0
+		_blinded = 0
 		upper_back_method = -1
-		arm_grade = 0
+		_arm_bound = 0
 		arm_impairment = 0
-		leg_impairment = 0
+		_leg_bound = 0
 		impairment_sources = 0
 		leg_pieces = 0
 		forefoot_binding_count = 0
 		hand_capacity = 2
 		palm_finger_count = 0
-		ankles_together = false
-		ankles_only = false
-		hands_bound = false
-		feet_bound = false
-		fully_bound = false
+		_ankles_together = false
+		_hands_bound = false
+		_feet_bound = false
 	_rebuild_effects()
 
 # 全身谓词，与单件的 item.trait_of() 同样写法；名称登记在 restraint_traits.gd 的 BODY_NAMES，写字面量。
@@ -1932,12 +1917,12 @@ func trait_of(id: String) -> int:
 		push_error("Unknown body trait: " + id)
 		return 0
 	match id:
-		"arm_bound": return arm_grade
-		"leg_bound": return leg_grade()
-		"hands_bound": return int(hands_bound)
-		"feet_bound": return int(feet_bound)
-		"ankles_together": return int(ankles_together)
-		"blinded": return blindfold_level
+		"arm_bound": return _arm_bound
+		"leg_bound": return _leg_bound
+		"hands_bound": return int(_hands_bound)
+		"feet_bound": return int(_feet_bound)
+		"ankles_together": return int(_ankles_together)
+		"blinded": return _blinded
 		"mouth_bound":
 			var gag := effective_gag()
 			return gag.trait_of("mouth_bound") if gag else 0
@@ -1956,40 +1941,39 @@ func trait_of(id: String) -> int:
 			return Binding.COLLAR_PRESSURE[neck.state()] if neck and neck.family == Binding.Family.COLLAR else 0
 	return 0
 
-func leg_grade() -> int:
-	return 3 if fully_bound else leg_impairment
-
 func impairment_at(point: StringName) -> int:
 	match contact_profile(point):
-		&"upper_arm", &"forearm", &"hand", &"shoulder_left", &"shoulder_right": return arm_grade
-		&"thigh", &"calf", &"foot": return leg_grade()
+		&"upper_arm", &"forearm", &"hand", &"shoulder_left", &"shoulder_right": return trait_of("arm_bound")
+		&"thigh", &"calf", &"foot": return trait_of("leg_bound")
 	return 0
 
 func movement_penalty(walking: bool) -> int:
 	var foot_penalty := 0
-	if feet_bound:
+	if trait_of("feet_bound"):
 		foot_penalty = 3 if walking else 2
-	return maxi(leg_impairment, foot_penalty) + int(fully_bound)
+	var legs := trait_of("leg_bound")
+	return maxi(mini(legs, 2), foot_penalty) + int(legs == 3)
 
 func _rebuild_effects() -> void:
 	active_effects.clear()
 	if miracle_rank: return
-	if stamina_cost_factor > 1.0: active_effects.append(Status.Id.NECK_PRESSURE)
+	if trait_of("neck_pressure"): active_effects.append(Status.Id.NECK_PRESSURE)
 	if nipple_rings: active_effects.append(Status.Id.TINGLE)
-	if blindfold_level > 0:
+	if trait_of("blinded"):
 		active_effects.append(Status.Id.BLINDFOLD)
-	if effective_gag():
+	if trait_of("mouth_bound"):
 		active_effects.append(Status.Id.GAG)
 		active_effects.append(Status.Id.INTERFERENCE)
-		if breathless: active_effects.append(Status.Id.BREATHLESS)
-	if leg_impairment > 0:
-		active_effects.append(Status.Id.LEG_HIGH if leg_impairment==2 else Status.Id.LEG_LOW)
-	if ankles_together:
+		if trait_of("breathless"): active_effects.append(Status.Id.BREATHLESS)
+	var legs := trait_of("leg_bound")
+	if legs:
+		active_effects.append(Status.Id.LEG_HIGH if legs >= 2 else Status.Id.LEG_LOW)
+	if trait_of("ankles_together"):
 		active_effects.append(Status.Id.ANKLE)
 	for slot in ForefootEffects:
 		if sealed_suit or is_worn(slot):
 			active_effects.append(ForefootEffects[slot])
-	if fully_bound:
+	if legs == 3:
 		active_effects.append(Status.Id.LEGS_BOUND)
 	if arm_impairment > 0:
 		active_effects.append(Status.Id.ARM_HIGH if arm_impairment==2 else Status.Id.ARM_LOW)
@@ -1999,5 +1983,5 @@ func _rebuild_effects() -> void:
 		active_effects.append(Status.Id.PALM)
 	if is_worn(&"fingers") or covered_for_tools(&"fingers"):
 		active_effects.append(Status.Id.FINGERS)
-	if arm_grade == 3:
+	if trait_of("arm_bound") == 3:
 		active_effects.append(Status.Id.ARMS_BOUND)

@@ -46,7 +46,7 @@ func run() -> void:
 	await process_frame
 	var outer := body.binding_at(Suit)
 	var legs := body.binding_at(&"mid_thigh")
-	var level := body.blindfold_level
+	var level := body.trait_of("blinded")
 	var message := _face_layers(panel)
 	check(panel.figure.texture == Portrait.SuitArt and not panel.eye_expression.visible, "opaque default")
 	check(suit.is_visible_in_tree() and mask.is_visible_in_tree(), "independent controls")
@@ -92,7 +92,7 @@ func run() -> void:
 	suit.value = 0
 	check(_face_layers(panel) == message, "transparent blindfold stays on the message portrait")
 	check(panel.eye_expression.visible and not panel.suit_shell.visible and panel.blindfold.modulate.a == 0, "fully transparent")
-	check(body.binding_at(Suit) == outer and outer.locked_at(Suit) and body.blindfold_level == level and level > 0, "locks and vision unchanged")
+	check(body.binding_at(Suit) == outer and outer.locked_at(Suit) and body.trait_of("blinded") == level and level > 0, "locks and vision unchanged")
 	check(body.binding_at(&"mid_thigh") == legs and body.covered_by_suit(&"mid_thigh") and not body.take_off(&"mid_thigh"), "visual reveal cannot remove equipment")
 	mask.value = 100
 	suit.value = 100

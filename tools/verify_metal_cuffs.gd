@@ -434,21 +434,21 @@ func _guide() -> void:
 func _effects(p, kind: Binding.Kind) -> void:
 	var body: Body = p.body
 	if kind == Kind.HANDCUFFS:
-		check(Effect.WRIST in body.active_effects and body.arm_grade == 2, "handcuff wrist restriction")
+		check(Effect.WRIST in body.active_effects and body.trait_of("arm_bound") == 2, "handcuff wrist restriction")
 	elif kind == Cuff:
-		check(Effect.FINGERS in body.active_effects and body.arm_grade == 2 and p.inventory.hand_capacity == 1, "finger restriction and merged hands")
+		check(Effect.FINGERS in body.active_effects and body.trait_of("arm_bound") == 2 and p.inventory.hand_capacity == 1, "finger restriction and merged hands")
 		check(p.PERCEPTION.best_method(body) == Spell.Method.MOUTH, "hands blocked for casting")
 	elif kind == Short:
-		check(body.leg_grade() == 2 and Effect.LEG_HIGH in body.active_effects and not body.ankles_together and not body.feet_bound, "short ankle spread")
+		check(body.trait_of("leg_bound") == 2 and Effect.LEG_HIGH in body.active_effects and not bool(body.trait_of("ankles_together")) and not bool(body.trait_of("feet_bound")), "short ankle spread")
 		for neighbor in [&"sole", &"toes", &"mid_calf"]:
 			body.equip_binding(neighbor)
-			check(body.leg_grade() == 2 and not body.ankles_together and Effect.ANKLE not in body.active_effects, "short ankle closed stance " + neighbor)
+			check(body.trait_of("leg_bound") == 2 and not bool(body.trait_of("ankles_together")) and Effect.ANKLE not in body.active_effects, "short ankle closed stance " + neighbor)
 			body.take_off(neighbor)
 	else:
-		check(body.ankles_together and body.ankles_only and Effect.ANKLE in body.active_effects and body.leg_grade() == 0, "joined ankle like ordinary strap")
+		check(bool(body.trait_of("ankles_together")) and body.forefoot_binding_count == 0 and Effect.ANKLE in body.active_effects and body.trait_of("leg_bound") == 0, "joined ankle like ordinary strap")
 		body.equip_binding(&"mid_calf")
 		body.equip_binding(&"mid_thigh")
-		check(body.fully_bound and body.leg_grade() == 3, "joint restriction with calf and thigh")
+		check(body.trait_of("leg_bound") == 3, "joint restriction with calf and thigh")
 		body.take_off(&"mid_calf")
 		body.take_off(&"mid_thigh")
 

@@ -47,7 +47,7 @@ func run() -> void:
 	var inner = b.binding_at(&"ankle")
 	check(inner != null,"fit inner gear in the current run material")
 	b.equip_binding(&"suit",Kind.LATEX_SUIT_II)
-	check(b.sealed_suit and b.breathless and b.wearing_heels,"type II effects")
+	check(b.sealed_suit and bool(b.trait_of("breathless")) and b.wearing_heels,"type II effects")
 	check(not b.pierce_suit(&"toes") and not b.pierce_suit(&"suit"),"hand sites only")
 	check(not b.needs_puncture(&"eyes") and not b.open_zipper(&"suit") and not b.take_off(&"suit"),"sealed suit resists normal removal")
 	var hud=stage.get_node("Overlay/Location")
@@ -94,7 +94,7 @@ func run() -> void:
 	await physics_frame
 	sheet._select(&"suit")
 	check(sheet.struggle.visible and not sheet.slip.visible,"leaking actions")
-	check(not b.pierce_suit(&"wrist") and b.breathless and b.wearing_heels,"no reset")
+	check(not b.pierce_suit(&"wrist") and bool(b.trait_of("breathless")) and b.wearing_heels,"no reset")
 	check(not p.escape.can_start(&"suit",Method.SLIP) and p.escape.start(&"suit",Method.STRUGGLE),"struggle no slip")
 	p.escape.cancel()
 	b.apply_tool(&"suit",Method.CUT,1.)

@@ -115,7 +115,7 @@ func run() -> void:
 	bar.equip.pressed.emit()
 	await refresh()
 	check(b.wears_garter() and bag.garter == ring and not bag.item_at(Left),"garter: equip exact item")
-	check(b.restraint_total() == count + 1 and b.leg_grade() == 0 and not b.active_gear.has(b.binding_at(Root)), "garter: count without penalties")
+	check(b.restraint_total() == count + 1 and b.trait_of("leg_bound") == 0 and not b.active_gear.has(b.binding_at(Root)), "garter: count without penalties")
 	check(bar.buttons[First].visible and bar.buttons[Second].visible,"thigh: two buttons")
 	var portrait = hud.console.portrait
 	portrait.show_equipment(b)

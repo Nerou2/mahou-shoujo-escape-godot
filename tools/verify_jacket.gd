@@ -24,7 +24,7 @@ func run() -> void:
 	body.equip_binding(Sleeve,Binding.Kind.JACKET)
 	var wrist = body.binding_at(Sleeve)
 	var band = body.binding_at(Upper)
-	check(body.hand_capacity == 0 and body.arm_grade == 3 and body.covered_for_tools(Left), "full jacket coverage")
+	check(body.hand_capacity == 0 and body.trait_of("arm_bound") == 3 and body.covered_for_tools(Left), "full jacket coverage")
 	check(wrist.level == 4 and band.level == 4 and wrist.durability == 432 and band.durability == 324, "jacket tracks")
 	for part in [wrist,band]:
 		check(not part.trait_of("slip_track") and not part.allows(Method.SLIP,20) and part.allows(Method.CUT) and part.allows(Method.STRUGGLE), "methods")

@@ -161,17 +161,17 @@ func check_gag_and_count(p: Actor) -> void:
 	var meter := p.pleasure
 	var body := p.body
 	var cutin = current_scene.get_node("Overlay/Location/ClimaxCutin")
-	for sample in [[Kind.BIT_GAG,false,0.04],[Kind.CLOTH_GAG,false,0.04],[Kind.X_GAG,false,0.04],
-			[Kind.OPENER,false,0.08],[Kind.BALL_GAG,false,0.12],[Kind.CLOTH_WAD,false,0.16],
-			[Kind.HARNESS_GAG,false,0.20],[Kind.BALL_GAG,true,0.30],[Kind.MOUTH_PLUG,false,0.30],
-			[Kind.HARNESS_GAG,true,0.40]]:
+	for sample in [[Kind.BIT_GAG,false,4],[Kind.CLOTH_GAG,false,4],[Kind.X_GAG,false,4],
+			[Kind.OPENER,false,8],[Kind.BALL_GAG,false,12],[Kind.CLOTH_WAD,false,16],
+			[Kind.HARNESS_GAG,false,20],[Kind.BALL_GAG,true,30],[Kind.MOUTH_PLUG,false,30],
+			[Kind.HARNESS_GAG,true,40]]:
 		body.equip_binding(&"mouth", sample[0], sample[1])
-		check(is_equal_approx(body.gag_pressure(),sample[2]),"mouth pressure " + str(sample))
+		check(body.trait_of("voice_strain") == sample[2],"mouth pressure " + str(sample))
 		if sample[0] == Kind.MOUTH_PLUG:
 			body.remove_binding(State.Binding.PLUG_CORE)
-			check(is_equal_approx(body.gag_pressure(),0.12),"open plug matches a regular gag")
+			check(body.trait_of("voice_strain") == 12,"open plug matches a regular gag")
 	body.equip_binding(State.Binding.MUZZLE,Kind.MUZZLE)
-	check(is_equal_approx(body.gag_pressure(),0.48),"cover adds difficulty")
+	check(body.trait_of("voice_strain") == 48,"cover adds difficulty")
 	body.remove_binding(State.Binding.MUZZLE)
 	meter.climax_count = 0
 	for n in range(1,13):

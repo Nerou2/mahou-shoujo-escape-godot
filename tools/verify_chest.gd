@@ -165,7 +165,7 @@ func _chest_rope(player) -> void:
 	check(body.is_worn(Binding.SUIT_FRONT) and is_equal_approx(chest.durability,64.8) and not body.can_equip_chest_rope(), "chest: suit blocks access")
 	body.set_sample_worn(Binding.SUIT_FRONT, false)
 	for point in Upper.BACK_SLOTS: body.take_off(point)
-	check(body.arm_grade == 1 and player.escape.can_untie(Outer), "chest: remaining front ropes allow hand removal")
+	check(body.trait_of("arm_bound") == 1 and player.escape.can_untie(Outer), "chest: remaining front ropes allow hand removal")
 	check(not ring.is_chest_rope and not ring.allows(Method.CUT) and player.escape.can_untie(Chest) == player.escape.hand_reaches(Chest),
 			"chest: inner ring keeps its own removal methods")
 	for pose in player.Posture.values():

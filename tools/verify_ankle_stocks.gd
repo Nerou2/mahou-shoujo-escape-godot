@@ -115,7 +115,7 @@ func run() -> void:
 	var key := Loot.restraint_key()
 	check(p.inventory.receive(key,Feet,p.held_height(Feet)), "feet available before fitting")
 	b.equip_binding(Ankle,Stocks)
-	check(b.wearing_stocks and b.ankles_together and p.strength == 5 and p.stamina_limit == 125, "stocks preserve strength and stamina limit")
+	check(b.wearing_stocks and bool(b.trait_of("ankles_together")) and p.strength == 5 and p.stamina_limit == 125, "stocks preserve strength and stamina limit")
 	check(p.inventory.slot_enabled(Feet) and p.inventory.remove_at(Feet) == key, "stocks preserve held foot item")
 	check(p.inventory.receive(key,Feet,p.held_height(Feet)), "feet can receive items while wearing stocks")
 	p.inventory.remove_at(Feet)

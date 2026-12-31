@@ -209,7 +209,7 @@ func _postures(p) -> void:
 			p.apply_fitted_posture(pose, at)
 			for part in [&"below_elbow", Forearm, &"wrist", Wrist, &"palm", &"fingers"]:
 				var profile := body.contact_profile(part)
-				var expected := Contact.heights(profile, pose, body.arm_grade)
+				var expected := Contact.heights(profile, pose, body.trait_of("arm_bound"))
 				if back == Upper.Back.JAPANESE:
 					expected = Contact.MID if pose in [p.Posture.STANDING, p.Posture.CROUCHING] else Contact.LOW
 				elif back == Upper.Back.PRAYER:
@@ -269,14 +269,14 @@ func _hand_reach(p) -> void:
 	check(not sheet.backdrop.visible and console.reach_hint.is_visible_in_tree() and console.reach_tint == console.Style.Gold and sheet.untie.visible, "reach HUD: direct removal without opening inspector")
 	for pose in p.Posture.values():
 		p.apply_fitted_posture(pose,p.global_position)
-		check(body.arm_grade == 1 and p.escape.can_untie(Site) and not p.escape.hand_assists(Site), "reach: low grade removes without bonus %d" % pose)
+		check(body.trait_of("arm_bound") == 1 and p.escape.can_untie(Site) and not p.escape.hand_assists(Site), "reach: low grade removes without bonus %d" % pose)
 	check(p.escape.start(Site,Method.UNTIE), "reach: start removal")
 	p.escape.advance(20.0)
 	check(not body.is_worn(Site) and body.is_worn(Arm), "reach: release only selected item")
 	for point in Body.FOOT_POINTS: body.equip_binding(point)
 	body.equip_binding(Forearm)
 	p.apply_fitted_posture(p.Posture.SITTING,p.global_position)
-	check(body.arm_grade == 2 and not p.escape.can_untie(Site) and p.escape.hand_assists(Site), "reach: forearm alone blocks removal")
+	check(body.trait_of("arm_bound") == 2 and not p.escape.can_untie(Site) and p.escape.hand_assists(Site), "reach: forearm alone blocks removal")
 	sheet._select(Site)
 	check(console.reach_hint.is_visible_in_tree() and console.reach_tint == console.Style.Mint and not sheet.untie.visible and console.reach_hint.text.contains("×2"), "reach HUD: bonus replaces removal")
 	await process_frame
@@ -293,7 +293,7 @@ func _hand_reach(p) -> void:
 		body.take_off(point)
 	body.equip_binding(&"wrist")
 	body.equip_binding(Forearm)
-	check(body.arm_grade == 3 and body.add_lock(Site), "reach: locked target")
+	check(body.trait_of("arm_bound") == 3 and body.add_lock(Site), "reach: locked target")
 	check(p.inventory.receive(Loot.restraint_key(), Hand, p.held_height(Hand), p.held_height(Hand)), "reach: hold key")
 	for pose in [p.Posture.STANDING,p.Posture.CROUCHING,p.Posture.SITTING,p.Posture.SUPINE]:
 		for dex in [4,5,9,10]:

@@ -55,7 +55,7 @@ func run() -> void:
 	p.apply_fitted_posture(p.Posture.STANDING,ORIGIN)
 	stage._relocate_player(ORIGIN)
 	p.force_update_transform()
-	check(not f.sheltered() and not p.body.arm_grade and not p.body.leg_grade(),"outside the cell and mobile")
+	check(not f.sheltered() and not p.body.trait_of("arm_bound") and not p.body.trait_of("leg_bound"),"outside the cell and mobile")
 	for stage_index in 6:
 		e.alert.value = [0,20,40,70,90,100][stage_index]
 		check(Field.BUDGET[e.alert.security_stage] == [2,3,5,7,9,12][stage_index],"budget tier %d" % stage_index)

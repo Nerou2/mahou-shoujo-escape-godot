@@ -35,7 +35,7 @@ func run_scene(scenario: String):
 		var rules = stage.alarm_gates.values()[0].rules
 		assert(not A.present(b))
 		for i in 2:
-			var expected = not b.feet_bound and not b.ankles_together
+			var expected = not bool(b.trait_of("feet_bound")) and not bool(b.trait_of("ankles_together"))
 			assert((rules.status(rules.Rule.FREE_FEET,a,p,&"")==rules.Status.PASS)==expected)
 			for slot in b._worn.keys(): b.remove_binding(slot)
 		print("K9 VANILLA GATE PASS")

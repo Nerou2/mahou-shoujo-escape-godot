@@ -31,7 +31,7 @@ func check_contact() -> void:
 		check(not actor.casting and gate.has_lock and actor.cooldown_left(spell) == 0, "contact: walking away cancels both spells")
 		place(12)
 	actor.body.equip_binding(&"eyes")
-	check(actor.body.blindfold_level > 0 and actor.unlock_cost(Advanced, &"", gate) == 30, "contact: no sight needed")
+	check(actor.body.trait_of("blinded") > 0 and actor.unlock_cost(Advanced, &"", gate) == 30, "contact: no sight needed")
 	actor.body.equip_binding(&"fingers", State.Binding.Kind.FINGER_CUFFS)
 	check(actor.unlock_cost(Advanced, &"", gate) == actor.LockBlock.BLINDFOLD, "range: blindfold at arm's length")
 	actor.body.remove_binding(&"eyes")

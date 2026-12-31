@@ -8,7 +8,7 @@ const CrouchSeconds := SitSeconds * 0.5
 
 func _gain(p: Actor, factor: float, label: String, stacked := false) -> void:
 	var body := p.body
-	var raw := Actor.FallBalance.raw_load(body.arm_grade, 0, body.impairment_sources, 0, 2.0 if stacked else 1.0)
+	var raw := Actor.FallBalance.raw_load(body.trait_of("arm_bound"), 0, body.impairment_sources, 0, 2.0 if stacked else 1.0)
 	var load_factor := Actor.FallBalance.multiplier(raw, 5)
 	var gain := 7.2 * load_factor * factor * (2.0 if stacked else 1.0)
 	var seconds := CrouchSeconds * factor * (1.8 * 2.0 if stacked else 1.0)
@@ -152,7 +152,7 @@ func run() -> void:
 	await _braced(p)
 	p.body.equip_binding(&"eyes")
 	p.body.equip_binding(&"footwear")
-	check(p.body.wearing_heels and p.body.blindfold_level == 2, "prayer: stacked fixture")
+	check(p.body.wearing_heels and p.body.trait_of("blinded") == 2, "prayer: stacked fixture")
 	_gain(p, 1.25, "prayer: heels and blindfold", true)
 	p.body.take_off(&"eyes")
 	p.body.take_off(&"footwear")

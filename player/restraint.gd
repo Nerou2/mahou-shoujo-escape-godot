@@ -495,10 +495,6 @@ func state(method := Method.STRUGGLE) -> State:
 	if ratio > 0.25: return State.LOOSE
 	return State.FAILING
 
-# Mouth casting only. Gags never affect hand casting.
-func gag_cast_chance() -> float:
-	return 1.0 - trait_of("mouth_bound") / 100.0
-
 # Record the actual gain on each track so the 200% cap cannot be used to
 # loosen an already tight binding by repeatedly moving the same item.
 var storage_gains: Array[Vector4] = []
