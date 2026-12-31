@@ -521,9 +521,14 @@ func check_funnel_detection() -> void:
 	var red := {
 		"调身体的私有方法": ["\tbody._recompute_equipment()", "\tactor.body._wear_new(&\"a\", item)", "\tif p.body._summary(): pass", "\t$\"Player/BodyParts\"._summary()",
 			"\tvar b := actor.body\n\tb._summary()", "func f(worn: Body) -> void:\n\tworn._summary()", "\tvar parts = get_node(\"Player/BodyParts\")\n\tparts._summary()",
-			"\tbody.call(\"_summary\")", "\tbody.call_deferred(\"_summary\")", "\tbell.connect(body._summary.bind())"],
-		"对身体发汇总信号": ["\tbody.equipment_changed.emit()", "\tactor.body.durability_changed.emit()", "\tbody.emit_signal(\"equipment_changed\")"],
-		"静音身体": ["\tactor.body.set_block_signals(true)", "\tvar b = stage.player.body\n\tb.set_block_signals(true)"],
+			"\tbody.call(\"_summary\")", "\tbody.call_deferred(\"_summary\")", "\tbell.connect(body._summary.bind())",
+			"\tvar alias = body\n\talias._summary()", "\tCallable(body, \"_summary\").call()"],
+		"对身体发汇总信号": ["\tbody.equipment_changed.emit()", "\tactor.body.durability_changed.emit()", "\tbody.emit_signal(\"equipment_changed\")",
+			"\tvar alias = actor.body\n\talias.equipment_changed.emit()", "\tbody.emit_signal(&\"durability_changed\")", "\tbody.emit_signal('equipment_changed')",
+			"\tvar alias = body.durability_changed\n\talias.emit()", "\tbody.call(\"emit_signal\", \"equipment_changed\")",
+			"\tCallable(body, \"emit_signal\").call(\"durability_changed\")"],
+		"静音身体": ["\tactor.body.set_block_signals(true)", "\tvar b = stage.player.body\n\tb.set_block_signals(true)",
+			"\tvar alias = body\n\talias.set_block_signals(true)", "\tbody.call(\"set_block_signals\", true)", "\tCallable(body, \"set_block_signals\").call(true)"],
 	}
 	for rule: String in red:
 		for snippet: String in red[rule]:
