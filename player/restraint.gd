@@ -128,7 +128,8 @@ func set_belt_grade(black: bool, blue: bool) -> void:
 		charm = Charm.NONE
 		charm_elapsed = 0.0
 
-const COLLAR_STAMINA_FACTORS := [1.25, 1.10, 1.0, 1.0]
+# 项圈按松紧档压迫颈部的等级（全身谓词 neck_pressure）。
+const COLLAR_PRESSURE := [25, 10, 0, 0]
 const STRUGGLE_SCALE := 2.0
 const LOCK_BREAK_STRENGTH := 10
 const MAX_TIGHTEN_RATIO := 2.0

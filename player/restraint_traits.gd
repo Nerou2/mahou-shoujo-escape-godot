@@ -12,6 +12,10 @@ const NAMES: Array[String] = [
 	"mouth_piece", "nipple_ring", "no_struggle", "plain_tie", "prayer_sleeve", "pull_out",
 	"release_gain", "self_locking", "sleeve", "slip_track", "special_lock", "stays_on", "tape",
 	"under_muzzle", "upgradable", "voice_strain", "weakens", "zipper"]
+# 全身谓词：按整套穿戴和状态算出，问 body.trait_of()。和单件的 NAMES 各管各的。
+const BODY_NAMES: Array[String] = [
+	"ankles_together", "arm_bound", "blinded", "breathless", "feet_bound", "hands_bound",
+	"leg_bound", "mouth_bound", "neck_pressure", "voice_strain"]
 # 查空用的共享空表。trait_of() 每帧都问，这条路径上不新建字典。
 const NONE := {}
 

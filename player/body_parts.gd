@@ -422,9 +422,7 @@ func tighten_collar() -> void:
 var miracle_rank := 0
 var blindfold_level := 0
 var stamina_cost_factor: float:
-	get:
-		var neck := effective_binding_at(&"neck")
-		return Binding.COLLAR_STAMINA_FACTORS[neck.state()] if neck and neck.family == Binding.Family.COLLAR else 1.0
+	get: return 1.0 + trait_of("neck_pressure") / 100.0
 var action_time_factor: float:
 	get: return 1.0 + 0.4 * blindfold_level
 var pleasure_factor: float:
@@ -1927,6 +1925,36 @@ func _recompute_equipment() -> void:
 		feet_bound = false
 		fully_bound = false
 	_rebuild_effects()
+
+# 全身谓词，与单件的 item.trait_of() 同样写法；名称登记在 restraint_traits.gd 的 BODY_NAMES，写字面量。
+func trait_of(id: String) -> int:
+	if id not in Binding.Traits.BODY_NAMES:
+		push_error("Unknown body trait: " + id)
+		return 0
+	match id:
+		"arm_bound": return arm_grade
+		"leg_bound": return leg_grade()
+		"hands_bound": return int(hands_bound)
+		"feet_bound": return int(feet_bound)
+		"ankles_together": return int(ankles_together)
+		"blinded": return blindfold_level
+		"mouth_bound":
+			var gag := effective_gag()
+			return gag.trait_of("mouth_bound") if gag else 0
+		"voice_strain":
+			var gag := effective_gag()
+			if not gag: return 0
+			# 塞芯掉了的口栓按普通口球算，由单件 voice_strain 归零深喉表达。口套是另一件实物，加成留在这里。
+			var cover := 8 if gag.kind == Binding.Kind.HARNESS_GAG and muzzle_state() < Binding.State.LOOSE else 0
+			return gag.trait_of("voice_strain") + cover
+		"breathless":
+			if miracle_rank: return 0
+			var gag := binding_at(&"mouth")
+			return int(sealed_suit or muzzle_state() < Binding.State.LOOSE or (gag != null and (gag.trait_of("deep_gag") > 0 or gag.kind == Binding.Kind.CLOTH_WAD)))
+		"neck_pressure":
+			var neck := effective_binding_at(&"neck")
+			return Binding.COLLAR_PRESSURE[neck.state()] if neck and neck.family == Binding.Family.COLLAR else 0
+	return 0
 
 func leg_grade() -> int:
 	return 3 if fully_bound else leg_impairment

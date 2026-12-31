@@ -279,15 +279,18 @@ func table_problems(sources: Dictionary) -> Array[String]:
 	return found
 
 # 谓词名在产品代码里一律写字面量，这里按字面量找调用者。
+# 接收者名字以 body 结尾（身体脚本里不写接收者也算）的问全身表，其余问单件表。
 func caller_problems(sources: Dictionary) -> Array[String]:
-	var call := RegEx.create_from_string("(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
+	var call := RegEx.create_from_string("(?:\\b([A-Za-z_]\\w*)(?:\\([^()\\n]*\\)|\\[[^\\[\\]\\n]*\\])?\\s*\\.\\s*)?(?:\\btrait_of\\(\\s*|\\bTraits\\.of\\([^\\n]*?,\\s*)\"(\\w+)\"\\s*\\)")
 	var asked := {}
 	var found: Array[String] = []
 	for path: String in sources:
 		for hit in call.search_all(scrub(sources[path], true)):
-			var id := hit.get_string(1)
-			asked[id] = true
-			if id not in Traits.NAMES: found.append("%s 问了没登记的谓词 %s" % [path, id])
+			var receiver := hit.get_string(1)
+			var id := hit.get_string(2)
+			var whole_body := receiver.to_lower().ends_with("body") or (path == BODY and receiver in ["", "self"])
+			if not whole_body: asked[id] = true
+			if id not in (Traits.BODY_NAMES if whole_body else Traits.NAMES): found.append("%s 问了没登记的%s %s" % [path, "全身谓词" if whole_body else "谓词", id])
 	for id: String in Traits.NAMES:
 		if not asked.has(id): found.append("谓词没有调用者 " + id)
 	return found
