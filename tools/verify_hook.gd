@@ -606,7 +606,7 @@ func _check_core_pull(slots) -> void:
 		p.advance_condition(1.0/60.0,true)
 		if not p.zipper_hook: break
 	Input.action_release(direction)
-	check(not p.zipper_hook and not p.body.is_worn(Core) and plug.plug_open and not p.body.breathless,"core: short outward move releases only the core")
+	check(not p.zipper_hook and not p.body.is_worn(Core) and plug.plug_open and not p.body.trait_of("breathless"),"core: short outward move releases only the core")
 	check(p.body.binding_at(&"mouth")==plug and plug.has_lock and Vector2(plug.durability,plug.slip_durability)==outer_wear,"core: outer lock and wear intact")
 	var anchor: Vector2 = hook.interaction_point()
 	check(absf(p.global_position.distance_to(anchor)-start.distance_to(anchor)-2.0)<0.01,"core: actual radial travel")

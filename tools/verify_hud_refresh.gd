@@ -98,11 +98,11 @@ func settlement() -> void:
 	settles("ankles drawn together", "ED", func(): body.fit_site(&"ankle", 1.2))
 	settles("ankles stay together", "D", func(): body.fit_site(&"ankle", 1.1))
 	settles("ankles released at initial fit", "ED", func(): body.fit_site(&"ankle", 1.0))
-	check(not body.feet_bound and not body.ankles_only, "ankle threshold restores movement")
+	check(not body.trait_of("feet_bound") and not (body.trait_of("ankles_together") > 0 and body.forefoot_binding_count == 0), "ankle threshold restores movement")
 	body.miracle_rank = 1
 	body.settle_equipment()
 	settles("ankle fit while transformed", "D", func(): body.fit_site(&"ankle", 1.2))
-	check(not body.ankles_together and not body.feet_bound, "transformation masks ankle pressure")
+	check(not body.trait_of("ankles_together") and not body.trait_of("feet_bound"), "transformation masks ankle pressure")
 	bare()
 	wear(&"neck", B.Kind.COLLAR, 0.5)
 	settles("collar starts to press", "ED", func():

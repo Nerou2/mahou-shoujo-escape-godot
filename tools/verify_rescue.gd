@@ -120,7 +120,7 @@ func run() -> void:
 		var home = current_scene
 		var p: Actor = home.player
 		check(p.posture==Actor.Posture.SUPINE and p.bed.on_surface and p.position==p.bed.position,"bed spawn")
-		check(home.shade_mask.visible and p.body.blindfold_level>0,"blindfold mask")
+		check(home.shade_mask.visible and p.body.trait_of("blinded")>0,"blindfold mask")
 		home.hub.depart()
 		check(not home.hub.visible,"locked departure")
 		for i in 900:

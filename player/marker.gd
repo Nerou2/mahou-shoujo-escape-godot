@@ -118,7 +118,7 @@ static func draw_actor(canvas: Node2D, pose: int, heading: float, center: Vector
 	if top_down:
 		var player := body.get_parent() as Actor
 		var base := Transform2D(-canvas.global_rotation,center)*motion*Transform2D(0,Vector2.ONE*pixel_size*OVERHEAD_SCALE,0.0,Vector2.ZERO)
-		overhead.draw(canvas,base,heading,stride,row,body.fully_bound,jumping,pr4,Outfit.pearl,transformed,player.build.progress.wears_santa_hat)
+		overhead.draw(canvas,base,heading,stride,row,body.trait_of("leg_bound") == 3,jumping,pr4,Outfit.pearl,transformed,player.build.progress.wears_santa_hat)
 		return
 	if pr4 and stride and (lying or (row & 2 and not jumping)):
 		center += Vector2.UP.rotated(-canvas.global_rotation) * pixel_size

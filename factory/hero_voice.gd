@@ -303,7 +303,7 @@ func _follow_climax() -> void:
 		if available < .33:
 			_stop_climax()
 			return
-		var clip := breaths.pick(actor.body.effective_gag() != null, available)
+		var clip := breaths.pick(actor.body.trait_of("mouth_bound") > 0, available)
 		var key: String = clip[0]
 		if not _speak(key, PackedStringArray([key]), Priority.CLIMAX, 0, Actor.Pleasure.ExpressionStage.BREATHLESS, clip[1]): return
 		_breath_until = meter.voice_elapsed + clip[2] - clip[1] + breaths.rng.randf_range(.01,.09)
