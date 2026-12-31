@@ -52,10 +52,89 @@ var uniform_grade: int:
 var straight_arms: bool:
 	get: return tier==3 or order.has("sleeve") or order.has("suit")
 
+# Build these limits from the same seeded opening as the equipment preview.
+# Only fitting choices change this cache. A menu owns it for one draft seed.
+const FIT_KEYS := [K9Terms.KEY,"mask","harness","sleeve","heels","finger","suit","snug","grade","extra"]
+var _draft_seed := -1
+var _draft_stats := Vector2i.ZERO
+var _has_decoy := false
+var _has_stock := false
+var _fits := {}
+var _issued_extra := 0
+
+func configure_departure(build, run_seed: int) -> void:
+	_draft_seed = run_seed
+	_fits.clear()
+	_draft_stats = Vector2i(build.points.x + build.skill(&"power"),build.points.y)
+	_has_decoy = build.skill(&"projection") >= 3 and build.DECOY in build.loadout
+	_has_stock = build.progress.archive.stock.keys().any(build.progress.is_known_stock_key)
+
+func _fitting(selection: Dictionary, adjust := "", level := 0) -> Dictionary:
+	var choices := {}
+	for field in FIT_KEYS:
+		var rank: int = level if field==adjust else selection.get(field,0)
+		if rank: choices[field] = rank
+	var cache_key := [value,choices]
+	if _fits.has(cache_key): return _fits[cache_key]
+	var body := Body.new()
+	body.primary_family = Binding.Family.ROPE if _draft_seed & 1 else Binding.Family.LEATHER
+	opening(body,choices,_draft_seed)
+	var grades := {}
+	var tension := {}
+	for slot in body._worn:
+		var item := body.binding_at(slot)
+		grades[slot] = item.level
+		tension[slot] = Vector2(item.durability,item.slip_durability)
+	var collar := body.binding_at(&"neck")
+	var facts := {"locks":_lock_candidates(body,choices.get(K9Terms.KEY,0)>=2).size(),
+		"shock":collar!=null and collar.kind==Binding.Kind.SHOCK_COLLAR,
+		"tags":body.tamper_candidates().size(),"extra":_issued_extra,
+		"grade":grades,"snug":tension,"heels":body.is_worn(&"footwear")}
+	body.free()
+	if _fits.size()>=48: _fits.clear()
+	_fits[cache_key] = facts
+	return facts
+
+func lock_count(selection: Dictionary, level: int) -> int:
+	return mini(_fitting(selection).locks,[0,2,4,999][level])
+
+func _draft_block(key: String, level: int, selection: Dictionary) -> String:
+	match key:
+		"weak","clumsy":
+			if level > (_draft_stats.x if key=="weak" else _draft_stats.y):
+				return "基础力量不足" if key=="weak" else "基础灵巧不足"
+		"no_cargo":
+			if not _has_stock: return "仓库没有可带入的物品"
+		"tamper":
+			if not _has_decoy: return "需携带替身术和三级替身术增强"
+		"weak_start":
+			if not selection.has("early"): return "需先选突击检查"
+		"early_iron":
+			if value==100: return "满警戒时铁男已苏醒"
+		"line_shift":
+			if not Options.foundry: return "当前地图没有红外线"
+		"shock_detection":
+			if not Options.shock_collar_enabled or not _fitting(selection).shock: return "开局未佩戴电击项圈"
+		"tag":
+			if _fitting(selection).tags < (1 if level==1 else 3): return "可标记的拘束具不足"
+		"padlocks":
+			if _fitting(selection).locks <= [0,0,2,4][level]: return "没有更多可上锁的装备"
+		"extra":
+			if _fitting(selection,key,level).extra < level: return "可配发的部位不足"
+		"heels":
+			if not _fitting(selection,key,level).heels: return "足部无法穿戴"
+		"grade","snug":
+			if _fitting(selection,key,level)[key]==_fitting(selection,key,level-1)[key]:
+				return "没有可升级的拘束具" if key=="grade" else "没有可收紧的拘束具"
+	return ""
+
 # Check the whole initial pool, not just the outcome for this seed.
 func unavailable(key: String, level: int, selection: Dictionary) -> String:
 	var conflict := K9Terms.reason(key, selection)
 	if not conflict.is_empty(): return conflict
+	var k9_start: bool = selection.get(K9Terms.KEY,0)>=2
+	if _draft_seed>=0 and k9_start:
+		if key in ["mask","harness","finger"]: return "K9 已覆盖该部位"
 	var supplied := false
 	match key:
 		"mark":
@@ -70,23 +149,32 @@ func unavailable(key: String, level: int, selection: Dictionary) -> String:
 		"grade":
 			if maxi(2,tier+1)+level>4: return "已达等级上限"
 		"padlocks":
-			if tier==3: return "初始装备已上锁"
+			if tier==3 and not k9_start: return "初始装备已上锁"
 		"extra":
-			if tier==3: return "四肢已配满"
+			if tier==3 and not k9_start: return "四肢已配满"
 		"repeat":
 			for k in ["mask","harness","sleeve","heels","finger","suit","snug","padlocks","grade","extra"]:
 				if selection.has(k): return ""
 			return "先选择初始装备或规格"
-	return "当前警戒可能配发" if supplied else ""
+	if supplied: return "当前警戒可能配发"
+	return _draft_block(key,level,selection) if _draft_seed>=0 else ""
 
 func prune(selection: Dictionary) -> void:
-	for key in selection.keys():
-		if key!="repeat" and unavailable(key,selection[key],selection): selection.erase(key)
-	if selection.has("repeat") and unavailable("repeat",1,selection): selection.erase("repeat")
+	# Fit the requested pieces before evaluating dependent restrictions.
+	var keys := FIT_KEYS + selection.keys().filter(func(k): return not k in FIT_KEYS and k!="repeat") + ["repeat"]
+	for key in keys:
+		if not selection.has(key): continue
+		var level: int = selection[key]
+		while level>0 and unavailable(key,level,selection):
+			if key not in ["extra","weak","clumsy","padlocks","tag","snug","grade"]: level=0
+			else: level-=1
+		if level: selection[key]=level
+		else: selection.erase(key)
 
 func opening(body: Body, selection: Dictionary, run_seed: int) -> void:
 	var roll := RandomNumberGenerator.new()
 	roll.seed=run_seed ^ 0x53544152
+	_issued_extra = 0
 	order=selection
 	if selection.get(K9Terms.KEY, 0) in [2,3]:
 		K9.opening(self,body,roll)
@@ -136,7 +224,9 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		var slot: StringName=pool.pop_at(roll.randi_range(0,pool.size()-1))
 		if body.is_worn(slot) or body.fitting_blocked(slot) or (slot == &"sole" and body.wearing_heels): continue
 		fit_uniform_piece(body,slot,roll)
-		if body.is_worn(slot): remaining-=1
+		if body.is_worn(slot):
+			remaining-=1
+			_issued_extra+=1
 	if original_suit and not body.is_worn(Binding.SUIT_FRONT):
 		if tier==3: original_suit.has_lock=true
 		body.commit_binding(Binding.SUIT_FRONT,original_suit)
@@ -145,16 +235,20 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 	elif value == 100 and not k9_start and not body.is_worn(Binding.SUIT_FRONT):
 		fit_uniform_piece(body,Binding.SUIT_FRONT,roll)
 	if order.has("padlocks"):
-		var candidates: Array[Binding]=[]
-		for item: Binding in body._worn.values():
-			if k9_start and (not item.k9_spec.is_empty() or item == body.binding_at(&"mouth")): continue
-			var complete:=item.suit_locks==3 if item.kind==Binding.Kind.LATEX_SUIT else item.has_lock
-			if item.trait_of("lockable") and not complete and item not in candidates: candidates.append(item)
+		var candidates := _lock_candidates(body,k9_start)
 		var count: int=[0,2,4,candidates.size()][order.padlocks]
 		var locking: Array[Binding]=[]
 		for i in mini(count,candidates.size()):
 			locking.append(candidates.pop_at(roll.randi_range(0,candidates.size()-1)))
 		body.padlock(locking)
+
+func _lock_candidates(body: Body, k9_start: bool) -> Array[Binding]:
+	var candidates: Array[Binding]=[]
+	for item: Binding in body._worn.values():
+		if k9_start and (not item.k9_spec.is_empty() or item == body.binding_at(&"mouth")): continue
+		var complete:=item.suit_locks==3 if item.kind==Binding.Kind.LATEX_SUIT else item.has_lock
+		if item.trait_of("lockable") and not complete and item not in candidates: candidates.append(item)
+	return candidates
 
 var tier: int:
 	get: return tier_for(value)
@@ -405,6 +499,8 @@ func _keep_mouthpiece(item: Binding) -> bool:
 	return item.trait_of("keeps_mouth") > 0
 
 func _uniform_mouthpiece(current: Binding, rng: RandomNumberGenerator, recapture: bool) -> Binding.Kind:
+	if tier == 3 and recapture and not current and not order.has("harness"):
+		return _mouth_choice(4, rng)
 	if tier == 3 or (current and current.kind == Binding.Kind.HARNESS_GAG) or (recapture and order.has("harness")):
 		return Binding.Kind.HARNESS_GAG
 	if not recapture or (current and current.dildo_gag):
@@ -414,14 +510,14 @@ func _uniform_mouthpiece(current: Binding, rng: RandomNumberGenerator, recapture
 	# Only empty and light slots can draw a light replacement.
 	if (not current or (current.trait_of("mouth_piece") and current.level == 1)) and rng.randi_range(0,3) < (3 if tier == 0 else 1):
 		return _mouth_choice(1, rng)
-	return Binding.Kind.BALL_GAG if rng.randi_range(0,1) else Binding.Kind.CLOTH_WAD
+	return _mouth_choice(2, rng)
 
 func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerator.new(), recapture := false) -> void:
 	if point == PULL_FITTING:
 		_equip_beads(body,rng,true)
 		return
 	if point == INSERT_FITTING:
-		if tier >= 2: body.equip_insert(tier,true)
+		if tier >= 2: _roll_insert(body,rng,true)
 		return
 	if point == Binding.WAND:
 		body.equip_wand(tier,0,true)
@@ -479,8 +575,24 @@ func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerat
 				return
 		&"mouth":
 			kind = _uniform_mouthpiece(current, rng, recapture)
-			variant = tier == 3 or (current != null and current.dildo_gag)
+			# Keep the existing lock without rerolling the rest of the uniform.
+			if current and current.has_lock and not Binding.Traits.of(kind, "lockable"):
+				kind = current.kind
+			variant = Binding.Traits.of(kind, "ball") > 0 and (tier == 3 or (current != null and current.dildo_gag))
 	body.equip_binding(point, kind, variant, locked, uniform_grade==3, uniform_grade==4, fit, tier,false,true,rng)
+
+static func rescue_uniform(body: Body, stage: int, rng := RandomNumberGenerator.new()) -> void:
+	var rules := new()
+	rules.value = [20,40,70,90,100,100][stage]
+	rules.order = {"padlocks":3}
+	if stage == 5: rules.order.suit = 2
+	body.dress(func() -> void:
+		rules.apply_uniform(body,rng,true)
+		rules.finish_order(body,rng)
+		# Automatic pulses would repeatedly cancel the first sit-up on the bed.
+		for item: Binding in body._worn.values():
+			if item.motor: item.motor.respond_to_remote(true)
+	,1.5)
 
 func apply_uniform(body: Body, rng := RandomNumberGenerator.new(), recapture := false) -> void:
 	body.refill_beads()
@@ -508,8 +620,10 @@ func fit_trap_gear(body: Body, point: StringName, rng := RandomNumberGenerator.n
 func head_trap(body: Body) -> void:
 	var gag := body.binding_at(&"mouth")
 	var harness := tier >= 2
-	# 没有口塞、戴着 1 级轻口塞，或三级陷阱遇到 2 级口部件和开口器时，换上新口塞。
-	if not gag or (gag.trait_of("mouth_piece") and (gag.level == 1 or (harness and (gag.level == 2 or gag.kind == Binding.Kind.OPENER)))):
+	var upgrade := gag != null and gag.trait_of("mouth_piece") > 0 and (
+		gag.level == 1 or (harness and (gag.level == 2 or gag.kind == Binding.Kind.OPENER)))
+	# Even an equal-grade mouthpiece must be replaced if it cannot take the trap's lock.
+	if not gag or not gag.trait_of("lockable") or upgrade:
 		var kind := Binding.Kind.HARNESS_GAG if harness else Binding.Kind.BALL_GAG
 		body.equip_binding(&"mouth", kind, gag != null and gag.dildo_gag, true, false, false, _trap_fit(&"mouth"))
 	else:
@@ -524,6 +638,11 @@ func head_trap(body: Body) -> void:
 func _equip_beads(body: Body, rng: RandomNumberGenerator, controlled := false) -> bool:
 	var hook := body.has_hook_anchor() and rng.randi_range(0,1) == 1
 	return body.equip_beads(maxi(2,tier+1),controlled,Binding.Kind.ANAL_HOOK if hook else Binding.Kind.BEADS)
+
+func _roll_insert(body: Body, rng: RandomNumberGenerator, controlled := false) -> bool:
+	if body.is_worn(Binding.INSERT): return false
+	var kind := Binding.Kind.INSERT_WAND if rng.randi_range(0,1) else Binding.Kind.CLASSIC_INSERT
+	return body.equip_insert(tier, controlled, kind)
 
 func stimulus_trap(body: Body, rng: RandomNumberGenerator) -> void:
 	if body.covered_by_suit(&"nipples"): return
@@ -552,7 +671,7 @@ func stimulus_trap(body: Body, rng: RandomNumberGenerator) -> void:
 		if kind == Binding.Kind.BEADS:
 			_equip_beads(body,rng)
 		elif kind == Binding.Kind.INSERT_WAND:
-			body.equip_insert(tier)
+			_roll_insert(body,rng)
 		elif kind == Binding.Kind.WAND:
 			body.equip_wand(tier)
 		elif kind == Binding.Kind.VIBRATION_EGG:
@@ -662,7 +781,7 @@ func _try_accessory(body: Body, rng: RandomNumberGenerator, other_available: boo
 	if not ring and not egg and not wand and not beads and not insert: return &""
 	if other_available and rng.randi_range(0,99) >= loadout.accessory: return &""
 	if insert and rng.randi_range(0,int(ring)+int(egg)+int(wand)+int(beads)) == 0:
-		return Binding.INSERT if body.equip_insert(tier,controlled) else &""
+		return Binding.INSERT if _roll_insert(body,rng,controlled) else &""
 	if beads and rng.randi_range(0,int(ring)+int(egg)+int(wand)) == 0:
 		return Binding.BEADS if _equip_beads(body,rng,controlled) else &""
 	if wand and rng.randi_range(0,int(ring)+int(egg)) == 0:
@@ -755,8 +874,11 @@ func _fit_choice(body: Body, rng: RandomNumberGenerator, choice: Array, drone: b
 		if tier < 2:
 			if not drone and rng.randi_range(0,1) == 1:
 				kind = _mouth_choice(1, rng)
-			elif not drone and rng.randi_range(0,1) == 1:
-				kind = Binding.Kind.CLOTH_WAD
+			elif not drone:
+				kind = _mouth_choice(2, rng)
+		elif tier == 3 and not drone:
+			kind = _mouth_choice(4, rng)
+			variant_gag = kind == Binding.Kind.HARNESS_GAG
 		else:
 			variant_gag = tier == 3 or rng.randi_range(0,1) == 1
 			if tier == 3 or not variant_gag: kind = Binding.Kind.HARNESS_GAG
@@ -768,4 +890,7 @@ func _fit_choice(body: Body, rng: RandomNumberGenerator, choice: Array, drone: b
 # 口部可选款里这一品级的，按槽位表次序等概率抽。
 static func _mouth_choice(grade: int, rng: RandomNumberGenerator) -> Binding.Kind:
 	var pool: Array = Binding.CHOICES_BY_SLOT[&"mouth"].filter(func(kind): return Binding.Traits.row(kind).grade == grade)
+	if grade == 4:
+		# The original deep harness shares the top pool without a separate kind.
+		pool.append(Binding.Kind.HARNESS_GAG)
 	return pool[rng.randi_range(0, pool.size() - 1)]

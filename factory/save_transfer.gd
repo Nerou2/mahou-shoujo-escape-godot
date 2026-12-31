@@ -5,16 +5,18 @@ signal portable_requested
 signal slot_changed(slot: int)
 
 enum WriteMode { NEW_SLOT, OVERWRITE, RESTORE_PERSONAL }
+const Saves := preload("res://factory/save_slots.gd")
+const RUN_BASE := 1000
 const Profile := preload("res://player/escape_progress.gd")
 const MAX_SLOT := Profile.MAX_SLOT
 var previous_dir: String:
-	get: return saves_root().path_join("save_backups/personal_previous")
-const FULL_MESSAGE := "3 个操作槽位（槽位 2–4）已满：请先删除一个槽位，或选择覆盖。"
+	get: return saves_root().path_join("save_backups_g3/personal_previous")
+const FULL_MESSAGE := "槽位 2–4 已满，可删除或覆盖旧档。"
 const ROOT := "user://save_transfer/"
 const ZIP_NAME := "save_transfer.zip"
 const MAX_BYTES := 64 * 1024 * 1024
-const NAMES := ["g2_escape_progress.cfg", "g2_talents.cfg", "g2_talents_slots.cfg", "g2_talents_terms.cfg"]
-const PRESET := ["g2_escape_progress_preset.cfg", "g2_talents_preset.cfg", "g2_talents_preset_slots.cfg", "g2_talents_preset_terms.cfg"]
+const NAMES := [Profile.SAVE_PREFIX + "escape_progress.cfg", Profile.SAVE_PREFIX + "talents.cfg", Profile.SAVE_PREFIX + "talents_slots.cfg", Profile.SAVE_PREFIX + "talents_terms.cfg"]
+const PRESET := [Profile.SAVE_PREFIX + "escape_progress_preset.cfg", Profile.SAVE_PREFIX + "talents_preset.cfg", Profile.SAVE_PREFIX + "talents_preset_slots.cfg", Profile.SAVE_PREFIX + "talents_preset_terms.cfg"]
 enum DialogKind { NONE, DISPLAY, FILE, EMBEDDED }
 var retry_number := 0
 var alternate: Button
@@ -30,7 +32,7 @@ var console := RichTextLabel.new()
 var actions: Array[Button] = []
 var picker: FileDialog
 var slot_picker: OptionButton
-var base_prefix: String = "user://g2_"
+var base_prefix: String = "user://" + Profile.SAVE_PREFIX
 var current_slot: int = 0
 var pending: int = 0
 var log_error: bool = false
@@ -71,9 +73,9 @@ var delete_slot: int = -1
 var delete_snapshot: Dictionary = {}
 var delete_runs: Dictionary = {}
 
-func setup(font: Font, prefix: String = "user://g2_", selected: int = 0) -> void:
+func setup(font: Font, prefix: String = "user://" + Profile.SAVE_PREFIX, selected: int = 0) -> void:
 	face = font
-	base_prefix = "user://g2_" if prefix.is_empty() else prefix
+	base_prefix = "user://" + Profile.SAVE_PREFIX if prefix.is_empty() else prefix
 	current_slot = selected if selected >= 0 and selected <= MAX_SLOT else 0
 
 static func slot_name(id: int) -> String:
@@ -82,11 +84,11 @@ static func slot_name(id: int) -> String:
 static func slot_files(prefix: String, id: int) -> Array[String]:
 	var result: Array[String] = []
 	if id < 0 or id > MAX_SLOT: return result
-	if prefix.is_empty(): prefix = "user://g2_"
+	if prefix.is_empty(): prefix = "user://" + Profile.SAVE_PREFIX
 	var folder: String = prefix.get_base_dir()
-	if id >= 2: folder = folder.path_join("slot%d" % id)
+	if id >= 2: folder = folder.path_join(Profile.SLOT_FOLDER % id)
 	for key in (PRESET if id == 1 else NAMES):
-		result.append(folder.path_join(prefix.get_file() + String(key).trim_prefix("g2_")))
+		result.append(folder.path_join(prefix.get_file() + String(key).trim_prefix(Profile.SAVE_PREFIX)))
 	return result
 
 func saves_root() -> String:
@@ -94,19 +96,15 @@ func saves_root() -> String:
 
 func list_slots() -> Array[int]:
 	var ids: Array[int] = [0, 1]
-	for folder in DirAccess.get_directories_at(saves_root()):
-		if not folder.begins_with("slot") or folder.length() > 6: continue
-		var id: int = folder.substr(4).to_int()
-		if id >= 2 and id <= MAX_SLOT and folder == "slot%d" % id and FileAccess.file_exists(slot_files(base_prefix, id)[0]):
-			ids.append(id)
-	ids.sort()
+	for id in range(2, MAX_SLOT + 1):
+		if FileAccess.file_exists(slot_files(base_prefix, id)[0]): ids.append(id)
 	return ids
 
 func next_free_slot() -> int:
 	var root_dir: DirAccess = DirAccess.open(saves_root())
 	if not root_dir: return -1
 	for id in range(2, MAX_SLOT + 1):
-		var name: String = "slot%d" % id
+		var name: String = Profile.SLOT_FOLDER % id
 		if root_dir.file_exists(name): continue
 		if not root_dir.dir_exists(name): return id
 		if OS.has_feature("windows") and root_dir.is_link(name): continue
@@ -139,6 +137,18 @@ static func slot_caption(prefix: String, id: int) -> String:
 	var level := Profile.level_at(credit)
 	return "%s · Lv.%d" % [caption, level]
 
+func _run_name(number: int) -> String:
+	return tr("自动存档") if number == Saves.AUTO else tr("存档 %02d") % number
+
+func _current_run() -> int:
+	if base_prefix != Profile.profile_prefix: return 0
+	var session = Profile.Session.for_origin(current_slot)
+	return session.number if session else 0
+
+func _show_current() -> void:
+	var label := Profile.active_name() if _current_run() else tr(slot_name(current_slot))
+	_status(tr("当前档案 · ") + label)
+
 func _populate(menu: OptionButton, for_overwrite: bool) -> void:
 	menu.clear()
 	_style_button(menu, "#fff0c2")
@@ -156,6 +166,7 @@ func _populate(menu: OptionButton, for_overwrite: bool) -> void:
 	popup.add_theme_color_override("font_hover_color", Color("#fff0c2"))
 	popup.add_theme_color_override("font_disabled_color", Color("#8b84a6"))
 	var deleting: bool = menu == delete_targets
+	var active_run := _current_run()
 	if for_overwrite:
 		menu.add_item(tr("选择删除目标…") if deleting else tr("选择要覆盖的槽位"), 100)
 		menu.set_item_disabled(0, true)
@@ -163,10 +174,21 @@ func _populate(menu: OptionButton, for_overwrite: bool) -> void:
 		if for_overwrite and id == 1: continue
 		if deleting and id < 2: continue
 		var caption: String = slot_caption(base_prefix, id)
-		if id == current_slot: caption += tr(" · 当前")
+		if id == current_slot and not active_run: caption += tr(" · 当前")
 		menu.add_item(caption, id)
 		if not for_overwrite and id == current_slot: menu.select(menu.item_count - 1)
-	if for_overwrite: menu.select(0)
+	if for_overwrite:
+		menu.select(0)
+	elif base_prefix == Profile.profile_prefix:
+		for number in range(1,Saves.AUTO+1):
+			var record := Saves.read(number)
+			if not record.has("data") or not record.data.has("profile"): continue
+			var level := Profile.level_at(record.data.profile.progress.escape.credit)
+			var label := _run_name(number) + " · Lv.%d" % level
+			if active_run == number: label += tr(" · 当前")
+			menu.add_item(label,RUN_BASE+number)
+			if active_run == number:
+				menu.select(menu.item_count-1)
 
 func _surface(fill: String, edge: String, inset: int = 10) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -235,8 +257,8 @@ func _make_placement(layout: VBoxContainer) -> void:
 	body.add_child(targets)
 	confirm_label = _message_label(body, "#ffdda0")
 	var row := _row(body)
-	new_button = _choice(row, "放入新槽位（推荐）", _place_new, "#83eed1")
-	overwrite_button = _choice(row, "覆盖老存档…", _choose_overwrite, "#ffdda0")
+	new_button = _choice(row, "存入新槽位", _place_new, "#83eed1")
+	overwrite_button = _choice(row, "覆盖已有存档…", _choose_overwrite, "#ffdda0")
 	confirm_button = _choice(row, "确认覆盖", _confirm_overwrite, "#ffa2aa")
 	cancel_button = _choice(row, "取消", _cancel_import)
 
@@ -253,7 +275,7 @@ func _message_label(parent: Control, tint: String, points := 20) -> Label:
 func _make_management(layout: VBoxContainer) -> void:
 	var card := _card(home)
 	_message_label(card, "#ffdda0", 23).text = "管理与恢复"
-	_message_label(card, "#dbe4ff").text = "个人档覆盖前自动保留上一版。槽位 2–4 覆盖、删除均无内部备份，建议先导出。"
+	_message_label(card, "#dbe4ff").text = "个人档保留上一版。槽位 2–4 无自动备份。"
 	var bar := _row(card)
 	manage_button = _choice(bar, "管理槽位…", _manage_slots, "#ffdda0")
 	restore_button = _choice(bar, "恢复个人档上一版本…", _request_restore, "#83eed1")
@@ -288,14 +310,14 @@ func _previous_paths() -> Array[String]:
 func _request_restore() -> void:
 	if pending != 0 or _has_dialog(): return
 	if not _has_previous():
-		_fail("没有个人档上一版本备份", "没有可恢复的个人档备份")
+		_fail("个人档暂无备份", "没有可恢复的个人档备份")
 		_busy(0)
 		return
 	restore_snapshot = _file_state(_previous_paths(), true)
 	if not restore_snapshot.has(NAMES[0]) or restore_snapshot.values().has(""):
 		_fail("个人档上一版本备份不可读或单文件超过 64 MiB")
 		return
-	restore_label.text = tr("将用上一版本备份覆盖当前个人档（%d 个文件）。当前个人档不会另存为备份。\n恢复前请先导出当前个人档。备份中缺少的可选文件将从个人档移除，备份本身保持不变。") % restore_snapshot.size()
+	restore_label.text = tr("上一版备份将覆盖个人档（%d 个文件），移除备份中没有的配置。\n当前个人档不会自动备份，请先导出。") % restore_snapshot.size()
 	_status("请核对个人档备份")
 	restore_box.show()
 	_busy(0)
@@ -303,7 +325,7 @@ func _request_restore() -> void:
 
 func _cancel_restore(cancelled := true) -> void:
 	if not restore_box.visible: return
-	if cancelled: _status("已取消，未修改存档")
+	if cancelled: _status("已取消")
 	restore_box.hide()
 	restore_snapshot = {}
 	_busy(0)
@@ -393,7 +415,7 @@ func _ready() -> void:
 	close_button.custom_minimum_size = Vector2(110, 54)
 	close_button.add_theme_stylebox_override("normal", _surface("#765134", "#ffda89"))
 	status = _message_label(frame, "#83eed1", 18)
-	_status(tr("当前档案 · ") + tr(slot_name(current_slot)))
+	_show_current()
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -408,20 +430,19 @@ func _ready() -> void:
 	home.add_theme_constant_override("separation", 12)
 	var export_card := _card(home)
 	_message_label(export_card, "#ffdda0", 23).text = "导出"
-	_message_label(export_card, "#ffdda0").text = "导出槽位"
 	slot_picker = OptionButton.new()
 	export_card.add_child(slot_picker)
 	_populate(slot_picker, false)
-	_message_label(export_card, "#dbe4ff").text = "包含养成进度、天赋方案和开局规则，不含局内存档。"
+	_message_label(export_card, "#dbe4ff").text = "存档包包含养成进度、天赋和开局规则，不含局内存档。"
 	var export_row := _row(export_card)
-	var save := _choice(export_row, "导出该存档", _press.bind(2), "#ffdda0")
+	var save := _choice(export_row, "导出 ZIP", _press.bind(2), "#ffdda0")
 	alternate = _choice(export_card, "换一种文件选择方式", _retry_dialog)
 	alternate.hide()
 	var import_card := _card(home)
 	_message_label(import_card, "#ffdda0", 23).text = "导入"
-	_message_label(import_card, "#dbe4ff").text = "选择可信的 ZIP 存档包，再选择存入哪个档案。"
+	_message_label(import_card, "#dbe4ff").text = "只导入可信的 ZIP 存档包。"
 	var import_row := _row(import_card)
-	var load_zip := _choice(import_row, "导入存档包", _press.bind(3), "#83eed1")
+	var load_zip := _choice(import_row, "选择文件", _press.bind(3), "#83eed1")
 	_make_management(layout)
 	_make_placement(layout)
 	_make_restore(layout)
@@ -503,7 +524,7 @@ func _scroll_end() -> void:
 
 func _fail(reason: String, hint: String = "") -> bool:
 	if hint.is_empty():
-		if reason in ["预设档不可覆盖", "操作槽位已满", "覆盖目标不存在"] or reason.begins_with("预设档为初始状态") or reason.begins_with("所选槽位为空") or reason.contains("删除未完成"):
+		if reason in ["预设档不可覆盖", "操作槽位已满", "覆盖目标不存在"] or reason.contains("删除未完成"):
 			hint = reason
 		elif delete_box.visible: hint = "删除失败，请检查槽位内容后重新选择"
 		elif restore_box.visible or reason.begins_with("个人档上一版本"): hint = "恢复失败，请检查个人档备份"
@@ -522,7 +543,7 @@ func _sha(data: PackedByteArray) -> String:
 	return ctx.finish().hex_encode()
 
 func _manifest(kind: String) -> PackedByteArray:
-	var text := "type=%s\ngame=0.04\n" % kind
+	var text := "type=%s\ngame=%s\n" % [kind, Profile.SAVE_GAME]
 	text += "godot=%s\nos=%s\ntime=%s\n" % [
 		Engine.get_version_info()["string"], OS.get_name(), Time.get_datetime_string_from_system()]
 	return text.to_utf8_buffer()
@@ -634,22 +655,38 @@ func _write_export(path: String, number: int) -> bool:
 		if not path.to_lower().ends_with(".zip") or not path.is_absolute_path() or path.begins_with("res://"):
 			return _fail("仅允许保存到系统文档 URI 或 .zip 绝对路径")
 	var id: int = slot_picker.get_selected_id()
-	if id not in list_slots(): return _fail("导出槽位不存在")
-	_log(tr("[%d] 导出 %s") % [number, tr(slot_name(id))])
+	var snapshot := {}
+	if id > RUN_BASE:
+		var record := Saves.read(id-RUN_BASE)
+		if not record.has("data") or not record.data.has("profile"): return _fail("存档已更新，请重新选择")
+		snapshot = record.data.profile
+		id = Profile.run_slot(record.data)
+	if not snapshot and id not in list_slots(): return _fail("导出槽位不存在")
+	var label := _run_name(slot_picker.get_selected_id()-RUN_BASE) if snapshot else tr(slot_name(id))
+	_log(tr("[%d] 导出 %s") % [number, label])
 	var entries: Dictionary = {}
 	var files: Dictionary = {}
 	var sources: Array[String] = slot_files(base_prefix, id)
 	for i in NAMES.size():
-		if not FileAccess.file_exists(sources[i]): continue
-		var cfg = _read(sources[i])
-		if cfg == null: return false
+		var cfg: PackedByteArray
+		if snapshot:
+			var section: String = ["progress","build","talents","opening"][i]
+			if not snapshot.get(section): continue
+			var config := ConfigFile.new()
+			Profile.Session.unpack(config,snapshot[section])
+			cfg = config.encode_to_text().to_utf8_buffer()
+		else:
+			if not FileAccess.file_exists(sources[i]): continue
+			var raw = _read(sources[i])
+			if raw == null: return false
+			cfg = raw
 		entries[NAMES[i]] = cfg
 		files[NAMES[i]] = {"size": cfg.size(), "sha256": _sha(cfg)}
 		_log("  + %s  %d B" % [NAMES[i], cfg.size()])
-	if files.is_empty(): return _fail(tr(slot_name(id)) + tr(" 为空，没有可导出的文件"))
+	if files.is_empty(): return _fail(label + tr(" 为空，没有可导出的文件"))
 	if not entries.has(NAMES[0]): return _fail("尚无养成进度，暂时无法导出")
 	var manifest: Dictionary = {
-		"format": 1, "game": "0.04", "source_slot": id, "source_slot_name": slot_name(id),
+		"format": 1, "game": Profile.SAVE_GAME, "source_slot": id, "source_slot_name": slot_name(id),
 		"exported_at": Time.get_datetime_string_from_system(), "godot": Engine.get_version_info()["string"],
 		"os": OS.get_name(), "files": files,
 	}
@@ -673,7 +710,7 @@ func _write_export(path: String, number: int) -> bool:
 	var actual := _sha(copy)
 	if actual != digest or copy != data:
 		return _fail(tr("[%d] 读回不一致 %d B  sha256=%s") % [number, copy.size(), actual])
-	_status(tr("已导出") + tr(slot_name(id)) if entries.has(NAMES[0]) else tr("已导出，但缺少养成进度，无法直接导入"), not entries.has(NAMES[0]))
+	_status(tr("已导出") + label if entries.has(NAMES[0]) else tr("已导出，但缺少养成进度，无法直接导入"), not entries.has(NAMES[0]))
 	_log(tr("[%d] PASS  写入并读回 %d 条目  %d B  sha256=%s") % [number, entries.size(), copy.size(), actual])
 	return true
 
@@ -725,7 +762,7 @@ func _read_import(path: String, number: int) -> bool:
 	compat_label.text = _compat_text(import_report)
 	compat_box.visible = not compat_label.text.is_empty()
 	compat_label.visible = compat_box.visible
-	_status("校验通过，请选择放置方式，尚未写入")
+	_status("选择导入位置")
 	if not compat_label.text.is_empty():
 		_log("[%d] " % number + compat_label.text)
 	_log(tr("[%d] 校验通过，尚未写入。%s") % [number, package_label.text])
@@ -741,7 +778,7 @@ func _read_import(path: String, number: int) -> bool:
 	scroll.scroll_vertical = 0
 	if new_button.disabled:
 		package_label.text += "\n" + tr(FULL_MESSAGE)
-		_status("编号档已满，可取消或选择覆盖")
+		_status("编号档已满")
 		_log(tr(FULL_MESSAGE))
 		overwrite_button.grab_focus()
 	else:
@@ -801,7 +838,7 @@ func _member_sizes(data: PackedByteArray) -> Dictionary:
 
 func _valid_manifest(meta: Dictionary, raw: Dictionary) -> bool:
 	var version = meta.get("format")
-	if not (version is float or version is int) or version != 1 or meta.get("game") != "0.04": return false
+	if not (version is float or version is int) or version != 1 or meta.get("game") != Profile.SAVE_GAME: return false
 	var id = meta.get("source_slot")
 	if not (id is int or id is float) or id < 0 or id > MAX_SLOT or int(id) != id: return false
 	if meta.get("source_slot_name") != slot_name(int(id)): return false
@@ -854,7 +891,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 			roles[role] = leaf
 		members[leaf] = member
 	if not roles.has(0):
-		_fail("缺少 g2_escape_progress.cfg 或对应的预设档进度文件")
+		_fail("请选择 0.05 版导出的存档包")
 		return {}
 	var contents: Dictionary = {}
 	var raw: Dictionary = {}
@@ -878,7 +915,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 		var leaf: String = roles[role]
 		if leaf in PRESET: legacy_preset = true
 		contents[NAMES[role]] = raw[leaf]
-	if members.has("manifest.json") and not _valid_manifest(meta, raw):
+	if not members.has("manifest.json") or not _valid_manifest(meta, raw):
 		_fail("manifest.json 版本、来源、文件清单、大小或 SHA-256 不符")
 		return {}
 	if not _valid_contents(contents): return {}
@@ -887,7 +924,8 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 		for i in mini(ignored.size(), 5): sample.append(ignored[i].left(80))
 		_log(tr("忽略 %d 个无关文件/目录：%s%s") % [ignored.size(), ", ".join(sample), " …" if ignored.size() > 5 else ""])
 	var source: String = "预设档（旧格式）" if legacy_preset else "未知来源（旧格式）"
-	return {"contents": contents, "source": meta.get("source_slot_name", source),
+	if meta.has("source_slot"): source = "养成进度" if meta.source_slot == 1 else meta.source_slot_name
+	return {"contents": contents, "source": source,
 		"time": meta.get("exported_at", "无导出时间")}
 
 func _valid_contents(contents: Dictionary) -> bool:
@@ -941,7 +979,7 @@ func _sample_keys(rows: Dictionary) -> String:
 	return "、".join(names.slice(0,4)) + ("…" if names.size()>4 else "")
 
 func _cancel_import() -> void:
-	_status("已取消，未修改存档")
+	_status("已取消")
 	_log(tr("[%d] 已取消，未写入槽位") % import_number)
 	_reset_placement()
 	actions[2].grab_focus()
@@ -998,14 +1036,13 @@ func _choose_target(id: int) -> void:
 	target_slot = id
 	confirm_button.text = "确认覆盖"
 	if id == 0:
-		confirm_label.text = tr("将覆盖个人档，自动保留上一版进度。")
+		confirm_label.text = tr("覆盖个人档？系统将保留上一版。")
 	elif _has_files(id):
-		confirm_label.text = tr("将覆盖 %s。覆盖后无法恢复，建议先导出。") % slot_caption(base_prefix, id)
-		confirm_button.text = tr("不备份，直接覆盖") + tr(slot_name(id))
+		confirm_label.text = tr("覆盖 %s？原档无法恢复，请先导出。") % slot_caption(base_prefix, id)
 	else:
 		confirm_label.text = tr("将覆盖") + tr(slot_name(id)) + tr("。")
-	confirm_label.text += tr("\n旧局内存档不会转入新档案。包中缺少的配置将移除。")
-	_status("请核对覆盖目标及备份提示")
+	confirm_label.text += tr("\n新档案不继承旧局内存档。存档包中缺少的配置会被移除。")
+	_show_current()
 	confirm_label.show()
 	confirm_button.show()
 	_focus_choice(cancel_button)
@@ -1025,9 +1062,9 @@ func _manage_slots() -> void:
 		_status("没有可删除的编号档")
 		_log(tr("没有可删除的新增槽位。个人档、预设档不可删除。"))
 		return
-	delete_label.text = "删除槽位 2–4（个人档、预设档不可删除）\n永久删除，不创建内部备份。建议先导出该槽位。"
+	delete_label.text = "槽位 2–4 删除后无法恢复。"
 	delete_button.hide()
-	_status("请选择要永久删除的编号档")
+	_status("选择要删除的档案")
 	delete_box.show()
 	_busy(0)
 	_focus_choice(delete_targets)
@@ -1043,7 +1080,7 @@ func _reset_delete() -> void:
 func _cancel_delete() -> void:
 	if not delete_box.visible: return
 	_reset_delete()
-	_status("已取消，未修改存档")
+	_status("已取消")
 	_log(tr("[delete] 已取消删除"))
 	manage_button.grab_focus()
 
@@ -1061,7 +1098,7 @@ func _select_delete(index: int) -> void:
 		return
 	delete_slot = id
 	delete_runs = _collect_runs(id, false)
-	delete_label.text = tr("将永久删除%s和关联的 %d 个局内存档文件（含备份）。\n删除后无法恢复。") % [delete_targets.get_item_text(index), delete_runs.size()]
+	delete_label.text = tr("永久删除%s及关联的 %d 个局内存档文件（含备份）？") % [delete_targets.get_item_text(index), delete_runs.size()]
 	if id == current_slot: delete_label.text += tr("    删除后须切回个人档。")
 	delete_button.show()
 	_focus_choice(delete_cancel)
@@ -1074,7 +1111,7 @@ func _run_owner(record: PackedByteArray, generation: String) -> int:
 	if _sha(payload) != record.slice(8, 40).hex_encode(): return -1
 	if not payload.has_encoded_var(0, false) or payload.decode_var_size(0, false) != payload.size(): return -1
 	var data = bytes_to_var(payload)
-	if not data is Dictionary or not data.get("preset", false) is bool: return -1
+	if not data is Dictionary or data.has("profile") or not data.get("preset", false) is bool: return -1
 	return Profile.run_slot(data) if data.get("profile_id","") == generation else -1
 
 # Keep just fingerprints for confirmation. Nothing is copied or staged.
@@ -1085,7 +1122,7 @@ func _collect_runs(id: int, report_skipped: bool) -> Dictionary:
 	if cfg.load(slot_files(base_prefix,id)[0]) != OK: return matched
 	var generation = cfg.get_value("escape","profile_id","")
 	if not generation is String: return matched
-	for number in range(1, 25):
+	for number in range(1, Saves.AUTO+1):
 		var primary: String = base_prefix + "run_%d.sav" % number
 		for path in [primary, primary + ".bak"]:
 			if not FileAccess.file_exists(path): continue
@@ -1203,7 +1240,7 @@ func _discard_backup(folder: String) -> void:
 func _backup_personal(expected: Dictionary) -> bool:
 	if expected.is_empty(): return true
 	var root := DirAccess.open(saves_root())
-	if not root or (root.dir_exists("save_backups") and root.is_link("save_backups")):
+	if not root or (root.dir_exists("save_backups_g3") and root.is_link("save_backups_g3")):
 		return _fail("备份目录不可用")
 	if not _mkdir(previous_dir.get_base_dir()): return false
 	var parent := DirAccess.open(previous_dir.get_base_dir())
@@ -1222,11 +1259,8 @@ func _backup_personal(expected: Dictionary) -> bool:
 	var paths := slot_files(base_prefix,0)
 	if not expected.has(NAMES[0]):
 		# A fresh profile may already have a talent build before its first settlement.
-		var fresh := Profile.new(0)
 		var cfg := ConfigFile.new()
-		cfg.set_value("escape","credit",fresh.credit)
-		cfg.set_value("escape","archive",fresh.archive)
-		cfg.set_value("escape","tapes",fresh.tapes)
+		Profile.Session.unpack(cfg,Saves.Profiles.initial(0).progress)
 		if not _verify_write(staged.path_join(NAMES[0]),cfg.encode_to_text().to_utf8_buffer()):
 			_discard_backup(staged)
 			return false
@@ -1353,7 +1387,7 @@ func _commit_import(id: int, overwrite: bool) -> void:
 			message += tr("未保留内部备份。")
 		if id == current_slot: current_replaced = true
 	else:
-		message = tr("已放入%s（%d 个文件），旧槽位未改动。") % [tr(slot_name(id)), count]
+		message = tr("已存入%s（%d 个文件）。") % [tr(slot_name(id)), count]
 	_log("[%d] PASS %s" % [import_number, message])
 	_status((tr("已覆盖") if overwrite else tr("已放入")) + tr(slot_name(id)))
 	_show_result(id, message + tr("\n是否切换到这个档案？"))
@@ -1370,7 +1404,7 @@ func _busy(number: int) -> void:
 	if portable_button: portable_button.disabled = locked
 	var available: bool = _has_previous()
 	restore_button.disabled = locked or not available
-	restore_button.tooltip_text = "" if available else "没有个人档上一版本备份"
+	restore_button.tooltip_text = "" if available else "个人档暂无备份"
 	targets.disabled = not placement.visible
 	delete_targets.disabled = not delete_box.visible
 	for i in range(5):
@@ -1395,11 +1429,9 @@ func _press(number: int) -> void:
 		roundtrip()
 		return
 	var saving: bool = number == 2 or number == 4
-	if saving and not _has_files(slot_picker.get_selected_id()):
-		if slot_picker.get_selected_id() == 1:
-			_fail("预设档为初始状态（尚未保存），请先在预设档下保存一次养成进度再导出")
-		else:
-			_fail("所选槽位为空，请先在游戏中保存养成进度")
+	if saving and slot_picker.get_selected_id() < RUN_BASE and not _has_files(slot_picker.get_selected_id()):
+		var message := "预设档暂无养成进度，请先保存。" if slot_picker.get_selected_id() == 1 else "所选槽位为空，请先保存养成进度。"
+		_fail(message, message)
 		return
 	alternate.hide()
 	_busy(number)
@@ -1428,7 +1460,7 @@ func _dialog_failed(number: int, kind: DialogKind, retried: bool) -> void:
 		return
 	retry_number = number
 	_busy(0)
-	_fail("文件选择器未打开", "无法打开文件选择器，请换一种文件选择方式")
+	_fail("文件选择器未打开", "文件选择器未打开，请换一种方式。")
 	alternate.show()
 	_focus_choice(alternate)
 
@@ -1482,7 +1514,7 @@ func _on_display(accepted = null, paths = null, filter_index = null) -> void:
 	if typeof(accepted) != TYPE_BOOL:
 		_fail("status 类型错误")
 	elif not accepted:
-		_status("已取消，未修改存档")
+		_status("已取消")
 		_log(tr("[%d] 用户取消") % number)
 	else:
 		_handle_paths(number, paths)
@@ -1509,7 +1541,7 @@ func _finish_picker(number: int, source: FileDialog, paths: Variant) -> void:
 	if paths != null:
 		_handle_paths(number, paths)
 	else:
-		_status("已取消，未修改存档")
+		_status("已取消")
 	_busy(0)
 
 func _handle_paths(number: int, paths: Variant) -> void:

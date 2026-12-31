@@ -193,7 +193,10 @@ func _initialize()->void:
 			var choice:={}
 			choice[key]=i+1
 			Terms.install(choice)
-			check(Terms.valid(choice) and Terms.danger==int(rule[3][i][1]),"points "+key)
+			check(Terms.valid(choice) and Terms.danger==float(rule[3][i][1]),"points "+key)
+			if key!=Terms.K9Terms.KEY:
+				var previous := float(rule[3][i-1][1]) if i else 0.0
+				check(Terms.danger>previous and fmod(Terms.danger,0.5)==0,"increasing half points "+key)
 			check(not Terms.description(key,i+1).contains("%s"),"copy "+key)
 			if rule[3][i][0].ends_with("%"):
 				check(is_equal_approx(Terms.factor(key),float(rule[3][i][0].trim_suffix("%"))*.01),"factor "+key)
@@ -207,29 +210,44 @@ func _initialize()->void:
 	check(not Terms.valid({"rest":6}) and not Terms.valid({"unknown":1}),"invalid terms")
 	Terms.install(selected)
 	check(Terms.danger==Terms.points(selected) and Terms.danger>20,"all danger counts")
-	check(Terms.danger==191 and Terms.factor("search")==30,"maximum clauses")
-	for pair in [[0,0],[4,0],[5,150],[19,450],[20,600],[25,800],[40,1400],[60,2400],[80,3600],[100,5000],[120,6600]]:
-		check(Terms.bonus(pair[0])==Vector2i(floori(pair[0]/5.0)*300,pair[1]),"danger steps")
+	check(Terms.danger==187 and Terms.factor("search")==30,"sum of clause maxima before exclusions")
+	var start := Terms.effective(Terms.alert_points(80),true)
+	var near := start+Terms.points({"tamper":1})
+	var at_cap := near+Terms.points({"retighten":1})
+	check(start==99 and Terms.alert_points(69)==37 and Terms.alert_points(70)==54 and Terms.alert_points(90)==70 and Terms.alert_points(100)==81,"opening danger thresholds")
+	check(Terms.score_text(near)=="99.5" and Terms.score_text(at_cap)=="100","fractional and whole danger labels")
+	check(Terms.quality_step(near)==19 and Terms.quality_step(at_cap)==20,"half points combine before loot steps")
+	check(Loot.rates(1,false,0,false,near)!=Loot.rates(1,false,0,false,at_cap),"half step must not unlock maximum odds")
+	for pair in [[-1,0],[0,0],[4,0],[5,1],[19,3],[20,4],[49,9],[50,10],[99,19],[100,20],[120,20]]:
+		check(Terms.quality_step(pair[0])==pair[1],"danger steps %d"%pair[0])
 	for raw in [0,3,39,40,41,100,191]:
 		check(Terms.effective(raw,true)==raw+40 and Terms.effective(raw,false)==raw,"flat hardcore danger %d"%raw)
-	# Danger bonuses are added to the table's own odds before the roll: the flat hardcore bonus first,
-	# then the common share is held at 2000 while the rare one keeps its 5000 cap.
-	var flat := Terms.bonus(Terms.effective(3,true))
-	var flat_rare := mini(5000,Catalog.ODDS[0][2]*100+flat.y)
-	check(Loot.rates(1,false,0,true,3)==Vector2i(clampi(Catalog.ODDS[0][1]*100+flat.x,3000,8000-flat_rare),flat_rare),"flat bonus before rounding")
-	var floor := Terms.bonus(20)
-	var floor_rare := mini(5000,Catalog.ODDS[2][2]*100+floor.y)
-	var floor_rates := Loot.rates(3,false,0,false,20)
-	check(floor_rates==Vector2i(mini(8000-floor_rare,Catalog.ODDS[2][1]*100+floor.x),floor_rare) and 10000-floor_rates.x-floor_rates.y>=2000,"common floor")
+	check(Catalog.ODDS==[[72,19,9],[60,25,15],[50,30,20]],"tier base quality")
+	check(Loot.rates(1,false,0,true,3)==Vector2i(2740,1660),"hardcore points before rounding")
+	check(Loot.rates(1,false,0,false,50)==Vector2i(2950,1850),"first tier at halfway")
+	check(Loot.rates(2,false,0,false,50)==Vector2i(3250,2750),"second tier at halfway")
+	check(Loot.rates(3,false,0,false,50)==Vector2i(3500,3500),"third tier at halfway")
 	for tier in range(1,4):
-		for d in [0,4,5,20,40,60,80,100,Terms.danger]:
+		for luck in [false,true]:
+			var full := Vector2i(4000,[2800,4000,5000][tier-1])
+			if luck: full += Vector2i(-250,500)
+			for alert in [0,40,100]:
+				var previous := Vector2i.ZERO
+				for d in range(101):
+					var odds := Loot.rates(tier,luck,alert,false,d)
+					if luck:
+						check(odds-Loot.rates(tier,false,alert,false,d)==Vector2i(-250,500),"luck transfers half the bonus from each lower grade")
+					check(odds.x>=previous.x and odds.y>=previous.y and odds.x+odds.y<=10000,"monotonic quality")
+					if d%5!=0: check(odds==previous,"no advance within step")
+					if d<100: check(odds.y<full.y,"no early cap")
+					previous = odds
+				check(previous==full and Loot.rates(tier,luck,alert,true,60)==full and Loot.rates(tier,luck,alert,true,Terms.danger)==full,"tier cap including bonuses")
+		for d in [0,4,5,20,40,60,80,99,100,Terms.danger]:
 			for hard in [false,true]:
 				var counts:=[0,0,0]
 				for i in 10000: counts[Loot.roll_rarity(tier,i/100.0,true,100,hard,d)-1]+=1
-				var extra:=Terms.bonus(d+40 if hard else d)
-				var r:=mini(5000,(Catalog.ODDS[tier-1][2]+7)*100+extra.y)
-				var u:=mini(8000-r,(Catalog.ODDS[tier-1][1]+4)*100+extra.x)
-				check(counts==[10000-r-u,u,r] and counts[0]>=2000 and counts[1]>=3000,"rates")
+				var odds := Loot.rates(tier,true,100,hard,d)
+				check(counts==[10000-odds.x-odds.y,odds.x,odds.y],"all draws match preview")
 	Terms.install({"buildup":1})
 	for i in 5: Terms.use("buildup")
 	check(Terms.count("buildup")==3 and not Terms.use("alarm"),"limits")

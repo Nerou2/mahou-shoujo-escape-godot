@@ -26,12 +26,14 @@ func secondary(button: Control) -> void:
 
 func run() -> void:
 	Progress.storage_path = "user://medal_test_%d_%d.cfg"%[OS.get_process_id(),Time.get_ticks_usec()]
+	check(Progress.MEDALS==[20,30,40,50,60,75,95,120,150],"progressive medal thresholds")
 	for i in Progress.MEDALS.size():
 		var tier: int = Progress.MEDALS[i]
-		check(Progress.medal_tier(tier-1)==(0 if i==0 else tier-10),"below tier %d"%tier)
+		check(Progress.medal_tier(tier-0.5)==(0 if i==0 else Progress.MEDALS[i-1]),"below tier %d"%tier)
 		check(Progress.medal_tier(tier)==tier,"unlock tier %d"%tier)
-	check(Progress.medal_tier(374)==100,"last plate reused")
+	check(Progress.medal_tier(374)==150,"last plate reused")
 	check(Terms.settlement_danger({"terms":{"weak":3},"alert_danger":56,"hard":true})==118,"legacy hardcore record keeps old multiplier")
+	check(Terms.settlement_danger({"terms":{"suit":2,"tamper":1},"alert_danger":64,"hard":true})==144,"legacy clause weights")
 	check(Terms.settlement_danger({"danger":118,"terms":{},"hard":true})==118,"saved score stays fixed")
 	var cfg := ConfigFile.new()
 	cfg.set_value("escape","credit",0)
@@ -79,7 +81,7 @@ func run() -> void:
 	tap(menu.mode)
 	check(not menu.hard and menu.best==30 and menu.selected==20,"touch switch restores normal choice")
 	tap(menu.tiles[8])
-	check(menu.equip.disabled and menu.selected==100,"locked preview")
+	check(menu.equip.disabled and menu.selected==150,"locked preview")
 	tap(menu.equip)
 	check(Progress.new().worn_medal()==20,"locked tap")
 	tap(menu.tiles[1])
@@ -91,42 +93,59 @@ func run() -> void:
 	unload_current_scene()
 	await process_frame
 	profile = Progress.new()
+	profile.run_id = "near"
+	var high := {"capacity":4,"rest":4,"tough":3,"chain":3,"chase":5,"sight":5}
+	Terms.install(high)
+	report.present(profile,cargo,100,0,false,0,100,true)
+	check(profile.best_danger(true)==149.5 and profile.medal_limit(true)==120 and not profile.wear_medal(150,true),"fractional score below top medal")
+	check(Progress.new().settlement("near").danger==149.5,"fractional score survives reload")
+	cfg.load(Progress.storage_path)
+	var old_slots: Dictionary = cfg.get_value("escape","archive")
+	old_slots.hard_medal = 100
+	cfg.set_value("escape","archive",old_slots)
+	cfg.save(Progress.storage_path)
+	profile = Progress.new()
+	check(profile.worn_medal(true)==120 and profile.best_danger(true)==149.5,"legacy plate respects new threshold without changing history")
 	profile.run_id = "hard"
-	report.present(profile,cargo,80,0,false,0,80,true)
-	check(report.new_medal==104 and profile.worn_medal()==30,"hard mode skips tiers without replacing choice")
+	high.retighten = 1
+	Terms.install(high)
+	report.present(profile,cargo,100,0,false,0,100,true)
+	check(report.new_medal==150 and profile.worn_medal()==30 and profile.worn_medal(true)==120,"unlock top tier without replacing choice")
 	for tier in Progress.MEDALS:
 		check(profile.wear_medal(tier,true),"skipped tier %d available"%tier)
+	high.drones = 2
+	high.slow = 1
+	Terms.install(high)
 	report.present(profile,cargo,100,0,false,0,100,true)
-	check(report.new_medal==0 and profile.best_danger(true)==104 and profile.best_danger()==30,"replay cannot raise record")
+	check(report.new_medal==0 and profile.best_danger(true)==150 and profile.best_danger()==30,"replay cannot raise record")
 	profile.run_id = "record"
-	Terms.install({"weak":1})
 	report.present(profile,cargo,100,0,false,0,100,true)
-	check(report.new_medal==124 and profile.medal_number(profile.worn_medal(true),true)==124 and report.medal_aura.score==124,"top plate updates")
+	check(report.new_medal==154.5 and profile.medal_number(profile.worn_medal(true),true)==154.5 and report.medal_aura.score==154.5,"top plate updates")
 	profile.run_id = "lower"
 	Terms.install()
 	report.present(profile,cargo,100,0,false,0,0,false)
 	var copy := Progress.new()
-	check(report.new_medal==0 and copy.medal_number(copy.worn_medal(true),true)==124 and not report.medal_aura.visible,"high score survives easier run")
-	check(copy.worn_medal()==30 and copy.medal_limit()==100 and copy.best_danger()==30,"hard unlocks normal tiers without replacing normal score")
-	check(copy.medal_number(100)==100 and copy.medal_number(100,true)==124,"only hard top plate has hard record")
+	check(report.new_medal==0 and copy.medal_number(copy.worn_medal(true),true)==154.5 and not report.medal_aura.visible,"high score survives easier run")
+	check(copy.worn_medal()==30 and copy.medal_limit()==150 and copy.best_danger()==30,"hard unlocks normal tiers without replacing normal score")
+	check(copy.medal_number(150)==150 and copy.medal_number(150,true)==154.5,"only hard top plate has hard record")
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	await process_frame
 	entry = current_scene.get_node("Menu/Medal")
-	check(current_scene.medal_score==124 and current_scene.medal_aura.is_processing(),"worn hard record animates on title")
+	check(current_scene.medal_score==154.5 and current_scene.medal_aura.is_processing(),"worn hard record animates on title")
 	secondary(entry)
 	check(not current_scene.medal_hard and current_scene.medal_score==30 and not current_scene.medal_aura.hard,"title switches to normal")
 	secondary(entry)
-	check(current_scene.medal_hard and current_scene.medal_score==124,"title switches back")
+	check(current_scene.medal_hard and current_scene.medal_score==154.5,"title switches back")
 	tap(entry)
 	await process_frame
 	menu = current_scene.get_node("MedalMenu")
-	check(menu.hard and menu.selected==100 and menu.aura.score==124 and menu.glints[0].sparks<menu.glints[8].sparks,"hard tier intensity")
+	check(menu.hard and menu.selected==150 and menu.aura.score==154.5 and menu.glints[0].sparks<menu.glints[8].sparks,"hard tier intensity")
 	check(not current_scene.medal_aura.is_processing(),"hidden title animation stopped")
 	var before: Transform2D = menu.aura.face.get_transform()
 	await process_frame
 	check(menu.aura.face.get_transform()==before and before==Transform2D.IDENTITY,"medal and score stay fixed")
-	check(menu.aura.gloss.get_shader_parameter("rank")==100 and menu.glints[8].face.material!=null and menu.glints[0].face.material==null,"record above 100 uses wing motif and inactive tiles stay static")
+	check(menu.aura.gloss.get_shader_parameter("rank")==100 and menu.glints[8].face.material!=null and menu.glints[0].face.material==null,"record above 150 uses wing motif and inactive tiles stay static")
 	tap(menu.tiles[5])
 	await process_frame
 	check(menu.aura.gloss.get_shader_parameter("rank")==70 and menu.aura.face.get_transform()==before,"flame motif on stationary red plate")
@@ -135,7 +154,7 @@ func run() -> void:
 	for index in Progress.MEDALS.size():
 		tap(menu.tiles[index])
 		await process_frame
-		var motif: int = Progress.MEDALS[index]
+		var motif: int = Progress.MEDAL_IDS[index]
 		check(menu.aura.gloss.get_shader_parameter("rank")==motif and menu.aura.face.get_transform()==before,"fixed preview motif %d"%motif)
 		check(menu.glints[index].face.material==menu.glints[index].gloss and menu.glints[index].gloss.get_shader_parameter("rank")==motif,"selected tile motif %d"%motif)
 	secondary(menu.display)
@@ -160,7 +179,7 @@ func run() -> void:
 	for tier in Progress.MEDALS:
 		check(copy.wear_medal(tier),"hard award also unlocks normal tier %d"%tier)
 	check(copy.wear_medal(0) and Progress.new().worn_medal()==0,"remove")
-	check(Progress.new().worn_medal(true)==100,"normal removal preserves hard choice")
+	check(Progress.new().worn_medal(true)==150,"normal removal preserves hard choice")
 	unload_current_scene()
 	await process_frame
 	cfg.load(Progress.storage_path)
@@ -171,8 +190,8 @@ func run() -> void:
 	cfg.set_value("escape","archive",legacy)
 	cfg.save(Progress.storage_path)
 	copy = Progress.new()
-	check(copy.medal_mode() and copy.worn_medal(true)==100 and copy.worn_medal()==0,"legacy top score retained only where earned")
-	check(copy.wear_medal(20) and Progress.new().worn_medal(true)==100,"migrated choice survives normal equip")
+	check(copy.medal_mode() and copy.worn_medal(true)==150 and copy.worn_medal()==0,"legacy top score retained only where earned")
+	check(copy.wear_medal(20) and Progress.new().worn_medal(true)==150,"migrated choice survives normal equip")
 	check(copy.cleared_term_level("weak")==3 and Progress.new(true).cleared_term_level("weak")==0,"best tier survives easier runs and stays profile-local")
 	copy.run_id = "clauses"
 	Terms.install({"slow":2,"hidden":1})
@@ -184,6 +203,7 @@ func run() -> void:
 	const Setup := preload("res://factory/terms_menu.gd")
 	var setup := Setup.new()
 	setup.build = preload("res://player/talent_build.gd").new(false)
+	setup.build.points.y = 4
 	root.add_child(setup)
 	await process_frame
 	check(setup.build.progress.cleared_term_level("weak")==3,"replay cannot overwrite the original term tier")

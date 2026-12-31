@@ -21,7 +21,8 @@ func arrange(console: Control, mission: Control) -> void:
 	var bottom: float = minf(console.poses.position.y - 16, console.spell_dock.position.y - 8)
 	var area := Rect2(Vector2(12, Field.HEADER + 8),Vector2(console.dock.size.x - 24,bottom - Field.HEADER - 8))
 	if not area.has_area(): return
-	var tray: Rect2 = console.bag.item_row.get_rect()
+	var tray: Rect2 = console.bag.item_row.get_global_rect()
+	if tray.has_area(): tray = tray.grow(console.bag.TrayPadding * console.bag.item_row.scale.x)
 	if console.spells.context.visible: tray = tray.merge(console.spells.context.get_rect())
 	var button: Button = console.hud.transformation_button
 	var star := button.get_global_rect() if button and button.is_visible_in_tree() else Rect2()
@@ -30,9 +31,16 @@ func arrange(console: Control, mission: Control) -> void:
 		_tray = tray
 		_star = star
 		_place_map()
+	# Keep the objective in the same left column even when the map is dragged away.
+	mission.size.x = minf(size.x,console.spells.actions.position.x - area.position.x - 8)
 	var goal := Rect2(Vector2(area.position.x,bottom - mission.size.y - 4),mission.size)
 	if visible and goal.intersects(Rect2(position,size * scale).grow(4)):
-		goal.position.y = position.y - mission.size.y - 4
+		var above := position.y - mission.size.y - 4
+		if above >= area.position.y:
+			goal.position.y = above
+		else:
+			goal.position.x = position.x + size.x * scale.x + 4
+			goal.position.y = position.y
 	mission.position = goal.position
 
 func _place_map() -> void:

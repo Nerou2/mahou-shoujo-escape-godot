@@ -1,10 +1,6 @@
-"""Build Iron's inspection mesh and the matching articulated field atlas."""
-import math
-import struct
-import zlib
-from pathlib import Path
+"""Build Iron's inspection mesh. Field sprites are drawn by bake_iron.cjs."""
 
-from build_pixel_props import Model, rgb
+from build_pixel_props import Model
 
 BLACK, JOINT, GUN, PLATE = '111827', '263040', '3d4f63', '627b8f'
 EDGE, SILVER, BONE = '91afbd', 'bed3d3', 'f2ead0'
@@ -164,80 +160,7 @@ def chassis(m):
         claw(m,s)
 
 
-# Orthographic z-buffer for the small field sprites. Coordinates are in the
-# same units as the inspection mesh; each part rotates around its own joint.
-SIZE = 128
-def sprite(make, pivot, yaw=0, pitch=13):
-    model = Model()
-    with model.turn(pivot, -yaw):
-        make(model)
-    h = math.radians(pitch)
-    vertices = []
-    for x,y,z,paint,shade in model.points:
-        x,y,z = (a-b for a,b in zip((x,y,z),pivot))
-        light = max(shade, 1.1) if paint in (FIRE,LIGHT) else shade
-        vertices.append((64+x, 64-y*math.cos(h)+z*math.sin(h),
-                         y*math.sin(h)+z*math.cos(h), tuple(min(255,round(v*light)) for v in rgb(paint))))
-    depth = {}
-    color = {}
-    for i in range(0,len(model.indices),3):
-        a,b,c = (vertices[j] for j in model.indices[i:i+3])
-        dx,dy = b[0]-a[0],b[1]-a[1]
-        ex,ey = c[0]-a[0],c[1]-a[1]
-        det = dx*ey-dy*ex
-        if det >= -1e-6: continue
-        for y in range(math.floor(min(a[1],b[1],c[1])),math.ceil(max(a[1],b[1],c[1]))):
-            for x in range(math.floor(min(a[0],b[0],c[0])),math.ceil(max(a[0],b[0],c[0]))):
-                u,v = x+.5-a[0],y+.5-a[1]
-                w,t = (u*ey-v*ex)/det,(v*dx-u*dy)/det
-                if min(w,t,1-w-t) < -1e-6: continue
-                z = (1-w-t)*a[2]+w*b[2]+t*c[2]
-                if z > depth.get((x,y),-999):
-                    depth[x,y] = z
-                    color[x,y] = a[3]
-    data = bytearray()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            z = depth.get((x,y),-999)
-            near = max(depth.get(k,-999) for k in [(x-1,y),(x+1,y),(x,y-1),(x,y+1)])
-            if z == -999:
-                data.extend(b'\x00'*4 if near == z else rgb(BLACK)+b'\xff')
-            else:
-                data.extend(round(v*(.58 if near-z > 7 else 1)) for v in color[x,y])
-                data.append(255)
-    return data
-
-
-def atlas():
-    frames = [sprite(chassis,(0,47,0),-18,15),
-              sprite(torso,(0,60,0)),
-              sprite(lambda m:shoulder(m,1),(34,66,0)),
-              sprite(lambda m:claw(m,1),(37,40,3)),
-              sprite(lambda m:claw(m,1,18),(37,40,3)),
-              sprite(lambda m:leg(m,1),(12,20,0))]
-    # Turn the same mesh around its waist. Each row stores torso and both
-    # shoulder housings for one yaw. Rightward turns mirror the complete pose.
-    for step in range(1, 25):
-        yaw = step * 7.5
-        pitch = 13 + 30 * math.sin(math.radians(yaw))
-        frames.extend([sprite(torso,(0,60,0),yaw,pitch),
-                       sprite(lambda m:shoulder(m,-1),(-34,66,0),yaw,pitch),
-                       sprite(lambda m:shoulder(m,1),(34,66,0),yaw,pitch)])
-    def chunk(name, data):
-        return struct.pack('>I',len(data))+name+data+struct.pack('>I',zlib.crc32(name+data))
-    raw = bytearray()
-    for group in range(0,len(frames),6):
-        for row in range(SIZE):
-            raw.append(0)
-            for frame in frames[group:group+6]:
-                raw.extend(frame[4*SIZE*row:4*SIZE*(row+1)])
-    header = struct.pack('>IIBBBBB',SIZE*6,SIZE*(len(frames)//6),8,6,0,0,0)
-    png = b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
-    (Path(__file__).resolve().parents[1]/'factory/art/patrol_iron.png').write_bytes(png)
-
-
 if __name__ == '__main__':
     mesh = Model()
     chassis(mesh)
     mesh.save('patrol-iron')
-    atlas()

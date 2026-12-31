@@ -55,9 +55,9 @@ func present_unlock(device: Device, spell: SpellReadout.Spell, readout: SpellRea
 	var left := actor.cooldown_left(spell)
 	var reason := actor.unlock_reason(_unlock_cost)
 	var status := readout.parts_hint(spell) + "\n" + readout.summary_for(_unlock_cost)
-	if left > 0: status += "\n冷却 " + SpellReadout.seconds_label(ceili(left * 10) * .1)
-	elif _unlock_cost < 0: status += "\n" + reason
-	elif _mana < _unlock_cost: status += "\n魔力 %d" % _mana
+	if left > 0: status += tr("\n冷却 ") + SpellReadout.seconds_label(ceili(left * 10) * .1)
+	elif _unlock_cost < 0: status += "\n" + tr(reason)
+	elif _mana < _unlock_cost: status += tr("\n魔力 %d") % _mana
 	tooltip_text = status
 	var span := 174 if readout.has_state else 124
 	var ready := left <= 0 and reason.is_empty() and readout.method != SpellReadout.Spell.Method.NONE and not actor.busy_for_spell()
@@ -105,7 +105,7 @@ func present(device: Device, action: String, hold := false, enabled := true,
 	custom_minimum_size.y = height
 	text = action
 	accessibility_name = device.interaction_hint(action,hold,_alternate) if enabled else action
-	accessibility_description = "魔力 " + detail if pocket else detail
+	accessibility_description = tr("魔力 ") + detail if pocket else detail
 	reset_size()
 	queue_redraw()
 

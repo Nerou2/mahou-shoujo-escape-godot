@@ -12,7 +12,7 @@ const Options := [
 const Face := preload("res://factory/command_face.gd")
 @onready var device = $"../../../InputDevice"
 
-@export var player: Actor
+@onready var player: Actor = $"../../../Player"
 var buttons: Dictionary[Actor.Posture, Button] = {}
 var _k9_active := false
 var k9_down := Button.new()

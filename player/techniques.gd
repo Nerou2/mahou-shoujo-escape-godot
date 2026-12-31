@@ -35,6 +35,14 @@ var rounds := 0
 var reloading := false
 var burst_index := 0
 var reset_left := 0.0
+# The scope and the projectile use the same sample, even after a save/load.
+var _spread_rng := RandomNumberGenerator.new()
+var _spread_roll := 0.0
+var spread_state: int:
+	set(value):
+		spread_state = value
+		_spread_rng.state = value
+		_spread_roll = _spread_rng.randf() - _spread_rng.randf()
 var _wait_release := false
 var punch_held := false:
 	set(value):
@@ -78,6 +86,7 @@ var hand_side := 1.0
 func _init(player: CharacterBody2D) -> void:
 	actor = player
 	rounds = actor.build.magazine_capacity()
+	spread_state = _spread_rng.state
 
 func allowed(move: Move) -> bool:
 	if move == Move.KICK and actor.body.K9.no_feet(actor.body): return false
@@ -194,6 +203,9 @@ func advance(delta: float, can_act: bool) -> void:
 		hand_side = -hand_side
 		_strike(Move.PUNCH)
 
+func firearm_deviation() -> float:
+	return Firearm.deviation(gun_rank,burst_index,reset_left,_spread_roll,actor.pleasure.value)
+
 func _fire_or_reload() -> void:
 	var rank := gun_rank
 	actor.voluntary_action.emit()
@@ -214,11 +226,14 @@ func _fire_or_reload() -> void:
 	swing_angle = actor.marker.global_rotation
 	swing_reach = Firearm.RANGE[rank]
 	swing_left = swing_seconds()
-	if rank == Firearm.RIFLE:
-		reset_left = 0.32
 	contact_point = Vector2.INF
 	strike.emit(swing,Vector2.UP.rotated(swing_angle),swing_reach,Height.LOW | Height.MEDIUM | Height.HIGH,Firearm.DAMAGE[rank])
-	if rank == Firearm.RIFLE: burst_index = (burst_index+1) % Firearm.SPRAY.size()
+	# Apply recoil only after the current bullet has left the muzzle.
+	reset_left = Firearm.SETTLE[rank]
+	spread_state = _spread_rng.state
+	if rank == Firearm.RIFLE:
+		burst_index += 1
+		if burst_index == Firearm.SPRAY.size(): burst_index = Firearm.FULL_BURST
 	actor.marker.queue_redraw()
 
 func attack_reach(move: Move) -> float:

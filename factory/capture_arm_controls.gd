@@ -42,7 +42,7 @@ func _sync_controls() -> void:
 	_sync_button()
 
 func _sync_button() -> void:
-	var action := "停止" if game else "挣扎"
+	var action := tr("停止" if game else "挣扎")
 	button.text = action if device.using_touch or device.using_gamepad else action + "　" + Keys.label(&"arm_struggle")
 	button.add_theme_font_size_override("font_size",Keys.fit_key(button.get_theme_font("font"),button.text,142,19))
 
@@ -137,6 +137,7 @@ func advance(delta: float) -> void:
 	if game.strength!=actor.current_strength or game.dexterity!=actor.current_dexterity:
 		game.set_attributes(actor.current_strength,actor.current_dexterity)
 	game.hold_factor=actor.attribute_time_factor(actor.current_strength)
+	if not arm is CharacterBody2D: game.hold_factor *= 0.8
 	# A scored zone can destroy the arm and detach this panel synchronously.
 	var p=actor
 	var spent := game.advance(delta,p.stamina_budget())
@@ -189,8 +190,11 @@ func _draw() -> void:
 		draw_rect(Rect2(0,-33,size.x,31),Color("#101625"))
 		draw_string(Style.Display,Vector2(9,-12),tr("捕缚  %d / 100") % arm.capture,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Paper)
 		draw_rect(Rect2(0,-6,size.x*arm.capture*.01,4),Color("#ff8070"))
-	draw_string(Style.Display,Vector2(9,23),tr("机械臂"),HORIZONTAL_ALIGNMENT_LEFT,-1,17,Style.Paper)
-	draw_rect(Rect2(68,14,71,5),Color("#38475b"))
-	draw_rect(Rect2(68,14,71*arm.hp/arm.HP[arm.tier],5),Color("#ff9f72"))
+	var title := tr("机械臂")
+	var points := Keys.fit_key(Style.Display,title,91,17)
+	var bar_x := ceilf(Style.Display.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x) + 17
+	draw_string(Style.Display,Vector2(9,23),title,HORIZONTAL_ALIGNMENT_LEFT,-1,points,Style.Paper)
+	draw_rect(Rect2(bar_x,14,139-bar_x,5),Color("#38475b"))
+	draw_rect(Rect2(bar_x,14,(139-bar_x)*arm.hp/arm.HP[arm.tier],5),Color("#ff9f72"))
 	draw_arc(Vector2(155,17),10,0,TAU,28,Color("#34445a"),3,true)
 	draw_arc(Vector2(155,17),10,-PI*.5,TAU*arm.left/arm.INTERVAL[arm.tier]-PI*.5,28,Color("#ffd577"),3,true)

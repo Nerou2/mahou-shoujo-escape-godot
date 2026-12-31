@@ -8,6 +8,8 @@ const Fixture = preload("res://search_fixture.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Draw := preload("res://items/draw.gd")
 const BINS_PER_EXTRA_SUPPLY := 2
+# Basis points (uncommon, rare). The common share is the remainder.
+const LUCK_SHIFT := Vector2i(-250,500)
 const Supplies := preload("res://player/star_pool.gd")
 static var ROOM_STOCK := _room_stock()
 
@@ -104,7 +106,7 @@ static func enemy_key(rng:RandomNumberGenerator)->Item:
 static func media_bonus(initial_alert:int)->Vector2i:
 	return Vector2i(4,2)*clampi(initial_alert,0,100)
 
-static func roll_rarity(box_tier:int, roll:float, lucky:=false, media_alert:=0, hardcore:=false, danger:=0,rules=Catalog)->Item.Rarity:
+static func roll_rarity(box_tier:int, roll:float, lucky:=false, media_alert:=0, hardcore:=false, danger:=0.0,rules=Catalog)->Item.Rarity:
 	var result := rates(box_tier,lucky,media_alert,hardcore,danger,rules)
 	var rare := result.y
 	var uncommon := result.x
@@ -113,13 +115,18 @@ static func roll_rarity(box_tier:int, roll:float, lucky:=false, media_alert:=0, 
 	if draw>=10000-rare-uncommon: return Item.Rarity.UNCOMMON
 	return Item.Rarity.COMMON
 
-static func rates(box_tier:int,lucky:bool,media_alert:int,hardcore:bool,danger:int,rules=Catalog)->Vector2i:
-	var odds:Array=rules.ODDS[box_tier-1]
-	var bonus:=media_bonus(media_alert)
-	var extra := Terms.bonus(Terms.effective(danger,hardcore))
-	var rare := mini(5000,odds[2]*100+bonus.y+(500 if lucky else 0)+extra.y)
-	var uncommon := clampi(odds[1]*100+bonus.x+extra.x,3000,8000-rare)
-	return Vector2i(uncommon,rare)
+static func rates(box_tier:int,lucky:bool,media_alert:int,hardcore:bool,danger:float,rules=Catalog)->Vector2i:
+	var score := Terms.effective(danger,hardcore)
+	if rules != Catalog: return rules.rarity_rates(box_tier,lucky,media_alert,floori(score))
+	var base: Array = Catalog.ODDS[box_tier-1]
+	var limit: Array = Catalog.MAX_ODDS[box_tier-1]
+	var bonus := media_bonus(media_alert)
+	# Alert raises the starting odds. Luck applies after the danger curve, even at its cap.
+	var progress := Terms.quality_step(score) / float(Terms.MAX_QUALITY)
+	var start_u := mini(limit[1]*100,base[1]*100+bonus.x)
+	var start_r := mini(limit[2]*100,base[2]*100+bonus.y)
+	var odds := Vector2i(roundi(lerpf(start_u,limit[1]*100,progress)),roundi(lerpf(start_r,limit[2]*100,progress)))
+	return odds + LUCK_SHIFT if lucky else odds
 
 # Prefer local stock within the chosen rarity. Never reroll the rarity for an empty local pool.
 static func _local_item(kind:String, room:String, rarity:Item.Rarity,rules=Catalog)->Item:
@@ -239,10 +246,12 @@ static func _fill_boxes(bins:Array,gates:Dictionary,debug_card:bool,lucky:=false
 	var relics:={}
 	var shuffled:=bins.duplicate()
 	shuffled.shuffle()
+	# Luck needs half points even at zero danger. Preserve the whole-percent stream for legacy saves.
+	var precise := initial_alert>0 or Terms.danger>0 or (lucky and rules==Catalog)
 	for box:Fixture in shuffled:
 		var count:=2 if randf()<0.6 else 1
 		for i in count:
-			var roll:=randi_range(0,9999)/100.0 if initial_alert>0 or Terms.danger>0 else float(randi_range(0,99))
+			var roll:=randi_range(0,9999)/100.0 if precise else float(randi_range(0,99))
 			var category:=_room_roll(box,i,randi_range(0,99),rules)
 			var rarity:=roll_rarity(box.tier,roll,lucky,initial_alert if category<rules.MEDIA_END else 0,hardcore,Terms.danger+Terms.alert_points(initial_alert),rules)
 			box.loot.append(_box_reward(box.room,rarity,category,relics,rules))
@@ -369,4 +378,4 @@ static func place_keys(bins:Array,gates:Dictionary)->void:
 	place(open_bins,Catalog.key_for(Rooms.START,room_lock_id(Rooms.START)),accessible,[Rooms.START])
 	for bin:Fixture in bins:
 		if bin.kind=="safe":
-			place(open_bins,Catalog.key_for(bin.title(),bin.door.lock_kind),accessible,[bin.room])
+			place(open_bins,Catalog.key_for(bin.safe_label(),bin.door.lock_kind),accessible,[bin.room])

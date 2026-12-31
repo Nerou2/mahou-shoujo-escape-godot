@@ -108,6 +108,23 @@ func check_trial_beat(trial, v, said: Array, gagged: bool, label: String) -> voi
 	check(not shown.is_empty() and shown[0].speech.begins_with(pool[said[0][1]]), label + ": caption shows selected line")
 	check(v.playing and v.stream and v.stream.resource_path.contains("/reaction/gag_" if gagged else "/qte/%s/" % group), label + ": recording matches caption")
 
+# A transformation hides worn gear until it ends. A rejected input must stay silent.
+func check_hidden_trial(stage, trial, slot: StringName, said: Array, label: String) -> void:
+	var v = stage.get_node("Overlay/Location").hero_voice
+	var body = stage.player.body
+	var item = body.binding_at(slot)
+	silence(v)
+	said.clear()
+	trial.inspector._select(slot)
+	trial.inspector.struggle.pressed.emit()
+	check(item != null and body.effective_binding_at(slot) == null and not trial.shade.visible, label + ": hidden gear cannot start a trial")
+	check(said.is_empty() and heard.is_empty() and not v.playing, label + ": no hidden trial voice")
+	stage.miracle.finish()
+	await physics_frame
+	check(body.effective_binding_at(slot) == item, label + ": original gear returns")
+	silence(v)
+	said.clear()
+
 func check_trial_speech() -> void:
 	var stage = await speech_stage()
 	var v = stage.get_node("Overlay/Location").hero_voice
@@ -122,8 +139,8 @@ func check_trial_speech() -> void:
 		["trial gag", {&"mouth": gag, &"ankle": rope}, false, &"ankle", true],
 		["trial suit I", {&"suit": SuitI, &"sole": sole}, false, &"sole", false],
 		["trial suit II", {&"suit": SuitII}, false, &"suit", true],
-		["trial transformed gag", {&"mouth": gag, &"ankle": rope}, true, &"ankle", false],
-		["trial transformed suit II", {&"suit": SuitII}, true, &"suit", false],
+		["trial transformed gag", {&"mouth": gag, &"ankle": rope}, true, &"ankle", true],
+		["trial transformed suit II", {&"suit": SuitII}, true, &"suit", true],
 		["trial gag after transformation", {}, false, &"ankle", true],
 	]:
 		if row[0] == "trial gag after transformation":
@@ -131,6 +148,7 @@ func check_trial_speech() -> void:
 			stage.miracle.finish()
 			await physics_frame
 		else: await dress(stage, row[1], row[2])
+		if row[2]: await check_hidden_trial(stage, trial, row[3], said, row[0])
 		silence(v)
 		said.clear()
 		trial.inspector._select(row[3])
@@ -398,14 +416,15 @@ func check_release_voice() -> void:
 	# Last column: null when gag_off speaks alone, else whether the trial line is muffled.
 	for row in [
 		["release gag", {&"mouth": gag}, false, &"mouth", null],
-		["release gag transformed", {&"mouth": gag}, true, &"mouth", false],
+		["release gag transformed", {&"mouth": gag}, true, &"mouth", null],
 		["release suit II", {&"suit": SuitII}, false, &"suit", null],
 		["release suit II over gag", {&"mouth": gag, &"suit": SuitII}, false, &"suit", true],
-		["release suit II transformed", {&"suit": SuitII}, true, &"suit", false],
+		["release suit II transformed", {&"suit": SuitII}, true, &"suit", null],
 		["release ankle", {&"ankle": rope}, false, &"ankle", false],
 		["release ankle gagged", {&"ankle": rope, &"mouth": gag}, false, &"ankle", true],
 	]:
 		await dress(stage, row[1], row[2])
+		if row[2]: await check_hidden_trial(stage, trial, row[3], said, row[0])
 		# A tight rope only pays for a whole round.
 		if body.is_worn(&"ankle"): body.binding_at(&"ankle").set_fit(0.7)
 		free_in_trial(stage, trial, row[3], said)

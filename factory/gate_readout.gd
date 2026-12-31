@@ -2,6 +2,7 @@ extends BaseButton
 
 const Field := preload("res://factory/playfield.gd")
 const FontBody := preload("res://factory/art/fonts/body.otf")
+const Keys := preload("res://factory/key_bindings.gd")
 const Rules := preload("res://factory/gate_rules.gd")
 const Colors := [Color("#ff9790"),Color("#81f0c2"),Color("#ffda80")]
 const Width := 216.0
@@ -44,7 +45,7 @@ func _refresh_checks() -> void:
 		_states.resize(count)
 	var wait := -1.0
 	for i in count:
-		var rule: int = gate.rules.conditions[i]
+		var rule: int = gate.condition(i)
 		var label: String = gate.label(rule)
 		var state: int = gate.rules.status(rule,gate.actor,gate.encounter,gate.door.access_code)
 		if _labels[i] != label or _states[i] != state:
@@ -59,7 +60,9 @@ func _refresh_checks() -> void:
 		queue_redraw()
 
 func _text(at: Vector2, words: String, color: Color, points := 18) -> void:
-	draw_string(FontBody,at,words,HORIZONTAL_ALIGNMENT_LEFT,-1,points,color)
+	var available := size.x - at.x - 9
+	points = Keys.fit_key(FontBody,words,available,points)
+	draw_string(FontBody,at,words,HORIZONTAL_ALIGNMENT_LEFT,available,points,color)
 
 func _cross(y: float, ink: Color) -> void:
 	for side in [-1,1]:
@@ -75,7 +78,7 @@ func _draw() -> void:
 	draw_rect(Rect2(9,0,46,3),tint)
 	draw_arc(Vector2(18,18),6,0,TAU,24,tint,2,true)
 	draw_line(Vector2(22,22),Vector2(28,28),tint,2.5,true)
-	_text(Vector2(36,27),"通行要求",tint)
+	_text(Vector2(36,27),tr("通行要求"),tint)
 	draw_line(Vector2(12,35),Vector2(w-12,35),Color("#364b60"))
 	if _cooling:
 		draw_rect(Rect2(12,34,(w-24)*(1.0-gate.cooldown/gate.COOLDOWN),3),tint)
@@ -91,6 +94,6 @@ func _draw() -> void:
 			draw_arc(Vector2(20,y),6,0,TAU,16,ink,1.6,true)
 			draw_polyline(PackedVector2Array([Vector2(20,y-4),Vector2(20,y),Vector2(23,y+2)]),ink,1.5,true)
 		_text(Vector2(36,y+7),_labels[i],ink)
-		if gate.rules.conditions[i] == Rules.Rule.WAIT and _wait >= 0:
+		if gate.condition(i) == Rules.Rule.WAIT and _wait >= 0:
 			draw_rect(Rect2(36,y+11,142,2),Color("#344454"))
 			draw_rect(Rect2(36,y+11,142*minf(_wait/2.0,1.0),2),gate.Green)

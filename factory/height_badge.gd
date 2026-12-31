@@ -16,6 +16,12 @@ func _init() -> void:
 	focus_exited.connect(queue_redraw)
 	hide()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and mask:
+		var label := range_label
+		range_label = ""
+		set_range(mask,corner,label)
+
 func present(info: Array) -> void:
 	var data: Dictionary = info.back() if not info.is_empty() and info.back() is Dictionary else {}
 	set_range(data.get("height", 0), data.get("corner", 0), data.get("height_label", "高度"))
@@ -28,9 +34,9 @@ func set_range(levels: int, edge := 0, label := "高度") -> void:
 	if mask == levels and corner == edge and range_label == label:
 		return
 	range_label = label
-	var hint := label + "　" + Item.format_heights(levels)
+	var hint := tr(label) + "　" + Item.format_heights(levels)
 	if edge:
-		hint += "\n桌角　" + Item.format_heights(edge)
+		hint += tr("\n桌角　") + Item.format_heights(edge)
 	mask = levels
 	corner = edge
 	tooltip_text = hint

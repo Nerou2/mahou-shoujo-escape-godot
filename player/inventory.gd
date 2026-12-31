@@ -97,7 +97,7 @@ func can_move_pocket_item(source: int, destination: int, allow_swap := true) -> 
 func pocket_action(source: int, destination: int) -> String:
 	var target := drag_item(destination)
 	if target: return "合并" if can_stack(target,drag_item(source)) else "交换"
-	return "存入背包" if destination >= Slot.size() else "取到" + slot_label(destination)
+	return "存入背包" if destination >= Slot.size() else tr("取到%s") % tr(slot_label(destination))
 
 func move_pocket_item(source: int, destination: int, height_at: int) -> void:
 	if not can_move_pocket_item(source, destination): return
@@ -150,6 +150,7 @@ static func _rare_consumable(item: Item) -> bool:
 	return item.rarity == Item.Rarity.RARE and not item.reusable and item.category() in [Item.Category.TOOL, Item.Category.KEY]
 
 func _fits_slot(slot: int, item: Item, merging := false) -> bool:
+	if slot >= Slot.size() and item and item.residence_only: return false
 	if slot != Slot.FEET or foot_mode == FootMode.FREE or not item: return true
 	return feet_enabled and not merging and item.quantity == 1 and not _rare_consumable(item)
 
@@ -379,7 +380,7 @@ func _merge_stack(stack: Item, incoming: Item) -> void:
 func stack_slot(item: Item, reserved_mana := 0, hand_first := false) -> int:
 	if not item or not item.stackable():
 		return -1
-	if can_access_pocket.is_valid() and can_access_pocket.call(reserved_mana):
+	if not item.residence_only and can_access_pocket.is_valid() and can_access_pocket.call(reserved_mana):
 		for i in pockets.size():
 			if can_stack(pockets[i], item):
 				return Slot.size() + i

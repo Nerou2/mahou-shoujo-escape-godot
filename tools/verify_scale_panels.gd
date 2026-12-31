@@ -26,6 +26,9 @@ func _inside(control: Control, label: String) -> void:
 func _pause_panels(menu) -> void:
 	_check(menu.open_menu(), "open pause")
 	await _settle()
+	var commands: Rect2 = menu.save_button.get_global_rect()
+	var audio: Rect2 = menu.home.get_node("Audio").get_global_rect()
+	_check(absf(commands.position.y-audio.position.y)<1 and absf(commands.end.y-audio.end.y)<1,"pause rows align across columns")
 	tap(menu.catalog)
 	await _settle()
 	var guide = menu.get_node_or_null("FieldGuide")
@@ -87,10 +90,26 @@ func _body_panel(hud) -> void:
 	await _settle()
 	_check(not paused and not sheet.backdrop.visible, "close equipment sheet")
 
+func _trial_layout(trial) -> void:
+	_check(trial.start_practice(), "open practice with inspector expanded")
+	await _settle()
+	for index in 2:
+		if index:
+			tap(trial.mode_buttons[index])
+			await _settle()
+		var board: Control = trial.slip_board if index else trial.board
+		var frame: Rect2 = trial.instrument_panel.get_global_transform() * trial.instrument_panel.dial
+		_check(board.is_visible_in_tree() and frame.grow(-10).encloses(trial.page.get_global_rect()), "practice controls inside dial %d" % index)
+		_check(board.get_global_rect().end.y < trial.voice.global_position.y, "practice keys clear speech %d" % index)
+	trial._close()
+	await _settle()
+
 func _run() -> void:
 	Build.Progress.profile_prefix = "user://scale_panels_%d_" % OS.get_process_id()
 	Build.storage_path = Build.Progress.profile_prefix + "build.cfg"
 	Build.Progress.storage_path = Build.Progress.profile_prefix + "progress.cfg"
+	var settings := Options.settings_path
+	Options.settings_path = Build.Progress.profile_prefix + "display.cfg"
 	root.size = Vector2i(1440,900)
 	Options.ui_percent = 120
 	var stage = load(Save.DEBUG_MAP).instantiate()
@@ -102,9 +121,19 @@ func _run() -> void:
 	_check(root.get_visible_rect().size.is_equal_approx(Vector2(1200,750)), "minimum logical viewport")
 	var hud = stage.get_node("Overlay/Location")
 	await _body_panel(hud)
+	_check(hud.console.auto_fold.button_pressed and not hud.console.drawer.visible,"fold after preview")
+	tap(hud.console.auto_fold)
+	await _settle()
+	_check(not hud.console.auto_fold.button_pressed and hud.console.drawer.visible and not paused,"open after preview")
+	await _trial_layout(hud.get_node("StruggleTrial"))
+	tap(hud.console.auto_fold)
+	await _settle()
+	_check(hud.console.auto_fold.button_pressed and not hud.console.drawer.visible,"restore automatic sidebar")
 	if not paused: await _pause_panels(hud.get_node("PauseMenu"))
 	unload_current_scene()
 	await _settle()
 	_check(is_equal_approx(root.content_scale_factor, 1.0), "restore title scale")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Options.settings_path))
+	Options.settings_path = settings
 	print("SCALE PANELS ", checks, " checks ", errors, " errors")
 	quit(int(errors > 0))

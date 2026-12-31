@@ -24,21 +24,20 @@ func _ready() -> void:
 	var title := Style.label("安保终端",26,Style.Print,true)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
-	header.add_child(Style.label("警戒  %d" % security.encounter.alert.value,18,Style.Gold))
+	header.add_child(Style.label(tr("警戒  %d") % security.encounter.alert.value,18,Style.Gold))
 	var back := Button.new()
 	back.text = "返回"
 	back.custom_minimum_size = Vector2(82,42)
 	back.pressed.connect(_close)
 	header.add_child(back)
-	column.add_child(Style.label("每次限选一项，收押后重置。",16,Style.Quiet))
-	var details := ["暂停所有停机敌人的维修","暂停旧工具间的例行检查",
-		"降低警戒值" if security.reduction() else "警戒值已达下限","在地图上标出所有活动敌人"]
+	column.add_child(Style.label("限选一项 · 收押后重置",16,Style.Quiet))
+	var details := ["所有停机敌人","暂停旧工具间巡检",
+		"警戒值" if security.reduction() else "警戒值已达下限","地图标出所有活动敌人"]
 	var first: Button
 	for i in Security.ACTIONS.size():
 		var button := Button.new()
 		button.name = "Command%d" % i
-		button.custom_minimum_size = Vector2(488,68)
-		button.accessibility_name = Security.ACTIONS[i]+" · "+details[i]
+		button.custom_minimum_size = Vector2(488,56)
 		button.disabled = i == Security.Command.RECORDS and security.reduction() == 0
 		button.pressed.connect(_choose.bind(i))
 		column.add_child(button)
@@ -49,16 +48,17 @@ func _ready() -> void:
 		row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		row.offset_left = 56
 		row.offset_right = -18
-		var text := VBoxContainer.new()
-		text.mouse_filter = MOUSE_FILTER_IGNORE
-		text.size_flags_horizontal = SIZE_EXPAND_FILL
-		text.alignment = BoxContainer.ALIGNMENT_CENTER
-		text.add_theme_constant_override("separation",0)
-		row.add_child(text)
-		text.add_child(Style.label(Security.ACTIONS[i],20,tint))
-		text.add_child(Style.label(details[i],15,Style.Quiet))
+		row.add_theme_constant_override("separation",20)
+		row.add_child(Style.label(Security.ACTIONS[i],20,tint))
+		var target := Style.label(details[i],16,Style.Quiet)
+		target.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(target)
 		var value := "−%d" % security.reduction() if i == Security.Command.RECORDS else tr("%d 秒") % Security.DURATIONS[i]
 		row.add_child(Style.label("—" if button.disabled else value,20,tint))
+		for label in row.get_children(): label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# A Button does not include its child row in its own minimum size.
+		button.custom_minimum_size.x = maxf(488, row.get_combined_minimum_size().x + 56 + 18)
+		button.accessibility_name = tr(Security.ACTIONS[i])+" · "+tr(details[i])+("" if button.disabled else " "+value)
 		button.draw.connect(_symbol.bind(button,i,tint))
 		if not first: first = button
 	first.grab_focus()

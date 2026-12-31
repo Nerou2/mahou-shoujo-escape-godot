@@ -37,7 +37,8 @@ var hands := PartMark.new()
 var require_both := false
 var method := Spell.Method.NONE
 var using_toes := false
-var summary_text := ""
+var summary_text: String:
+	get: return summary_for(mana_cost)
 var windup := -1.0
 var chance := -1
 var last_clock := Vector2i(-1, -1)
@@ -46,7 +47,7 @@ var has_state: bool:
 # GridContainer may resize children before fit_row has visited every button.
 var double_row: bool:
 	get: return size.y < Face.CommandHeight
-var mana_cost := 0
+var mana_cost := 0.0
 var title := Label.new()
 var shortcut := Label.new()
 var cost := Label.new()
@@ -136,7 +137,7 @@ func _layout() -> void:
 	var compact := size.x < 68
 	var cost_points := 13 if compact else (16 if double_row else 18)
 	var baseline := (9 if title.visible else 11) if double_row else 14
-	cost.text = str(mana_cost)
+	cost.text = Spell.number_text(mana_cost)
 	var cost_width := ceilf(_width(cost.text, cost_points))
 	var cost_x := size.x - (4 if double_row else 7) - cost_width * .5
 	_place(cost, Vector2(cost_x, baseline), cost_points, cost_width)
@@ -193,11 +194,11 @@ func draw_mana(canvas: CanvasItem, center: Vector2, height: float, low := low_ma
 		canvas.draw_line(center - slash, center + slash, tint, 1.6, true)
 
 # A nearby lock, a selected restraint and the spell bar can all have different prices.
-func draw_price(canvas: CanvasItem, center: Vector2, mana: float, price: int, compact := false) -> void:
+func draw_price(canvas: CanvasItem, center: Vector2, mana: float, price: float, compact := false) -> void:
 	var low := mana < price
 	draw_mana(canvas, center, 12 if compact else 16, low)
-	var value := str(price) if price >= 0 else "—"
-	if low and not compact: value = "%d/%d" % [floori(mana), price]
+	var value := Spell.number_text(price) if price >= 0 else "—"
+	if low and not compact: value = "%d/%s" % [floori(mana), value]
 	canvas.draw_string(Face.BodyFont, center + Vector2(9 if compact else 10, 5), value, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			14 if compact else 15, Warning if low else ManaInk)
 
@@ -291,28 +292,28 @@ func refresh_parts(spell: Spell, actor: Actor) -> void:
 	_layout()
 
 func parts_text(spell: Spell) -> String:
-	if method == Spell.Method.FREE: return "不限"
+	if method == Spell.Method.FREE: return tr("不限")
 	var parts := spell.required_parts_text()
-	return parts.replace("手部","脚趾") if using_toes else parts
+	return tr(parts.replace("手部","脚趾") if using_toes else parts)
 
 func blocked_parts(spell: Spell) -> String:
-	if spell.conditions != Spell.Method.BOTH: return parts_text(spell) + "受限"
-	if mouth.blocked and hands.blocked: return "口部和手部均受限"
-	return "口部受限" if mouth.blocked else "手部受限"
+	if spell.conditions != Spell.Method.BOTH: return tr("%s受限") % parts_text(spell)
+	if mouth.blocked and hands.blocked: return tr("口部和手部均受限")
+	return tr("口部受限" if mouth.blocked else "手部受限")
 
 func parts_hint(spell: Spell) -> String:
-	var requirement := "施法部位　" + parts_text(spell)
+	var requirement := tr("施法部位　") + parts_text(spell)
 	if method == Spell.Method.FREE: return requirement
 	var either := spell.conditions == Spell.Method.BOTH
 	if method == Spell.Method.NONE:
-		if not either: return requirement + "（受限）"
-		if mouth.blocked and hands.blocked: return requirement + "（均受限）"
+		if not either: return requirement + tr("（受限）")
+		if mouth.blocked and hands.blocked: return requirement + tr("（均受限）")
 		return requirement + "（" + blocked_parts(spell) + "）"
 	if spell.require_both: return requirement
 	if either:
-		var using_part := "施法部位　" + (("脚趾" if using_toes else "手部") if method == Spell.Method.HANDS else "口部")
+		var using_part := tr("施法部位　") + tr(("脚趾" if using_toes else "手部") if method == Spell.Method.HANDS else "口部")
 		if mouth.blocked or hands.blocked:
-			using_part += " · " + ("口部受限" if mouth.blocked else "手部受限")
+			using_part += " · " + tr("口部受限" if mouth.blocked else "手部受限")
 		return using_part if mouth.blocked or hands.blocked else requirement
 	return requirement
 
@@ -320,14 +321,14 @@ static func chance_text(per_mille: int) -> String:
 	return String.num(per_mille / 10.0, 1).trim_suffix(".0") + "%"
 
 static func time_text(seconds: float) -> String:
-	return "瞬发" if seconds <= 0.0 else seconds_label(seconds).trim_suffix("s") + "秒"
+	return String(TranslationServer.translate("瞬发")) if seconds <= 0.0 else seconds_label(seconds).trim_suffix("s") + String(TranslationServer.translate("秒"))
 
 static func seconds_label(seconds: float) -> String:
 	return String.num(maxf(0.0, snappedf(seconds, 0.1)), 1).trim_suffix(".0") + "s"
 
-func summary_for(price: int) -> String:
+func summary_for(price: float) -> String:
 	var stats := "%s · %s" % [odds.text, time_text(windup)]
-	return "%d 魔力 · %s" % [price, stats] if price >= 0 else stats
+	return tr("%s 魔力 · %s") % [Spell.number_text(price), stats] if price >= 0 else stats
 
 func refresh_stats(actor: Actor, spell: Spell) -> bool:
 	var next_chance := roundi(actor.cast_chance(spell, method) * 1000)
@@ -340,7 +341,6 @@ func refresh_stats(actor: Actor, spell: Spell) -> bool:
 	mana_cost = next_cost
 	odds.text = chance_text(chance)
 	_layout()
-	summary_text = summary_for(mana_cost)
 	if actor.casting != spell:
 		display_clock(actor, spell)
 	return true

@@ -44,7 +44,7 @@ func keypad_slot(actor:Actor)->int:
 	var point:=interaction_point()
 	if (actor.global_position-point).dot(face_normal())<=0.0 or not get_parent().clear_to(actor,point):return -1
 	var body:=actor.body
-	if not body.is_worn(&"fingers") and not body.covered_for_tools(&"fingers"):
+	if body.miracle_rank or (not body.is_worn(&"fingers") and not body.covered_for_tools(&"fingers")):
 		return Actor.Inventory.Slot.LEFT_HAND
 	if not body.is_worn(&"toes") and not body.covered_for_tools(&"toes") and not body.wearing_heels:
 		return Actor.Inventory.Slot.FEET

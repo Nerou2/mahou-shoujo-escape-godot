@@ -53,7 +53,7 @@ func use(slot: int) -> bool:
 	if not _clear_floor(at,wedge): return stage._blocked("这里放不下")
 	bag.remove_at(slot)
 	_add(item,at)
-	actor.report_action("放下了%s" % item.display_name, &"info", item.icon)
+	actor.report_action(tr("放下了%s") % tr(item.display_name), &"info", item.icon)
 	return true
 
 func _can_operate(actor: Actor, slot: int) -> bool:

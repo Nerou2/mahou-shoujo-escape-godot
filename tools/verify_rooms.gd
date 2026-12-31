@@ -105,7 +105,7 @@ func problems(table) -> Array[String]:
 	var seen := {}
 	var counts := {}
 	var orders := []
-	var home := ["bedroom", "living", "dining", "foyer", "training"]
+	var home := ["bedroom", "living", "dining", "foyer", "training", "washroom", "kitchen", "hall"]
 	for room: String in table:
 		if not areas.has(room) and table[room] is Dictionary and table[room].has("residence"):
 			var role = table[room].residence

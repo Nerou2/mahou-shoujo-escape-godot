@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://factory/hud.gd" id="4"]
+[ext_resource type="Script" path="res://factory/body_inspector.gd" id="6"]
+[ext_resource type="Script" path="res://factory/posture_controls.gd" id="7"]
+[ext_resource type="Script" path="res://factory/inventory_bar.gd" id="13"]
+[ext_resource type="Script" path="res://factory/magic_hud.gd" id="15"]
+[ext_resource type="Script" path="res://factory/struggle_trial.gd" id="22"]
+[ext_resource type="Script" path="res://factory/fall_hud.gd" id="23"]
+[ext_resource type="Script" path="res://factory/technique_bar.gd" id="33"]
+
+[node name="Overlay" type="CanvasLayer"]
+
+[node name="Location" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="PostureControls" type="PanelContainer" parent="Location"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -58.0
+offset_right = 20.0
+offset_bottom = -20.0
+grow_vertical = 0
+script = ExtResource("7")
+
+[node name="InventoryBar" type="VBoxContainer" parent="Location"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -348.0
+offset_top = -130.0
+offset_right = -20.0
+offset_bottom = -61.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+alignment = 2
+script = ExtResource("13")
+
+[node name="MagicHUD" type="Control" parent="Location"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("15")
+
+[node name="TechniqueBar" type="HBoxContainer" parent="Location"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 312.0
+offset_top = -98.0
+offset_right = 494.0
+offset_bottom = -64.0
+mouse_filter = 2
+script = ExtResource("33")
+
+[node name="BodyInspector" type="Control" parent="Location"]
+process_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("6")
+
+[node name="StruggleTrial" type="Control" parent="Location"]
+process_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("22")
+
+[node name="FallHUD" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("23")

@@ -336,8 +336,8 @@ func _draw() -> void:
 			draw_arc(center,28,offset-.68,offset+.68,24,accent,1.2,true)
 
 	# Gait and reverse are switches. Their current mode stays visible even without focus.
-	if movement:
-		edge = 34 if size.x >= 120 else 0
+	if movement or (posture and key.is_empty()):
+		edge = 40 if posture else (34 if size.x >= 120 else 0)
 		var width := BodyFont.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var key_space := 0.0 if key.is_empty() else BodyFont.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 7
 		var font_size := 20
@@ -348,10 +348,6 @@ func _draw() -> void:
 		key_pos = Vector2(left, center.y + 6)
 		center.x = left + key_space + edge * 0.5
 		draw_string(BodyFont, Vector2(center.x + edge * 0.5, center.y + roundf(font_size * .35)), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, text_ink)
-	elif posture:
-		if key.is_empty():
-			center.x -= 22
-			draw_string(BodyFont, Vector2(center.x + 26, center.y + 7), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, text_ink)
 	if weapon_icon:
 		var width := minf(size.x - 8,edge * 1.55)
 		var pos := Vector2(center.x,size.y*.44 - _swing*3)

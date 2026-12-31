@@ -10,12 +10,14 @@ const Night := preload("res://factory/night_ui.gd")
 const Device := preload("res://factory/input_device.gd")
 const Scroll := preload("res://factory/touch_scroll.gd")
 const PageSize := 6
+var settlement_text := preload("res://factory/settlement_text.gd").new()
 var profile := Profile.new()
 var ids := profile.settled_runs()
 var frame := PanelContainer.new()
 var list: VBoxContainer
 var info: VBoxContainer
 var scroll: Scroll
+var count: Label
 var counter: Label
 var prev: Button
 var next: Button
@@ -42,7 +44,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	column.add_child(top)
 	top.add_child(Style.label("历史记录",32,Night.Gold,true))
-	var count := Style.label("　%d 次撤离" % ids.size(),18,Style.Quiet)
+	count = Style.label(tr("　%d 次撤离") % ids.size(),18,Style.Quiet)
 	count.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(count)
 	_button(back,"返回",_close)
@@ -50,7 +52,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	if ids.is_empty():
-		var empty := Style.label("还没有撤离记录" if profile.readable else "无法读取撤离记录",24,Style.Quiet)
+		var empty := Style.label("暂无撤离记录" if profile.readable else "无法读取撤离记录",24,Style.Quiet)
 		empty.size_flags_vertical = SIZE_EXPAND_FILL
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(empty)
@@ -87,16 +89,29 @@ func _ready() -> void:
 	body.add_child(panel)
 	panel.add_child(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.add_child(info)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right",12)
+	scroll.add_child(margin)
+	margin.add_child(info)
 	info.size_flags_horizontal = SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation",9)
 	_show_page(0)
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or not is_node_ready(): return
+	count.text = tr("　%d 次撤离") % ids.size()
+	if not list: return
+	var selected := 0
+	for button in list.get_children():
+		if button.button_pressed: selected = button.get_index()
+	_show_page.call_deferred(0,selected)
 
 func _layout() -> void:
 	frame.size = (size - Vector2(64,60)).min(Vector2(1160,774))
 	frame.position = ((size-frame.size)*.5).round()
 
-func _show_page(delta: int) -> void:
+func _show_page(delta: int, selected := 0) -> void:
 	page += delta
 	for child in list.get_children(): child.free()
 	var start := page * PageSize
@@ -104,13 +119,17 @@ func _show_page(delta: int) -> void:
 		var data := profile.settlement(ids[i])
 		var button := Button.new()
 		var stamp := str(data.get("date","旧记录")).left(19)
-		var mode := "硬核" if data.get("hard",false) else "普通"
-		var title := "%s    %s" % [stamp,mode] if data.has("date") else "旧记录  ·  %d" % (ids.size()-i)
-		var sub := "经验 +%s" % Profile.format_credit(data.xp)
-		if data.has("coins"): sub += "      魔法币 +%d" % data.coins
+		var mode := tr("硬核" if data.get("hard",false) else "普通模式")
+		var title := "%s    %s" % [stamp,mode] if data.has("date") else tr("旧记录  ·  %d") % (ids.size()-i)
+		var sub := tr("经验 +%s") % Profile.format_credit(data.xp)
+		if data.has("coins"): sub += tr("      魔法币 +%d") % data.coins
 		_button(button,title+"\n"+sub,_select.bind(i))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size",18)
+		var points := 18
+		var font := theme.default_font
+		while points > 14 and maxf(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x,font.get_string_size(sub,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x) > 278:
+			points -= 1
+		button.add_theme_font_size_override("font_size",points)
 		button.custom_minimum_size.y = 76
 		button.toggle_mode = true
 		button.add_theme_stylebox_override("pressed",Style.box(Color("#383856"),Night.Gold,12,5,6))
@@ -119,8 +138,8 @@ func _show_page(delta: int) -> void:
 	prev.disabled = page == 0
 	next.disabled = start + PageSize >= ids.size()
 	counter.text = "%d / %d" % [page+1,ceili(float(ids.size())/PageSize)]
-	_select(start)
-	list.get_child(0).grab_focus()
+	_select(start+selected)
+	list.get_child(selected).grab_focus()
 
 func _section(title: String) -> void:
 	var band := PanelContainer.new()
@@ -147,7 +166,16 @@ func _entries(title: String, rows: Array) -> void:
 	_section(title)
 	for entry in rows:
 		if entry is Array and entry.size() == 3:
-			_line(str(entry[0]),("   ".join([entry[1],entry[2]])).strip_edges())
+			var caption := settlement_text.render(str(entry[0]))
+			var result := settlement_text.render(str(entry[1]))
+			var amount := settlement_text.render(str(entry[2]))
+			var font := theme.default_font
+			if font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x > 310:
+				caption = caption.replace(" · ","\n")
+			var combined := (result + "   " + amount).strip_edges()
+			if amount and result and font.get_string_size(combined,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x > 340:
+				combined = result + "\n" + amount
+			_line(caption,combined)
 
 func _tapes(totals: Dictionary) -> void:
 	for id in totals:
@@ -158,7 +186,7 @@ func _select(index: int) -> void:
 	for child in info.get_children(): child.free()
 	scroll.scroll_vertical = 0
 	var row := profile.settlement(ids[index])
-	var heading := "第 %d 次撤离" % row.order if row.has("order") else "旧记录  ·  %d" % (ids.size()-index)
+	var heading := tr("第 %d 次撤离") % row.order if row.has("order") else tr("旧记录  ·  %d") % (ids.size()-index)
 	info.add_child(Style.label(heading,25,Night.Gold,true))
 	if not row.has_all(["date","seconds","initial","alert","hard","searched","before","target","tiers","coins","alert_bonus","bound","spare","relic_coins","items","bonus"]):
 		_line("经验","+%s" % Profile.format_credit(row.xp),Style.Mint)
@@ -169,54 +197,60 @@ func _select(index: int) -> void:
 		return
 	var seconds: int = row.seconds
 	var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60]
-	_line(row.date,("硬核" if row.hard else "普通")+"   ·   用时 "+duration)
-	_line("警戒  %d → %d" % [row.initial,row.alert],"打开箱柜  %d" % row.searched)
-	if row.has("terms") and (row.terms or row.get("alert_danger",0)) and Terms.valid(row.terms):
-		_section("特别收押条例　危险值 %d"%Terms.settlement_danger(row))
+	_line(row.date,tr("硬核" if row.hard else "普通模式")+tr("   ·   用时 ")+duration)
+	_line(tr("警戒  %d → %d") % [row.initial,row.alert],tr("打开箱柜  %d") % row.searched)
+	if row.has("terms") and (row.terms or row.get("alert_danger",0)) and Terms.valid(row.terms,row.get("term_revision",0)==0):
+		_section(tr("特别收押条例　危险值 %s")%Terms.score_text(Terms.settlement_danger(row)))
 		for key in row.terms:
-			var rule: Array=Terms.RULES[key]
-			_line(rule[1],Terms.description(key,row.terms[key]))
+			var rule := Terms.rule_for(key,row.get("term_revision",0)==0)
+			_line(rule[1],Terms.description(key,row.terms[key],row.get("term_revision",0)==0))
 	var old := Profile.level_at(row.before)
 	var level := Profile.level_at(row.target)
 	_section("撤离收益")
-	_line("经验  +%s" % Profile.format_credit(row.xp),"等级  %d → %d" % [old,level] if old != level else "等级  %d" % level,Style.Mint)
+	_line(tr("经验  +%s") % Profile.format_credit(row.xp),tr("等级  %d → %d") % [old,level] if old != level else tr("等级  %d") % level,Style.Mint)
 	if row.get("extras",[]): _line("首次撤离经验","+%s" % Profile.format_credit(row.target-row.before))
 	if level > old: _line("天赋点","+%d" % (level-old),Style.Mint)
 	_line("魔法币","+%d" % row.coins,Night.Gold)
-	var breakdown := "警戒 +%d    紧缚奖励 +%d" % [row.alert_bonus,row.bound]
-	if row.relic_coins: breakdown += "    道具 +%d" % row.relic_coins
+	var breakdown := tr("警戒 +%d    紧缚奖励 +%d") % [row.alert_bonus,row.bound]
+	if row.relic_coins: breakdown += tr("    道具 +%d") % row.relic_coins
 	var custody_bonus: int = row.get("custody_bonus",0)
 	var gross: int = row.get("gross_coins",row.coins)
 	var files: int = gross-row.alert_bonus-row.bound-row.relic_coins-custody_bonus
-	if files: breakdown += "    资料 +%d" % files
-	info.add_child(Style.label(breakdown,16,Style.Quiet))
+	if files: breakdown += tr("    资料 +%d") % files
+	var summary := Style.label(breakdown,16,Style.Quiet)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(summary)
 	if row.get("custody_count",0):
-		_line("收押 %d 次" % row.custody_count,"额外 +%d 魔法币" % custody_bonus,Night.Gold)
-	if gross > row.coins:
-		_line("奖励折算","%d → %d 魔法币" % [gross,row.coins],Night.Gold)
+		_line(tr("收押 %d 次") % row.custody_count,tr("额外 +%d 魔法币") % custody_bonus,Night.Gold)
+	if row.has("base_coins") and gross > 0:
+		_line("奖励折算",Profile.income_formula(row),Night.Gold)
+	elif gross > row.coins:
+		_line("奖励折算",tr("%d → %d 魔法币") % [gross,row.coins],Night.Gold)
 	var tiers: Array = row.tiers
-	_section("带回资料   ·   %d 份" % (tiers[0]+tiers[1]+tiers[2]))
+	_section(tr("带回资料   ·   %d 份") % (tiers[0]+tiers[1]+tiers[2]))
 	var names := ["普通","罕见","稀有"]
-	var docs := HBoxContainer.new()
+	var docs := HFlowContainer.new()
 	for i in 3:
-		var label := Style.label("%s  ×%d" % [names[i],tiers[i]],18,Style.QualityInk[i+1])
+		var label := Style.label("%s  ×%d" % [tr(names[i]),tiers[i]],18,Style.QualityInk[i+1])
 		var icon := TextureRect.new()
 		icon.texture = preload("res://items/catalog.gd").Papers[i]
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.custom_minimum_size = Vector2(26,26)
-		docs.add_child(icon)
-		label.size_flags_horizontal = SIZE_EXPAND_FILL
-		docs.add_child(label)
+		var tier := HBoxContainer.new()
+		tier.size_flags_horizontal = SIZE_EXPAND_FILL
+		tier.add_child(icon)
+		tier.add_child(label)
+		docs.add_child(tier)
 	info.add_child(docs)
 	var sold := []
 	for i in 3:
-		if row.spare[i]: sold.append("%s ×%d" % [names[i],row.spare[i]])
+		if row.spare[i]: sold.append("%s ×%d" % [tr(names[i]),row.spare[i]])
 	if sold: _line("已兑换魔法币","   ".join(sold),Night.Gold)
 	_entries("带回物品",row.items)
 	if row.bonus.size() > 2: _entries("紧缚奖励",row.bonus)
 	for extra in row.get("extras",[]):
-		_section("补发   "+extra[0])
+		_section(tr("补发   ")+extra[0])
 		if extra[1]: _line("经验","+%s" % Profile.format_credit(extra[1]),Style.Mint)
 		_tapes(extra[2])
 

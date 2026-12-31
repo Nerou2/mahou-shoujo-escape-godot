@@ -6,7 +6,7 @@ const Binding := Body.Binding
 const Patrol := preload("res://factory/patrol.gd")
 const COST := {"take":1, "lock":1, "tighten":1, "raise":1, "add":2, "accessory":2, "upgrade":3, "wrap":5}
 const MAINTENANCE := ["lock", "tighten", "raise", "upgrade"]
-const VERB := {"lock":"锁上", "tighten":"收紧", "raise":"调高", "upgrade":"加固"}
+const VERB := {"lock":"锁上%s", "tighten":"收紧%s", "raise":"调高%s", "upgrade":"加固%s"}
 
 # Commit exactly one affordable change. The encounter owns time, stock and the visit record.
 static func perform(encounter, unit, points: int, remaining: int, done: Dictionary, behavior: String) -> Dictionary:
@@ -18,7 +18,7 @@ static func perform(encounter, unit, points: int, remaining: int, done: Dictiona
 		var item = encounter.get_parent().confiscate_one(unit)
 		if item:
 			done["take"] = true
-			return {"cost":COST.take, "label":"没收" + item.inventory_label()}
+			return {"cost":COST.take, "label":String(TranslationServer.translate("没收%s")) % item.inventory_label()}
 	if body.miracle_rank >= 2: return {}
 	var alert := Alert.new()
 	alert.value = points
@@ -56,7 +56,7 @@ static func perform(encounter, unit, points: int, remaining: int, done: Dictiona
 			point = alert.field_add(body,encounter.rng,drone,preferred,action == "accessory",done)
 		if point:
 			done["add:" + str(point) if action == "add" else action] = true
-			return {"cost":COST[action], "label":_label(body,point,"追加"), "consumes_stock":drone}
+			return {"cost":COST[action], "label":_label(body,point,"追加%s"), "consumes_stock":drone}
 	return {}
 
 static func _targets(behavior: String) -> Array:
@@ -93,9 +93,9 @@ static func _maintain(actor, slot: StringName, action: String, done: Dictionary,
 static func _label(body: Body, slot: StringName, verb: String) -> String:
 	var site: String = body.slot_names.get(slot,"")
 	var item := body.binding_at(slot)
-	var label: String = verb + item.display_name
+	var label: String = String(TranslationServer.translate(verb)) % TranslationServer.translate(item.display_name)
 	if site and not site in item.display_name and not item.trait_of("accessory"):
-		return site + " · " + label
+		return String(TranslationServer.translate(site)) + " · " + label
 	return label
 
 static func _wrap(body: Body, alert: Alert) -> StringName:

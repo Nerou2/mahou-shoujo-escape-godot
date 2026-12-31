@@ -24,7 +24,13 @@ func check_insert(style: int) -> void:
 			var fold := patch.get_pixel(x,97)
 			check(fold.a > .99 and fold.b < fold.r + .05 and (fold.g > .55) == (style != Fabric.BLACK), "insert rear concealed by fabric " + variant)
 		check(patch.get_pixel(104,112) == solo.get_pixel(104,112), "insert wrap recedes into fold " + variant)
-		check((patch.get_pixel(104,97).g > .7) == (variant == "solo"), "insert wrap over emblem " + variant)
+		# The top stroke carries the highlight. The open centre shows the blue lid.
+		check((patch.get_pixel(104,95).g > .7) == (variant == "solo"), "insert wrap over emblem " + variant)
+		if variant == "solo":
+			var centre := patch.get_pixel(104,97)
+			check(centre.b > centre.r + .08 and patch.get_pixel(104,95).g > centre.g + .05, "open pearl heart")
+		else:
+			check(patch.get_pixel(104,97).g < .5, "insert wrap over lens centre " + variant)
 		check((patch.get_pixel(63,100).g > .7) == (style != Fabric.BLACK), "insert matching fabric " + variant)
 		if style == Fabric.SKIN:
 			check(patch.get_pixel(63,100).r > patch.get_pixel(63,100).b + .12, "insert warm shading " + variant)
@@ -173,27 +179,41 @@ func check_skin_sheets() -> void:
 	Options.suit_black = false
 
 func run() -> void:
+	const Progress := preload("res://player/escape_progress.gd")
+	var folder := "user://pearl_%d_%d" % [OS.get_process_id(),Time.get_ticks_usec()]
+	DirAccess.make_dir_absolute(folder)
+	Progress.profile_prefix = folder.path_join("g3_")
+	Progress.storage_path = Progress.profile_prefix+"escape_progress.cfg"
+	preload("res://player/talent_build.gd").storage_path = Progress.profile_prefix+"talents.cfg"
 	Options.settings_path = "user://outfit-test-%s-%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	check(not current_scene.has_node("Menu/Outfit"), "outfit moved to wardrobe")
 	check_sheet(current_scene.character.material.get_shader_parameter("outfit"), Fabric.BLACK)
 	current_scene.start_button.pressed.emit()
+	current_scene.get_node("SaveMenu").rows[0].pressed.emit()
 	await scene_changed
-	current_scene.player.position = Vector2(92,130)
+	current_scene.player.position = current_scene.wardrobe.position + Vector2(-11,-12)
 	current_scene.interact()
 	var wardrobe = current_scene.hub.get_child(-1)
-	check(Options.fabric_style == Fabric.BLACK and wardrobe.choices[0].button_pressed, "default black outfit")
+	check(Options.fabric_style == Fabric.BLACK and wardrobe.choices[wardrobe.DefaultHome].button_pressed, "default black outfit")
+	wardrobe.tabs[1].pressed.emit()
+	wardrobe.choices[Fabric.SKIN].pressed.emit()
+	check(Options.fabric_style==Fabric.BLACK and wardrobe._worn()==Fabric.BLACK,"locked fabric preview only")
+	var unlocks: Dictionary = wardrobe.profile.archive.duplicate(true)
+	unlocks.skins = [Options.Skins.NUDE_TONE,Options.Skins.CASUAL]
+	check(wardrobe.profile._commit(unlocks,wardrobe.profile.tapes),"unlock outfit fixture")
 	var labels := ["黑丝连体衣","白丝连体衣","肉丝连体衣"]
 	for style: int in [Fabric.PEARL, Fabric.SKIN, Fabric.BLACK, Fabric.PEARL]:
 		var button: Button = wardrobe.choices[style]
 		button.pressed.emit()
 		check(button.text.begins_with(labels[style]), "outfit label")
 		check(button.button_pressed and not wardrobe.choices[(style+1)%3].button_pressed, "selected outfit only")
-		check(Options.fabric_style == style and Options._saved_fabric() == style, "persisted fabric")
+		check(Options.fabric_style == style and Options.Session.current.files.wardrobe.portrait.pearl == Options.FABRIC_VALUES[style], "persisted fabric")
 		check_insert(style)
-		check_sheet(wardrobe.preview.material.get_shader_parameter("outfit"), style)
-		var cover: Image = wardrobe.preview.material.get_shader_parameter("outfit").get_image()
+		check_sheet(wardrobe.preview.texture, style)
+		check(wardrobe.preview.texture.resource_path.ends_with("/hero_unbound.png"), "wardrobe shows unbound portrait")
+		var cover: Image = Options.fabric(preload("res://factory/title_screen.gd").Portrait.resource_path).get_image()
 		for point in [Vector2i(468,1210), Vector2i(509,1200)]:
 			check((cover.get_pixelv(point).g > .5) == (style != Fabric.BLACK), "cover fold colour " + str(point))
 		check(cover.get_pixel(533,1174).g < .18, "cover strap remains dark")
@@ -239,8 +259,60 @@ func run() -> void:
 	check_motion()
 	check_footwear()
 	check_reserve("pearl/")
+	wardrobe.tabs[0].pressed.emit()
+	var casual: Button = wardrobe.choices[wardrobe.CASUAL]
+	casual.pressed.emit()
+	check(casual.text.begins_with("绯结假日") and casual.button_pressed and not wardrobe.choices[Fabric.PEARL].is_visible_in_tree() and wardrobe.choices[Fabric.PEARL].button_pressed, "home hides field tab and preserves its selection")
+	check(wardrobe.framed.visible and wardrobe.preview.texture.resource_path.ends_with("casual.webp"),"wardrobe card")
+	await process_frame
+	tap(wardrobe.enlarge)
+	await process_frame
+	var viewer = wardrobe.get_node("SkinViewer")
+	check(root.get_visible_rect().encloses(viewer.reset.get_global_rect()), "zoom controls inside screen")
+	viewer._scale(2)
+	check(viewer.zoom==2 and viewer.art.texture==wardrobe.preview.texture,"gallery opens matching illustration")
+	tap(viewer.reset)
+	check(viewer.zoom==1,"gallery zoom reset")
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	root.push_input(cancel)
+	await process_frame
+	check(is_instance_valid(wardrobe) and not wardrobe.has_node("SkinViewer"),"cancel closes only gallery")
+	wardrobe.switch_art.pressed.emit()
+	check(wardrobe.preview.texture == wardrobe.Casual and wardrobe.preview.texture.get_width() * wardrobe.preview.scale.x < 411, "full casual wardrobe preview")
+	Options.restore_wardrobe()
+	check(Options.home_casual and Options.fabric_style == Fabric.PEARL, "home selection preserves field fabric on reload")
+	wardrobe._close()
+	await process_frame
+	var console = current_scene.hud.console
+	var resident = console.portrait
+	check(resident.showing_home_outfit() and not console.portrait_flip.visible, "home-only front view")
+	check(resident.figure.surface.material == null and resident.message_face()[0] == resident.home_outfit, "casual uses its own face and no fabric shader")
+	var body = current_scene.player.body
+	body.equip_binding(&"wrist")
+	check(not resident.showing_home_outfit() and resident.figure.texture == Art.BaseArt, "equipment restores registered layers")
+	body.remove_binding(&"wrist")
+	check(resident.showing_home_outfit(), "casual returns after equipment removal")
+	var field := Art.new()
+	root.add_child(field)
+	field.show_equipment(body)
+	check(field.figure.texture == Art.UnboundArt and not field.showing_home_outfit(), "field ignores home outfit")
+	check_sheet(field.figure.surface.texture, Fabric.PEARL)
+	field.free()
+	current_scene.interact()
+	wardrobe = current_scene.hub.get_child(-1)
+	check(wardrobe.choices[wardrobe.CASUAL].button_pressed, "wardrobe remembers casual")
+	wardrobe.choices[wardrobe.DefaultHome].pressed.emit()
+	wardrobe._close()
+	await process_frame
+	Options.restore_wardrobe()
+	check(not Options.home_casual and current_scene.hud.console.portrait.figure.texture == Art.UnboundArt, "selecting default clears home override")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Options.settings_path))
 	unload_current_scene()
 	await process_frame
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 	print("PEARL ", checks, " checks ", errors, " errors")
 	quit(int(errors > 0))

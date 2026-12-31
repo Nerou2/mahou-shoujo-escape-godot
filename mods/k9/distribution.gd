@@ -18,10 +18,9 @@ static func opening(rules, body, rng: RandomNumberGenerator) -> void:
 	var mode: int = selection[K.KEY]
 	var previous := Terms.active
 	var counters := Terms.counters
-	var modifiers := Terms.modifiers
+	var former := Terms.old_run()
 	var danger := Terms.danger
 	if selection != previous:
-		Terms.modifiers = {}
 		Terms.install(selection)
 	Gear.add_paw(body,C.FRONT,rules.value)
 	Gear.add_paw(body,C.HIND,rules.value)
@@ -37,9 +36,7 @@ static func opening(rules, body, rng: RandomNumberGenerator) -> void:
 		motor.rng.seed = rng.randi()
 		motor.configure(rules.tier)
 	if selection != previous:
-		Terms.active = previous
-		Terms.counters = counters
-		Terms.modifiers = modifiers
+		Terms.install(previous,counters,former)
 		Terms.danger = danger
 
 static func _accessories(body, tier: int, rng: RandomNumberGenerator, start: bool) -> void:

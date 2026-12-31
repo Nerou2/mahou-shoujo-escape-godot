@@ -128,7 +128,7 @@ vec4 paint(vec2 p){
 	float ambient=textureLod(insert_tex,uv-vec2(.006,.03),5.2).a;
 	c.rgb*=1.-.25*ambient*smoothstep(-10.,3.,depth)-.53*contact*smoothstep(-4.,1.,depth);
 	c.rgb=mix(c.rgb,vec3(.08,.058,.092),rim*.92*smoothstep(-1.6,.1,depth));
-	// Retain the pale double leaf against the studio highlight at sprite size.
+	// Keep the pearl ribbon visible against the studio highlight at sprite size.
 	float enamel=1.-smoothstep(.91,.986,face.r);
 	face.rgb*=1.-vec3(.26,.16,.04)*enamel*bell((r.y+3.)/11.);
 	face.rgb*=.84+.14*bell((r.x+6.)/14.)-.16*smoothstep(2.,11.,r.y);

@@ -13,7 +13,7 @@ const CHOICE_GROUPS := {CHOICE:2, COMMON_CHOICE:0}
 const VOUCHER_KEYS := {2:"vouchers", 0:"common_vouchers"}
 const RATES := [1,3,10]
 const HISTORY := 100
-const HAT_DRAWS := 200
+const Skins := preload("res://player/skins.gd")
 enum Hat { UNCLAIMED, OFF, ON }
 const PENDING := &"archive_loadout"
 
@@ -37,12 +37,13 @@ static func pack_limit(stock: Dictionary, key: String) -> int:
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	if data.has("draw_id") and (not data.draw_id is String or data.draw_id.length()!=32 or not data.draw_id.is_valid_hex_number()): return false
 	var schema := initial()
 	for key in schema:
 		var field = data.get(key)
 		if typeof(field) != typeof(schema[key]) or (field is int and field < 0): return false
 	if data.version != 1 or data.five > 89 or data.radiance > 3 or data.shards.size() != 3: return false
-	if data.santa_hat > Hat.ON or (data.santa_hat != Hat.UNCLAIMED and data.draws < HAT_DRAWS): return false
+	if data.santa_hat > Hat.ON or not Skins.valid(data): return false
 	for count in data.shards:
 		if not count is int or count < 0: return false
 	for key in data.stock:
@@ -53,7 +54,9 @@ static func valid(data: Variant) -> bool:
 	for prize in data.history:
 		if not prize is Dictionary or prize.get("stars") not in [3,4,5]: return false
 		var id = prize.get("id")
-		if not id is StringName or not (supply(id) or Skills.NAMES.has(id) or id in CHOICE_GROUPS): return false
+		if not id is StringName or not (supply(id) or Skills.NAMES.has(id) or id in CHOICE_GROUPS or id in Skins.LIST): return false
+		if id in Skins.LIST and (prize.stars != 5 or not Skins.owns(data,id)): return false
+		if not prize.get("skin_pool",false) is bool: return false
 		if id in CHOICE_GROUPS and prize.stars != (5 if id == CHOICE else 4): return false
 	return true
 
@@ -85,12 +88,13 @@ static func _featured(data: Dictionary, rng: RandomNumberGenerator) -> bool:
 	data.choice_due = true
 	return false
 
-static func roll(data: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+static func roll(data: Dictionary, rng: RandomNumberGenerator, skins := []) -> Dictionary:
 	var stars := rarity(data.five,data.four,rng.randi_range(0,9999))
 	data.draws += 1
 	data.five = 0 if stars == 5 else data.five + 1
 	data.four = 0 if stars == 4 else data.four + 1
 	if stars == 5:
+		if not skins.is_empty(): return {"stars":5,"id":skins[rng.randi_range(0,skins.size()-1)]}
 		if _featured(data,rng): return {"stars":5,"id":CHOICE}
 		var gold: Array = Skills.RARE if rng.randi_range(0,1) == 0 else CARDS
 		return {"stars":5,"id":gold[rng.randi_range(0,gold.size()-1)]}
@@ -107,7 +111,12 @@ static func roll(data: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 
 static func grant(data: Dictionary, tapes: Dictionary, prize: Dictionary) -> void:
 	var id: StringName = prize.id
-	if id in CHOICE_GROUPS:
+	if id == Skins.HAT:
+		data.santa_hat = Hat.OFF
+	elif id in Skins.LIST:
+		if not data.has("skins"): data.skins = []
+		data.skins.append(id)
+	elif id in CHOICE_GROUPS:
 		data[VOUCHER_KEYS[CHOICE_GROUPS[id]]] += 1
 	elif Skills.NAMES.has(id):
 		prize.converted = add_tape(data,tapes,id,1) > 0

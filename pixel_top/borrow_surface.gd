@@ -64,7 +64,7 @@ func description() -> String:
 		Height.LOW | Height.MEDIUM:"低、中位", Height.MEDIUM | Height.HIGH:"中、高位",
 		Height.LOW | Height.MEDIUM | Height.HIGH:"低、中、高位"
 	}[heights]
-	return level + ["","硬棱","粗面","防滑边","挡边"][kind]
+	return tr(["","%s硬棱","%s粗面","%s防滑边","%s挡边"][kind]) % tr(level)
 
 func covers_corner(local: Vector2, height: int) -> bool:
 	if (heights & height) == 0 or not is_equal_approx(local.y, strip.position.y): return false

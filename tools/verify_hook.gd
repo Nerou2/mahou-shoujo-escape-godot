@@ -442,6 +442,7 @@ func run() -> void:
 	await _check_shoulders(slots)
 	await _check_pulls(slots)
 	await _check_wear(slots)
+	await _check_core_pull(slots)
 	await _check_new_sites(slots)
 	current_scene.get_node("Overlay/Location/PauseMenu")._return_to_title()
 	await scene_changed
@@ -513,6 +514,122 @@ func _check_wear(slots) -> void:
 	var hooks = current_scene.player.hook_sources
 	check(hooks[0].remaining == 0 and hooks[0].position == pos and hooks[1].remaining == saved and hooks[3].remaining == 0,"wear: saved hooks")
 
+func _check_core_pull(slots) -> void:
+	const Core := Binding.PLUG_CORE
+	change_scene_to_file(slots.DEBUG_MAP)
+	await scene_changed
+	await physics_frame
+	var p = current_scene.player
+	var hook = p.hook_sources[0]
+	var at: Vector2 = hook.global_position + hook.inward * 13
+	p.apply_fitted_posture(p.Posture.STANDING,at)
+	p.body.equip_binding(&"mouth",Binding.Kind.MOUTH_PLUG)
+	var core = p.body.binding_at(Core)
+	var durability: float = core.durability
+	p.marker.global_rotation = Vector2.DOWN.angle_to(-hook.inward)
+	check(not hook.available(p,Core),"core: rear approach")
+	p.marker.global_rotation += PI
+	check(not p.hook_sources[3].available(p,Core),"core: distant cart")
+	var original_height: int = hook.mount_height
+	hook.mount_height = hook.Height.LOW
+	check(not hook.available(p,Core),"core: low hook out of standing reach")
+	hook.mount_height = original_height
+	check(p.body.add_lock(&"mouth") and hook.available(p,Core),"core: locked plug permits hook")
+	var hud = current_scene.get_node("Overlay/Location")
+	var initial_wear: float = hook.remaining
+	check(hook.first_available(p)==Core and not hook.available(p,&"mouth"),"core: insert owns the shared face point")
+	check(current_scene.interaction_slot(hook)==0 and current_scene._finish_interaction(hook,0,&"interact"),"core: normal use")
+	var trial: Trial = hud.hook_trial
+	if not trial or not trial.points.has(Core):
+		check(false,"core: expected the hook trial")
+		return
+	check(not trial.back and not trial.points.has(&"mouth") and trial.points[Core].enabled,"core: single front socket")
+	check(p.restraint_controls and not p.zipper_hook and hook.remaining==initial_wear,"core: no latch before alignment")
+	trial._close()
+	check(not p.restraint_controls and not p.zipper_hook and hook.remaining==initial_wear and p.body.is_worn(Core),"core: cancel without wear")
+	p.body.equip_binding(&"eyes",Binding.Kind.BLINDFOLD)
+	p.body.binding_at(&"eyes").set_fit(0.45)
+	check(current_scene._finish_interaction(hook,0,&"interact"),"core: reopen trial")
+	trial = hud.hook_trial
+	if not trial or not trial.points.has(Core):
+		check(false,"core: missing on retry")
+		return
+	check(trial.points.has(&"eyes") and trial.points[&"eyes"].enabled,"core: keep the independent eye target")
+	var held = ["move_east","move_south","move_west","move_north"][roundi(hook.inward.angle()/(PI/2.0))]
+	Input.action_press(held)
+	for i in 150:
+		if trial.finished: break
+		var offset: Vector2 = trial.pin - trial.points[Core].aim
+		trial.advance(0.025,clampf(offset.x/10.0,-1,1),clampf(-offset.y/6.0,-1,1))
+	var caught_at: Vector2 = p.global_position
+	for i in 15: p.advance_condition(1.0/60.0,true)
+	Input.action_release(held)
+	p.advance_condition(1.0/60.0,true)
+	check(p.global_position==caught_at and hook.tension()==0.0,"core: held direction does not start pulling")
+	check(trial.finished and p.zipper_hook==hook and not p.restraint_controls and not core.hook_assisted,"core: alignment latches without granting assistance")
+	p.body.remove_binding(&"eyes")
+	if not p.zipper_hook: return
+	var strip = current_scene.get_node("Overlay/Location/BodyInspector").effects
+	strip._refresh()
+	strip._hover(strip.Id.THIN_HOOK,true)
+	check(strip.caption.text.contains("口栓内件") and not strip.caption.text.contains("拉链"),"core: status identifies the attached piece")
+	strip._hover(strip.Id.THIN_HOOK,false)
+	hook.pull(hook.inward,0.05)
+	check(hook.tension()>0 and hook.tension()<1 and core.durability==durability,"core: partial travel leaves durability intact")
+	check(current_scene._finish_interaction(hook,hook.RELEASE_SLOT,&"interact") and not p.zipper_hook and p.body.is_worn(Core),"core: manual release")
+	check(p.body.unlock(&"mouth") and hook.attach(p,Core),"core: reattach with unlocked plug")
+	check(p.body.add_lock(&"mouth") and p.zipper_hook == hook,"core: relock keeps the line")
+	if not p.zipper_hook: return
+	hook.pull(hook.inward,0.08)
+	var start: Vector2 = hook.pull_origin
+	var wear: float = hook.remaining
+	var before: float = hook.tension()
+	var data = State.capture(current_scene)
+	check(data.actor.wear[&"mouth"].has_lock,"core: save the locked outer piece")
+	var invalid = data.duplicate(true)
+	invalid.actor.wear[Core].has_lock = true
+	check(not slots._can_restore(invalid),"core: reject a lock on the core itself")
+	if not slots._can_restore(data) or not slots.load_run(self,data):
+		check(false,"core: load a partial pull")
+		return
+	await scene_changed
+	await physics_frame
+	p = current_scene.player
+	hook = p.hook_sources[0]
+	check(p.zipper_hook==hook and hook.remaining==wear and is_equal_approx(hook.tension(),before),"core: restore travel without wear")
+	if not p.zipper_hook: return
+	var plug = p.body.binding_at(&"mouth")
+	var outer_wear := Vector2(plug.durability,plug.slip_durability)
+	var direction = ["move_east","move_south","move_west","move_north"][roundi(hook.inward.angle()/(PI/2.0))]
+	Input.action_press(direction)
+	for i in 30:
+		p.advance_condition(1.0/60.0,true)
+		if not p.zipper_hook: break
+	Input.action_release(direction)
+	check(not p.zipper_hook and not p.body.is_worn(Core) and plug.plug_open and not p.body.breathless,"core: short outward move releases only the core")
+	check(p.body.binding_at(&"mouth")==plug and plug.has_lock and Vector2(plug.durability,plug.slip_durability)==outer_wear,"core: outer lock and wear intact")
+	var anchor: Vector2 = hook.interaction_point()
+	check(absf(p.global_position.distance_to(anchor)-start.distance_to(anchor)-2.0)<0.01,"core: actual radial travel")
+	check(not State.capture(current_scene).actor.has("zipper"),"core: no stale latch")
+	check(p.body.face_hook_exposed(&"mouth") and not p.body.face_hook_exposed(Core),"core: expose outer ring after removal")
+	p.body.remove_binding(&"mouth")
+	p.body.equip_binding(&"mouth",Binding.Kind.MOUTH_PLUG)
+	p.apply_fitted_posture(p.Posture.STANDING,at)
+	p.marker.global_rotation = Vector2.DOWN.angle_to(hook.inward)
+	hook.quality = hook.MAGNETIC
+	hook.remaining = 2.0
+	check(hook.attach(p,Core),"core: magnetic hook")
+	if p.zipper_hook: hook.pull(hook.inward,1.0)
+	check(hook.remaining==1 and not p.body.is_worn(Core),"core: magnetic hook spends one use")
+	p.body.remove_binding(&"mouth")
+	p.body.equip_binding(&"mouth",Binding.Kind.MOUTH_PLUG)
+	p.body.equip_binding(Binding.SUIT_FRONT,Binding.Kind.LATEX_SUIT_II)
+	check(p.body.is_worn(Core) and p.body.sealed_suit and not hook.available(p,Core),"core: sealed cover")
+	var panel = current_scene.get_node("Overlay/Location").console
+	for point in [&"mouth",Core]:
+		panel.sheet._select(point)
+		check(panel.equipment_meta.text == panel.tr("先脱下拘束衣。"),"core: show cover before removal hint for %s" % point)
+
 func _check_new_sites(slots) -> void:
 	change_scene_to_file(slots.DEBUG_MAP)
 	await scene_changed
@@ -530,6 +647,8 @@ func _check_new_sites(slots) -> void:
 		p.marker.global_rotation = rear
 		check(not hook.available(p,&"mouth"),"face: reject rear approach")
 		p.marker.global_rotation = rear + PI
+		if Binding.Traits.of(kind, "plug_socket"):
+			body.remove_binding(Binding.PLUG_CORE)
 		if kind == Binding.Kind.CLOTH_WAD:
 			check(not hook.available(p,&"mouth"),"face: no tab on a wad")
 		else:
@@ -572,7 +691,7 @@ func _check_new_sites(slots) -> void:
 			p.apply_fitted_posture(p.Posture.STANDING,at + side * along * 4)
 			var entry := Trial.new()
 			if entry.begin(p,hook):
-				check((entry.x-entry.pin.x)*side > 200, "arms: approach from either wall side")
+				check(is_equal_approx((entry.x-entry.pin.x)*side,81.0), "arms: quarter-width approach from either wall side")
 				var origin := entry.x
 				entry.advance(0.016,-side,0)
 				check(not entry.finished and (entry.x-origin)*side < 0, "arms: steer toward hook")
@@ -848,8 +967,9 @@ func _check_pulls(slots) -> void:
 		seated.free()
 		return
 	seated.set_process(false)
+	var seated_origin := seated.x
 	for i in 35: seated.advance(0.016,1,1)
-	check(not seated._hopping and seated.x > 360 and p.stamina < p.stamina_limit, "seated scoot spends stamina without hopping")
+	check(not seated._hopping and seated.x > seated_origin and p.stamina < p.stamina_limit, "seated scoot spends stamina without hopping")
 	p.stamina = 0.1
 	for i in 35: seated.advance(0.016,-1,0)
 	check(p.exhausted and not seated.finished and p.posture == p.Posture.SITTING and not p.balance.checking() and p.balance.added == 0, "seated exhaustion does not trigger fall")

@@ -124,22 +124,24 @@ func inventory() -> void:
 		for roll in 100: counts[Loot.roll_rarity(tier,roll)-1]+=1
 		check(counts==ItemCatalog.ODDS[tier-1],"odds boundaries")
 		var lucky := [0,0,0]
-		for roll in 100: lucky[Loot.roll_rarity(tier,roll,true)-1]+=1
-		check(lucky==[counts[0]-5,counts[1],counts[2]+5],"lucky odds boundaries")
+		for roll in 10000: lucky[Loot.roll_rarity(tier,roll/100.0,true)-1]+=1
+		check(lucky==[counts[0]*100-250,counts[1]*100-250,counts[2]*100+500],"lucky odds boundaries")
 
 		for alert in [0,1,25,40,50,100]:
 			for luck in [false,true]:
 				var outcomes := [0,0,0]
 				for roll in 10000:
 					outcomes[Loot.roll_rarity(tier,roll/100.0,luck,alert)-1]+=1
-				var base := lucky if luck else counts
-				check(outcomes==[100*base[0]-6*alert,100*base[1]+4*alert,100*base[2]+2*alert],"media odds per initial alert")
+				var boosted_u := mini(4000,100*counts[1]+4*alert)
+				var boosted_r: int = 100*counts[2]+2*alert
+				var share := 250 if luck else 0
+				check(outcomes==[10000-boosted_u-boosted_r-share,boosted_u-share,boosted_r+2*share],"media and luck stack at zero danger")
 				var hard_outcomes := [0,0,0]
 				for roll in 10000:
 					hard_outcomes[Loot.roll_rarity(tier,roll/100.0,luck,alert,true)-1]+=1
-				var rare := int(outcomes[2])+1400
-				var uncommon := mini(8000-rare,int(outcomes[1])+2400)
-				check(hard_outcomes==[10000-rare-uncommon,uncommon,rare],"hardcore adds eight steps before reserves")
+				var rare := roundi((boosted_r*3+[2800,4000,5000][tier-1]*2)/5.0)
+				var uncommon := roundi((boosted_u*3+4000*2)/5.0)
+				check(hard_outcomes==[10000-rare-uncommon-share,uncommon-share,rare+2*share],"hardcore leaves luck intact after eight quality steps")
 
 func check_stock(box) -> void:
 	check(Loot.ROOM_STOCK.has(box.room),"missing room profile "+box.room)
@@ -218,6 +220,18 @@ func themes() -> void:
 	safe.free()
 	box.free()
 
+func check_lucky_precision(bins: Array, gates: Dictionary) -> void:
+	# Danger 0 and 1 share a step. Both must roll the same half-point odds with luck.
+	var rolls := []
+	for selection in [{},{"weak":1}]:
+		Loot.Terms.install(selection)
+		seed(42)
+		for box in bins: box.loot.clear()
+		Loot._fill_boxes(bins,gates,false,true)
+		rolls.append(bins.map(func(box): return box.loot.map(func(item): return item.rarity)))
+	Loot.Terms.install()
+	check(rolls[0]==rolls[1],"lucky zero-danger stock uses the same precision as the rest of the step")
+
 func sweep(stage) -> void:
 	var expected := {}
 	for id in Skills.COMMON: expected[id] = Item.Rarity.COMMON
@@ -231,6 +245,7 @@ func sweep(stage) -> void:
 	for gate in stage.new_doors:
 		required[gate.access_code if "access_code" in gate else gate.lock_kind] = true
 	var ordinary: Array = stage.containers.filter(func(box): return box.passcode.is_empty())
+	check_lucky_precision(ordinary,stage.card_rooms)
 	for box in ordinary:
 		if box.kind=="safe": required[box.door.lock_kind] = true
 	for i in 500:

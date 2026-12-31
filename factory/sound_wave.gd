@@ -4,6 +4,10 @@ const Actor := preload("res://player/player.gd")
 const SoundZones := preload("res://factory/sound_zones.gd")
 const Ring := preload("res://factory/sound_wave.gdshader")
 const SOUNDS := {
+	Actor.NoiseCue.POCKET: preload("res://factory/audio/field/blink.wav"),
+	Actor.NoiseCue.POCKET_LARGE: preload("res://factory/audio/field/blink.wav"),
+	Actor.NoiseCue.BRACE: preload("res://factory/audio/container_latch.wav"),
+	Actor.NoiseCue.BRACE_LARGE: preload("res://factory/audio/vent_clatter.wav"),
 	Actor.NoiseCue.HOOK_BREAK: preload("res://factory/audio/vent_clatter.wav"),
 	Actor.NoiseCue.ALARM: preload("res://factory/audio/floor_alarm.wav"),
 	Actor.NoiseCue.CONTAINER: preload("res://factory/audio/container_latch.wav"),

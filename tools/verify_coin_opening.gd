@@ -1,6 +1,6 @@
 extends "res://tools/verify_alert_start.gd"
 
-const Draft := {"weak":1,"mask":1,"repeat":1}
+const Draft := {"echo":1,"mask":1,"repeat":1}
 
 func run() -> void:
 	var prefix := "user://coin_opening_%d_%d_" % [OS.get_process_id(),Time.get_ticks_usec()]
@@ -49,7 +49,7 @@ func _exercise_openings() -> void:
 	await scene_changed
 	Progress.Ledger._fixed.clear()
 	var edited := Progress.new(false)
-	check(edited.opening_locked() and edited.archive.coins==Progress.IRON_COINS+101,"coin opening: leaving while paused persists the balance edit")
+	check(edited.opening_locked() and edited.archive.coins==7+101,"coin opening: leaving while paused persists the balance edit")
 	if not await _resume_slot(1,20,25): return
 
 	# A matching selection must not make the effective opening writable.
@@ -72,7 +72,7 @@ func _exercise_openings() -> void:
 			entries.last.selected==Draft and entries.slot1.alert==10 and entries.slot1.selected==Draft and
 			entries.slot2.alert==100,"coin opening: actual rules leave menu and saved drafts alone")
 	check(stage.initial_alert==100 and patrol.alert.value==100 and not stage.hardcore,"coin opening: low selection starts at maximum without hardcore")
-	check(Terms.active=={"weak":1} and Terms.danger==1,"coin opening: prune incompatible terms and their dependent repeat")
+	check(Terms.active=={"echo":1} and Terms.danger==1,"coin opening: prune incompatible terms and their dependent repeat")
 	check(stage.player.body.is_worn(State.Binding.SUIT_FRONT),"coin opening: maximum starting equipment")
 	check(patrol._reserve.size()==5 and patrol.turrets.size()==6 and stage.traps.plates.size()==50,"coin opening: maximum patrols, turrets and plates")
 	var vaults: Array = stage.containers.filter(func(box): return not box.passcode.is_empty())
@@ -84,7 +84,7 @@ func _exercise_openings() -> void:
 	check(stage.initial_alert==100 and patrol.alert.value==95,"coin opening: protect the snapshot and allow normal alert decay")
 	check(Slots.write(2,State.capture(stage)),"coin opening: save after alert decay")
 	if not await _resume_slot(2,100,95): return
-	check(Terms.active=={"weak":1},"coin opening: restore the actual terms")
+	check(Terms.active=={"echo":1},"coin opening: restore the actual terms")
 	current_scene._finish_escape()
 	check(current_scene.report.saved,"coin opening: settlement remains available")
 	current_scene.report._leave(true)
@@ -102,7 +102,8 @@ func _choose_low_preset():
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
 	await create_timer(.5).timeout
-	click(current_scene.start_button)
+	click(current_scene.get_node("Menu/Load"))
+	current_scene.get_node("SaveMenu").rows[1].pressed.emit()
 	await scene_changed
 	current_scene.hub.opening_seed = 23456
 	current_scene.hub.depart()

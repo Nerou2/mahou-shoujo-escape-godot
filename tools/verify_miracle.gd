@@ -245,8 +245,8 @@ func run() -> void:
 	check(b.health==0,"no healing after defeat")
 	check(hero.playing and hero.stream.resource_path.ends_with("/miracle/awaken.wav"),"first unlock voice")
 	check(not p.capture_arm and p.body.miracle_rank==1 and p.miracle_time==10 and p.build.skill(&"miracle")==1,"instant first transformation and innate unlock")
-	check(profile.skill_level(&"miracle")==1 and profile.archive.coins==before+10,"direct unlock")
-	check(profile.defeat_iron()==0 and profile.archive.coins==before+10,"no duplicate")
+	check(profile.skill_level(&"miracle")==1 and profile.archive.coins==before+7,"direct unlock pays the first 7 whole coins")
+	check(profile.defeat_iron()==0 and profile.archive.coins==before+7,"no duplicate")
 	var awarded = profile.tapes.duplicate()
 	var same_run = profile.run_id
 	check(Slots.load_run(self,bytes_to_var(pre_kill)),"reload pre-kill save")
@@ -260,7 +260,7 @@ func run() -> void:
 	check(b.encounter.iron_mounts.size()==3,"restore deployments with live boss")
 	b.take_hit(999,false)
 	check(not p.capture_arm and p.miracle_time==10 and p.body.miracle_rank==1,"replay restores transformation")
-	check(profile.archive.coins==before+10 and profile.tapes==awarded,"replay grants no extra coins or skill progress")
+	check(profile.archive.coins==before+7 and profile.tapes==awarded,"replay grants no extra coins or skill progress")
 	await reload_stage()
 	check(current_scene.player.miracle_time>9 and current_scene.player.miracle_time<=10,"restore current transformation")
 	await reload_stage(true,bytes_to_var(pre_kill).shift)
@@ -311,6 +311,7 @@ func run() -> void:
 	profile = p.build.progress
 	profile.run_id = "test2"
 	s.get_node("PatrolEncounter").iron_unit.take_hit(999,false)
+	check(profile.archive.coins==before+15,"second defeat adds 8 after replay and reload")
 	check(profile.tapes[&"miracle"]==2 and p.build.skill(&"miracle")==1 and not p.miracle_time,"second tape advances progress without transforming")
 	for count in range(3,7):
 		profile.run_id = "test"+str(count)
@@ -323,7 +324,7 @@ func run() -> void:
 			s.miracle.finish()
 		var saved := Progress.new()
 		saved.run_id = profile.run_id
-		check(saved.tapes[&"miracle"]==count and saved.archive.coins==before+10*count and saved.defeat_iron()==0,"one tape and payout per run after reload "+str(count))
+		check(saved.tapes[&"miracle"]==count and saved.archive.coins==before+floori(7.5*count) and saved.defeat_iron()==0,"one tape and payout per run after reload "+str(count))
 	check(not p.build.skills.has(&"miracle"),"no equipped entry after loading")
 	check(p.Talents.new().skill(&"miracle")==3,"fresh build inherits transformation")
 	p.body.equip_binding(&"wrist")
@@ -371,7 +372,7 @@ func run() -> void:
 	check(not s.cell_gate.breached,"repair")
 	profile.run_id = "test7"
 	var shards: int = profile.archive.shards[2]
-	check(profile.defeat_iron()==4 and profile.archive.shards[2]==shards+1 and profile.tapes[&"miracle"]==6,"max rank reward")
+	check(profile.defeat_iron()==4 and profile.archive.shards[2]==shards+1 and profile.tapes[&"miracle"]==6 and profile.archive.coins==before+52,"max rank reward")
 	unload_current_scene()
 	await process_frame
 	for trigger in ["alert","card","low_grip","low_hit"]:

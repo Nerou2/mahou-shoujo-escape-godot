@@ -115,7 +115,7 @@ func gain(amount: float) -> void:
 	var multiplier := gain_factor * (MARK_MULTIPLIER if marked else 1.0)
 	if after_left > 0.0:
 		multiplier *= AFTERGLOW_GAIN * (1.0 - TOLERANCE_REDUCTION[tolerance_level])
-	value += amount * (1.0+0.05*Terms.count("buildup")) * multiplier
+	value += amount * (1.0+Terms.factor("buildup")*Terms.count("buildup")) * multiplier
 	if value >= maximum:
 		tolerance_left = 0.0
 		var scale := value / maximum

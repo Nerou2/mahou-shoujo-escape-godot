@@ -96,15 +96,36 @@ func settlement() -> void:
 	bare()
 	wear(&"ankle", B.Kind.LEATHER_ANKLE_CUFFS, 0.9)
 	settles("ankles drawn together", "ED", func(): body.fit_site(&"ankle", 1.2))
+	settles("ankles stay together", "D", func(): body.fit_site(&"ankle", 1.1))
+	settles("ankles released at initial fit", "ED", func(): body.fit_site(&"ankle", 1.0))
+	check(not body.feet_bound and not body.ankles_only, "ankle threshold restores movement")
+	body.miracle_rank = 1
+	body.settle_equipment()
+	settles("ankle fit while transformed", "D", func(): body.fit_site(&"ankle", 1.2))
+	check(not body.ankles_together and not body.feet_bound, "transformation masks ankle pressure")
 	bare()
 	wear(&"neck", B.Kind.COLLAR, 0.5)
 	settles("collar starts to press", "ED", func():
 		while body.stamina_cost_factor <= 1.0: body.tighten_collar())
-	Terms.install({"retighten": 1})
+	Terms.install({"retighten": 1}, {}, true)
 	body.binding_at(&"neck").set_fit(0.6, true)
 	body.binding_at(&"neck").max_durability = body.binding_at(&"neck").durability * 1.2
 	body.settle_equipment()
-	settles("retighten one", "D", func(): body.retighten_one())
+	body.miracle_rank = 1
+	body.settle_equipment()
+	var suspended_fit: float = body.binding_at(&"neck").durability
+	body.retighten_one()
+	check(body.binding_at(&"neck").durability == suspended_fit, "suspended gear cannot retighten")
+	body.miracle_rank = 0
+	body.settle_equipment()
+	settles("legacy retighten one", "D", func(): body.retighten_one())
+	Terms.install({"retighten": 1})
+	bare()
+	wear(&"wrist", B.Kind.BELT, 0.3)
+	settles("initial fit has no player slip", "", func(): body.retighten_one(), false)
+	check(Terms.count("retighten") == 0, "initial fit leaves two charges")
+	body.advance_loose_escape(&"wrist", Method.SLIP, actor.strength_at, actor.slip_dexterity_at, 0.25, false, true)
+	settles("undo actual slip", "D", func(): body.retighten_one())
 	Terms.install()
 	bare()
 	wear(&"wrist", B.Kind.BELT, 1.0)

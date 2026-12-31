@@ -20,9 +20,15 @@ func run() -> void:
 	if DirAccess.make_dir_absolute(folder) != OK:
 		quit(1)
 		return
-	Profile.profile_prefix = folder.path_join("g2_")
+	Profile.profile_prefix = folder.path_join("g3_")
 	Profile.storage_path = Profile.profile_prefix + "escape_progress.cfg"
 	Profile.active_slot = 0
+	var old_slot := folder.path_join("slot2")
+	DirAccess.make_dir_absolute(old_slot)
+	var old_file := old_slot.path_join("g2_escape_progress.cfg")
+	var old_data := ConfigFile.new()
+	old_data.set_value("escape","credit",4000)
+	check(old_data.save(old_file)==OK and Profile.next_free_slot()==2,"old numbered slot does not occupy 0.05 slot")
 	var personal := Profile.new()
 	check(personal._commit(personal.archive.duplicate(true),{},1200),"seed personal")
 	var legacy := {"preset":false}
@@ -32,8 +38,28 @@ func run() -> void:
 	panel.setup(ThemeDB.fallback_font,Profile.profile_prefix,0)
 	root.add_child(panel)
 	await process_frame
+	panel.slot_picker.select(panel.slot_picker.get_item_index(1))
+	panel._press(2)
+	check(panel.pending == 0 and "预设档" in panel.status.text and "保存" in panel.status.text, "empty preset identifies the missing progress before export")
+	panel.slot_picker.select(panel.slot_picker.get_item_index(0))
 	var zip := ProjectSettings.globalize_path(folder.path_join("export.zip"))
+	var original := FileAccess.get_sha256(Profile.storage_path)
+	var bytes := FileAccess.get_file_as_bytes(Profile.storage_path)
+	for name in ["g2_escape_progress.cfg", "g3_escape_progress.cfg"]:
+		check(panel._pack(zip,{name:bytes}),"pack unversioned archive")
+		check(not panel._import_zip(zip,1) and panel.incoming.is_empty(),"refuse unversioned archive " + name)
 	check(panel._export_zip(zip,1),"export")
+	var reader := ZIPReader.new()
+	check(reader.open(zip)==OK,"open 0.05 export")
+	var entries := {}
+	for name in reader.get_files(): entries[name] = reader.read_file(name)
+	reader.close()
+	var manifest: String = entries["manifest.json"].get_string_from_utf8()
+	check(manifest.contains('"game":"0.05"'),"new generation manifest")
+	entries["manifest.json"] = manifest.replace('0.05','0.04').to_utf8_buffer()
+	check(panel._pack(zip,entries) and not panel._import_zip(zip,1),"refuse old game manifest")
+	check(FileAccess.get_sha256(Profile.storage_path)==original,"failed imports keep local data")
+	check(panel._export_zip(zip,1),"export after failed imports")
 	check(panel._import_zip(zip,2),"import")
 	if panel.incoming.is_empty():
 		print(panel.console.get_parsed_text())
@@ -78,11 +104,14 @@ func run() -> void:
 	check(Profile.owns_run(legacy) and not Profile.owns_run(current_data),"personal survives deletion")
 	var keep := Profile.storage_path
 	check(not panel._retire_files({keep:FileAccess.get_sha256(keep),primary+".bak":"changed"}) and FileAccess.file_exists(keep),"delete rollback")
+	check(FileAccess.file_exists(old_file),"old numbered save remains after deletion")
+	DirAccess.remove_absolute(old_file)
+	DirAccess.remove_absolute(old_slot)
 	panel.queue_free()
 	await process_frame
-	for path in [primary+".bak",zip,keep,folder.path_join("save_backups/personal_previous/g2_escape_progress.cfg")]:
+	for path in [primary+".bak",zip,keep,folder.path_join("save_backups_g3/personal_previous/g3_escape_progress.cfg")]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	for path in ["save_backups/personal_previous","save_backups",""]:
+	for path in ["save_backups_g3/personal_previous","save_backups_g3",""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(path)))
 	print("PROFILE TRANSFER %d checks %d errors" % [checks,failures])
 	quit(int(failures != 0))

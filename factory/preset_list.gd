@@ -56,6 +56,9 @@ func _add_preset(i: int) -> void:
 	title.auto_translate_mode = AUTO_TRANSLATE_MODE_DISABLED
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	place(title,Rect2(28,14,570,42),row)
+	var requirement := Style.label("",18,Color("#ffb6a5"))
+	requirement.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	place(requirement,Rect2(28,19,570,36),row)
 	var field := LineEdit.new()
 	field.max_length = Presets.NAME_LIMIT
 	field.placeholder_text = tr("预设 %d")%(i+1)
@@ -73,7 +76,7 @@ func _add_preset(i: int) -> void:
 	var remove := button("删除",Rect2(762,87,130,55),_edit_preset.bind(i,Edit.DELETE),row)
 	for b in [apply,save,rename,remove]: Night.action(b)
 	remove.add_theme_color_override("font_color",Color("#ffab9c"))
-	preset_rows.append({"panel":row,"title":title,"field":field,"stats":stats,"names":names,
+	preset_rows.append({"panel":row,"title":title,"requirement":requirement,"field":field,"stats":stats,"names":names,
 		"apply":apply,"save":save,"rename":rename,"remove":remove})
 
 func _edit_preset(i: int, action: Edit) -> void:
@@ -103,6 +106,8 @@ func _refresh_presets(slot := -1, action := Edit.NONE) -> void:
 		row.rename.visible = not editing and not data.is_empty()
 		row.remove.visible = row.rename.visible
 		row.apply.accessibility_description = ""
+		row.requirement.hide()
+		row.title.size.x = 570
 		row.apply.disabled = data.is_empty()
 		row.apply.text = "取消" if editing else "载入"
 		row.save.disabled = (same or not can_save) and not editing
@@ -120,7 +125,13 @@ func _refresh_presets(slot := -1, action := Edit.NONE) -> void:
 			var blocked: String = describe.call(row,contents)
 			if not editing and not blocked.is_empty():
 				row.apply.disabled = true
-				row.apply.text = blocked
+				row.apply.accessibility_description = tr(blocked)
+				row.requirement.text = tr(blocked)
+				row.requirement.show()
+				var span: float = row.requirement.get_minimum_size().x
+				row.requirement.position.x = 598-span
+				row.requirement.size.x = span
+				row.title.size.x = 554-span
 
 func _save_preset(i: int) -> void:
 	var key: String = Presets.SLOTS[i]

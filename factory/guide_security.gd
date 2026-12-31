@@ -20,7 +20,7 @@ const Kind := FloorTraps.Kind
 const BANDS := [0,20,40,70,90,100]
 
 static func iron_reward() -> String:
-	return String(TranslationServer.translate("每局首次击败铁男获得 %d 枚魔法币和 1 盘「变身」录像带。技能满级后，录像带换成 1 枚稀有碎片。读档重打不重复发放。")) % Progress.IRON_COINS
+	return String(TranslationServer.translate("每局首次击败铁男获得 %.1f 枚魔法币和 1 盘「变身」录像带。零头攒满 1 枚自动到账。技能满级后，录像带换成 1 枚稀有碎片。读档重打不重复发放。")) % Progress.IRON_INCOME
 
 static func _icon(column: int) -> AtlasTexture:
 	var icon := AtlasTexture.new()
@@ -48,14 +48,14 @@ static func enemies() -> Array:
 			"红 / 黑 / 蓝":"%d%%  /  %d%%  /  %d%%" % [limits.x,limits.y-limits.x,100-limits.y]}
 	entries.append(turret)
 	entries.append({"title":"铁男","group":"重型守卫","keywords":"首领 抓捕 冲锋 机械臂 锚钩 协战 破门",
-		"icon":Iron.IronArt.new().portrait,"model":"res://pixel_top/models/patrol-iron.tscn",
+		"icon":Iron.IronArt.icon(),"model":"res://pixel_top/models/patrol-iron.tscn",
 		"facts":{"生命":str(Iron.MAX_HP),"阶段转换":String(TranslationServer.translate("%d / %d 生命")) % [Iron.MAX_HP*2/3,Iron.MAX_HP/3],
 			"脱战恢复":String(TranslationServer.translate("休整 %d 秒后，每秒 +%d")) % [Iron.RECOVERY_DELAY,Iron.RECOVERY_PER_SECOND],"地面掉落":"万能钥匙 · 稀有录像带"},
 		"sections":{
-			"出现条件":"满警戒时离开旧工具间、击毁 5 台巡卫或取得基地大门钥匙卡，均可唤醒铁男。每局只出现一次。",
+			"唤醒条件":"铁男在主走廊待机。满警戒时离开旧工具间、击毁 5 台巡卫或取得基地大门钥匙卡，均可唤醒他。每局仅唤醒一次。",
 			"击败奖励":iron_reward() + String(TranslationServer.translate("大门钥匙卡若还在监控室的普通保险柜内，也会随铁男掉落。")),
 			"阶段变化":"进入第二阶段后，铁男会预判走位、重砸地面并发射锚钩。用刀切断钢索或闪现脱身。第三阶段出招更快，回血不会重置阶段。",
-			"反击时机":"引导冲锋撞墙可让他停机 3 秒。积热满时停机 5 秒，受到的伤害提高 50%。被抓时可挣扎或用法术击破捕获臂。",
+			"反击时机":String(TranslationServer.translate("铁男冲锋撞墙后眩晕 %d 秒。积热满时停机 5 秒，受到的伤害提高 50%%。被抓时可挣扎或用法术击破捕获臂。")) % Iron.WALL_STUN,
 			"远程反制":String(TranslationServer.translate("铁男受到远程攻击后举盾 %d 秒，挡下正面 120° 内的飞行物。护盾每 %d 秒恢复。铁男进不了小道。")) % [Iron.SHIELD_DURATION, Iron.SHIELD_COOLDOWN],
 			"部署炮台":String(TranslationServer.translate("铁男举盾反击时，花 %d 秒部署炮台，收招 %.2f 秒。飞踢可打断部署，护盾仍然生效。炮台生命 %d，等级随警戒变化。最多保留 %d 座，新炮台替换最早的一座。铁男被击败时，部署的炮台全部自毁。")) % [Iron.DEPLOY_WINDUP, Iron.DEPLOY_RECOVERY, Turret.IRON_HEALTH, Turret.IRON_LIMIT],
 			"附近巡卫":"交战时，5 米内最多有 1 台巡卫协战，高警戒起为 2 台。直接击伤其他巡卫会引来反击，范围攻击不会。"}})
@@ -71,6 +71,7 @@ static func _patrol(kind: int, elite: bool) -> Dictionary:
 		"icon":Patrol.portrait(kind),
 		"model":"res://pixel_top/models/patrol-drone.glb" if drone else "res://pixel_top/models/patrol-box.glb",
 		"facts":{"视野":"120° · 2.6 米" if drone else "150° · 2 米"},"bands":{},"sections":{}}
+	entry.facts["脱战恢复"] = String(TranslationServer.translate("休整 %d 秒后，每秒 +%d")) % [Patrol.RECOVERY_DELAY, Patrol.PATROL_RECOVERY_PER_SECOND]
 	if elite:
 		entry.facts["密码卡"] = Vaults.ROOMS[kind]
 		entry.sections["识别"] = String(TranslationServer.translate("警戒首次达到 40 时出现，头顶有金色菱形。移速提高 25%%，携带%s密码卡。维修后不补发密码卡。")) % TranslationServer.translate(Vaults.ROOMS[kind])
@@ -136,6 +137,10 @@ static func traps() -> Array:
 	entries.append_array(_devices())
 	return entries
 
+static func _rule_sentence(key: String) -> String:
+	var stop := String(TranslationServer.translate("。"))
+	return Terms.description(key).trim_suffix(stop) + stop
+
 static func _devices() -> Array:
 	var wire := {"title":"绊线","group":"通道陷阱","keywords":"拌线 跌倒","icon":_icon(1),
 		"facts":{"触发":"摔倒并追加腿部拘束"},"bands":{},
@@ -165,11 +170,11 @@ static func _devices() -> Array:
 		gate.bands[security] = {"检查条件":String(TranslationServer.translate("%d 项")) % (i+1),"警戒变化":"+%d" % Gate.ALARM_POINTS[i]}
 	var chest := {"title":Terms.RULES.chest[1],"group":"可选机关","keywords":"补给箱 开箱 拘束","icon":_icon(5),
 		"facts":{"启用条件":"开局选择「箱盖机关」","追加数量":"1 件"},
-		"sections":{"触发":Terms.description("chest") + String(TranslationServer.translate("。")),"开箱":"触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。",
+		"sections":{"触发":_rule_sentence("chest"),"开箱":"触发后，依次检查脚踝、手腕、脚掌和脚趾，在首个可用部位追加一件拘束具。没有可用部位时，箱盖会发出较大响声。",
 			"安全容器":"旧工具间内的容器、保险箱、密码箱和装有门钥匙的容器不会触发。"}}
 	var modifiers := {"title":Terms.GROUPS[6],"group":"可选规则","keywords":"开局 词条 危险值","icon":_icon(0),
 		"facts":{"启用条件":"开局选择对应词条"},"sections":{}}
 	for key in Terms.RULES:
 		var rule: Array = Terms.RULES[key]
-		if rule[0] == 6: modifiers.sections[rule[1]] = Terms.description(key) + String(TranslationServer.translate("。"))
+		if rule[0] == 6: modifiers.sections[rule[1]] = _rule_sentence(key)
 	return [wire,laser,arm,gate,chest,modifiers]

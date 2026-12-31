@@ -26,6 +26,20 @@ func displayed_fact(label: String) -> String:
 
 func check_original_pages() -> void:
 	var gear := Guide.entries(Guide.Page.BINDINGS)
+	var ratings := preload("res://factory/equipment_ratings.gd").new()
+	for entry in gear:
+		for item in entry.variants:
+			ratings.present(item)
+			check(ratings.visible and ratings.rows.values().all(func(n):return n>=-1 and n<=5), "guide ratings: "+entry.title)
+			if item.kind == Guide.Kind.INSERT_WAND:
+				check(ratings.rows == {"电池容量":5,"震动快感":3,"牵扯快感":2},"pearl ratings")
+			elif item.kind == Guide.Kind.CLASSIC_INSERT:
+				check(ratings.rows == {"电池容量":5,"震动快感":2,"牵扯快感":3},"classic ratings")
+			elif item.kind == Guide.Kind.HANDCUFFS:
+				check(ratings.rows["挣扎难度"] == -1, "no struggle rating for cuffs")
+	ratings.present(null)
+	check(not ratings.visible and ratings.rows.is_empty(), "clear ratings with selection")
+	ratings.free()
 	var kinds := {}
 	for entry in gear:
 		for binding in entry.variants:
@@ -56,14 +70,32 @@ func check_original_pages() -> void:
 		var cooldown := str(spell.cooldown)+" 秒"
 		if spell == Guide.Actor.Talents.INVISIBLE: cooldown = "现身后 "+cooldown
 		if spell == Guide.Actor.Talents.CALM: cooldown = "效果结束后 "+cooldown
-		check(stats["魔力消耗"]=="%d 点"%spell.mana_cost and stats["施法部位"]==spell.required_parts_text()
+		check(stats["魔力消耗"]=="%s 点"%Guide.Actor.Spell.number_text(spell.mana_cost) and stats["施法部位"]==spell.required_parts_text()
 			and stats["冷却"]==cooldown and stats["法术栏"]==("%d 栏"%spell.slot_cost if spell.slot_cost else "不占用"),"guide spell facts: "+spell.resource_name)
 	check(Guide.entries(Guide.Page.TRAITS).size()==Guide.Build.TRAITS.size(),"guide trait coverage")
 	check(Guide.entries(Guide.Page.EFFECTS).size()==Guide.Status.NAMES.size(),"guide effect coverage")
 	for touch in [false,true]:
 		var help := str(Guide.entries(Guide.Page.HELP,touch))
 		check("危险值 +40" in help and not "掉率翻倍" in help and "下次多用 3 分钟" in help, "guide difficulty and repeat repair")
-		check("1%、3%、10%" in help and "30%、40%、55%" in help, "guide base supply odds")
+		check("9%、15%、20%" in help and "19%、25%、30%" in help, "guide base supply odds")
+		check("100 点满档" in help and "28%、40%、50%" in help and "罕见率均为 40%" in help, "guide max supply odds")
+		check("普通和罕见各降低 2.5 个百分点" in help and "满档仍生效" in help, "guide independent luck bonus")
+
+func check_iron_skin() -> void:
+	const Art := Security.Iron.IronArt
+	var original := Art.Options.settings_path
+	var path := "user://test_iron_guide_%d.cfg" % OS.get_process_id()
+	Art.Options.settings_path = path
+	var actor := Art.new()
+	check(actor.portrait.atlas == Art.Atlas, "Iron defaults to the original sprite")
+	query("铁男")
+	await settle()
+	check(not book.active.has("iron_skin") and book.studio.visible, "Iron guide keeps the model")
+	for button in book.stats.get_parent().find_children("*","Button",true,false):
+		check(button.text not in ["故障机器人","原版"],"Iron customization moved to wardrobe")
+	Art.Options.settings_path = original
+	if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	query("")
 
 func run() -> void:
 	book = Book.new()
@@ -87,6 +119,7 @@ func run() -> void:
 			if kind in [Guide.Kind.VIBRATION_EGG,Guide.Kind.VIBRATION_RING]:
 				var motor := Guide.Binding.Motor.new(i+2)
 				check(displayed_fact("电量上限")==str(int(motor.capacity)),"guide grade battery changes")
+				check(book.stats.get_child(-1).rows["电池容量"] == [2,2,3][i],"selected grade changes capacity rating")
 	for page in [Guide.Page.ENEMIES,Guide.Page.TRAPS,Guide.Page.SKILLS]:
 		tap(book.tabs[page])
 		await settle()
@@ -108,6 +141,7 @@ func run() -> void:
 				var buttons := book.reader.find_children("*","Button",true,false).filter(func(b):return b.accessibility_name.begins_with("警戒 "))
 				check(buttons.size()==entry.bands.size(),"alert options "+entry.title)
 				if entry.group in ["巡逻单位","精英巡卫"]:
+					check(entry.facts.has("脱战恢复"), "guide patrol recovery: "+entry.title)
 					var unit := Security.Patrol.new()
 					unit.kind = Security.Patrol.Kind.DRONE if entry.title.ends_with("无人机") else Security.Patrol.Kind.BOX
 					unit.base_health = Security.Patrol.DRONE_HEALTH if unit.kind==Security.Patrol.Kind.DRONE else Security.Patrol.BOX_HEALTH
@@ -133,6 +167,7 @@ func run() -> void:
 			check(book.results.size()==1 and book.active.title=="精英拘束盒","guide card search")
 			query("飞行物")
 			check(book.results.size()==1 and book.active.title=="铁男","guide projectile search")
+			await check_iron_skin()
 			query("")
 		if page==Guide.Page.TRAPS:
 			for title in Security.FloorTraps.NAMES: check(titles.has(title),"plate effect "+title)

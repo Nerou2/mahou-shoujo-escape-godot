@@ -18,6 +18,7 @@ const Chips := preload("res://pixel_top/foundry/chips.png")
 const Damp := preload("res://pixel_top/foundry/damp.png")
 var lamps: FoundryLights
 var ground_effects: Node2D
+var details: Node2D
 const GRID_PRECISION := 100
 var wall_connections: Dictionary[Vector2i,int] = {}
 
@@ -54,8 +55,12 @@ func _ready()->void:
 		else:
 			var run := _add_layer()
 			run.draw.connect(_paint_wall.bind(run,wall))
-	var details := _add_layer()
+	details = _add_layer()
 	details.draw.connect(_draw_details.bind(details))
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and details:
+		details.queue_redraw()
 
 func _add_layer() -> Node2D:
 	var layer := Node2D.new()
@@ -249,7 +254,7 @@ func _draw_details(canvas:Node2D)->void:
 		_draw_room_plate(canvas,door)
 
 func plate_title(door:Array)->String:
-	return Rooms.behind(door[3])
+	return tr(Rooms.behind(door[3]))
 
 # The wall can turn immediately outside one jamb. Choose the longer straight run.
 func plate_bounds(door:Array)->Rect2:
@@ -264,7 +269,7 @@ func plate_bounds(door:Array)->Rect2:
 				var edge := wall.end if side > 0 else wall.position
 				var span := edge[along] - center[along]
 				if absf(span) > absf(run):run = span
-	var length := minf(7.0 + 5.75 * plate_title(door).length(),absf(run)-inset-1.0)
+	var length := minf(7.0 + 5.75 * Rooms.behind(door[3]).length(),absf(run)-inset-1.0)
 	var size := Vector2(9.5,length) if door[2] else Vector2(length,9.5)
 	return Rect2(center + axis * signf(run) * (inset + length*.5) - size*.5,size)
 
@@ -273,7 +278,7 @@ func _draw_room_plate(canvas:Node2D,door:Array)->void:
 	var title := plate_title(door)
 	var axis := Vector2.DOWN if door[2] else Vector2.RIGHT
 	var step := (plate.size.dot(axis) - 6.0) * 4.0 / title.length()
-	var font_size := mini(20,floori(step))
+	var font_size := clampi(floori(step),1,20)
 	var frame := Rect2(-plate.size*2,plate.size*4)
 	canvas.draw_set_transform(plate.get_center(),0,Vector2.ONE*.25)
 	canvas.draw_rect(Rect2(frame.position+Vector2(1,2),frame.size),Color("#384d51"))
@@ -285,6 +290,16 @@ func _draw_room_plate(canvas:Node2D,door:Array)->void:
 		var stud:Vector2 = axis * (side * (frame.size.dot(axis)*.5-7))
 		canvas.draw_rect(Rect2(stud-Vector2(2,2),Vector2(4,5)),Color("#0b1722"))
 		canvas.draw_rect(Rect2(stud-Vector2(1,1),Vector2(3,3)),Color("#f1c67c"))
+	# Latin words read along the wall. Keep the same footprint in every locale.
+	if TranslationServer.get_locale().begins_with("en"):
+		var span := frame.size.dot(axis) - 24.0
+		var width := PlateFont.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		var scale_x := minf(1.0,span/width)
+		var y := (PlateFont.get_ascent(20)-PlateFont.get_descent(20))*.5
+		canvas.draw_set_transform(plate.get_center(),PI*.5 if door[2] else 0.0,Vector2(scale_x,1)*.25)
+		canvas.draw_string(PlateFont,Vector2(-width*.5,y),title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#ebfaff"))
+		canvas.draw_set_transform(Vector2.ZERO)
+		return
 	var baseline := (PlateFont.get_ascent(font_size)-PlateFont.get_descent(font_size))*.5
 	for i in title.length():
 		var center := axis * ((i-(title.length()-1)*.5)*step)

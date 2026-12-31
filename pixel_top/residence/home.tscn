@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://factory/field_overlay.tscn" id="hud"]
+[ext_resource type="Script" path="res://factory/input_device.gd" id="device"]
+
 [ext_resource type="Script" path="res://pixel_top/residence/home.gd" id="1"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="2"]
 [ext_resource type="Script" path="res://pixel_top/residence/interior.gd" id="3"]
@@ -7,27 +10,34 @@
 
 [ext_resource type="Script" path="res://pixel_top/residence/resident.gd" id="4"]
 
+[ext_resource type="Shader" path="res://pixel_top/residence/sunlight.gdshader" id="light"]
+
+[sub_resource type="ShaderMaterial" id="daylight"]
+shader = ExtResource("light")
+
 [node name="Residence" type="Node2D"]
 script = ExtResource("1")
 
 [node name="Art" type="SubViewport" parent="."]
-size = Vector2i(760, 576)
+size = Vector2i(1704, 1232)
 disable_3d = true
 transparent_bg = true
 render_target_update_mode = 1
 
 [node name="Interior" type="Node2D" parent="Art"]
-position = Vector2(0, 116)
+position = Vector2(0, 312)
+scale = Vector2(2, 2)
 script = ExtResource("3")
 
 [node name="Floor" type="Sprite2D" parent="."]
-position = Vector2(0, -58)
-scale = Vector2(0.5, 0.5)
+material = SubResource("daylight")
+position = Vector2(0, -78)
+scale = Vector2(0.25, 0.25)
 centered = false
 texture_filter = 1
 
 [node name="Player" parent="." instance=ExtResource("2")]
-position = Vector2(77, 81)
+position = Vector2(68, 84)
 z_index = 3
 
 [node name="Marker" parent="Player" index="1"]
@@ -38,7 +48,7 @@ rotation = 3.1415927
 enabled = false
 
 [node name="View" type="Camera2D" parent="."]
-position = Vector2(77, 81)
+position = Vector2(68, 84)
 position_smoothing_enabled = true
 position_smoothing_speed = 10.0
 drag_horizontal_enabled = true
@@ -48,4 +58,8 @@ drag_right_margin = 0.1
 drag_top_margin = 0.1
 drag_bottom_margin = 0.1
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="Overlay" parent="." instance=ExtResource("hud")]
+
+[node name="InputDevice" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("device")

@@ -51,7 +51,10 @@ func check_gaits(p: Actor) -> void:
 	var stamina := p.stamina
 	p.marker.rotation = 0.0
 	press(KEY_W)
-	p.windup_elapsed = p.hop_windup_duration() - Tick
+	var preparation := 1.5 * p.action_time_factor()
+	check(is_equal_approx(p.hop_windup_duration(),preparation), "first jump has a 1.5 second base windup")
+	for i in ceili(preparation / Tick) - 1: p._update_motion(Tick)
+	check(not p.step.active and p.position.is_equal_approx(start) and p.approach_delay()>0 and p.approach_delay()<=Tick+0.00001, "first jump waits for the last tick")
 	p._update_motion(Tick)
 	check(p.step.active and is_equal_approx(distance / (p.step.cooldown + Tick),pace * 1.2), "standing jump cadence increases by 20 percent")
 	for i in 5: p._update_motion(Tick)

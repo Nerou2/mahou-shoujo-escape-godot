@@ -37,9 +37,16 @@ func track(player: Actor, qte_portrait: Control) -> void:
 	portrait = qte_portrait
 	actor.mana_changed.connect(_record.bind(Kind.MANA))
 	actor.pleasure.value_changed.connect(_record.bind(Kind.PLEASURE))
+	actor.pleasure.climax.connect(_clear_rollover.unbind(1))
 	actor.balance.added_changed.connect(_record.bind(Kind.FALL))
 	actor.enemy_stamina_lost.connect(func(loss:float): _record(-loss,Kind.ENEMY_DAMAGE))
 	actor.body.binding_equipped.connect(_record_equipment)
+
+func _clear_rollover() -> void:
+	# The threshold and its immediate reset are one event, not two independent awards.
+	for i in range(changes.size()-1,-1,-1):
+		if changes[i].kind == Kind.PLEASURE: changes.remove_at(i)
+	queue_redraw()
 
 func move_to(surface: Control) -> void:
 	if get_parent() == surface:

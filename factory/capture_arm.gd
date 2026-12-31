@@ -8,7 +8,8 @@ const Patrol := preload("res://factory/patrol.gd")
 const Art := preload("res://factory/capture_arm_art.gd")
 const Controls := preload("res://factory/capture_arm_controls.gd")
 enum Phase { IDLE, AIM, EXTEND, HOLD, RETURN, COOL, BROKEN }
-const HP := [12.0,18.0,24.0]
+const HP := [10.0,15.0,20.0]
+const LEGACY_HP := [12.0,18.0,24.0]
 const AIM := [1.2,.9,.7]
 const INTERVAL := [8.0,6.0,5.0]
 const RECOVERY := [8.0,6.0,4.0]
@@ -195,7 +196,7 @@ func _physics_process(delta: float) -> void:
 					actor.preserve_arm_cast()
 					var slot: StringName = encounter.alert.add_random(actor.body,encounter.rng,false)
 					if slot:
-						actor.action_reported.emit("机械臂 · "+actor.body.binding_at(slot).display_name,&"enemy")
+						actor.action_reported.emit(tr("机械臂 · ")+tr(actor.body.binding_at(slot).display_name),&"enemy")
 				controls.advance(delta)
 		Phase.RETURN:
 			tip = aim*smoothstep(CLOSE,RETRACT,left)
@@ -233,7 +234,7 @@ func take_hit(amount: float) -> void:
 	queue_redraw()
 
 func snapshot() -> Dictionary:
-	var data := {"phase":phase,"hp":hp,"tier":tier,"aim":aim,"tip":tip,"left":left,"scanned":scanned}
+	var data := {"phase":phase,"hp":hp,"max_hp":HP[tier],"tier":tier,"aim":aim,"tip":tip,"left":left,"scanned":scanned}
 	if phase==Phase.HOLD: data.pull=controls.snapshot()
 	return data
 
@@ -245,7 +246,8 @@ static func valid_snapshots(rows: Variant) -> bool:
 		if not at is Vector2 or not at.is_finite() or not row is Dictionary:return false
 		if not row.get("tier") is int or row.tier<0 or row.tier>=HP.size():return false
 		if row.get("phase") not in Phase.values() or not row.get("scanned") is bool:return false
-		if not row.get("hp") is float or not (row.hp>=0 and row.hp<=HP[row.tier]):return false
+		if row.has("max_hp") and (not row.max_hp is float or row.max_hp!=HP[row.tier]):return false
+		if not row.get("hp") is float or not (row.hp>=0 and row.hp<=row.get("max_hp",LEGACY_HP[row.tier])):return false
 		if (row.phase==Phase.BROKEN)!=(row.hp==0):return false
 		if not row.get("left") is float or not is_finite(row.left) or row.left<0:return false
 		if not row.get("aim") is Vector2 or not row.aim.is_finite() or not row.get("tip") is Vector2 or not row.tip.is_finite():return false
@@ -268,7 +270,8 @@ func restore(data: Dictionary) -> void:
 	phase=data.phase
 	tier=data.tier
 	reach=(2.0+tier*.5)*Patrol.UNITS_PER_METRE
-	hp=data.hp
+	# Older snapshots omitted the maximum. Keep the same fraction of health.
+	hp=data.hp if data.has("max_hp") else data.hp/LEGACY_HP[tier]*HP[tier]
 	left=data.left
 	aim=data.aim
 	tip=data.tip

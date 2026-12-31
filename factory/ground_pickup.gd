@@ -36,13 +36,13 @@ func stock(template: Item, surface_height: Callable) -> void:
 	_support_height = surface_height
 	_settle()
 
-func drop_from(actor: Actor, dropped: Item, at_side: bool, wall_point := Vector2.INF, inward := Vector2.ZERO, scatter := false) -> void:
+func drop_from(actor: Actor, dropped: Item, at_side: bool, direction := Vector2.ZERO, wall_point := Vector2.INF, scatter := false) -> void:
 	item = dropped
 	_support_height = actor.support_height_at
 	_owner_rid = actor.get_rid()
 	_at_side = at_side
 	if wall_point != Vector2.INF:
-		_direction = inward.normalized()
+		_direction = direction.normalized()
 		_start = _clear_point(wall_point + _direction * (CLEARANCE + 0.5))
 		global_position = _start
 		queue_redraw()
@@ -54,6 +54,8 @@ func drop_from(actor: Actor, dropped: Item, at_side: bool, wall_point := Vector2
 	elif scatter:
 		_direction = Vector2.from_angle(randf() * TAU)
 		_throw_scale = randf_range(0.85, 1.15)
+	elif not at_side and direction.is_finite() and not direction.is_zero_approx():
+		_direction = direction.normalized()
 	_start = actor.global_position
 	if at_side:
 		global_position = _place_to_side()

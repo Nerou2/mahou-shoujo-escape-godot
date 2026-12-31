@@ -43,7 +43,7 @@ func _ready() -> void:
 	var title = get_parent()
 	menu = title.get_node("Menu")
 	entry = menu.get_node("SaveTransfer")
-	var recovering := FileAccess.file_exists("user://moon_progress/pending")
+	var recovering := FileAccess.file_exists("user://moon_progress_g3/pending")
 	vault = Progress.new()
 	if recovering and vault.startup_error().is_empty():
 		# Cached profile and preset objects may predate the recovered files.
@@ -79,6 +79,7 @@ func _build() -> void:
 	caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	column.add_child(caller)
 	summary = Finish.label("",23,Finish.Paper)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(summary)
 	information = Finish.label("",21,Night.Violet)
 	information.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -126,8 +127,8 @@ func _refresh(text := "", failed := false) -> void:
 	var blocked := not vault.startup_error().is_empty()
 	var info := vault.summary()
 	heading.text = "全部档案备份"
-	summary.text = "%s　·　%s\n%s" % [info.points, info.detail, info.time] if info.exists else "暂无进度"
-	information.text = "导出全部档案、天赋和局内存档为 JSON 文件。导入会替换全部进度，可撤销上一次导入。"
+	summary.text = "%s　·　%s\n%s" % [tr(info.points), tr(info.detail), info.time] if info.exists else "暂无进度"
+	information.text = "JSON 备份包含全部档案、天赋和局内存档。导入将替换全部进度，可撤销一次。"
 	back.text = "退出游戏" if blocked else "返回"
 	read.visible = not external and not blocked
 	write.visible = read.visible
@@ -140,10 +141,10 @@ func _refresh(text := "", failed := false) -> void:
 	caller.visible = external
 	if external:
 		var source := str(transport.call("requester")) if transport.has_method("requester") else ""
-		caller.text = "请求方　" + source if not source.is_empty() else "无法确认请求方，请仅在你主动发起操作时继续。"
+		caller.text = tr("请求方　") + source if not source.is_empty() else "无法确认请求方，请仅在你主动发起操作时继续。"
 		var importing: bool = service.pending.method == "import_progress"
 		heading.text = "其他应用请求导入进度" if importing else "其他应用请求导出进度"
-		information.text = "由你选择进度文件。导入会替换当前进度，可在此撤销上一步。" if importing else "由你选择保存位置。进度文件包含个人档、预设档、天赋与局内存档。"
+		information.text = "导入将替换当前进度，可撤销一次。" if importing else "导出文件包含个人档、预设档、天赋与局内存档。"
 		back.text = "拒绝"
 		allow.text = "选择文件并导入" if importing else "选择位置并导出"
 	message.text = text

@@ -61,7 +61,7 @@ func item_problems(id: String, row) -> Array[String]:
 	return found
 
 func chance_problems(chances) -> Array[String]:
-	if not chances is Dictionary or chances.keys() != ["bands", "rarity", "placement", "common_media"]: return ["chances 应为 bands、rarity、placement、common_media 四项"]
+	if not chances is Dictionary or chances.keys() != ["bands", "rarity", "rarity_max", "placement", "common_media"]: return ["chances 应为 bands、rarity、rarity_max、placement、common_media 五项"]
 	var found: Array[String] = []
 	var bands = chances.bands
 	if not bands is Dictionary or bands.keys() != BANDS: return ["chances.bands 应依次为 tape、paper、general、tool"]
@@ -70,7 +70,7 @@ func chance_problems(chances) -> Array[String]:
 		found.append_array(rate_problems("chances.bands." + key, bands[key]))
 		if number(bands[key]): sum += bands[key]
 	if sum != 10000: found.append("chances.bands 之和应为 10000")
-	for table: String in ["rarity", "placement"]:
+	for table: String in ["rarity", "rarity_max", "placement"]:
 		var rows = chances[table]
 		if not rows is Array or rows.size() != 3 or not rows.all(func(row): return row is Array and row.size() == 3):
 			found.append("chances.%s 应为 3 行 3 列" % table)
@@ -81,6 +81,11 @@ func chance_problems(chances) -> Array[String]:
 				found.append_array(rate_problems("chances.%s[%d][%d]" % [table, i, j], rows[i][j]))
 				if number(rows[i][j]): sum += rows[i][j]
 			if sum != 10000: found.append("chances.%s 第 %d 行之和应为 10000" % [table, i + 1])
+	if found.is_empty():
+		for tier in 3:
+			for grade in [1,2]:
+				if chances.rarity_max[tier][grade] < chances.rarity[tier][grade]:
+					found.append("chances.rarity_max 第 %d 行的罕见和稀有概率不能低于基础概率" % (tier+1))
 	return found + media_problems(chances.common_media)
 
 # Extra common papers and tapes: [alert, paper, tape] points, straight lines between them.
@@ -198,6 +203,8 @@ func check_detection(source: Dictionary, rooms: Dictionary) -> void:
 		["chances.bands.tool 须能被 100 整除", func(t, _r): t.chances.bands.tool = 1550.0],
 		["chances.bands 应依次为", func(t, _r): t.chances.bands.other = 0.0],
 		["chances.rarity 第 2 行之和应为 10000", func(t, _r): t.chances.rarity[1][0] = 5600.0],
+		["chances.rarity_max 第 3 行之和应为 10000", func(t, _r): t.chances.rarity_max[2][0] = 2000.0],
+		["chances.rarity_max 第 1 行的罕见和稀有概率不能低于基础概率", func(t, _r): t.chances.rarity_max[0] = [5100, 1800, 3100]],
 		["chances.placement[0][1] 须能被 100 整除", func(t, _r): t.chances.placement[0][1] = 1950.0],
 		["chances.placement 应为 3 行 3 列", func(t, _r): t.chances.placement.pop_back()],
 		["chances.common_media 应为至少两段", func(t, _r): t.chances.common_media = []],
@@ -324,6 +331,7 @@ func check_catalog(table: Dictionary, rooms: Dictionary) -> void:
 	check(catalog.pool(1).is_read_only() and catalog.pool(2).is_read_only(), "星辉池名单应只读")
 	check(catalog.rooms_of(catalog.ids("tool")[0]).is_read_only(), "房间归属应只读")
 	check(catalog.ODDS.is_read_only() and catalog.ODDS[0].is_read_only(), "概率表应只读")
+	check(catalog.MAX_ODDS.is_read_only() and catalog.MAX_ODDS[0].is_read_only(), "满档概率表应只读")
 	check(catalog.COMMON_MEDIA.is_read_only() and catalog.COMMON_MEDIA[0].is_read_only(), "额外掉落表应只读")
 	check(catalog._rows.is_read_only(), "物品行字典应只读")
 	check(catalog.RECORDINGS.is_read_only(), "录像带名单应只读")

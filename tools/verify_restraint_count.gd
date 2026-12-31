@@ -86,7 +86,7 @@ func _single_sites() -> void:
 		for variant in [false, true]:
 			if variant and not Binding.Traits.row(kind).has("dildo_name"): continue
 			body.equip_binding(&"mouth", kind, variant)
-			if kind == Kind.MOUTH_PLUG:
+			if Binding.Traits.of(kind, "plug_socket"):
 				_expect(2, "mouth plug with its separate core")
 				body.remove_binding(Binding.PLUG_CORE)
 			_expect(1, "mouth " + str(kind))

@@ -1,5 +1,6 @@
 extends ColorRect
 
+const Keys := preload("res://factory/key_bindings.gd")
 const Options := preload("res://factory/display_options.gd")
 const Terms := preload("res://factory/terms.gd")
 const Presets := preload("res://factory/terms_presets.gd")
@@ -26,6 +27,8 @@ var security_score: Label
 var build
 var selected := {}
 var viewing := false
+var former := false
+var catalogue := Terms.RULES
 var alert := 0
 var hardcore := false
 var panel := Panel.new()
@@ -115,7 +118,9 @@ func _ready() -> void:
 	_choice(hard,Color("#ffab9c"),20,viewing)
 	hard.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hard.draw.connect(_hard_switch)
-	place(Style.label("初始警戒",21,Style.Paper),Rect2(30,90,108,55))
+	var alert_label := Style.label("初始警戒",21,Style.Paper)
+	place(alert_label,Rect2(30,90,108,55))
+	alert_label.add_theme_font_size_override("font_size",Keys.fit_key(alert_label.get_theme_font("font"),tr(alert_label.text),102,21))
 	for i in 11:
 		var level := button(str(i*10),Rect2(142+i*73,92,70,49),set_alert.bind(i*10))
 		_choice(level,Night.Gold,21,viewing)
@@ -160,12 +165,17 @@ func _ready() -> void:
 	start.add_theme_font_size_override("font_size",23)
 	Night.action(start,true)
 	rules.value=alert
+	former = viewing and Terms.old_run()
+	if former:
+		catalogue = Terms.RULES.merged(Terms.FORMER,true)
+		for key in Terms.ADDED: catalogue.erase(key)
 	if not viewing:
+		rules.configure_departure(build,opening_seed)
 		if not Options.k9_enabled: selected.erase(Terms.K9Terms.KEY)
 		if not Options.shock_collar_enabled: selected.erase("shock_detection")
 		rules.prune(selected)
 	page(-1 if viewing and not selected.is_empty() else 0)
-	start.grab_focus()
+	(review if start.disabled else start).grab_focus()
 	Style.reveal(panel)
 
 func _frame() -> void:
@@ -198,11 +208,12 @@ func _clear() -> void:
 	else: update()
 
 func blocked(key: String, level := 1) -> String:
+	if viewing: return ""
 	return rules.unavailable(key,level,selected)
 
 func _next_level(key: String, direction: int) -> int:
 	var level: int=selected.get(key,0)+direction
-	while level>0 and level<=Terms.RULES[key][3].size() and blocked(key,level): level+=direction
+	while level>0 and level<=catalogue[key][3].size() and blocked(key,level): level+=direction
 	return level
 
 # -1 is the cross-category selection, in the same order as the catalogue.
@@ -232,7 +243,7 @@ func page(index: int) -> void:
 		place(preview_area,Rect2(28,230,LeftWidth,ListHeight))
 		update()
 		return
-	var keys := Terms.RULES.keys().filter(func(key): return selected.has(key) if group==-1 else Terms.RULES[key][0]==group)
+	var keys := catalogue.keys().filter(func(key): return selected.has(key) if group==-1 else catalogue[key][0]==group)
 	if not Options.k9_enabled and not (viewing and selected.has(Terms.K9Terms.KEY)): keys.erase(Terms.K9Terms.KEY)
 	if not Options.shock_collar_enabled and not (viewing and selected.has("shock_detection")): keys.erase("shock_detection")
 	var stride := clampi(ListHeight/maxi(1,keys.size()),65,104)
@@ -243,9 +254,14 @@ func page(index: int) -> void:
 	update()
 
 func _describe_preset(row: Dictionary, data: Dictionary) -> String:
-	var danger := Terms.effective(Terms.points(data.selected)+Terms.alert_points(data.alert),data.hardcore)
-	row.stats.text = tr("警戒 %d%s　　危险值 %d　　%d 条")%[data.alert,tr(" · 硬核") if data.hardcore else "",danger,data.selected.size()]
-	var titles: Array = data.selected.keys().map(func(key): return tr(Terms.RULES[key][1]))
+	var applicable: Dictionary = data.selected.duplicate()
+	var previous := rules.value
+	rules.value = data.alert
+	rules.prune(applicable)
+	rules.value = previous
+	var danger := Terms.effective(Terms.points(applicable)+Terms.alert_points(data.alert),data.hardcore)
+	row.stats.text = tr("警戒 %d%s　　危险值 %s　　%d 条")%[data.alert,tr(" · 硬核") if data.hardcore else "",Terms.score_text(danger),applicable.size()]
+	var titles: Array = applicable.keys().map(func(key): return tr(catalogue[key][1]))
 	row.names.text = tr("、").join(titles)
 	var lines := PackedStringArray()
 	for n in range(0,titles.size(),4):
@@ -262,7 +278,7 @@ func _apply_preset(data: Dictionary) -> void:
 	preset_button.grab_focus()
 
 func _add_row(key: String, y: int, stride: int, width: int) -> void:
-	var rule: Array = Terms.RULES[key]
+	var rule: Array = catalogue[key]
 	var row := Panel.new()
 	var height := stride-4
 	place(row,Rect2(0,y,width,height),rows)
@@ -270,8 +286,8 @@ func _add_row(key: String, y: int, stride: int, width: int) -> void:
 	var top := floori((height-56)*.5)
 	var title := Style.label(rule[1],21,Style.Paper)
 	place(title,Rect2(22,top,124,28),row)
-	var why_x := 156.0
-	var cleared: int = build.progress.cleared_term_level(key)
+	var why_x := maxf(156.0,title.position.x+title.get_minimum_size().x+14)
+	var cleared: int = mini(build.progress.cleared_term_level(key,former),rule[3].size())
 	if cleared:
 		var count: int = rule[3].size()
 		var badge := Control.new()
@@ -319,19 +335,21 @@ func _step_button(field: Panel, key: String, direction: int) -> Button:
 	b.add_theme_font_size_override("font_size",28)
 	b.add_theme_color_override("font_disabled_color",Color("#63718e"))
 	b.add_theme_color_override("font_color",Active if more else Style.Paper)
-	b.accessibility_name = ("提高" if more else "降低")+Terms.RULES[key][1]
+	b.accessibility_name = ("提高" if more else "降低")+catalogue[key][1]
 	return b
 
 # A step selects the next defined tier. Some clauses start at two danger points.
 func _marks(field: Panel, key: String) -> void:
-	var steps: int = Terms.RULES[key][3].size()
+	var steps: int = catalogue[key][3].size()
+	if not viewing and key in ["padlocks","extra","tag","weak","clumsy","snug","grade"]:
+		while steps>1 and blocked(key,steps): steps-=1
 	var x := field.size.x*.5-steps*7+2
 	for i in steps:
 		field.draw_rect(Rect2(x+i*14,40,10,3),Active if i<selected.get(key,0) else Color("#475474"))
 
 func _step(key: String, direction: int) -> void:
 	var next := _next_level(key,direction)
-	if next>=0 and next<=Terms.RULES[key][3].size(): toggle(key,next)
+	if next>=0 and next<=catalogue[key][3].size(): toggle(key,next)
 
 func toggle(key: String, level: int) -> void:
 	if viewing or (level>0 and blocked(key,level)): return
@@ -343,7 +361,11 @@ func toggle(key: String, level: int) -> void:
 			return
 	else:
 		selected[key]=level
+		var prior_count := selected.size()
 		rules.prune(selected)
+		if group==-1 and selected.size()!=prior_count:
+			_refresh_review()
+			return
 	update()
 
 func _refresh_review() -> void:
@@ -366,10 +388,15 @@ func _update_pack() -> void:
 	var capacity := preload("res://player/inventory.gd").pocket_capacity(build.points.z)
 	pack.text = "禁止携带" if selected.has("no_cargo") else tr("空间背包") + "   %d / %d" % [cargo.size(),capacity]
 
+func _describe(key: String, level: int) -> String:
+	if not viewing and key=="padlocks" and blocked(key,level).is_empty():
+		return tr("给 %d 件初始装备上锁") % rules.lock_count(selected,level)
+	return Terms.description(key,level,former)
+
 func update() -> void:
 	if pack: _update_pack()
 	if preset_button: preset_button.set_pressed_no_signal(group==PRESET_PAGE)
-	if preset_list: preset_list.refresh({"selected":selected,"alert":alert,"hardcore":hardcore})
+	if preset_list: preset_list.refresh(Presets.snapshot(selected,alert,hardcore))
 	security_score.text=tr("警戒加分  +%d")%Terms.alert_points(alert)
 	if preview: preview.set_pressed_no_signal(group==-2)
 	if preview_area: preview_area.present(rules,selected,opening_seed)
@@ -377,7 +404,7 @@ func update() -> void:
 		levels[i].set_pressed_no_signal(alert==10*i)
 	panel.queue_redraw()
 	hard.disabled = alert<40
-	hard.text = tr("   硬核　") + tr("警戒 40 解锁" if alert<40 else (tr("危险值 +40 · 无法存档") if hardcore else tr("已关闭")))
+	hard.text = tr("   硬核　") + (tr("警戒 40 解锁") if alert<40 else (tr("危险值 +40 · 仅自动存档") if hardcore else ""))
 	hard.set_pressed_no_signal(hardcore)
 	hard.queue_redraw()
 	review.disabled = selected.is_empty()
@@ -386,41 +413,48 @@ func update() -> void:
 	if clear: clear.disabled = selected.is_empty()
 	var counts := {}
 	for key in selected:
-		var category: int = Terms.RULES[key][0]
+		var category: int = catalogue[key][0]
 		counts[category] = counts.get(category,0)+1
 	for i in tabs.size():
 		tabs[i].set_pressed_no_signal(group==i)
-		tabs[i].text = tr(Terms.GROUPS[i])+(" %d"%counts[i] if counts.has(i) else "")
+		var tab: Button = tabs[i]
+		tab.text = tr(Terms.GROUPS[i])+(" %d"%counts[i] if counts.has(i) else "")
+		tab.add_theme_font_size_override("font_size",Keys.fit_key(tab.get_theme_font("font"),tab.text,84,16))
 	for key in options:
 		var entry: Dictionary = options[key]
 		var level: int = selected.get(key,0)
 		var next := _next_level(key,1)
-		var shown := level if level else (next if next<=Terms.RULES[key][3].size() else 1)
+		var shown := level if level else (next if next<=catalogue[key][3].size() else 1)
 		var reason := blocked(key,shown)
 		var muted := not reason.is_empty()
 		entry.why.text = reason
-		entry.desc.text = Terms.description(key,shown)
+		var right: float = entry.field.position.x-14
+		if muted:
+			entry.why.add_theme_font_size_override("font_size",Keys.fit_key(entry.why.get_theme_font("font"),tr(reason),right-entry.why.position.x,17))
+		entry.desc.text = _describe(key,shown)
+		entry.desc.add_theme_font_size_override("font_size",Keys.fit_key(entry.desc.get_theme_font("font"),entry.desc.text,right-entry.desc.position.x,18))
 		entry.desc.add_theme_color_override("font_color",Active if level else (Color("#8d9cb8") if muted else Style.Quiet))
 		entry.title.add_theme_color_override("font_color",Active if level else (Soft if muted else Style.Paper))
 		var skin := Style.box(Color("#1c3541") if level else Color("#19233c"),Color("#568f8e") if level else Color("#27334d"),0,0,5)
 		skin.border_width_left = 4
 		entry.panel.add_theme_stylebox_override("panel",skin)
-		var tiers: Array = Terms.RULES[key][3]
+		var tiers: Array = catalogue[key][3]
 		entry.value.text = tiers[level-1][1] if level else "0"
 		entry.value.add_theme_color_override("font_color",Active if level else Soft)
 		entry.field.queue_redraw()
 		if not viewing:
 			entry.less.disabled = level==0
 			entry.more.disabled = muted or next>tiers.size()
-			entry.more.tooltip_text = reason if entry.more.disabled else Terms.description(key,next)
-			entry.less.tooltip_text = Terms.description(key,_next_level(key,-1)) if _next_level(key,-1)>0 else ("取消条例" if level else "")
-	summary.refresh(selected,build.skill(&"luck")>=3,alert,hardcore)
+			entry.more.tooltip_text = (reason if muted else (blocked(key,level+1) if level<tiers.size() else "")) if entry.more.disabled else _describe(key,next)
+			entry.less.tooltip_text = _describe(key,_next_level(key,-1)) if _next_level(key,-1)>0 else ("取消条例" if level else "")
+	summary.refresh(selected,build.skill(&"luck")>=3,alert,hardcore,former)
 
 func accept() -> void:
+	if viewing: return
 	rules.prune(selected)
 	if selected.has("no_cargo"): cargo.clear()
+	# Keep the page visible while the departure curtain closes.
 	confirmed.emit()
-	queue_free()
 
 func cancel() -> void:
 	back.emit()

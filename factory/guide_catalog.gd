@@ -80,8 +80,9 @@ static var BINDINGS := {
 	Kind.K9_HIND:["双腿", "K9 收押。无法站立，足部无法使用道具。", "Plus 款挣扎或滑脱至 1 点耐久后，背对推车低位钩取下。有锁先解锁。"],
 	Kind.K9_TAIL:["后庭", "K9 收押。占用一格震动装备栏。", "至少腾出一只手才能取下。"],
 	Kind.ANAL_HOOK:["后庭内","需要项圈或腕绳，与拉珠互斥。链接时每消耗 2 点体力牵扯一次，断开后为 3 点。移动与换姿势时牵扯加倍。","链接装备受损时额外牵扯一次，解除一件使肛钩当前耐久减半。可挣扎、徒手取下或背对挂钩借力。取出时快感为同级整串拉珠的一半。"],
-	Kind.BEADS:["后庭内","每消耗 3 点体力牵扯一次。耐久每降一格，牵扯减弱一成。","剩余颗数越少，所需力量越低。力量高出要求至少 5 点时，再拉一颗就会带出整串。也可背对挂钩，勾住后向外移。每颗快感另加后庭敏感度。"],
-	Kind.INSERT_WAND:["小穴内","每消耗 3 点体力牵扯一次。每次震动额外牵扯一次，低、中、高频分别为正常牵扯的 50%、65%、80%。","电量与四级震动棒相同。跳蛋不占此栏。取下前需先解开外层装备。"],
+	Kind.BEADS:["后庭内","每消耗 3 点体力牵扯一次。耐久每降一格，牵扯减弱一成。","剩余颗数越少，所需力量越低。力量高出要求至少 5 点时，再拉一颗就会带出整串。也可背对挂钩，勾住拉环后向外移。中途脱钩需退回钩旁重新勾住。每颗快感另加后庭敏感度。"],
+	Kind.INSERT_WAND:["小穴内","震动较强，牵扯较弱。每消耗 3 点体力牵扯一次。每次震动额外牵扯一次，低、中、高频分别为正常牵扯的 50%、65%、80%。","电量与四级震动棒相同。跳蛋不占此栏。取下前需先解开外层装备。"],
+	Kind.CLASSIC_INSERT:["小穴内","震动较弱，牵扯较强。每消耗 3 点体力牵扯一次。每次震动额外牵扯一次，低、中、高频分别为正常牵扯的 50%、65%、80%。","电量与四级震动棒相同。跳蛋不占此栏。取下前需先解开外层装备。"],
 	Kind.WAND:["小穴外部","最多佩戴一件，不占用其他装备位。电量是同级跳蛋的两倍。","解开大腿根的拘束具或取下腿环，震动棒会一起脱落。"],
 	Kind.GARTER:["大腿根","提供两格收纳，行动不受影响。","用手存取。取下或替换腿环时，收纳的物品掉在脚边。"],
 	Kind.VIBRATION_EGG:["后庭内、小穴内","两处合计最多 3 个。每个跳蛋独立运转，后庭每点敏感度使该处的震动快感提高 2.5%，小穴每点提高 5%。","先解开外层装备。双手自由时可逐个取下，取下不增加快感。"],
@@ -98,15 +99,18 @@ static var BINDINGS := {
 	Kind.BELL_COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。行动会响铃，4 级铃声提高一档。"], "警戒达到 40 后可能配发。启用电击项圈时仅限 40～89。双臂自由时可用空手按住铃铛。与铃铛乳环同戴时取较响的一件。无锁可徒手取下，也可切断。"],
 	Kind.SHOCK_COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。每隔 12～20 秒随机放电。奔跑和加速跳跃累计移动 3 秒也会放电，停下保留进度。开启「挣扎检测」后，挣扎和滑脱用力共用这段时间。"], "在「社区模组」中启用。两种电击可连续触发。一档每次耗电 15，扣 5 点体力，增加摔倒阈值的 10% 和 1 点基础快感。二、三档按 2、3 倍结算。遥控器可关机或升档。关机和断电保留压迫与附魔。无锁可徒手取下，也可切断。"],
 	Kind.COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。可与呼吸不畅同时生效。"], "项圈不能挣扎或滑脱。无锁时可以徒手解开，也可以用切割降低耐久上限。"],
-	Kind.BLINDFOLD:["眼部", "视野受限，无法使用魔力控物。马具口球还会固定眼罩。", "眼罩不能靠挣扎取下。戴着马具口球时，主动滑脱眼罩的效果减半。"],
+	Kind.BLINDFOLD:["眼部", "视野受限，无法使用魔力控物。马具款口部拘束会固定眼罩。", "眼罩不能靠挣扎取下。戴着马具款口部拘束时，主动滑脱眼罩的效果减半。"],
 	Kind.CLOTH_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.CLOTH_GAG, "mouth_bound")], "取下白布口塞后，施法成功率恢复。"],
-	Kind.MOUTH_PLUG:["口部", "内件装在口栓上时，效果与假阳具口球相同。", "先解锁口栓，再单独挣扎内件。内件脱落后，口栓本体保留，效果与普通口球相同。"],
-	Kind.PLUG_CORE:["口部", "口栓上锁时无法挣扎内件。", "只能挣扎。内件脱落不会损伤口栓本体。"],
+	Kind.MOUTH_PLUG:["口部", "内件装在口栓上时，效果与假阳具口球相同。", "锁只固定口栓本体。内件脱落后，口栓本体保留，效果与普通口球相同。"],
+	Kind.HARNESS_PLUG:["口部", "眼罩的主动滑脱效果减半。内件装在口栓上时，效果与假阳具口球相同。", "锁只固定口栓本体。内件脱落后，口栓本体保留，效果与普通口球相同。"],
+	Kind.PLUG_CORE:["口部", "内件不享受环境加成，也不单独计入紧缚奖励。", "口栓上锁时也能单独挣脱内件。使用挂钩时，对准内件的判定圈，勾住后回到地图，往外挪一小步。"],
 	Kind.CLOTH_WAD:["口部", "无法用嘴携带道具。口部施法基础成功率 50%。", "呼吸不畅，体力恢复速度降低 40%，高潮声降为中声。取下后恢复。"],
 	Kind.MUZZLE:["口部", "加装在马具口球上，等级随口球。松脱前体力恢复速度降低 40%，高潮声降为中声，松脱后恢复。与假阳具口球不叠加。", "紧勒时，口套和口球均无法挣扎。贴身、松脱、即将失效时，两者受到的挣扎伤害分别降低 75%、50%、25%。口套可切开，取下口球时一并脱落。"],
 	Kind.X_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.X_GAG, "mouth_bound")], "撕下胶带后，施法成功率恢复。"],
 	Kind.OPENER:["口部", "无法用嘴携带道具，口部施法受干扰。", ""],
+	Kind.HARNESS_OPENER:["口部", "无法用嘴携带道具，口部施法受干扰。眼罩的主动滑脱效果减半。", ""],
 	Kind.BIT_GAG:["口部", ["口部道具栏被封住。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.BIT_GAG, "mouth_bound")], "松脱后仍会干扰施法，取下口衔即可恢复。"],
+	Kind.HARNESS_BIT:["口部", ["眼罩的主动滑脱效果减半。口部道具栏被封住。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.HARNESS_BIT, "mouth_bound")], "松脱后仍会干扰施法，取下口衔即可恢复。"],
 	Kind.BALL_GAG:["口部", "口部道具栏被封住，口部施法受干扰。", ""],
 	Kind.HARNESS_GAG:["口部", "口部道具栏被封住，口部施法受干扰。眼罩的主动滑脱效果减半。", ""],
 	Kind.HANDCUFFS:["手腕", "基础力量 −1。手铐能和上身绳缚的腕绳同时佩戴。戴着手铐时，无法直接挣脱腕绳。", SHACKLE_NOTE],
@@ -172,7 +176,7 @@ static func _binding_entry(options: Array) -> Dictionary:
 	if base.kind == Kind.UPPER_ROPE:
 		impact += String(TranslationServer.translate("\n后手观音缚还剩任一段背绳时，")) + Binding.Upper.prayer_effect_text() + String(TranslationServer.translate("只影响无支撑时跳跃落地和蹲起的摔倒积蓄，以及有读条的换姿。多段背绳不叠加。"))
 	var note := _description(data[2])
-	if base.trait_of("ball") or base.kind == Kind.OPENER:
+	if base.trait_of("ball") or (base.trait_of("keeps_mouth") and not base.trait_of("plug_socket")):
 		note = "呼吸不畅，体力恢复速度降低 40%。高潮声降为中声，摔倒声不变。起初无法用嘴施法。挣扎或滑脱达到「松脱」后，口部施法的基础成功率为 25%。" if base.dildo_gag else "口部施法的基础成功率为 50%。若也能用手施法，会自动选成功率更高的方式。"
 	var names := PackedStringArray()
 	for binding: Binding in options:
@@ -197,6 +201,7 @@ static func binding_facts(binding: Binding) -> Dictionary:
 	if binding.trait_of("zipper"): methods.append("挂钩拉开拉链")
 	if binding.kind == Kind.WAND: methods.append("取下腿环或大腿根拘束具")
 	if binding.trait_of("prayer_sleeve"): methods.append("挂钩脱袋")
+	if binding.kind == Kind.PLUG_CORE: methods.append("挂钩勾出")
 	if binding.k9_spec == Binding.K9Catalog.PLUS: methods = PackedStringArray(["挣扎或滑脱至 1 点，再用低位钩"])
 	var facts := {"等级":TranslationServer.translate("%d 级") % binding.level if binding.level else "无等级",
 		"锁扣":"戴上即锁" if binding.has_lock else ("可上锁" if binding.trait_of("lockable") > 0 else "不可上锁")}
@@ -278,13 +283,13 @@ static func _items() -> Array:
 		var tool := Catalog.make(id)
 		var facts := {"每局上限":"1 件"} if Catalog.once(id) else {}
 		if Catalog.once(id) and tool.rarity == Actor.Item.Rarity.RARE:
-			facts["结算"] = String(TranslationServer.translate("%d 魔法币")) % Build.Progress.Pool.RATES[2]
+			facts["结算"] = String(TranslationServer.translate("基础奖励 %d 枚魔法币")) % Build.Progress.Pool.RATES[2]
 		result.append(_item(tool,"道具",facts,{"用途":tool.inspection_note}))
 	for id: StringName in Catalog.RELICS:
 		var passive := Catalog.make(id)
 		var facts := {"每局上限":"1 件"}
 		if passive.rarity == Actor.Item.Rarity.RARE:
-			facts["结算"] = String(TranslationServer.translate("%d 魔法币")) % Build.Progress.Pool.RATES[2]
+			facts["结算"] = String(TranslationServer.translate("基础奖励 %d 枚魔法币")) % Build.Progress.Pool.RATES[2]
 		result.append(_item(passive,"道具 · 随身",facts,{"用途":passive.inspection_note,"携带":"放入空间背包后暂停生效。"}))
 	var garter := Catalog.make(&"garter")
 	result.append(_item(garter,"道具 · 穿戴",{"部位":"大腿根","收纳":"2 格"},{"用途":"大腿根空着时可用手戴上腿环。取下或替换时，收纳的物品会掉在脚边。"}))
@@ -304,6 +309,7 @@ static func _skills() -> Array:
 			if id == &"breath": sections["基础效果"] = "未堵嘴时，体力恢复 +25%。"
 			elif id == &"blade": sections["生效条件"] = "携带「魔力刃」时生效。"
 			elif id == &"miracle": sections["习得"] = SecurityGuide.iron_reward() + String(TranslationServer.translate("首次解锁时立即变身。"))
+			elif id == &"pyramid": sections["保留规则"] = "收押时只保留可用随身栏中的物品。空间背包按栏计数，空栏不计，同一栏的物品一起带走。"
 			elif Skills.CONTEXT.has(id): sections["生效条件"] = Skills.CONTEXT[id]
 			for level in range(1,4):
 				sections[String(TranslationServer.translate("%d 级")) % level] = Skills.rank_effect(id,level)
@@ -317,14 +323,14 @@ static func _spells(touch: bool) -> Array:
 		var basic := spell in Build.BASICS
 		var entry := {"title":spell.resource_name, "group":"基础法术" if basic else "选配法术",
 			"icon":Face.spell_texture(spell),
-			"facts":{"魔力消耗":TranslationServer.translate("%d 点") % spell.mana_cost,"冷却":(String(TranslationServer.translate(spell.cooldown_after)) + " " if spell.cooldown_after else "") + (String(TranslationServer.translate("%s 秒")) % str(spell.cooldown)),"施法部位":spell.required_parts_text(),
+			"facts":{"魔力消耗":TranslationServer.translate("%s 点") % Actor.Spell.number_text(spell.mana_cost),"冷却":(String(TranslationServer.translate(spell.cooldown_after)) + " " if spell.cooldown_after else "") + (String(TranslationServer.translate("%s 秒")) % str(spell.cooldown)),"施法部位":spell.required_parts_text(),
 			"法术栏":String(TranslationServer.translate("%d 栏")) % spell.slot_cost if spell.slot_cost else "不占用",
 			"移动施法":"瞬发" if spell.instant else String(TranslationServer.translate("移速 %d%%")) % roundi(Actor.Spell.CHANT_MOVE_FACTOR * 100)},
 			"sections":{"效果":spell.text(spell.hint), "习得":"开局自带。" if basic else "在「天赋与法术」中选配。"}}
 		if spell == Actor.PERCEPTION:
 			entry.sections["效果"] = String(TranslationServer.translate(entry.sections["效果"])) + ( String(TranslationServer.translate("点标记查看详情。")) if touch else String(TranslationServer.translate("按 %s 切换目标。")) % Keys.label(&"cycle_findings"))
 		elif spell == Actor.BOLT:
-			entry.sections["瞄准"] = (String(TranslationServer.translate("按住图标拖动瞄准。")) if touch else String(TranslationServer.translate("右键点敌人可追踪，拖动鼠标可改为手动瞄准。"))) + String(TranslationServer.translate("默认瞄准前方 180°。魔法弹精通 3 级可向任意方向瞄准。法力达到 5 点时可点按瞬发。"))
+			entry.sections["瞄准"] = (String(TranslationServer.translate("按住图标拖动瞄准。")) if touch else String(TranslationServer.translate("右键点敌人可追踪。站定蓄力时，移动鼠标可原地转身瞄准。"))) + String(TranslationServer.translate("默认瞄准前方 180°。魔法弹精通 3 级可向任意方向瞄准。法力达到 5 点时可点按瞬发。"))
 		elif spell == Build.BLADE:
 			entry.sections["强化魔力刃"] = String(TranslationServer.translate("1、2 级时每把可切割 %d、%d 次。3 级消耗 %d 点魔力，直接获得 %d 次切割，用完才能再次施放。")) % [Skills.blade_uses(1), Skills.blade_uses(2), spell.mana_cost * Skills.DIRECT_BLADE_COST, Skills.blade_uses(3)]
 		elif spell == Build.BLINK:
@@ -353,9 +359,9 @@ const EFFECTS := {
 	Id.PALM:["手部","手掌受限",[Status.IMPACT[Id.PALM], "。"],"检查掌部和覆盖手掌的单手套。"],
 	Id.FINGERS:["手部","手指受限",[Status.IMPACT[Id.FINGERS], "。"],"先恢复手指活动，再检查手掌是否也受限。"],
 	Id.ARMS_BOUND:["手臂","前臂和手部同时受限",[Status.IMPACT[Id.ARMS_BOUND], "。"],"戴着单手套时，选带 ★ 的部位挣扎。"],
-	Id.BLINDFOLD:["眼部","戴着眼罩",[Status.IMPACT[Id.BLINDFOLD], "。"],"检查眼罩是否被马具口球固定。"],
+	Id.BLINDFOLD:["眼部","戴着眼罩",[Status.IMPACT[Id.BLINDFOLD], "。"],"检查眼罩是否被马具固定。"],
 	Id.EXHAUSTED:["体力","体力耗尽",[Status.IMPACT[Id.EXHAUSTED], "。"],"体力超过上限的一半时解除力竭，恢复正常移速和加速能力。"],
-	Id.SAGE:["魔法","装备 3 级「性爱魔法？」后达到高潮",[Status.IMPACT[Id.SAGE], "。上限 1 层。"],"施法仍需魔力、咏唱和冷却。法术生效后消耗。"],
+	Id.SAGE:["魔法","装备 3 级「性爱魔法？」后达到高潮",[Status.IMPACT[Id.SAGE], "。上限 1 层。"],"法术生效后消耗。取消施法或失去目标时保留。"],
 	Id.AROUSAL:["快感","快感超过 50%","力量和灵巧各降 1 点。快感达到上限的 60%、70%、80%、90% 时各再降 1 点。未装备「性爱魔法？」时，施法成功率也会下降。","暂停会增加快感的动作，或施放净心咒。"],
 	Id.CLIMAX:["快感","快感达到上限","基础持续 5 秒，期间无法行动。快感默认清零，选择「余温」后保留上限的 10% 或 20%。","指针进入绿区时按一下，忍住后只发出小声。口球和累计次数会增加难度。出现「忍不住了」时次数清零。"],
 	Id.AFTERGLOW:["快感","高潮结束","基础持续 30 秒。超出快感上限的比例越高，高潮和余韵持续越久。快感增量、体力上限、移速和体术伤害减半，体术攻击间隔 +50%。","余韵期间，坐着或躺着挪动同样的距离不会额外消耗体力。"],

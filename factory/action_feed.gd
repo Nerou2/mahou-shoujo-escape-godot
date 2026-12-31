@@ -34,6 +34,7 @@ func configure(player: Actor, source: Portrait, anchor: Control, modals: Array[C
 	actor = player
 	portrait = source
 	commands = anchor
+	commands.side.item_rect_changed.connect(_arrange.bind(0.0))
 	windows = modals
 	actor.pleasure.climax.connect(_on_climax)
 	actor.pleasure.voice_resolved.connect(_voice_result)
@@ -169,8 +170,9 @@ func _arrange(delta: float) -> void:
 					anchor.x = window.position.x - 8
 				elif window.position.y >= stack.y + 8:
 					anchor.y = window.position.y - 8
-		if commands.preview.visible:
-			var popup: Rect2 = commands.preview.get_global_rect()
+		for overlay: Control in [commands.preview, commands.hud.action_strip]:
+			if not overlay.visible: continue
+			var popup := overlay.get_global_rect()
 			if popup.end.x > anchor.x - lines[0].size.x and popup.position.x < anchor.x:
 				anchor.y = minf(anchor.y, popup.position.y - 8)
 		corner = get_global_transform().affine_inverse() * anchor

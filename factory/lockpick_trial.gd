@@ -4,6 +4,7 @@ const Keys := preload("res://factory/key_bindings.gd")
 
 enum Result { CANCEL, OPEN, BROKEN }
 const Binding := preload("res://player/restraint.gd")
+const Terms := preload("res://factory/terms.gd")
 const Pleasure := preload("res://player/pleasure.gd")
 const Face := preload("res://factory/lockpick_face.gd")
 const Backdrop := preload("res://factory/lockpick_backdrop.gdshader")
@@ -40,9 +41,11 @@ var flash := 0.0
 var last_hit := false
 var strike_at := -1.0
 var outcome := -1
+var pause_menu
 var was_paused := false
 var finished: Callable
 var layer: CanvasLayer
+var interruption := preload("res://factory/break_feedback.gd").new()
 var event_log: Control
 var face := Face.new()
 var feedback := AudioStreamPlayer.new()
@@ -62,7 +65,7 @@ static func begin(actor: CharacterBody2D, lock: Object, factor: float, callback:
 	if saved.is_empty():
 		var dex: int = actor.dexterity_at(part)
 		if lock is Binding:
-			trial.layout(lock.difficulty, lock.action_dexterity(dex))
+			trial.layout(lock.difficulty, lock.action_dexterity(dex), 0, Terms.rank("extra_pin"))
 		else:
 			trial.layout(lock.pick_difficulty, dex, required_hits)
 		trial.preparation = 0.25 * maxf(1.0, factor)
@@ -79,7 +82,10 @@ static func begin(actor: CharacterBody2D, lock: Object, factor: float, callback:
 	trial.layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	actor.get_parent().add_child(trial.layer)
 	trial.layer.add_child(trial)
+	trial.add_child(trial.interruption)
+	actor.disrupted.connect(trial._on_disrupted)
 	trial.add_to_group(&"active_lockpick")
+	trial.pause_menu = actor.get_node_or_null("../Overlay/Location/PauseMenu")
 	trial.event_log = actor.get_node_or_null("../Overlay/Location/EventLog")
 	if trial.event_log: trial.event_log.show_over_trial(trial, PAUSE_RECT.end.y + 12.0)
 	trial.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -97,6 +103,11 @@ func _physics_process(delta: float) -> void:
 	# Only the lockpick and motor clocks run while the world is suspended.
 	if finished.is_valid() and outcome < 0 and _actor and get_tree().paused and not _actor.menu_paused:
 		_actor._advance_vibration(delta)
+
+func _on_disrupted(reason: int) -> void:
+	# This trial owns a separate canvas while the main HUD is paused.
+	if reason in [_actor.Disruption.RELEASE,_actor.Disruption.MOTOR_RELEASE]:
+		interruption.disrupted(Vector2(size.x*.5,size.y*.19),reason)
 
 func _release_controls() -> bool:
 	if not finished.is_valid() or outcome >= 0 or ready_in > 0.0: return false
@@ -137,7 +148,7 @@ func _ready() -> void:
 	add_child(feedback)
 	resized.connect(_place_face)
 	_place_face()
-	accessibility_name = "撬锁 · " + subject
+	accessibility_name = tr("撬锁 · ") + tr(subject)
 	var device := _actor.get_node_or_null("../InputDevice") if _actor else null
 	_input_hint(device.using_touch if device else touch_mode, device.using_gamepad if device else false)
 
@@ -151,18 +162,18 @@ func _input_hint(touch: bool, pad: bool) -> void:
 	touch_mode = touch
 	pad_mode = pad
 	if touch:
-		accessibility_description = "钥匙移到蓝条上时点按或拨一下摇杆。"
+		accessibility_description = tr("钥匙移到蓝条上时点按或拨一下摇杆。")
 	elif pad:
-		accessibility_description = "钥匙移到蓝条上时按 A，每段按一次。Start 暂停，B 退出。"
+		accessibility_description = tr("钥匙移到蓝条上时按 A，每段按一次。Start 暂停，B 退出。")
 	else:
-		accessibility_description = "钥匙移到蓝条上时按 %s、回车或单击左键，每段按一次。%s 暂停，Esc 退出。" % [Keys.label(&"pick_hit"),Keys.label(&"trial_pause")]
+		accessibility_description = tr("钥匙移到蓝条上时按 %s、回车或单击左键，每段按一次。%s 暂停，Esc 退出。") % [Keys.label(&"pick_hit"),Keys.label(&"trial_pause")]
 
 func _place_face() -> void:
 	face.position = (size * 0.5 + Vector2(-40, -9)).round()
 
-func layout(difficulty: int, dexterity: int, required_hits := 0) -> void:
+func layout(difficulty: int, dexterity: int, required_hits := 0, extra_hits := 0) -> void:
 	level = clampi(difficulty, 1, LENGTHS.size())
-	var count := required_hits if required_hits > 0 else level + 1
+	var count := required_hits if required_hits > 0 else level + 1 + extra_hits
 	var available := 1.0 - 2.0 * MARGIN - (count - 1) * GAP
 	var length := minf(LENGTHS[level - 1] + 0.004 * maxi(dexterity, 0), available / count)
 	# Sort the free offsets, then add the guaranteed width and gap for each slot.
@@ -211,11 +222,11 @@ func _input(event: InputEvent) -> void:
 		_input_hint(false, true)
 	elif click or (event is InputEventKey and event.pressed):
 		_input_hint(false, false)
-	if (event is InputEventKey and event.pressed and not event.echo and Keys.matches(event,&"trial_pause")) or (pad and event.button_index == JOY_BUTTON_START) or (press and PAUSE_RECT.has_point(event.position)):
+	if pause_menu and ((event is InputEventKey and event.pressed and not event.echo and Keys.matches(event,&"trial_pause")) or (pad and event.button_index == JOY_BUTTON_START) or (press and PAUSE_RECT.has_point(event.position))):
 		stick.clear()
 		_motor_audio(false)
 		layer.hide()
-		get_node("../../Overlay/Location/PauseMenu").pause_trial(self)
+		pause_menu.pause_trial(self)
 		return
 	if outcome >= 0: return
 	if event.is_action_pressed("ui_cancel") or (pad and event.button_index == JOY_BUTTON_B) or (press and event.position.distance_to(_close_center()) <= 30.0):
@@ -260,6 +271,7 @@ func end(result: Result) -> void:
 	finished = Callable()
 	_actor.external_qte_release = Callable()
 	_actor.actions_interrupted.disconnect(_cancel)
+	_actor.disrupted.disconnect(_on_disrupted)
 	_motor_audio(false)
 	remove_from_group(&"active_lockpick")
 	get_tree().paused = was_paused
@@ -379,14 +391,16 @@ func _counter(at: Vector2, success: bool, count: int, total: int) -> void:
 
 func _draw() -> void:
 	var c := (size * 0.5).round()
-	var pause := PAUSE_RECT.position + Vector2(30,30)
-	draw_circle(pause, 24, Color("#18253588"),true,-1,true)
-	for x in [-5,5]:
-		draw_line(pause+Vector2(x,-9),pause+Vector2(x,9),WHITE,4.0,true)
+	if pause_menu:
+		var pause := PAUSE_RECT.position + Vector2(30,30)
+		draw_circle(pause, 24, Color("#18253588"),true,-1,true)
+		for x in [-5,5]:
+			draw_line(pause+Vector2(x,-9),pause+Vector2(x,9),WHITE,4.0,true)
+		if not touch_mode:
+			var pause_key := "Start" if pad_mode else Keys.label(&"trial_pause")
+			_text(pause+Vector2(58,6),pause_key,Keys.fit_key(FontFace,pause_key,56,18),PALE,60)
 	var close := _close_center()
 	if not touch_mode:
-		var pause_key := "Start" if pad_mode else Keys.label(&"trial_pause")
-		_text(pause+Vector2(58,6),pause_key,Keys.fit_key(FontFace,pause_key,56,18),PALE,60)
 		_text(close+Vector2(-53,6),"B" if pad_mode else "Esc",18,PALE,46)
 	draw_circle(close, 24, Color("#18253588"),true,-1,true)
 	for sign_x in [-1,1]:

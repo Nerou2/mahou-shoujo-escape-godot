@@ -254,7 +254,8 @@ func check_terms() -> void:
 	var center=Vector2(key)*plates.GRID
 	var wire=wires[3]
 	var contact=wire.strip.get_center()
-	Terms.install({"plate_range":3,"tamper":1,"signal":1,"rearm":1})
+	# Old saves still dispatch every nearby guard.
+	Terms.install({"plate_range":3,"tamper":1,"signal":1,"rearm":1},{},true)
 	check(not plates.decoy_trigger(center+Vector2(13.6,0)),"outside wider plate")
 	plates.contact_rng.seed=130
 	var unit=lines.encounter.units[0]
@@ -274,6 +275,18 @@ func check_terms() -> void:
 	beam.cooldown=0.0
 	lines._trigger(beam,beam.strip.get_center(),true)
 	check(beam.cooldown==0,"protected beam")
+	Terms.install({"junction":2,"tamper":1})
+	var orders=lines.encounter.orders
+	nearby.mode=nearby.Mode.PATROL
+	plates.after_trigger(center,true,plates.Kind.ALARM)
+	lines._trigger(beam,beam.strip.get_center(),true)
+	check(orders.runs.is_empty(),"no second dispatch for alarm traps or infrared")
+	nearby.mode=nearby.Mode.PATROL
+	lines._trigger(wire,contact,true)
+	check(orders.runs.size()==1 and orders.runs.values()[0].left==40.0,"tripwire dispatches one patrol to a junction")
+	Terms.install({"junction":1})
+	plates.after_trigger(contact,true,plates.Kind.BIND)
+	check(orders.runs.size()==1 and orders.runs.values()[0].left==20.0,"quiet trap updates existing junction patrol")
 	Terms.install({"rearm":1})
 	check(not plates.decoy_trigger(center+Vector2(9.1,0)),"normal plate range")
 	check(plates.decoy_trigger(center) and plates.spent.has(key),"timer starts")

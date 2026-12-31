@@ -21,15 +21,15 @@ var keys := PackedStringArray(["A", "D"])
 
 func set_controls(touch: bool, pad := false, mouse := false) -> void:
 	if touch:
-		keys = PackedStringArray(["向左","向右"])
-		accessibility_description = "按住亮起的一侧，或向那一侧拖动。两侧都亮时，用双指同时按住。"
+		keys = PackedStringArray([tr("向左"),tr("向右")])
+		accessibility_description = tr("按住亮起的一侧，或向那一侧拖动。两侧都亮时，用双指同时按住。")
 	elif pad:
 		keys = PackedStringArray(["LT","RT"])
-		accessibility_description = "LT / RT 分别控制左右两侧。"
+		accessibility_description = tr("LT / RT 分别控制左右两侧。")
 	else:
 		var bindings := [Keys.label(&"move_west"),Keys.label(&"move_east")]
-		keys = PackedStringArray(["左键","右键"] if mouse else bindings)
-		accessibility_description = "%s / %s 或鼠标左右键分别控制左右两侧。" % bindings
+		keys = PackedStringArray([tr("左键"),tr("右键")] if mouse else bindings)
+		accessibility_description = tr("%s / %s 或鼠标左右键分别控制左右两侧。") % bindings
 	queue_redraw()
 
 func key_origin(side: int) -> Vector2:
@@ -76,9 +76,11 @@ func _draw() -> void:
 func _draw_progress() -> void:
 	var font := get_theme_default_font()
 	var percent := preload("res://factory/restraint_meter.gd").format_amount(round_state.quality() * 100.0) + "%"
-	draw_string(font,Vector2(0,25),tr("本轮进度"),HORIZONTAL_ALIGNMENT_LEFT,-1,19,Style.Print)
+	var title := tr("本轮进度")
+	draw_string(font,Vector2(0,25),title,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Style.Print)
 	draw_string(Style.Display,Vector2(0,27),percent,HORIZONTAL_ALIGNMENT_RIGHT,size.x,26,Instrument.Active)
 	var start := 122.0 if round_state.full_round_only and round_state.phase != Round.Phase.FINISHED else 98.0
+	start = maxf(start,ceilf(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+14)
 	var width := size.x-start-94
 	var y := 23.0
 	var scored := round_state.scored_steps()

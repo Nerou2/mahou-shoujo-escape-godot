@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+uniform bool travelling = false;
 uniform float coverage : hint_range(0.0, 1.0) = 0.0;
 
 float star(vec2 p) {
@@ -33,6 +34,6 @@ void fragment() {
 	float ring = 1.0-smoothstep(0.0,0.0016,abs(r-orbit));
 	float sparks = star((abs(z)-vec2(orbit,0.0))/0.011) + star((abs(z)-vec2(0.0,orbit))/0.011);
 	float emblem = star(z/0.045) + 0.44*star(vec2(z.x+z.y,z.y-z.x)/0.024);
-	color += t * (gold*(emblem + sparks + ring*0.52) + vec3(0.45,0.31,0.76)*exp(-36.0*r));
+	if (!travelling) color += t * (gold*(emblem + sparks + ring*0.52) + vec3(0.45,0.31,0.76)*exp(-36.0*r));
 	COLOR = vec4(color,max(mask, t * min(1.0,emblem + sparks + ring)));
 }

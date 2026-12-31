@@ -213,7 +213,13 @@ func _shield(s,p,b) -> void:
 	b._update_behavior(b.left-.01)
 	check(e.iron_mounts.size()==count and b.act==b.Act.DEPLOY,"no early deployment")
 	b._update_behavior(.01)
-	check(e.iron_mounts.size()==count+1 and e.iron_mounts.back().global_position==b.global_position and b.act==b.Act.RETRACT,"place exactly once before recovery")
+	check(e.iron_mounts.size()==count+1 and b.act==b.Act.RETRACT,"place exactly once before recovery")
+	var site: Vector2 = e.iron_mounts.back().global_position
+	var offset: Vector2 = site-b.global_position
+	check(offset.dot(b.shield_axis())<0 and offset.dot(b.global_transform.x)<0 and offset.length()>2*b.hull_radius,"deploy clear of the chassis behind the shield")
+	check(site.is_equal_approx(b._art.deploy_site) and e.grid_for(b).clear_between(b.global_position,site),"deployment effect follows a reachable mount")
+	var alternate: Vector2 = b._deployment_site()
+	check(alternate.is_finite() and (alternate-b.global_position).dot(b.aim)<0 and alternate.distance_to(site)>2*b.hull_radius,"a second turret fits behind iron without stacking")
 	var retract = s.RunState._take(b,b.FIELDS)
 	check(b.valid_state(retract,0),"save recovery")
 	b._update_behavior(b.DEPLOY_RECOVERY-.01)
@@ -356,6 +362,26 @@ func _peeks(s,p,b) -> void:
 	b.disengage()
 	b._forget_peeks()
 	b.lane_wait = 0
+
+func _deploy_at_door(p,b) -> void:
+	var e = b.encounter
+	var d = e._doors_by_room["档案室"][0]
+	var count: int = e.iron_mounts.size()
+	p.global_position = d.to_global(Vector2(-3,-60))
+	b.global_position = d.to_global(Vector2(-3,-16))
+	b.force_update_transform()
+	check(d.open_for_enemy(p),"open archive for deployment")
+	b.shield_road = Vector2.ZERO
+	b.shield_source = p.global_position
+	b._begin_deployment()
+	var expected: Vector2 = d.to_global(Vector2(-3,b.DEPLOY_RANGE-16))
+	check(b._art.deploy_site.is_equal_approx(expected),"clear doorway permits a straight rear deployment")
+	b._update_behavior(b.DEPLOY_WINDUP*.5)
+	check(d.close_for_enemy(p) and e.grid_for(b).can_stand(expected),"door closes with floor still clear beyond it")
+	b._update_behavior(b.left)
+	check(e.iron_mounts.size()==count and b.act==b.Act.RETRACT and not b._art.deploy_site.is_finite(),"blocked rear skips deployment without placing through a door")
+	b._update_behavior(b.left)
+	check(b.act==b.Act.FREE,"blocked deployment releases iron")
 
 func _obstacles(s,p,b) -> void:
 	var e = b.encounter
@@ -706,6 +732,7 @@ func run() -> void:
 	_combat(s,p,b)
 	_lanes(p,b)
 	await _peeks(s,p,b)
+	_deploy_at_door(p,b)
 	_obstacles(s,p,b)
 	await _legacy_transfer(s,p,b)
 	print("IRON COMBAT ",checks," checks ", failures," errors")

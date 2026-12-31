@@ -8,14 +8,18 @@ const Night := preload("res://factory/night_ui.gd")
 const Style := preload("res://factory/interface_finish.gd")
 const Device := preload("res://factory/input_device.gd")
 
+const Keys := preload("res://factory/key_bindings.gd")
 const PAGE_SIZE := 4
 const PAGE_COUNT := Slots.COUNT / PAGE_SIZE
 
 var stage
 var saving := false
+var creating := false
 var page := 0
 var tabs: Array[Button] = []
 var rows: Array[Button] = []
+var auto_row := Button.new()
+var auto_record := {}
 # Keep only the displayed fields and revision. Applying a choice re-reads the full slot.
 var records: Array[Dictionary] = []
 var occupancy := Style.label("",20,Style.Quiet)
@@ -82,7 +86,7 @@ func _ready() -> void:
 	icon.custom_minimum_size.x = 26
 	icon.draw.connect(func(): draw_tray(icon, icon.size * .5, saving))
 	header.add_child(icon)
-	header.add_child(Style.label("存档" if saving else "读档", 30, Style.Paper, true))
+	header.add_child(Style.label("新游戏" if creating else ("存档" if saving else "读取存档"), 30, Style.Paper, true))
 	header.add_child(occupancy)
 	header.add_spacer(false)
 	for i in PAGE_COUNT:
@@ -98,9 +102,16 @@ func _ready() -> void:
 		header.add_child(tab)
 		Device.bind_menu_accept(tab)
 		tabs.append(tab)
+	auto_row.custom_minimum_size.y = 64
+	Night.action(auto_row)
+	auto_row.pressed.connect(_choose.bind(Slots.AUTO))
+	auto_row.focus_entered.connect(_focus_slot.bind(-1))
+	auto_row.draw.connect(_draw_auto)
+	column.add_child(auto_row)
+	Device.bind_menu_accept(auto_row)
 	grid.add_theme_constant_override("separation",16)
 	column.add_child(grid)
-	if saving:
+	if saving and stage:
 		blocked = State.blocked(stage)
 	for i in Slots.COUNT:
 		var button := Button.new()
@@ -141,7 +152,7 @@ func _ready() -> void:
 		Device.bind_menu_accept(button)
 		footer.add_child(button)
 		button.pressed.connect(_jump.bind(button))
-	recent.tooltip_text = "跳到最新存档"
+	recent.tooltip_text = "跳到最新的手动存档"
 	vacant.tooltip_text = "跳到首个空存档"
 	message = Style.label(blocked,18,Style.Quiet)
 	message.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -166,16 +177,23 @@ func _ready() -> void:
 	back.pressed.connect(_back)
 	confirm.pressed.connect(_apply)
 	records.resize(rows.size())
+	_refresh_slot(Slots.AUTO)
 	for i in rows.size():
-		_set_slot(i,Slots.read(i+1))
+		_refresh_slot(i+1)
 	var used := _enable_rows()
-	if not saving and used == 0: message.text = "暂无存档"
+	if not saving and used == 0 and auto_record.is_empty(): message.text = "暂无存档"
 	var focus := _empty if saving and _empty >= 0 else _latest
+	var active: int = Slots.Session.current.number if stage and Slots.Session.current else 0
+	if active >= 1 and active <= Slots.COUNT: focus = active-1
 	_show_page(maxi(0,focus) / PAGE_SIZE, focus)
+	if not auto_row.disabled and (active == Slots.AUTO or (not stage and (_latest < 0 or auto_record.data.time >= records[_latest].data.time))):
+		auto_row.grab_focus()
 	Style.reveal(panel)
 
 func _focus_slot(index: int) -> void:
-	_column = index % PAGE_SIZE
+	if index >= 0:
+		_column = index % PAGE_SIZE
+		auto_row.focus_neighbor_bottom = auto_row.get_path_to(rows[index])
 	if timeline.visible:
 		var pos := history.find(index)
 		if pos>=0 and (pos<_offset or pos>=_offset+HISTORY_SIZE):
@@ -218,7 +236,9 @@ func _sync_history() -> void:
 		var index := history[_offset+j]
 		var data: Dictionary = records[index].data
 		key.disabled = not blocked.is_empty()
-		key.text = "%02d  %s  %s" % [index+1,data.room.left(5),data.time.substr(11,5)]
+		var room := tr(data.room)
+		key.text = "%02d    %s\n%s" % [index+1,data.time.substr(11,5),room]
+		key.add_theme_font_size_override("font_size",Keys.fit_key(key.get_theme_font("font"),room,150,17))
 		key.tooltip_text = rows[index].tooltip_text
 		key.accessibility_name = rows[index].accessibility_name
 		key.set_pressed_no_signal(false)
@@ -259,6 +279,7 @@ func _show_page(index: int, focus := -1, direction := 0) -> void:
 		_turn = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_turn.tween_method(_turn_frame,1.0,0.0,.28)
 	page = index
+	auto_row.focus_neighbor_top = auto_row.get_path_to(tabs[page])
 	for i in tabs.size():
 		tabs[i].set_pressed_no_signal(i == page)
 	for i in rows.size():
@@ -267,6 +288,9 @@ func _show_page(index: int, focus := -1, direction := 0) -> void:
 			focus = i
 	if focus >= 0 and not rows[focus].disabled:
 		rows[focus].grab_focus()
+	elif not auto_row.disabled:
+		auto_row.focus_neighbor_bottom = NodePath()
+		auto_row.grab_focus()
 	else:
 		tabs[page].grab_focus()
 		for key in jumps: key.set_pressed_no_signal(false)
@@ -295,31 +319,73 @@ func _draw_tab(index: int) -> void:
 func _slot_flags(record: Dictionary) -> String:
 	var flags := PackedStringArray()
 	var id := Slots.Progress.run_slot(record.data)
-	if id == 1: flags.append(tr("预设局"))
+	if record.data.hardcore: flags.append(tr("硬核"))
+	if record.data.has("level"): flags.append("Lv.%d" % record.data.level)
 	elif id >= 2: flags.append(tr("槽位 %d") % id)
-	if record.data.debug: flags.append("调试")
-	if record.get("backup",false): flags.append("备份")
+	if record.data.debug: flags.append(tr("调试"))
+	if record.get("backup",false): flags.append(tr("备份"))
 	return " · ".join(flags)
 
+func _refresh_slot(slot: int) -> Dictionary:
+	var record := Slots.read(slot)
+	if slot == Slots.AUTO:
+		auto_record = _describe_slot(auto_row,tr("自动存档"),record)
+	else:
+		_set_slot(slot-1,record)
+	return record
+
 func _set_slot(i: int, record: Dictionary) -> void:
+	records[i] = _describe_slot(rows[i],"%02d" % (i+1),record)
+	tabs[i / PAGE_SIZE].queue_redraw()
+
+func _describe_slot(button: Button, title: String, record: Dictionary) -> Dictionary:
 	if record.has("data"):
 		var data: Dictionary = record.data
 		record = record.duplicate()
-		var seconds := int(data.get("run_seconds",0))
-		var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60] if data.has("run_seconds") else ""
-		record.data = {"time":data.time, "room":data.room, "debug":data.debug, "duration":duration, "alert":data.shift.alert}
+		var total := Slots.Session.duration(data.get("profile",{}))
+		var seconds := int(total if total > 0 else data.get("run_seconds",0))
+		var duration := "%02d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60] if total > 0 or data.has("run_seconds") else ""
+		record.data = {"time":data.time, "room":data.room, "debug":data.debug, "duration":duration, "alert":-1 if data.has("residence") or data.has("start") else data.shift.alert}
+		record.data.hardcore = data.get("hardcore",false)
+		if data.has("profile"): record.data.level = Slots.Progress.level_at(data.profile.progress.escape.credit)
 		if data.get("preset",false): record.data.preset = true
 		if data.has("slot"): record.data.slot = data.slot
-	records[i] = record
-	var caption: String = record.get("error","空存档")
+	var caption := tr(record.get("error","空存档"))
 	if record.has("data"):
-		caption = ("%s %s %s" % [record.data.room, record.data.time, _slot_flags(record)]).strip_edges()
-		caption += "　%s　警戒 %s" % [record.data.duration,record.data.alert]
-	var button := rows[i]
-	button.accessibility_name = "%02d　%s" % [i+1,caption]
+		caption = ("%s %s %s" % [tr(record.data.room), record.data.time, _slot_flags(record)]).strip_edges()
+		if not record.data.duration.is_empty(): caption += "　"+record.data.duration
+		if record.data.alert >= 0: caption += tr("　警戒 %s") % record.data.alert
+		if stage and button == auto_row and record.data.hardcore: caption += "　" + tr("仅限主界面读取")
+	button.accessibility_name = title + "　" + caption
 	button.tooltip_text = caption if not record.is_empty() else ""
 	button.queue_redraw()
-	tabs[i / PAGE_SIZE].queue_redraw()
+	return record
+
+func _draw_auto() -> void:
+	var font := auto_row.get_theme_font("font")
+	var w := auto_row.size.x
+	var y := auto_row.size.y*.5
+	var selected := pending == Slots.AUTO
+	var ink := Style.Gold if selected else (Style.Quiet if auto_row.disabled else Style.Print)
+	var edge := Style.Gold if selected else (Style.Quiet if auto_row.disabled else Style.Mint)
+	Night.wash(auto_row,Rect2(4,4,w-8,y*2-8),Color(edge,.12),Color(edge,0))
+	Night.orbit(auto_row,Vector2(36,y),15,edge)
+	Style.spark(auto_row,Vector2(36,y),8,edge)
+	var title := tr("自动存档")
+	auto_row.draw_string(font,Vector2(68,y+7),title,HORIZONTAL_ALIGNMENT_LEFT,112,Keys.fit_key(font,title,112,21),edge)
+	if not auto_record.has("data"):
+		var text := tr(auto_record.get("error","空存档"))
+		auto_row.draw_string(font,Vector2(198,y+6),text,HORIZONTAL_ALIGNMENT_LEFT,w-220,Keys.fit_key(font,text,w-220,18),Style.Quiet if auto_record.is_empty() else Style.Gold)
+		return
+	var data: Dictionary = auto_record.data
+	var room := tr(data.room) if not data.room.is_empty() else "—"
+	var status := tr("自宅") if data.alert < 0 else tr("　%s　警戒 %s") % [data.duration,data.alert]
+	var flags := _slot_flags(auto_record)
+	if stage and data.hardcore and not delete_mode.button_pressed: flags += "　" + tr("仅限主界面读取")
+	auto_row.draw_string(font,Vector2(198,y+7),room,HORIZONTAL_ALIGNMENT_LEFT,186,Keys.fit_key(font,room,186,21),ink)
+	auto_row.draw_string(font,Vector2(398,y+6),data.time,HORIZONTAL_ALIGNMENT_LEFT,210,18,Style.Quiet)
+	auto_row.draw_string(font,Vector2(626,y+6),status,HORIZONTAL_ALIGNMENT_LEFT,206,Keys.fit_key(font,status,206,18),ink)
+	auto_row.draw_string(font,Vector2(846,y+6),flags,HORIZONTAL_ALIGNMENT_RIGHT,w-868,Keys.fit_key(font,flags,w-868,17),Style.Gold)
 
 func _draw_slot(i: int) -> void:
 	var button := rows[i]
@@ -364,14 +430,15 @@ func _draw_slot(i: int) -> void:
 		if saving: button.draw_line(c - Vector2(0,10), c + Vector2(0,10), tint, 2)
 		return
 	if record.has("error"):
-		button.draw_string(font, Vector2(12,180), record.error, HORIZONTAL_ALIGNMENT_CENTER, w-24, 18, Style.Gold)
+		var error := tr(record.error)
+		button.draw_string(font, Vector2(12,180), error, HORIZONTAL_ALIGNMENT_CENTER, w-24, Keys.fit_key(font,error,w-24,18), Style.Gold)
 		return
 	var data: Dictionary = record.data
 	var flags := _slot_flags(record)
 	if not flags.is_empty():
-		button.draw_string(font, Vector2(14,26), flags, HORIZONTAL_ALIGNMENT_RIGHT, w-28, 16, Style.Gold)
-	var room: String = data.room if not data.room.is_empty() else "—"
-	button.draw_string(font, Vector2(12,141), room, HORIZONTAL_ALIGNMENT_CENTER, w-24, 24, ink)
+		button.draw_string(font, Vector2(38,26), flags, HORIZONTAL_ALIGNMENT_RIGHT, w-52, Keys.fit_key(font,flags,w-52,16), Style.Gold)
+	var room: String = tr(data.room) if not data.room.is_empty() else "—"
+	button.draw_string(font, Vector2(12,141), room, HORIZONTAL_ALIGNMENT_CENTER, w-24, Keys.fit_key(font,room,w-24,24), ink)
 	var stamp: String = data.time if button.has_focus() or button.is_hovered() or selected else data.time.left(16)
 	button.draw_string(font, Vector2(12,169), stamp, HORIZONTAL_ALIGNMENT_CENTER, w-24, 19, Style.Quiet)
 
@@ -381,6 +448,9 @@ func _draw_slot(i: int) -> void:
 		button.draw_polyline(PackedVector2Array([center+Vector2(0,-5),center,center+Vector2(4,2)]),Style.Mint,1.6,true)
 		button.draw_string(font,center+Vector2(16,6),data.duration,HORIZONTAL_ALIGNMENT_LEFT,130,18,Style.Print)
 	var alert: int = data.alert
+	if alert < 0:
+		button.draw_string(font,Vector2(w-162,210),tr("自宅"),HORIZONTAL_ALIGNMENT_RIGHT,140,18,Style.Mint)
+		return
 	var rank := Slots.Alert.tier_for(alert)
 	var color: Color = [Style.Mint,Style.Highlight,Style.Gold,Color("#ff9c9c")][rank]
 	for bar in 4:
@@ -395,21 +465,30 @@ func _toggle_delete(enabled: bool) -> void:
 	_enable_rows()
 	_show_page(page)
 
+func _auto_disabled() -> bool:
+	if delete_mode.button_pressed: return auto_record.is_empty()
+	return saving or creating or not auto_record.has("data") or (stage != null and auto_record.data.hardcore)
+
+func _set_disabled(row: Button, disabled: bool) -> void:
+	row.disabled = disabled
+	row.focus_mode = FOCUS_NONE if disabled else FOCUS_ALL
+	row.mouse_default_cursor_shape = CURSOR_ARROW if disabled else CURSOR_POINTING_HAND
+
 func _enable_rows() -> int:
 	var previous := _latest
 	history.clear()
 	_empty = -1
 	for tab in tabs: tab.disabled = false
+	_set_disabled(auto_row,_auto_disabled())
 	var used := 0
 	for i in rows.size():
 		if not records[i].is_empty(): used += 1
 		elif _empty < 0: _empty = i
 		if records[i].has("data"): history.append(i)
 		if delete_mode.button_pressed:
-			rows[i].disabled = records[i].is_empty()
+			_set_disabled(rows[i],records[i].is_empty())
 		else:
-			rows[i].disabled = not blocked.is_empty() or (not saving and not records[i].has("data"))
-		rows[i].mouse_default_cursor_shape = CURSOR_ARROW if rows[i].disabled else CURSOR_POINTING_HAND
+			_set_disabled(rows[i],not blocked.is_empty() or (not saving and not records[i].has("data")))
 	history.sort_custom(func(a: int,b: int):
 		var t: String = records[a].data.time
 		if t==records[b].data.time:
@@ -426,26 +505,28 @@ func _enable_rows() -> int:
 				tabs[index / PAGE_SIZE].queue_redraw()
 	recent.visible = _latest >= 0
 	vacant.visible = saving and _empty >= 0 and blocked.is_empty()
-	if recent.visible: recent.text = tr("最新　%02d") % (_latest+1)
+	if recent.visible: recent.text = tr("最新手动档 %02d") % (_latest+1)
 	if vacant.visible: vacant.text = tr("空档　%02d") % (_empty+1)
-	delete_mode.visible = used > 0
+	delete_mode.visible = used > 0 or not auto_record.is_empty()
 	if delete_mode.button_pressed: vacant.hide()
 	occupancy.text = "%d / %d" % [used, Slots.COUNT]
 	return used
 
 func _choose(slot: int) -> void:
 	if pending or _swiped: return
+	var choice := auto_row if slot == Slots.AUTO else rows[slot-1]
+	if choice.disabled: return
 	_stop_saved()
 	pending = slot
 	if delete_mode.button_pressed:
-		if records[slot-1].is_empty():
-			pending = 0
-			return
 		deletion = Slots.deletion_revision(slot)
-	elif saving and records[slot-1].is_empty():
+	elif saving:
 		# A second instance may have filled an empty slot since the menu opened.
-		_set_slot(slot-1,Slots.read(slot))
-	if not delete_mode.button_pressed and ((saving and records[slot-1].is_empty()) or (not saving and not stage)):
+		if records[slot-1].is_empty(): _refresh_slot(slot)
+		if records[slot-1].is_empty():
+			_apply()
+			return
+	elif not stage:
 		_apply()
 		return
 	delete_mode.hide()
@@ -455,36 +536,43 @@ func _choose(slot: int) -> void:
 	older.disabled = true
 	for key in jumps: key.disabled = true
 	for tab in tabs: tab.disabled = true
-	for row in rows:
-		row.disabled = true
-		row.mouse_default_cursor_shape = CURSOR_ARROW
-		if row.visible and row != rows[slot-1]: row.modulate.a = .5
-	message.text = "覆盖当前存档？" if saving else "读取后，未保存的进度会丢失。"
+	for row in rows + [auto_row]:
+		_set_disabled(row,true)
+		if row.visible and row != choice: row.modulate.a = .5
+	message.text = "覆盖当前存档？" if saving else "读档将丢失未保存的进度。"
 	back.text = "取消"
-	confirm.text = (tr("覆盖 ") if saving else tr("读取 ")) + "%02d" % slot
+	confirm.text = tr("读取自动存档") if slot == Slots.AUTO else (tr("覆盖 ") if saving else tr("读取 ")) + "%02d" % slot
 	if delete_mode.button_pressed:
-		message.text = tr("删除 %02d 号存档及其备份？此操作无法撤销。") % slot
-		confirm.text = tr("删除 %02d") % slot
+		message.text = tr("永久删除自动存档及其备份？") if slot == Slots.AUTO else tr("永久删除 %02d 号存档及其备份？") % slot
+		confirm.text = tr("删除自动存档") if slot == Slots.AUTO else tr("删除 %02d") % slot
 	confirm.show()
 	Style.reveal(confirm)
 	back.grab_focus()
 
 func _apply() -> void:
-	if not pending: return
+	if not pending or (pending == Slots.AUTO and _auto_disabled()): return
 	var slot := pending
-	var shown := records[slot-1]
+	var shown := auto_record if slot == Slots.AUTO else records[slot-1]
 	if delete_mode.button_pressed:
 		var error := Slots.erase(slot,shown,deletion)
-		_set_slot(slot-1,Slots.read(slot))
-		if saved_slot == slot and records[slot-1].is_empty(): saved_slot = 0
-		_reset(error if not error.is_empty() else "已删除 %02d 号存档" % slot)
+		var remaining := _refresh_slot(slot)
+		if saved_slot == slot and remaining.is_empty(): saved_slot = 0
+		var removed := tr("已删除自动存档") if slot == Slots.AUTO else tr("已删除 %02d 号存档") % slot
+		_reset(error if not error.is_empty() else removed)
 		return
-	var saved := saving and Slots.write(slot,State.capture(stage),shown)
-	var current := Slots.read(slot)
-	_set_slot(slot-1,current)
+	var saved := false
+	if creating:
+		saved = Slots.write(slot,Slots.Profiles.entry(),shown)
+	elif saving:
+		saved = Slots.checkpoint(slot,State.capture(stage),shown)
+	var current := _refresh_slot(slot)
+	if creating and saved:
+		if not current.has("data") or not Slots.load_run(get_tree(),current.data,slot,current):
+			_reset("新游戏读取失败")
+		return
 	if saved:
 		saved_slot = slot
-		_reset("已保存至 %02d" % slot)
+		_reset(tr("已保存至 %02d") % slot)
 		_saved_index = slot-1
 		_saved = create_tween()
 		_saved.tween_method(_saved_frame,1.0,0.0,.6)
@@ -492,8 +580,10 @@ func _apply() -> void:
 		_reset("存档已更新，请重新选择")
 	elif saving:
 		_reset("保存失败，请检查存档目录和可用空间")
-	elif not Slots.load_run(get_tree(),current.data):
-		_reset("读取失败" if Slots.Progress.owns_run(current.data) else "原档案已更换，请先恢复对应档案")
+	elif not current.has("data"):
+		_reset("存档已更新，请重新选择")
+	elif not Slots.load_run(get_tree(),current.data,slot,current):
+		_reset("读取失败" if current.data.has("profile") or Slots.Progress.owns_run(current.data) else "请先恢复此存档所属的档案")
 
 func _reset(text: String) -> void:
 	delete_mode.set_pressed_no_signal(false)
@@ -502,9 +592,9 @@ func _reset(text: String) -> void:
 	message.text = text
 	confirm.hide()
 	back.text = "返回"
-	var row := rows[pending-1]
+	var row := auto_row if pending == Slots.AUTO else rows[pending-1]
 	pending = 0
-	for button in rows:
+	for button in rows + [auto_row]:
 		if button.visible: button.modulate.a = 1.0
 	_enable_rows()
 	tabs[page].queue_redraw()

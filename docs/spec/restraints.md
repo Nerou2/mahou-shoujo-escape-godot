@@ -23,6 +23,8 @@
 | 名称 | 含义 | 表里的等级 |
 |---|---|---|
 | `mouth_piece` | 口部件 | 1 |
+| `head_harness` | 固定眼罩，主动滑脱效果减半 | 1 |
+| `plug_socket` | 口栓本体，可安装内件 | 1 |
 | `ball` | 口球 | 1 |
 | `keeps_mouth` | 换装时保留的口部件 | 1 |
 | `under_muzzle` | 受口套压制 | 1 |
@@ -31,8 +33,13 @@
 | `voice_strain` | 出声难忍，百分点 | 4、8、12、16、20、40 |
 | `accessory` | 饰品：不算拘束件数 | 1 |
 | `inserted` | 体内件 | 1 |
+| `insert_pulse` | 内置设备的单档震动基础值（百分之一点） | 15、20 |
+| `pulse_sensitivity` | 每点敏感的震动增幅（%） | 5、7 |
+| `insert_pull` | 内置设备的单次牵扯基础值（百分之一点） | 12、20 |
+| `pull_sensitivity` | 每点敏感的牵扯增幅（%） | 3、5 |
 | `egg_slot` | 占跳蛋栏，要写明塞在哪 | 1 |
 | `pull_out` | 靠拉出取下 | 1 |
+| `pull_ring` | 通过拉环借力，脱钩后须回到钩旁重新对准 | 1 |
 | `nipple_ring` | 乳环；2 能顶替 1 | 1、2 |
 | `motor` | 有电机；2 是双倍容量 | 1、2 |
 | `release_gain` | 取下时的快感 | 2、10 |
@@ -77,7 +84,7 @@
 - mouth_bound：深款有任一轨松脱为 75，否则 100；Ⅱ型恒为表值 100。
 - voice_strain：深款至少 30，其中马具口球 40。口套未松脱另加的 8 点算在全身的 `voice_strain` 里。
 
-写了 `lockable` 的种类要真能存住锁。绳索、胶带、饰品一律不写 `lockable`；其余都要写，口栓内件与Ⅱ型全身衣除外。
+写了 `lockable` 的种类要真能存住锁。绳索、手部胶带、饰品、白布口塞、布团、X 形胶带堵嘴、口栓内件和Ⅱ型全身衣不写 `lockable`，其余种类都要写。
 
 ## 全身谓词
 
@@ -129,14 +136,15 @@
 | 皮革踝铐 | 勒紧超过 100% 才并踝 |
 | 短链脚镣 | 戴着不并踝；其它踝部件都并踝，皮革踝铐例外 |
 | 马具口球 | 口套的底座；能固定眼罩 |
+| 马具口衔、马具开口器、马具口栓 | 分别进入比原款高一级的随机池（2、4、4 级），固定眼罩，不能加装口套。马具口栓沿用口栓内件规则 |
 | 口套 | 只能戴在马具口球外 |
-| 口栓、内件 | 内件单独占栏，掉了之后口栓按普通口球算 |
+| 口栓、内件 | 内件单独占栏，不单独计紧缚奖励，不享受环境加成。锁只固定口栓本体，不影响挣脱或勾出内件。内件脱落后口栓按普通口球算 |
 | 布团 | 不顶喉咙但闷气 |
 | 铃铛环 | 会响；拉力分档 |
 | 震动乳环 | 唯一带电机的乳环 |
 | 跳蛋 | 同时最多三枚，要指定塞在哪 |
 | 震动棒 | 腿根有拘束具才能戴，随它取下；没有时先配腿环 |
-| 啵啵贝（`INSERT_WAND`） | 拉力按档位走 |
+| 贝贝啵（`INSERT_WAND`）、插入式震动棒（`CLASSIC_INSERT`） | 同一栏位，抽中后等概率选择。震动和牵扯分别计算敏感增幅，额外牵扯按档位折算 |
 | 高跟鞋 | 上锁后不能滑脱；穿上时挤掉脚趾的拘束具 |
 | 全身衣Ⅰ型 | 前后两条拉链各有一把锁 |
 | 全身衣Ⅱ型 | 刺破才能挣扎；封住口部；不能上锁 |
@@ -153,7 +161,7 @@
 
 ## 改在身拘束具
 
-改完在身拘束具后的收尾只有 `player/body_parts.gd` 的 `settle_equipment()` 一处：整套重算，再按改动性质发信号。下面这些公开方法自己会走到它，优先用它们：
+改完在身拘束具后的收尾只有 `player/body_parts.gd` 的 `settle_equipment()` 一处。穿脱、上锁、换款式时重算整套状态，耐久变化时刷新状态效果，双脚并拢状态改变时同步重算移动限制。下面这些公开方法自己会走到它，优先用它们：
 
 | 要做的事 | 方法 |
 |---|---|
@@ -163,11 +171,11 @@
 | 款式与绳缚背型 | `upgrade_site()`、`apply_belt_preset()`、`straighten_upper_rope()` |
 | 开局整套穿戴 | `dress()` |
 
-`install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。身体脚本之外不直接改在身实物的字段，没有合适的公开方法就在 `player/body_parts.gd` 加一个；身体脚本内部改完照样收尾，穿脱、锁、款式用 `settle_equipment()`，只动耐久一类用 `settle_equipment(false)`。后一种缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种：这些听众要整页重画，比重算贵得多。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
+`install_binding()`、`erase_equipment()`、`erase_upper_rope()`、`set_assist_hook()` 只改不收尾，用完自己调一次 `settle_equipment()`。身体脚本之外不直接改在身实物的字段，没有合适的公开方法就在 `player/body_parts.gd` 加一个；身体脚本内部改完照样收尾，穿脱、锁、款式用 `settle_equipment()`，只动耐久一类用 `settle_equipment(false)`。后一种缓存值没变就只发 `durability_changed`，变了先发 `equipment_changed` 再发 `durability_changed`。挣扎、滑脱、钩子拖珠每帧走后一种：只有汇总状态变化时才需要整页重画。给还没穿上的新件、图鉴预览件和副本设字段不用收尾。
 
 脱件通知若发在收尾之前，听众此时收紧别的件只会发 `durability_changed`，汇总留给外层收尾。
 
-重算写进缓存的每个值都要列进 `_summary()`。漏一个，只动耐久的那类收尾就判不出变化，旧值会留在界面上。
+`_summary()` 只比较耐久变化会影响的缓存。新增这类状态时，在 `settle_equipment(false)` 对应的路径更新它，并用 `tools/verify_hud_refresh.gd` 对照整套重算结果和发出的信号。
 
 变身的进出不改任何在身件，但会改变 `effective_binding_at()` 和汇总值：改了 `miracle_rank` 之后照样调 `settle_equipment()`。玩法读生效值用 `effective_binding_at()`，存档、穿脱和终幕读实物用 `binding_at()`。
 
@@ -182,7 +190,7 @@
 必做：
 
 1. `player/restraint.gd`：`Kind` 末尾追加。
-2. `player/restraints.json`：写一行。`traits` 按「谓词」一节逐个过一遍，除腿环、肩带这类不计奖励的件外都要写 `escape_worth`。
+2. `player/restraints.json`：写一行。`traits` 按「谓词」一节逐个过一遍，腿环、肩带和口栓内件不写 `escape_worth`，其余种类都要写。
 3. 模型：`factory/body_inspector.gd` 的 `ModelPaths` 加一项。素材连同 `.import` 一起提交。
 4. 图标：`factory/gear_marks.gd` 的 `ByKind` 加一项。
 5. 图鉴：`factory/guide_catalog.gd` 的 `BINDINGS` 加一项。

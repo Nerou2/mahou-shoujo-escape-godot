@@ -2,9 +2,13 @@ shader_type canvas_item;
 uniform sampler2D plate : source_color, filter_linear, repeat_disable;
 uniform int plate_column = 0;
 uniform float painted_pair = 0.;
+uniform bool soft_edges = false;
 
 void fragment() {
 #include "res://factory/portrait_guard.gdshaderinc"
+	if (soft_edges) {
+		COLOR.a *= 1.0 - smoothstep(.73, 1.0, length(UV * 2.0 - 1.0));
+	}
 	vec2 p = UV/TEXTURE_PIXEL_SIZE;
 	ivec2 plate_size = textureSize(plate, 0);
 	if (abs(p.x-404.) < 82. && p.y > 280. && (plate_size == ivec2(420, 460) || plate_size == ivec2(210, 460))

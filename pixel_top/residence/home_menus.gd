@@ -8,6 +8,8 @@ const Presets := preload("res://factory/terms_presets.gd")
 const Archive := preload("res://factory/archive_menu.gd")
 const Build := preload("res://player/talent_build.gd")
 const Device := preload("res://factory/input_device.gd")
+const Actor := preload("res://player/player.gd")
+var actor: Actor
 var presets := Presets.new()
 var opening_seed := randi()
 var draft: Dictionary = presets.entries.get(Presets.LAST,{}).duplicate(true)
@@ -33,9 +35,18 @@ func book() -> void:
 	)
 	add_child(page)
 
+func cabinet() -> void:
+	show()
+	var page := preload("res://pixel_top/residence/gear_cabinet.gd").new()
+	page.actor = actor
+	page.closed.connect(hide)
+	add_child(page)
+
 func wardrobe() -> void:
 	show()
 	var page := preload("res://pixel_top/residence/outfits.gd").new()
+	page.profile = actor.build.progress
+	page.closed.connect(actor.marker.queue_redraw)
 	page.closed.connect(hide)
 	add_child(page)
 
@@ -57,7 +68,12 @@ func _pack(keys: Array) -> void:
 	cargo = keys
 	hide()
 
+func can_depart() -> bool:
+	# A transformation temporarily masks the equipment still worn underneath.
+	return actor.body._worn.is_empty()
+
 func depart() -> void:
+	if not can_depart(): return
 	var build := Build.new()
 	if not build.can_save():
 		book()
@@ -75,18 +91,16 @@ func depart() -> void:
 		draft = {"selected":page.selected.duplicate(),"alert":page.alert,"hardcore":page.hardcore}
 		hide()
 	)
-	page.confirmed.connect(func():
-		_launch.call_deferred(page.selected,page.alert,page.hardcore,page.cargo)
-	)
+	page.confirmed.connect(_launch.bind(page),CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	add_child(page)
 
-func _launch(selected: Dictionary, alert: int, hardcore: bool, keys: Array) -> void:
+func _launch(page: Control) -> void:
 	var tree := get_tree()
 	var scene: String = ProjectSettings.get_setting_with_override("application/run/play_scene")
-	if await Passage.change(tree,scene) != OK:
-		hide()
+	if await Passage.change(tree,scene,Passage.Journey.OUT) != OK:
+		page.cancel()
 		return
 	# The destination withdraws stock only after validating the entire loadout.
-	if keys: tree.set_meta(Archive.Pool.PENDING,keys)
-	presets.start(tree,selected,alert,hardcore)
+	if page.cargo: tree.set_meta(Archive.Pool.PENDING,page.cargo)
+	presets.start(tree,page.selected,page.alert,page.hardcore)
 	tree.set_meta(Terms.DRAFT_SEED,opening_seed)

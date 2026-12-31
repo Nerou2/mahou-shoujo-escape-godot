@@ -51,7 +51,8 @@ func install(world) -> void:
 	button.draw.connect(_button_art)
 	hud.transformation_button = button
 	hud.console.spell_dock.add_child(button)
-	button.position = Vector2(5, -button.size.y - 10)
+	button.visibility_changed.connect(hud.console._queue_layout)
+	hud.console._queue_layout()
 	cut.z_index = 10
 	cut.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(cut)
@@ -99,6 +100,7 @@ func transform_now(first: bool) -> void:
 	p.starlight = 0
 	p.body.miracle_rank = 1 if first else p.build.skill(&"miracle")
 	p.miracle_time = duration
+	p.clear_pleasure_interrupts()
 	p.body.settle_equipment()
 	p.stamina = p.stamina_limit
 	p.mana = p.mana_limit
@@ -124,24 +126,27 @@ func finish(custody := false, natural := false) -> void:
 	if custody: p.starlight = 0
 	if p.miracle_time > 0:
 		_end_intro()
-		p.miracle_time = 0
-		p.finale_time = 0
-		p.body.miracle_rank = 0
-		p.body.settle_equipment()
-		if not custody:
-			var restored := false
-			for item in p.body._worn.values():
-				if item.trait_of("accessory"): continue
-				hud.binding_audio.on_equipped(item)
-				restored = true
-			if restored: hud.hero_voice.bindings_returned()
-			elif natural: say("fade")
-		p.mana = minf(p.mana,p.mana_limit)
-		p.mana_refill_limit = minf(p.mana_refill_limit,p.mana_limit)
-		p.marker.queue_redraw()
+		end_form(p,hud,custody,natural)
 		trail.clear()
 		queue_redraw()
 	refresh()
+
+static func end_form(actor, display, custody: bool, natural: bool) -> void:
+	actor.miracle_time = 0
+	actor.finale_time = 0
+	actor.body.miracle_rank = 0
+	actor.body.settle_equipment()
+	if not custody:
+		var restored := false
+		for item in actor.body._worn.values():
+			if item.trait_of("accessory"): continue
+			display.binding_audio.on_equipped(item)
+			restored = true
+		if restored: display.hero_voice.bindings_returned()
+		elif natural: display.hero_voice.miracle("fade")
+	actor.mana = minf(actor.mana,actor.mana_limit)
+	actor.mana_refill_limit = minf(actor.mana_refill_limit,actor.mana_limit)
+	actor.marker.queue_redraw()
 
 func _cleanse() -> void:
 	var candidates: Array = p.body._worn.keys()
@@ -175,7 +180,7 @@ func _beam(delta: float) -> void:
 
 func refresh() -> void:
 	var active: bool = p.miracle_time > 0
-	portrait.visible = active
+	portrait.visible = active and not hud.console.portrait.fixed_outfit
 	button.visible = active or p.build.skill(&"miracle") > 0
 	button.disabled = (p.body.miracle_rank < 3 or p.finale_time > 0) if active else p.starlight < 100
 	if active or charge_flash <= 0 or p.starlight < charge_display:
@@ -211,6 +216,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 func _button_art() -> void:
+	button.draw_set_transform(Vector2(0, (button.size.y - 52.0) * .5))
 	var active: bool = p.miracle_time > 0
 	var firing: bool = p.finale_time > 0
 	var ready := not button.disabled
@@ -276,7 +282,7 @@ func _intro_art() -> void:
 	for i in 4:
 		var ring := h*(.36+i*.044)
 		cut.draw_arc(c,ring,t+i*PI,t+i*PI+5,140,Color(purple,.32*a),1.5,true)
-	cut.draw_texture_rect(Costume,r,false,Color(1,1,1,a))
+	if not hud.console.portrait.fixed_outfit: cut.draw_texture_rect(Costume,r,false,Color(1,1,1,a))
 	var pos := Vector2(maxf(32,c.x-w*.89),h*.36)
 	var font := button.get_theme_default_font()
 	var px := int(clampf(w*.106,26,56))

@@ -11,6 +11,9 @@ uniform bool hide_upper_band = false;
 uniform bool hide_wrist_band = false;
 uniform vec2 back_look = vec2(0.0);
 varying vec4 motion_tint;
+// Rest-frame coordinates keep the flush attached to the face on either motion sheet.
+varying vec2 rest_point;
+uniform vec3 cheek_heat = vec3(0.0);
 
 vec3 sample_pose(int vertex, int frame) {
 	int index = frame * vertex_count + vertex;
@@ -19,6 +22,7 @@ vec3 sample_pose(int vertex, int frame) {
 }
 
 void vertex() {
+	rest_point = VERTEX;
 	int first = int(floor(motion_frame));
 	int second = int(ceil(motion_frame));
 	vec3 pose = mix(sample_pose(VERTEX_ID, first), sample_pose(VERTEX_ID, second), fract(motion_frame));
@@ -79,5 +83,13 @@ void fragment() {
 		} else if (hide_wrist_band && wrist.x >= 16.0 && wrist.x < 240.0 && wrist.y >= 16.0 && wrist.y < 144.0) {
 			COLOR = motion_tint * textureGrad(leather, (wrist + vec2(0.0, 192.0)) / patch_size, dx, dy);
 		}
+	}
+	if (cheek_heat.z > 0.0) {
+		vec2 face = (rest_point - cheek_heat.xy) / vec2(172.0, 138.0);
+		float cheeks = 1.0 - smoothstep(.05, 1.08, dot(face,face));
+		float skin = smoothstep(.50,.88,COLOR.r)*smoothstep(.02,.11,COLOR.r-COLOR.b)*smoothstep(.29,.6,COLOR.g);
+		float flush = cheeks * skin * (.28+.37*cheek_heat.z);
+		COLOR.rgb = mix(COLOR.rgb, vec3(1.0,.32,.46), flush);
+		COLOR.rgb += vec3(.062,.015,.012) * cheek_heat.z * COLOR.r * COLOR.a;
 	}
 }

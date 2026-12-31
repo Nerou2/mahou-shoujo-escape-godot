@@ -69,6 +69,7 @@ var suspended := false
 var recheck_inputs := false
 var sources := [{}, {}]
 var released_until_up := [false, false]
+var recoil := [0.0,0.0]
 var axes := [false, false]
 var mouse_keys := false
 const Monitor := preload("res://factory/trial_monitor.gd")
@@ -92,7 +93,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inspector.actor.escape.qte_started.connect(_live_round)
 	inspector.actor.escape.qte_stamina_spent.connect(_on_effort_spent)
-	inspector.actor.escape.forced_release.connect(func(side: int) -> void: released_until_up[side] = not sources[side].is_empty())
+	inspector.actor.escape.forced_release.connect(_grip_lost)
+	for surface: Control in [board,slip_board]:
+		surface.draw.connect(_draw_release.bind(surface))
 	inspector.actor.escape.qte_interrupted.connect(_on_pleasure_interrupt)
 	get_parent().hero_voice.event_spoken.connect(_note_release_voice)
 	# The modal still catches input across the HUD. Only shade the disabled equipment buttons.
@@ -207,13 +210,13 @@ func _ready() -> void:
 	untie.pressed.connect(_start_live_method.bind(Binding.Method.UNTIE))
 	mode_tabs.add_child(untie)
 	settings.add_theme_constant_override("separation", 14)
-	_add_slider("有效力量", strength_slider, strength_value, 12, 5, 7)
-	_add_slider("挣扎耐久", durability_slider, durability_value, roundi(100 * Binding.MAX_TIGHTEN_RATIO), 100, 9)
-	_add_slider("拘束具等级", level_slider, level_value, Binding.MAX_LEVEL, Binding.Traits.row(Binding.Kind.BELT).grade, Binding.MAX_LEVEL, 1)
+	_add_slider("力量", strength_slider, strength_value, 12, 5, 7)
+	_add_slider("耐久", durability_slider, durability_value, roundi(100 * Binding.MAX_TIGHTEN_RATIO), 100, 9)
+	_add_slider("等级", level_slider, level_value, Binding.MAX_LEVEL, Binding.Traits.row(Binding.Kind.BELT).grade, Binding.MAX_LEVEL, 1)
 	slip_settings.add_theme_constant_override("separation", 14)
 	_add_slider("灵巧", dex_slider, dex_value, 10, 5, 6, 0, slip_settings)
-	_add_slider("起始滑脱耐久", slip_wear_slider, slip_wear_value, 100, 65, 5, 0, slip_settings)
-	_add_slider("拘束具等级", slip_level_slider, slip_level_value, Binding.MAX_LEVEL, 2, Binding.MAX_LEVEL, 1, slip_settings)
+	_add_slider("耐久", slip_wear_slider, slip_wear_value, 100, 65, 5, 0, slip_settings)
+	_add_slider("等级", slip_level_slider, slip_level_value, Binding.MAX_LEVEL, 2, Binding.MAX_LEVEL, 1, slip_settings)
 	page.add_child(condition)
 	board.custom_minimum_size = Vector2(340,250)
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -260,6 +263,7 @@ func _ready() -> void:
 	for button: Button in [again, pause_button, close_button]:
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	resized.connect(_fit_field)
+	page.minimum_size_changed.connect(_fit_page)
 	get_parent().console.dock.item_rect_changed.connect(_fit_field)
 	shade.visibility_changed.connect(_field_visibility)
 	shade.add_child(sticks)
@@ -289,7 +293,7 @@ func _fit_field() -> void:
 	instrument_panel.size = extent
 	var stage := instrument_panel
 	var bottom := extent.y - Foot
-	var left := clampf(roundf(extent.x * .407),344,518)
+	var left := clampf(roundf(extent.x * .407),322,518)
 	var column := minf(extent.x - left - 28,740)
 	var x := roundf(left + (extent.x - left - column - 28)*.5)
 	header.position = Vector2(16,0)
@@ -313,11 +317,10 @@ func _fit_field() -> void:
 	# When the side rail is folded, the event feed sits below the mode tabs.
 	var slim := size.x - extent.x < 360
 	var base := bottom - 113
-	var dial_top := maxf(base-500,Head + (103 if slim and live else 55))
+	var margin := clampf(extent.y - 700, 22, 55)
+	var dial_top := maxf(base-500,Head + (103.0 if slim and live else margin))
 	stage.dial = Rect2(x+4,dial_top,column-8,base-dial_top)
-	var inside := stage.dial.grow_individual(-21,-21,-21,-18)
-	page.position = inside.position
-	page.size = inside.size
+	_fit_page()
 	voice.position = Vector2(x,base+9)
 	voice.size = Vector2(column,bottom-base-16)
 	footer.position = Vector2(x,bottom)
@@ -325,6 +328,19 @@ func _fit_field() -> void:
 	stage.tray = footer.get_rect()
 	shade.queue_redraw()
 	stage.queue_redraw()
+
+# The target picker and practice sliders can change the minimum after the first layout.
+func _fit_page() -> void:
+	var dial := instrument_panel.dial
+	if not dial.has_area(): return
+	var inset := clampf((dial.size.x - board.custom_minimum_size.x) * .5, 14, 21)
+	var inside := dial.grow(-inset)
+	if not inside.has_area(): return
+	var room := inside.size / inside.size.max(page.get_combined_minimum_size())
+	var fit := minf(room.x,room.y)
+	page.scale = Vector2.ONE * fit
+	page.position = inside.position
+	page.size = inside.size / fit
 
 func _add_slider(title: String, slider: HSlider, value_label: Label, maximum: int, initial: int, ticks: int, minimum := 0, container: HBoxContainer = null) -> void:
 	var group := VBoxContainer.new()
@@ -342,7 +358,7 @@ func _add_slider(title: String, slider: HSlider, value_label: Label, maximum: in
 	row.add_child(label)
 	value_label.add_theme_color_override("font_color", Board.MINT)
 	row.add_child(value_label)
-	slider.accessibility_name = title
+	slider.accessibility_name = tr(title)
 	slider.min_value = minimum
 	slider.max_value = maximum
 	slider.step = 1
@@ -520,7 +536,7 @@ func _refresh_target(layout_changed := false) -> void:
 	title.text = binding.display_name
 	condition.method = METHODS[int(slip_board.visible)]
 	condition.display(binding, live and inspector.body.binding_at(target_slot) != binding)
-	caption.text = ("" if live else "练习 · ") + str(inspector.full_names_by_point[target_slot])
+	caption.text = ("" if live else tr("练习 · ")) + inspector.full_site_label(target_slot)
 	if live and inspector.body.binding_at(target_slot) == binding:
 		var support := inspector.actor.environment_at(target_slot)
 		if slip_board.visible and support.y:
@@ -574,11 +590,11 @@ func _refresh_target_picker() -> void:
 		if point == target_slot:
 			index = target_picker.item_count - 1
 	target_picker.select(index)
-	target_picker.tooltip_text = "选带 ★ 的部位挣扎，才能造成伤害"
+	target_picker.tooltip_text = "只有 ★ 部位的挣扎能造成伤害"
 	if body.binding_at(target_slot) == binding:
 		var factor := body.arm_choice_factor(target_slot, choices)
 		if factor < 1.0:
-			damage_factor.text = "伤害 × %d%%" % roundi(100.0 * factor)
+			damage_factor.text = tr("伤害 × %d%%") % roundi(100.0 * factor)
 			damage_factor.show()
 
 func _switch_target(index: int) -> void:
@@ -650,7 +666,7 @@ func _show_result(words: String) -> void:
 func _end_label(action := "") -> void:
 	close_button.text = action
 	close_button.accessibility_name = action if action else "关闭"
-	close_button.tooltip_text = close_button.accessibility_name
+	close_button.tooltip_text = "" if action else close_button.accessibility_name
 
 func _set_round(value: Round) -> void:
 	_end_label("结束本轮")
@@ -679,6 +695,18 @@ func _scored_line() -> void:
 	if live and _release_voiced:
 		return
 	_say(Voice.Beat.FREED if freed else Voice.Beat.PROGRESS)
+
+func _grip_lost(side: int) -> void:
+	released_until_up[side] = not sources[side].is_empty()
+	recoil[side] = 1.0
+	_active_board().queue_redraw()
+
+func _draw_release(surface: Control) -> void:
+	for side in 2:
+		if not released_until_up[side] and recoil[side] <= 0.0: continue
+		var at: Vector2 = surface.key_origin(side)+Vector2(0,16)
+		var key := Rect2(at-Vector2(55,26),Vector2(110,52))
+		Instrument.released(surface,key,recoil[side])
 
 func _on_pleasure_interrupt() -> void:
 	if live and shade.visible:
@@ -733,7 +761,7 @@ func _refresh_slip_result(slip: Slip) -> void:
 			_show_drain(inspector.actor.escape.FINISH_DRAIN)
 			_show_result(Binding.STATE_NAMES[stage])
 		else:
-			_show_result("任一耐久 ≤ %d%% 可滑脱" % roundi(100 * slip.binding.effective_slip_threshold(slip.dexterity)))
+			_show_result(tr("任一耐久 ≤ %d%% 可滑脱") % roundi(100 * slip.binding.effective_slip_threshold(slip.dexterity)))
 		result.add_theme_color_override("font_color", Board.MINT if stage >= Binding.State.LOOSE else Board.CORAL)
 	else:
 		_show_drain(Slip.STAMINA_RATE)
@@ -839,11 +867,11 @@ func _reset_boards() -> void:
 
 func _labels() -> void:
 	var pad: bool = device.using_gamepad
-	again.text = "继续挣扎" if live else "重试　%s" % ("Y" if pad else Keys.label(&"retry"))
+	again.text = "继续挣扎" if live else tr("重试　%s") % ("Y" if pad else Keys.label(&"retry"))
 	board.set_controls(device.using_touch, pad, mouse_keys)
 	if device.using_touch:
 		again.text = "继续挣扎" if live else "重试"
-	pause_button.tooltip_text = "暂停" if device.using_touch else "暂停　" + Keys.label(&"trial_pause")
+	pause_button.tooltip_text = "暂停" if device.using_touch else tr("暂停　") + Keys.label(&"trial_pause")
 	slip_board.keys = board.keys
 	slip_board.accessibility_description = board.accessibility_description
 	slip_board.queue_redraw()
@@ -858,7 +886,9 @@ func _set_input(side: int, source: StringName, down: bool) -> void:
 	var held: bool = not sources[side].is_empty()
 	if released_until_up[side]:
 		released_until_up[side] = held
+		if not held: _active_board().queue_redraw()
 		return
+	if held: recoil[side] = 0.0
 	if slip_board.trial:
 		slip_board.trial.press(side, held)
 		slip_board.queue_redraw()
@@ -872,6 +902,7 @@ func _clear_inputs() -> void:
 		slip_board.queue_redraw()
 	for i in 2:
 		released_until_up[i] = false
+		recoil[i] = 0.0
 		sources[i].clear()
 		if round_state:
 			round_state.press(i, false)
@@ -1014,6 +1045,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if recheck_inputs:
 		_recheck_inputs()
+	if live and not get_tree().paused:
+		for i in 2:
+			if recoil[i] > 0.0:
+				recoil[i] = maxf(0.0,recoil[i]-delta*2.6)
+				_active_board().queue_redraw()
 	_advance_round(delta)
 	if shade.visible and portrait.visible:
 		portrait.advance(delta)

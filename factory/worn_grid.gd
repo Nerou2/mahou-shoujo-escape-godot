@@ -236,6 +236,7 @@ func _draw_slot(row: Button, slot: StringName) -> void:
 	var fill := Color("#534148") if selected else (Color("#21424c") if removable else Color("#232944"))
 	if row.is_hovered() or row.has_focus(): fill = fill.lightened(.09)
 	Night.wash(row,area,fill,fill.lerp(Night.Ink,.45))
+	if item.tamper_tag: Style.tamper_marker(row)
 	if selected:
 		var x := row.size.x * selection_phase
 		row.draw_rect(Rect2(0,0,3,row.size.y),Style.Gold)
@@ -271,10 +272,10 @@ func _draw_slot(row: Button, slot: StringName) -> void:
 	var points := 18
 	var status := locked or reachable
 	var icon_size := 17
-	var space := icon_size + 4 if status else 0
+	var space := icon_size + 4 if status and not wide else 0
 	var mid := floorf(row.size.y*.5)
 	var text_width := font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
-	var available := row.size.x - space - (97 if wide else 48)
+	var available := row.size.x - space - (140 if wide else 48)
 	if text_width > available:
 		points = maxi(12, floori(points * available / text_width))
 		text_width = font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
@@ -309,7 +310,10 @@ func _draw_card(row: Button, slot: StringName, item: Binding, tint: Color, locke
 	var width := row.size.x - start - 10
 	var part := tr(sheet.names_by_point[slot])
 	var mark := 23 if locked or reachable else 0
-	row.draw_string(font,Vector2(start,mid-3),part,HORIZONTAL_ALIGNMENT_LEFT,width-mark,18,tint)
+	var part_size := 18
+	while part_size > 12 and font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,part_size).x > width-mark:
+		part_size -= 1
+	row.draw_string(font,Vector2(start,mid-3),part,HORIZONTAL_ALIGNMENT_LEFT,width-mark,part_size,tint)
 	if item.level > 0 and font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x <= width-mark-55:
 		Gear.diamonds(row,Vector2(row.size.x-33-mark,mid-10),item.level)
 	if locked or reachable:
@@ -325,5 +329,7 @@ func _draw_card(row: Button, slot: StringName, item: Binding, tint: Color, locke
 		row.draw_texture_rect(symbol,Rect2(badge.position+Vector2(3,3),Vector2(17,17)),false,ink)
 		row.draw_string(font,badge.position+Vector2(22,17),"+%d" % maxi(bonus.x,bonus.y),HORIZONTAL_ALIGNMENT_LEFT,28,15,ink)
 		width -= 52
-	var points := 16 if font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x <= width else 14
+	var points := 16
+	while points > 12 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x > width:
+		points -= 1
 	row.draw_string(font,Vector2(start,mid+19),title,HORIZONTAL_ALIGNMENT_LEFT,width,points,Style.Quiet)

@@ -373,12 +373,15 @@ func check_echo(p: Actor, encounter) -> void:
 
 func run() -> void:
 	const TouchBuild := preload("res://player/talent_build.gd")
+	TouchBuild.Progress.profile_prefix = "user://noise_%d_" % Time.get_ticks_usec()
 	TouchBuild.storage_path = "user://hook_build_%d.cfg" % OS.get_process_id()
 	TouchBuild.Progress.storage_path = "user://hook_progress_%d.cfg" % OS.get_process_id()
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
 	await process_frame
 	tap(current_scene.get_node("Menu/Actions/Start"))
+	await create_timer(.35).timeout
+	tap(current_scene.get_node("SaveMenu").rows[0])
 	await scene_changed
 	current_scene.hub.depart()
 	await process_frame

@@ -1,0 +1,40 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="portrait_harness_mouth.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="Plug"]
+atlas = ExtResource("1")
+region = Rect2(32, 32, 239, 438)
+margin = Rect2(211, 0, 423, 1972)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="PlugOpen"]
+atlas = ExtResource("1")
+region = Rect2(335, 32, 239, 438)
+margin = Rect2(211, 0, 423, 1972)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Opener"]
+atlas = ExtResource("1")
+region = Rect2(638, 32, 239, 438)
+margin = Rect2(211, 0, 423, 1972)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Bit"]
+atlas = ExtResource("1")
+region = Rect2(941, 32, 239, 438)
+margin = Rect2(211, 0, 423, 1972)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Blindfold"]
+atlas = ExtResource("1")
+region = Rect2(1228, 32, 271, 141)
+margin = Rect2(211, 217, 391, 2269)
+filter_clip = true
+
+[resource]
+animations = [{"name": &"plug", "loop": false, "speed": 1.0, "frames": [{"duration": 1.0, "texture": SubResource("Plug")}, {"duration": 1.0, "texture": SubResource("PlugOpen")}]},
+{"name": &"opener", "loop": false, "speed": 1.0, "frames": [{"duration": 1.0, "texture": SubResource("Opener")}]},
+{"name": &"bit", "loop": false, "speed": 1.0, "frames": [{"duration": 1.0, "texture": SubResource("Bit")}]},
+{"name": &"blindfold", "loop": false, "speed": 1.0, "frames": [{"duration": 1.0, "texture": SubResource("Blindfold")}]}]
+

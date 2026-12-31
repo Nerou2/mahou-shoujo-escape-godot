@@ -131,27 +131,27 @@ func tool_used() -> void:
 func interaction_label(actor: Actor, slot: int = pickup_slot(actor), include_name := true) -> String:
 	if slot < 0:
 		return ""
-	var part := actor.inventory.slot_label(slot)
+	var part := tr(actor.inventory.slot_label(slot))
 	if not item:
-		return "%s放入%s" % [part, actor.inventory.item_at(slot).display_name]
-	return nudge_label(actor, slot) if relocates(actor, slot) else "%s取回%s" % [part, item.display_name if include_name else ""]
+		return tr("%s放入%s") % [part, actor.inventory.item_at(slot).localized_name()]
+	return nudge_label(actor, slot) if relocates(actor, slot) else tr("%s取回%s") % [part, item.localized_name() if include_name else ""]
 
 func nudge_label(actor: Actor, slot: int) -> String:
-	return "%s拨落" % actor.inventory.slot_label(slot)
+	return tr("%s拨落") % tr(actor.inventory.slot_label(slot))
 
 static func install_hint(inventory: Actor.Inventory) -> String:
-	var names := PackedStringArray()
+	var names: Array[String] = []
 	for slot: int in Actor.PICKUP_ORDER:
 		var held := inventory.item_at(slot)
 		if inventory.can_install(slot) and not names.has(held.display_name):
 			names.append(held.display_name)
 	if names.is_empty():
 		return "可安装　刀剪、锯条、润滑油、钥匙、钥匙卡"
-	return "可安装　" + "、".join(names)
+	return String(TranslationServer.translate("可安装　%s")) % String(TranslationServer.translate("、")).join(names.map(func(n): return String(TranslationServer.translate(n))))
 
 func description(show_contents := true) -> String:
 	if not show_contents:
 		return ""
-	var stored := "%s　耐久 %s" % [item.display_name, item.wear_label()] if item else "空"
-	return "缝内　" + stored
+	var stored := tr("%s　耐久 %s") % [item.localized_name(), item.wear_label()] if item else tr("空")
+	return tr("缝内　%s") % stored
 

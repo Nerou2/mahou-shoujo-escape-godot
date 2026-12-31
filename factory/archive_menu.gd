@@ -12,7 +12,18 @@ const Night := preload("res://factory/night_ui.gd")
 const Style := preload("res://factory/interface_finish.gd")
 const Stage := preload("res://factory/star_stage.gd")
 const Device := preload("res://factory/input_device.gd")
-const SantaHat := preload("res://player/field_poses.gd").SantaHat
+const Skins := Pool.Skins
+const SkinCard := preload("res://factory/skin_card.gd")
+const Showcase := preload("res://factory/skin_showcase.gd")
+var cover_buttons := {}
+var cover_title: Label
+var cover_category: Label
+var cover_count: Label
+var cover_art: Button
+var cover_texture: Texture2D
+var cover_motion: Tween
+var skin_pool := false
+var cover_id := Skins.CASUAL
 const ProjectorArt := preload("res://factory/art/star_tools.svg")
 const ToolFrames := {&"saw":Vector2(0,0), &"scissors":Vector2(1,0), &"wire":Vector2(0,1), &"oil_pack":Vector2(1,1)}
 const Body := preload("res://factory/art/fonts/body.otf")
@@ -118,6 +129,7 @@ func _center() -> void:
 	page.position = ((size-page.size)*.5).round()
 
 func _input(event: InputEvent) -> void:
+	if has_node("SkinViewer"): return
 	if not is_visible_in_tree() or sending: return
 	if view in [View.DEPOT,View.PACK]:
 		if event is InputEventKey and event.pressed and not event.echo and event.is_command_or_control_pressed() and event.keycode == KEY_Z and view == View.PACK:
@@ -155,8 +167,12 @@ func _back() -> void:
 		closed.emit()
 		queue_free()
 
-func _label(parent: Control, area: Rect2, words: String, points := 21, tone := White, title := false, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+func _label(parent: Control, area: Rect2, words: String, points := 21, tone := White, title := false, align := HORIZONTAL_ALIGNMENT_LEFT, wrap := false) -> Label:
+	var text := tr(words)
+	if not wrap and text and not text.contains("\n"):
+		points = Stage.fitted_size(Style.Display if title else Body,text,points,area.size.x)
 	var label := Style.label(words,points,tone,title)
+	if wrap: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.position = area.position
 	label.size = area.size
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -171,6 +187,7 @@ func _btn(parent: Control, area: Rect2, words: String, action: Callable, hot := 
 	b.position = area.position
 	b.size = area.size
 	Night.action(b,hot,5)
+	if words: points = Stage.fitted_size(Body,tr(words),points,area.size.x-16)
 	b.add_theme_font_size_override("font_size",points)
 	Device.bind_menu_accept(b)
 	parent.add_child(b)
@@ -212,7 +229,11 @@ func _open(next: int) -> void:
 	pockets.clear()
 	unknown_card = null
 	view = next
-	stage.banner = view == View.BANNER
+	if view in [View.DEPOT,View.EXCHANGE]: skin_pool = false
+	stage.banner = view == View.BANNER and not skin_pool
+	stage.showcase = view == View.BANNER and skin_pool
+	cover_buttons.clear()
+	cover_texture = null
 	wallet = null
 	if sheet:
 		page.remove_child(sheet)
@@ -233,8 +254,16 @@ func _open(next: int) -> void:
 		var first := 0 if view == View.DEPOT else 1
 		for i in range(first,Tabs.size()):
 			var active := (view==i or (i==View.BANNER and view in [View.ODDS,View.HISTORY,View.REVEAL,View.RESULT]) or (i==View.DEPOT and view==View.UNKNOWN))
-			var tab := _btn(sheet,Rect2(65+(i-first)*200,37,184,56),Tabs[i],_open.bind(i),active)
+			if i == View.BANNER and skin_pool: active = false
+			var x := 65+(i-first)*200
+			var action := _switch_pool.bind(false) if i == View.BANNER else _open.bind(i)
+			var tab := _btn(sheet,Rect2(x+(200 if i>View.BANNER else 0),37,184,56),Tabs[i],action,active)
 			if active: tab.grab_focus()
+			if i == View.BANNER:
+				var empty := Skins.remaining(profile.archive).is_empty()
+				var pool_tab := _btn(sheet,Rect2(x+200,37,184,56),"皮肤池 · 已集齐" if empty else "皮肤池",_switch_pool.bind(true),skin_pool)
+				pool_tab.disabled = empty
+				if skin_pool and not empty: pool_tab.grab_focus()
 		wallet = _label(sheet,Rect2(1038,34,176,62),"",21,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
 		_refresh_wallet()
 		wallet.draw.connect(func():
@@ -259,7 +288,16 @@ func _coin(c: Control, at: Vector2, r: float, ink: Color) -> void:
 	c.draw_arc(at,r-4,.2,TAU-.2,36,ink,1,true)
 	Style.spark(c,at,r*.62,ink)
 
+func _switch_pool(skins: bool) -> void:
+	if skins and Skins.remaining(profile.archive).is_empty(): return
+	skin_pool = skins
+	if skins: cover_id = &""
+	_open(View.BANNER)
+
 func _banner() -> void:
+	if skin_pool:
+		_skin_banner()
+		return
 	_label(sheet,Rect2(95,216,490,40),"录 像 带　／　钥 匙 卡",20,Gold)
 	var nameplate := _label(sheet,Rect2(84,247,560,136),"星轨回响",98,White,true)
 	nameplate.add_theme_color_override("font_shadow_color",Color("#9278e4a8"))
@@ -270,60 +308,143 @@ func _banner() -> void:
 		Style.spark(sheet,Vector2(524,413),7,Gold)
 	)
 	_label(sheet,Rect2(94,449,570,62),"稀有录像带自选",41,Gold,true)
-	_label(sheet,Rect2(96,519,510,48),"每 10 抽至少获得 1 件四星或五星",23,Fog)
+	_label(sheet,Rect2(96,519,510,48),"每 10 抽至少 1 件四星及以上奖品",23,Fog)
 	_btn(sheet,Rect2(96,600,166,53),"概率详情",_open.bind(View.ODDS),false,20)
 	_btn(sheet,Rect2(279,600,166,53),"抽取记录",_open.bind(View.HISTORY),false,20)
 	_draw_controls()
 
-func _hat_reward() -> void:
-	var a := profile.archive
-	var claimed: bool = a.santa_hat != Pool.Hat.UNCLAIMED
-	var ready_to_claim: bool = not claimed and a.draws >= Pool.HAT_DRAWS
-	var panel := _panel(Rect2(673,29,320,72))
-	panel.name = "SantaHat"
-	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	panel.draw.connect(func():
-		panel.draw_texture_rect_region(SantaHat,Rect2(10,18,60,36),Rect2(9,0,30,18))
-	)
-	_label(panel,Rect2(80,4,134,32),"圣诞帽",21,Gold,true)
-	var text := "已佩戴" if profile.wears_santa_hat else "已领取"
-	if not claimed: text = "累计 %d / %d 抽" % [mini(a.draws,Pool.HAT_DRAWS),Pool.HAT_DRAWS]
-	_label(panel,Rect2(80,35,145,28),text,17,Fog)
-	var action := "摘下" if profile.wears_santa_hat else ("戴上" if claimed else "领取")
-	var button := _btn(panel,Rect2(220,12,88,48),action,_toggle_hat,ready_to_claim,20)
-	button.name = "Toggle"
-	button.disabled = not profile.readable or not (claimed or ready_to_claim)
-	button.accessibility_name = action + "圣诞帽"
+func _enlarge(parent: Control, area: Rect2, art: Texture2D) -> void:
+	var button := Button.new()
+	button.flat = true
+	button.position = area.position
+	button.size = area.size
+	button.tooltip_text = "放大立绘"
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.pressed.connect(func(): preload("res://factory/skin_viewer.gd").new().present(self,art))
+	parent.add_child(button)
 
-func _toggle_hat() -> void:
-	if not profile.toggle_santa_hat():
-		notice.text = "圣诞帽设置未保存"
+func _skin_banner() -> void:
+	var remaining := Skins.remaining(profile.archive)
+	if remaining.is_empty():
+		_switch_pool(false)
 		return
-	notice.text = ""
-	var old := sheet.get_node("SantaHat")
-	sheet.remove_child(old)
-	old.queue_free()
-	_hat_reward()
-	sheet.get_node("SantaHat/Toggle").grab_focus()
+	# Only the gallery is filtered. Pity, draw eligibility and stock use the full pool.
+	var ids := remaining.filter(func(id): return id not in [Skins.HAT,Skins.NUDE_TONE])
+	sheet.draw.connect(func():
+		Showcase.backdrop(sheet,ids.size()>1)
+		for i in 5:
+			var at := Vector2(123+i*40,337)
+			_star(sheet,at,17,Gold)
+			_star(sheet,at-Vector2(1,2),11,Showcase.Ivory)
+	)
+	cover_title = _label(sheet,Rect2(97,186,558,116),"",90,White,true)
+	cover_title.add_theme_color_override("font_shadow_color",Color("#563d97a8"))
+	cover_title.add_theme_constant_override("shadow_offset_y",4)
+	cover_category = _label(sheet,Rect2(334,309,340,55),"",27,Gold,true)
+	_label(sheet,Rect2(103,425,165,52),"星衣典藏" if ids else "可抽取",28,White,true)
+	_label(sheet,Rect2(282,428,140,48),tr("剩余 %d 款") % remaining.size(),21,Fog)
+	_label(sheet,Rect2(430,428,214,48),"五星不重复",22,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_btn(sheet,Rect2(102,637,175,55),"卡池说明",_open.bind(View.ODDS))
+	_btn(sheet,Rect2(294,637,175,55),"抽取记录",_open.bind(View.HISTORY))
+	if ids.is_empty():
+		cover_id = &""
+		cover_title.text = "星衣典藏"
+		cover_category.text = "局内使用"
+		var names := remaining.map(func(id): return tr(Skins.LIST[id].name))
+		_label(sheet,Rect2(105,496,540,86),"　·　".join(names),32,White,true)
+		var back := Control.new()
+		back.position = Showcase.Plate.position
+		back.size = Showcase.Plate.size
+		back.mouse_filter = MOUSE_FILTER_IGNORE
+		back.draw.connect(Showcase.paint.bind(back,null))
+		sheet.add_child(back)
+		_draw_controls()
+		return
+	var pitch := mini(110,floori(548.0/ids.size()))
+	for i in ids.size():
+		var id: StringName = ids[i]
+		var tex: Texture2D = load(Skins.LIST[id].card)
+		var b := _btn(sheet,Rect2(107+i*pitch,492,pitch-15,113),"",_cover.bind(id))
+		b.toggle_mode = true
+		b.flat = true
+		b.accessibility_name = tr(Skins.LIST[id].name)
+		b.tooltip_text = b.accessibility_name
+		b.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		b.draw.connect(Showcase.thumbnail.bind(b,tex))
+		cover_buttons[id] = b
+	cover_art = _btn(sheet,Showcase.Plate,"",_view_cover)
+	cover_art.flat = true
+	cover_art.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	cover_art.accessibility_name = "放大立绘"
+	cover_art.tooltip_text = "放大立绘"
+	cover_art.pivot_offset = cover_art.size*.5
+	cover_art.draw.connect(func(): Showcase.paint(cover_art,cover_texture))
+	if ids.size() > 1:
+		for step in [-1,1]:
+			var b := _btn(sheet,Rect2(986+step*324,384,72,72),"",func(): _cover(ids[posmod(ids.find(cover_id)+step,ids.size())]))
+			b.accessibility_name = "上一款" if step<0 else "下一款"
+			b.flat = true
+			b.draw.connect(Showcase.arrow.bind(b,step))
+	cover_count = _label(sheet,Rect2(965,696,114,40),"",19,Gold,false,HORIZONTAL_ALIGNMENT_CENTER)
+	cover_count.visible = ids.size()>1
+	_cover(cover_id if cover_id in ids else ids[0])
+	_draw_controls()
+
+func _view_cover() -> void:
+	preload("res://factory/skin_viewer.gd").new().present(self,cover_texture)
+
+func _cover(id: StringName) -> void:
+	if not cover_buttons.has(id): return
+	cover_id = id
+	var entry: Dictionary = Skins.LIST[id]
+	cover_texture = load(entry.card)
+	cover_title.text = tr(entry.name)
+	cover_title.add_theme_font_size_override("font_size",Stage.fitted_size(Style.Display,cover_title.text,90,550))
+	cover_category.text = _skin_category(id)
+	cover_category.add_theme_font_size_override("font_size",Stage.fitted_size(Style.Display,cover_category.text,27,340))
+	cover_count.text = "%02d   /   %02d" % [cover_buttons.keys().find(id)+1,cover_buttons.size()]
+	for key in cover_buttons:
+		cover_buttons[key].set_pressed_no_signal(key==id)
+	cover_art.queue_redraw()
+	if cover_motion: cover_motion.kill()
+	cover_art.rotation = -.034
+	cover_art.scale = Vector2.ONE*.95
+	cover_motion = cover_art.create_tween().set_parallel().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	cover_motion.tween_property(cover_art,"rotation",0.,.4)
+	cover_motion.tween_property(cover_art,"scale",Vector2.ONE,.34)
+
+func _skin_category(id: StringName) -> String:
+	match Skins.LIST[id].slot:
+		"home": return tr("常服") if Skins.healthy else tr("常服 · 自宅")
+		"iron": return tr("局内使用 · 铁男")
+		_: return tr("局内使用 · 主角")
 
 func _draw_controls() -> void:
-	_hat_reward()
-	var a := profile.archive
+	if skin_pool and Skins.remaining(profile.archive).is_empty():
+		_label(sheet,Rect2(94,755,890,64),tr("皮肤已集齐　·　本次 %d 抽，消耗 %d 枚魔法币") % [results.size(),results.size()],26,Gold,true)
+		_btn(sheet,Rect2(1016,755,333,69),"返回星轨抽取",_switch_pool.bind(false),true).grab_focus()
+		return
+	var a := Skins.counters(profile.archive) if skin_pool else profile.archive
+	var boutique := skin_pool and view==View.BANNER
 	var track := _panel(Rect2(66,739,1308,101))
 	track.draw.connect(func():
+		var y := 71 if skin_pool else 88
 		for i in 9:
 			var fill := clampf((a.five-i*10)/10.0,0,1)
 			var x := 36+i*58
-			track.draw_rect(Rect2(x,88,54,4),Line)
-			if fill: track.draw_rect(Rect2(x,88,54*fill,4),Gold)
-		Style.spark(track,Vector2(36+a.five*5.8,90),6,Gold)
+			track.draw_rect(Rect2(x,y,54,4),Line)
+			if fill: track.draw_rect(Rect2(x,y,54*fill,4),Gold)
+		Style.spark(track,Vector2(36+a.five*5.8,y+2),6,Gold)
 	)
-	_label(sheet,Rect2(101,747,520,44),"距五星至多   %d   抽" % (90-a.five),25,Gold)
-	if a.choice_due or a.radiance==3:
+	_label(sheet,Rect2(101,754 if skin_pool else 747,520,44),tr("距五星至多   %d   抽") % (90-a.five),25,Gold)
+	if not skin_pool and (a.choice_due or a.radiance==3):
 		_label(sheet,Rect2(102,784,520,39),"下次五星必得自选",19,Fog)
 	for count in [1,10]:
 		var b := _btn(sheet,Rect2(663 if count==1 else 1016,755,333,69),"",_pull.bind(count),count==10)
 		b.accessibility_name = "单抽" if count==1 else "十连"
+		if boutique:
+			b.flat = true
+			b.draw.connect(Showcase.ticket.bind(b,count==10))
 		var ink := Ink if count==10 else White
 		_label(b,Rect2(41,0,118,69),b.accessibility_name,29,ink,true)
 		_label(b,Rect2(228,0,85,69),"× %d" % count,24,ink)
@@ -334,11 +455,12 @@ func _draw_controls() -> void:
 
 func _pull(count: int) -> void:
 	if view not in [View.RESULT,View.BANNER]: return
+	if skin_pool and Skins.remaining(profile.archive).is_empty(): return
 	profile.check_balance()
 	if profile.archive.coins < count:
 		notice.text = "魔法币不足"
 		return
-	var prizes := profile.draw_prizes(count)
+	var prizes := profile.draw_prizes(count,skin_pool)
 	if prizes.is_empty():
 		notice.text = "抽取未保存，魔法币未扣除"
 		return
@@ -354,6 +476,9 @@ func _award(prize: Dictionary) -> Dictionary:
 	var icon: Texture2D
 	var label: String
 	var category := "稀 有 录 像 带"
+	if prize.id in Skins.LIST:
+		var entry: Dictionary = Skins.LIST[prize.id]
+		return {"stars":5,"icon":load(entry.card),"label":tr(entry.name),"category":_skin_category(prize.id),"skin":true,"card":false}
 	if prize.id in Pool.CHOICE_GROUPS:
 		if prize.id == Pool.COMMON_CHOICE:
 			icon = Catalog.Tapes[0]
@@ -367,7 +492,7 @@ func _award(prize: Dictionary) -> Dictionary:
 	else:
 		var item := Catalog.supply(prize.id)
 		if item == null:
-			return {"stars":prize.stars, "icon":preload("res://factory/art/warehouse.svg"), "label":"未知内容", "category":"其 他 版 本 内 容", "card":false}
+			return {"stars":prize.stars, "icon":preload("res://factory/art/warehouse.svg"), "label":tr("未知内容"), "category":tr("其 他 版 本 内 容"), "card":false}
 		if ToolFrames.has(prize.id):
 			var art := AtlasTexture.new()
 			art.atlas = ProjectorArt
@@ -379,7 +504,7 @@ func _award(prize: Dictionary) -> Dictionary:
 			icon = item.icon
 		label = item.display_name
 		if prize.id in Pool.CARDS: category = "房 间 钥 匙 卡"
-	return {"stars":prize.stars, "icon":icon, "label":label, "category":category, "card":prize.id in Pool.CARDS}
+	return {"stars":prize.stars, "icon":icon, "label":tr(label), "category":tr(category), "card":prize.id in Pool.CARDS}
 
 func _star(c: Control, at: Vector2, r: float, color: Color) -> void:
 	var pts := PackedVector2Array()
@@ -388,10 +513,11 @@ func _star(c: Control, at: Vector2, r: float, color: Color) -> void:
 	c.draw_colored_polygon(pts,color)
 
 func _name(prize: Dictionary) -> String:
-	if prize.id in Pool.CHOICE_GROUPS: return Loot.Item.RARITY_NAMES[Pool.CHOICE_GROUPS[prize.id]+1]+"录像带自选"
+	if prize.id in Skins.LIST: return tr(Skins.LIST[prize.id].name)
+	if prize.id in Pool.CHOICE_GROUPS: return tr("%s录像带自选") % tr(Loot.Item.RARITY_NAMES[Pool.CHOICE_GROUPS[prize.id]+1])
 	if Skills.NAMES.has(prize.id): return Skills.NAMES[prize.id]
 	var item := Catalog.supply(prize.id)
-	return item.display_name if item else "未知内容（%s）" % String(prize.id)
+	return item.display_name if item else tr("未知内容（%s）") % String(prize.id)
 
 func _icon(c: Control, tex: Texture2D, area: Rect2) -> TextureRect:
 	var pic := TextureRect.new()
@@ -428,13 +554,20 @@ func _card(prize: Dictionary, index: int) -> void:
 		Style.spark(p,Vector2(cx,7),8,tone)
 		p.draw_line(Vector2(14,h-3),Vector2(w-14,h-3),tone,4)
 	)
-	var desc := "已存入仓库"
+	var desc := "已入库"
 	if prize.id in Pool.CHOICE_GROUPS:
 		desc = "自选券 ×1"
 	elif Skills.NAMES.has(prize.id):
 		var tier := Skills.group(prize.id)
-		desc = Loot.Item.RARITY_NAMES[tier+1]+("映片 +1" if prize.converted else "录像带 +1")
-	_icon(p,stage.awards[index].icon,Rect2(w*.14,h*.11,w*.72,h*.39))
+		var grade := tr(Loot.Item.RARITY_NAMES[tier+1])
+		desc = tr("%s映片 +%d") % [grade,1] if prize.converted else tr("%s录像带 +1") % grade
+	if prize.id in Skins.LIST:
+		desc = tr("已解锁 · 衣柜")
+		var art: Texture2D = stage.awards[index].icon
+		p.draw.connect(func(): SkinCard.paint(p,art,Rect2(w*.12,17,w*.76,h*.52-17)))
+		_enlarge(p,Rect2(0,0,w,h),art)
+	else:
+		_icon(p,stage.awards[index].icon,Rect2(w*.14,h*.11,w*.72,h*.39))
 	_label(p,Rect2(0,h*.686,w,h*.13),_name(prize),32 if one else 23,tone,true,HORIZONTAL_ALIGNMENT_CENTER)
 	_label(p,Rect2(0,h*.826,w,h*.112),desc,22 if one else 17,Fog,false,HORIZONTAL_ALIGNMENT_CENTER)
 	p.modulate.a = 0
@@ -470,32 +603,38 @@ func _result() -> void:
 	_label(sheet,Rect2(90,124,500,58),"抽取结果",32,White,true)
 	for i in results.size(): _card(results[i],i)
 	if profile.archive.common_vouchers:
-		_btn(sheet,Rect2(817,126,255,53),"普通自选  × %d" % profile.archive.common_vouchers,_pick_group.bind(0,true),true)
+		_btn(sheet,Rect2(817,126,255,53),tr("普通自选  × %d") % profile.archive.common_vouchers,_pick_group.bind(0,true),true)
 	if profile.archive.vouchers:
-		_btn(sheet,Rect2(1090,126,255,53),"稀有自选  × %d" % profile.archive.vouchers,_pick_group.bind(2,true),true)
+		_btn(sheet,Rect2(1090,126,255,53),tr("稀有自选  × %d") % profile.archive.vouchers,_pick_group.bind(2,true),true)
 	_draw_controls()
 
 func _odds() -> void:
 	_panel(Rect2(72,152,1296,669))
-	_label(sheet,Rect2(118,181,248,62),"抽取规则",36,White,true)
-	_label(sheet,Rect2(379,181,680,62),"第 74 抽起，五星概率依次为 6.6%、12.6%、18.6%…第 90 抽必出。",21,Gold)
-	var four_pity := "第 9 抽四星概率升至 56.1%，第 10 抽保底。"
-	if profile.archive.tape_due:
-		four_pity += " 下次四星保底，罕见录像带和普通自选券各 50%。"
+	_label(sheet,Rect2(118,181,248,62),"卡池说明" if skin_pool else "抽取规则",36,White,true)
+	_label(sheet,Rect2(379,181,642,62),"第 74 抽起，五星概率依次为 6.6%、12.6%、18.6%…第 90 抽必出。",21,Gold)
+	var four_pity := tr("第 9 抽四星概率升至 56.1%，第 10 抽保底。")
+	if not skin_pool and profile.archive.tape_due:
+		four_pity += tr(" 下次四星保底，罕见录像带和普通自选券各 50%。")
 	var rows := [
 		[Gold,"五星　0.6%","稀有录像带自选基础概率 50%。未抽中自选，下次五星必得自选。","未中自选时，随机稀有录像带占 50%，档案室、监控室钥匙卡各占 25%。"],
 		[Purple,"四星　5.1%","罕见消耗品 80%，罕见录像带和普通录像带自选券各 10%。",four_pity],
 		[Stage.Tints[0],"三星　94.3%","普通消耗品 ×1。","同类奖品等概率抽取。单抽和十连共用保底。五星优先，四星顺延。"]]
+	if skin_pool:
+		rows[0] = [Gold,"五星　0.6%","从未拥有的皮肤中等概率抽取一款。","抽到即解锁，可在自宅衣柜换装。"]
 	for i in rows.size():
 		var y := 266+i*116
 		var r: Array = rows[i]
 		_label(sheet,Rect2(121,y,252,52),r[1],26,r[0],true)
 		_label(sheet,Rect2(379,y,948,50),r[2],21)
-		_label(sheet,Rect2(379,y+42,948,45),r[3],20,Fog)
+		_label(sheet,Rect2(379,y+42,948,66),r[3],19,Fog,false,HORIZONTAL_ALIGNMENT_LEFT,true)
+	if skin_pool:
+		_label(sheet,Rect2(122,634,1120,50),"皮肤池独立保底",24,Gold,true)
+		_label(sheet,Rect2(122,680,1190,50),"集齐所有皮肤后暂时关闭。十连中途集齐会立即停抽，只扣实际抽数的魔法币。",21)
+		return
 	_label(sheet,Rect2(122,634,1120,50),"星辉保护（仅五星）",24,Gold,true)
 	_label(sheet,Rect2(122,680,1190,50),"初始 1 层。未中自选加 1 层，抽中自选减 1 层，最低 0 层。保底自选不改变层数。",21)
 	_label(sheet,Rect2(122,729,1190,50),"未中自选时，2 层有 10% 概率改为自选，3 层必定改为自选。触发后回到 1 层。",21,Fog)
-	_label(sheet,Rect2(1030,180,274,62),"星辉   %d 层" % profile.archive.radiance,22,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(sheet,Rect2(1030,180,274,62),tr("星辉   %d 层") % profile.archive.radiance,22,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _arrive(node: Control, delay := 0.0) -> void:
 	node.modulate.a = 0
@@ -509,9 +648,9 @@ func _history() -> void:
 	var records: Array = profile.archive.history
 	var totals := [records.size(),0,0,0]
 	for prize in records: totals[prize.stars-2] += 1
-	_label(sheet,Rect2(80,143,430,58),"最近 %d 抽" % records.size() if records else "抽取记录",31,Gold,true)
+	_label(sheet,Rect2(80,143,430,58),tr("最近 %d 抽") % records.size() if records else "抽取记录",31,Gold,true)
 	for i in 4:
-		var caption := "全部" if i==0 else "%d 星" % (i+2)
+		var caption := tr("全部") if i==0 else tr("%d 星") % (i+2)
 		var tab := _btn(sheet,Rect2(573+i*201,144,187,55),"%s   %d" % [caption,totals[i]],_filter_history.bind(i))
 		filters.append(tab)
 	log_prev = _btn(sheet,Rect2(470,775,153,58),"上一页",_turn_history.bind(-1))
@@ -569,10 +708,13 @@ func _show_history() -> void:
 			Night.wash(row,Rect2(2,2,277,90),Color(tone,.16),Color(tone,0))
 			for n in prize.stars: _star(row,Vector2(117+n*21,68),8,tone)
 		)
-		_icon(row,_award(prize).icon,Rect2(16,12,72,70))
-		var title := _name(prize)+("录像带" if Skills.NAMES.has(prize.id) else "")
-		_label(row,Rect2(109,9,375,42),title,23,tone,true)
-		_label(row,Rect2(451,9,154,42),"#%d" % (a.draws-a.history.size()+index+1),19,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		var title := tr("皮肤")
+		if prize.id not in Skins.LIST or Skins.available(prize.id):
+			_icon(row,_award(prize).icon,Rect2(16,12,72,70))
+			title = tr("%s录像带") % tr(_name(prize)) if Skills.NAMES.has(prize.id) else _name(prize)
+		_label(row,Rect2(109,9,340,42),title,23,tone,true)
+		_label(row,Rect2(451,9,154,42),"#%d" % (a.draws+Skins.counters(a).draws-a.history.size()+index+1),19,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		if prize.get("skin_pool",false): _label(row,Rect2(242,48,110,36),"皮肤池",17,Fog)
 		if prize.get("converted",false): _label(row,Rect2(363,48,242,36),"映片 +1",19,tone,false,HORIZONTAL_ALIGNMENT_RIGHT)
 		_arrive(row,.018*floori(j*.5))
 
@@ -583,17 +725,17 @@ func _pick_group(tier: int, use_ticket := false) -> void:
 
 func _exchange() -> void:
 	var a := profile.archive
-	var grade: String = Loot.Item.RARITY_NAMES[group+1]
+	var grade := tr(Loot.Item.RARITY_NAMES[group+1])
 	var due := 1 if voucher else 2
 	var balance: int = a[Pool.VOUCHER_KEYS[group]] if voucher else a.shards[group]
-	_label(sheet,Rect2(86,142,610,68),grade+"录像带",36,Gold,true)
-	_label(sheet,Rect2(690,145,658,64),"满级录像带折成 1 枚同品质映片",21,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(sheet,Rect2(86,142,610,68),tr("%s录像带") % grade,36,Gold,true)
+	_label(sheet,Rect2(690,145,658,64),"满级录像带每盘换 1 枚同品质映片",21,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 5:
 		var ticket := i < 2
 		var index: int = [2,0,2,1,0][i]
 		var active := voucher == ticket and group == index
 		var amount: int = a[Pool.VOUCHER_KEYS[index]] if ticket else a.shards[index]
-		var caption := "%s%s  × %d" % [Loot.Item.RARITY_NAMES[index+1],"自选券" if ticket else "映片",amount]
+		var caption := (tr("%s自选券" if ticket else "%s映片") % tr(Loot.Item.RARITY_NAMES[index+1])) + "  × %d" % amount
 		var tab := _btn(sheet,Rect2(82+i*258,228,244,63),caption,_pick_group.bind(index,ticket),active)
 		if active: tab.grab_focus()
 	var ids: Array = Skills.RARE if group == 2 else Skills.GROUPS[group]
@@ -611,7 +753,7 @@ func _exchange() -> void:
 		b.accessibility_name = Skills.NAMES[id]
 		_icon(b,Catalog.Tapes[group],Rect2(14,6,70,70) if compact else Rect2(14,15,81,80))
 		_label(b,Rect2(105,1 if compact else 14,197,43),Skills.NAMES[id],23,White,true)
-		_label(b,Rect2(105,38 if compact else 61,197,39),"%d 级　%s" % [rank,Skills.progress(count,id)],19,Fog)
+		_label(b,Rect2(105,38 if compact else 61,197,39),tr("%d 级　%s") % [rank,tr(Skills.progress(count,id))],19,Fog)
 		if rank==3: b.modulate.a = .59
 		b.draw.connect(func():
 			var active := selected==id
@@ -628,14 +770,14 @@ func _exchange() -> void:
 				b.draw_rect(Rect2(22+n*width,b.size.y-(18 if compact else 28),width-4,7),tone)
 		)
 	_panel(Rect2(82,648,1276,185))
-	_label(sheet,Rect2(110,661,906,49),grade+("自选券 ×1" if voucher else "映片 ×2"),21,Fog)
+	_label(sheet,Rect2(110,661,906,49),(tr("%s自选券" if voucher else "%s映片") % grade) + " ×%d" % due,21,Fog)
 	tape_title = _label(sheet,Rect2(110,710,928,49),"选择录像带",26,Gold,true)
 	tape_effect = _label(sheet,Rect2(110,762,932,59),"",19,White)
 	tape_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tape_confirm = _btn(sheet,Rect2(1076,711,256,70),"确认兑换",_redeem,true)
 	tape_confirm.disabled = true
 	tape_affordable = balance >= due
-	if balance < due: notice.text = tr("还差 %d %s") % [due-balance,tr("张")+grade+tr("自选券") if voucher else tr("枚")+grade+"映片"]
+	if balance < due: notice.text = tr("还差 %d 张%s自选券" if voucher else "还差 %d 枚%s映片") % [due-balance,grade]
 
 func _select_tape(id: StringName) -> void:
 	if selected: tape_cards[selected].queue_redraw()
@@ -682,7 +824,7 @@ func _depot() -> void:
 		if (id is StringName or id is String) and not Skills.NAMES.has(StringName(String(id))):
 			var amount = profile.tapes[id]
 			if amount is int and amount > 0: unknown_skills.append(String(id))
-	inventory_title = _label(sheet,Rect2(83,143,300,68),"库存　%d 件" % total_stock,31,Gold,true)
+	inventory_title = _label(sheet,Rect2(83,143,300,68),tr("库存　%d 件") % total_stock,31,Gold,true)
 	_panel(Rect2(78,233,816,583))
 	stock_grid = _grid(Rect2(100,253,787,545),3)
 	var groups := ["全部","道具","钥匙","钥匙卡"]
@@ -734,8 +876,7 @@ func _depot() -> void:
 			Night.orbit(depot,Vector2.ZERO,69,Night.Violet)
 			depot.draw_texture_rect(preload("res://factory/art/warehouse.svg"),Rect2(-45,-45,90,90),false)
 		)
-		_label(sheet,Rect2(102,525,766,54),"仓库为空",30,White,true,HORIZONTAL_ALIGNMENT_CENTER)
-		_label(sheet,Rect2(102,585,766,45),"撤离时，随身消耗品会存入仓库",21,Fog,false,HORIZONTAL_ALIGNMENT_CENTER)
+		_label(sheet,Rect2(102,506,766,54),"仓库为空",30,White,true,HORIZONTAL_ALIGNMENT_CENTER)
 	_panel(Rect2(922,233,443,583))
 	if packing:
 		pack_title = _label(sheet,Rect2(954,248,380,59),"",29,White,true)
@@ -772,7 +913,8 @@ func _depot() -> void:
 		_label(sheet,Rect2(959,466,380,55),"满级资料兑换",26,White,true)
 		for i in 3:
 			_icon(sheet,Catalog.Papers[i],Rect2(960+i*126,544,75,61))
-			_label(sheet,Rect2(960+i*126,607,105,41),"%d 币" % Pool.RATES[i],20,Style.QualityInk[i+1])
+			var rate := _label(sheet,Rect2(990+i*126,607,75,41),str(Pool.RATES[i]),20,Style.QualityInk[i+1])
+			rate.draw.connect(_coin.bind(rate,Vector2(-18,21),10,Gold))
 		_btn(sheet,Rect2(960,703,365,73),"星轨抽取",_open.bind(View.BANNER),true,26)
 
 func _unknown_count() -> int:
@@ -787,15 +929,15 @@ func _unknown_card() -> void:
 	var card := _btn(stock_grid,Rect2(),"",_open_unknown,false,20)
 	card.custom_minimum_size = TileSize
 	_icon(card,preload("res://factory/art/warehouse.svg"),Rect2(16,16,110,78))
-	var top := ("× %d" % count) if count > 0 else ("技能 %d 种" % unknown_skills.size())
+	var top := ("× %d" % count) if count > 0 else (tr("技能 %d 种") % unknown_skills.size())
 	_label(card,Rect2(121,11,104,44),top,23 if count > 0 else 19,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	if count > 0 and not unknown_skills.is_empty():
-		_label(card,Rect2(121,52,104,34),"技能 %d 种" % unknown_skills.size(),18,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(card,Rect2(121,52,104,34),tr("技能 %d 种") % unknown_skills.size(),18,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label(card,Rect2(16,99,225,49),"未知物品包",22,Fog,true)
-	card.tooltip_text = "本版本无法识别，名称按存档原始代码显示，点击查看"
-	var summary := "%d 件" % count
-	if not unknown_skills.is_empty(): summary += "、技能 %d 种" % unknown_skills.size()
-	card.accessibility_name = "未知物品包　" + summary
+	card.tooltip_text = "查看未识别的物品和技能"
+	var summary := tr("%d 件") % count
+	if not unknown_skills.is_empty(): summary += tr("、技能 %d 种") % unknown_skills.size()
+	card.accessibility_name = tr("未知物品包　") + summary
 	unknown_card = card
 
 func _open_unknown() -> void:
@@ -816,7 +958,7 @@ func _unknown_page() -> void:
 			if amount is int and amount > 0: skills.append([String(id), amount])
 	skills.sort_custom(func(a, b): return a[0] < b[0])
 	_label(sheet,Rect2(83,143,640,68),"未知物品包",31,Gold,true)
-	_label(sheet,Rect2(700,143,680,68),"来自其他版本 · 本版本不可用",22,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(sheet,Rect2(700,143,680,68),"当前版本不可用",22,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	_panel(Rect2(78,233,1296,583))
 	var scroll := preload("res://factory/touch_scroll.gd").new()
 	scroll.position = Vector2(100,253)
@@ -832,8 +974,8 @@ func _unknown_page() -> void:
 	if not skills.is_empty():
 		_label(rows,Rect2(0,0,1240,40),"未知技能录像带",22,Gold,true)
 		for entry in skills:
-			_unknown_row(rows,entry[0],"× %d 盘" % entry[1])
-	notice.text = "本版本没有这些物品的资料，因此显示存档中的代码名称。数据仍保留在存档中；回到原版本后可以继续使用。"
+			_unknown_row(rows,entry[0],tr("× %d 盘") % entry[1])
+	notice.text = "存档已保留这些内容，列表显示原始编号。"
 	if keys.is_empty() and skills.is_empty():
 		_label(sheet,Rect2(102,525,1248,54),"没有未知物品或技能",30,White,true,HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -844,8 +986,7 @@ func _unknown_row(rows: VBoxContainer, id: String, amount: String) -> void:
 	row.add_theme_stylebox_override("panel",Style.box(Dark,Color(Fog,.4),0,0,7))
 	rows.add_child(row)
 	_label(row,Rect2(22,0,700,70),id,23,White,true)
-	_label(row,Rect2(730,0,180,70),amount,23,Fog)
-	_label(row,Rect2(920,0,300,70),"本版本不可用",21,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	_label(row,Rect2(1010,0,205,70),amount,23,Fog,false,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _filter_stock(index: int) -> void:
 	stock_page = index
@@ -921,7 +1062,7 @@ func _refresh_card(key: String) -> void:
 	entry.count.text = "× %d" % left
 	card.disabled = not _can_add(key)
 	card.modulate.a = .58 if card.disabled else 1.0
-	card.accessibility_name = "%s　%d" % [entry.item.display_name,left]
+	card.accessibility_name = "%s　%d" % [tr(entry.item.display_name),left]
 	card.queue_redraw()
 
 func _refresh_pack(prior: Array) -> void:
@@ -934,9 +1075,7 @@ func _refresh_pack(prior: Array) -> void:
 	if proposed:
 		hint.text = tr("用「%s」替换哪一件？") % tr(cards[proposed].item.display_name)
 	elif selection.any(Pool.is_card_key):
-		hint.text = "每种钥匙卡消耗 1 张"
-	elif selection.size() == capacity:
-		hint.text = "选新物品可替换"
+		hint.text = "入场时，每种携带的钥匙卡消耗 1 张"
 	if prior != selection:
 		for key in prior:
 			if not selection.has(key): _refresh_card(key)
@@ -950,9 +1089,10 @@ func _refresh_pack(prior: Array) -> void:
 			var item = cards[selection[i]].item
 			slot.icon.texture = item.icon
 			slot.title.text = item.display_name
+			slot.title.add_theme_font_size_override("font_size",Stage.fitted_size(Body,tr(item.display_name),22,250))
 			slot.wear.text = "本局可反复刷卡" if Pool.is_card_key(selection[i]) else (item.wear_label() if item.maximum_uses>1 else "")
 			slot.title.position.y = slot.button.size.y*.25 if not slot.wear.text else 0
-			slot.button.accessibility_name = ("替换" if proposed else "取下") + item.display_name
+			slot.button.accessibility_name = tr("替换" if proposed else "取下") + " · " + tr(item.display_name)
 		else:
 			slot.icon.texture = null
 			slot.title.text = ""

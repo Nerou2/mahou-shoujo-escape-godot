@@ -47,7 +47,8 @@ func _exit_tree() -> void:
 func _face() -> void:
 	portrait.show_facing(model,&"",Portrait.Facing.BACK if rear else Portrait.Facing.FRONT)
 	flip.text="看背面" if portrait.figure.visible else "看正面"
-	flip.disabled=Portrait.back_slot(model,portrait.upper_rope)==&""
+	flip.visible = not portrait.fixed_outfit
+	flip.disabled=portrait.active_back_slot(model)==&""
 
 func present(rules: Alert, selection: Dictionary, run_seed: int) -> void:
 	if model: model.free()
@@ -78,7 +79,7 @@ func present(rules: Alert, selection: Dictionary, run_seed: int) -> void:
 		var grade:=item.level
 		_text(row,16,128,names.get(slot,"配件"),Style.Quiet)
 		_text(row,148,305,item.display_name,Style.Paper)
-		if grade: _text(row,458,56,"%d 级"%grade,Night.Gold)
+		if grade: _text(row,458,56,tr("%d 级")%grade,Night.Gold)
 		if item.trait_of("lockable"):
 			var state: String=["未上锁","前锁","后锁","双锁"][item.suit_locks] if item.kind==Binding.Kind.LATEX_SUIT else ("已上锁" if locked else "未上锁")
 			_text(row,526,78,state,Color("#ffad98") if locked else Color("#95dfcd"))

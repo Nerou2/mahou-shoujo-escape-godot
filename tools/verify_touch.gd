@@ -507,7 +507,7 @@ func check_area_aim() -> void:
 	check(strip.is_visible_in_tree() and strip.title == burst.resource_name and strip.accessibility_description.contains(burst.required_parts_text()), "targeting shows name with accessible method")
 	check(not summary.visible and summary.text == strip.title and summary.accessibility_description.contains(burst.required_parts_text()), "context yields to the action strip")
 	check(strip.Face.BodyFont.get_string_size(strip.title,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x <= strip.stop.position.x-67, "targeted spell fits action strip")
-	check(info.mouth.required and not info.hands.required and info.parts_box.has_area() and info.cost.text == str(burst.mana_cost), "targeting shows mouth icon and cost")
+	check(info.mouth.required and not info.hands.required and info.parts_box.has_area() and info.cost.text == str(burst.mana_cost).trim_suffix(".0"), "targeting shows mouth icon and cost")
 	var font := summary.get_theme_font("font")
 	check(font.get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1,summary.get_theme_font_size("font_size")).x <= summary.size.x, "spell summary fits header")
 	tap(spell)
@@ -546,12 +546,12 @@ func _check_term_list(menu) -> void:
 	check(menu.review.disabled and menu.clear.disabled,"terms: empty draft")
 	var rest: Dictionary = menu.options.rest
 	check(rest.less.disabled and rest.value.text=="0","terms: no negative tier")
-	for i in range(1,6):
+	for i in range(1,5):
 		tap(rest.more)
-		check(menu.selected.get("rest")==i and rest.value.text==str(i),"terms: raise to %d"%i)
+		check(menu.selected.get("rest")==i and rest.value.text==["1","2","3.5","4.5"][i-1],"terms: raise to %d"%i)
 		if i==3: check(not rest.more.disabled and rest.desc.text.contains("45%"),"terms: third tier can still rise")
-	check(rest.more.disabled and rest.desc.text.contains("75%"),"terms: fifth step cap")
-	for i in 5: tap(rest.less)
+	check(rest.more.disabled and rest.desc.text.contains("60%"),"terms: fourth step cap")
+	for i in 4: tap(rest.less)
 	check(not menu.selected.has("rest") and rest.less.disabled,"terms: zero removes clause")
 	tap(menu.tabs[4])
 	await process_frame
@@ -559,14 +559,15 @@ func _check_term_list(menu) -> void:
 	tap(drones.more)
 	check(drones.value.text=="2" and menu.summary.total==29,"terms: two points above opening danger 27")
 	tap(drones.more)
-	check(drones.value.text=="3" and drones.more.disabled,"terms: final reinforcement costs three")
+	check(drones.value.text=="4" and drones.more.disabled,"terms: final reinforcement costs four")
 	tap(menu.clear)
-	for key in ["weak","slow","rest","tough","arms","sensitive","chant","mark","sight","dark","floor","chest"]:
+	for key in ["effort","slow","rest","tough","arms","sensitive","chant","repair","sight","dark","floor","chest"]:
 		menu.toggle(key,2)
 	tap(menu.tabs[4])
 	await process_frame
-	check(not menu.options.chase.more.disabled and menu.summary.total==51,"terms: opening danger plus twelve two-point rules")
-	check(menu.summary.gains[0].text=="+30.0%" and menu.summary.gains[1].text=="+19.0%","terms: ten full danger steps")
+	check(not menu.options.chase.more.disabled and menu.summary.total==47.5,"terms: opening danger plus twelve second-tier rules")
+	check(not menu.start.disabled and menu.summary.score.text=="47.5","terms: fractional danger can launch without rounding")
+	check(menu.summary.quality.text=="9 / 20" and menu.summary.rates[11].text=="17.55%","terms: nine full danger steps")
 	tap(menu.review)
 	for i in 3: await process_frame
 	check(menu.options.size()==12 and menu.review.button_pressed,"terms: review across groups")
@@ -575,14 +576,14 @@ func _check_term_list(menu) -> void:
 	menu.list.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	drag(0,at-Vector2(0,70))
 	finger(0,at,false)
-	check(menu.list.scroll_vertical==0 and menu.summary.total==51,"terms: interrupted drag cannot scroll or activate a row")
+	check(menu.list.scroll_vertical==0 and menu.summary.total==47.5,"terms: interrupted drag cannot scroll or activate a row")
 	finger(0,at,true)
 	drag(0,at-Vector2(0,112))
 	finger(0,at-Vector2(0,112),false)
 	await process_frame
-	check(menu.list.scroll_vertical>90 and menu.summary.total==51,"terms: swipe over tier without toggling")
+	check(menu.list.scroll_vertical>90 and menu.summary.total==47.5,"terms: swipe over tier without toggling")
 	tap(menu.options.arms.less)
-	check(menu.selected.arms==1 and menu.summary.total==50,"terms: change tier from review")
+	check(menu.selected.arms==1 and not menu.start.disabled and menu.summary.total==47 and menu.summary.score.text=="47","terms: change tier from review")
 	tap(menu.options.arms.less)
 	await process_frame
 	check(not menu.options.has("arms") and menu.list.scroll_vertical>90,"terms: remove and keep place")
@@ -590,12 +591,14 @@ func _check_term_list(menu) -> void:
 	check(menu.group==4 and menu.tabs[4].button_pressed,"terms: return to prior group")
 	tap(menu.clear)
 	check(menu.summary.total==27 and menu.selected.is_empty() and not menu.options.chase.more.disabled,"terms: clear keeps opening alert only")
-	menu.toggle("permanent_mark",1)
-	tap(menu.tabs[3])
+	check(not menu.catalogue.has("mark"),"terms: retired mark unavailable for new games")
+	tap(menu.tabs[7])
 	await process_frame
-	check(menu.options.mark.more.disabled,"terms: conflicting mark disabled")
+	check(menu.options.weak_start.more.disabled,"terms: weak start requires an early inspection")
+	menu.toggle("early",1)
+	check(not menu.options.weak_start.more.disabled,"terms: early inspection enables weak start")
 	tap(menu.clear)
-	check(not menu.options.mark.more.disabled,"terms: clear restores conflicting choice")
+	check(menu.options.weak_start.more.disabled,"terms: clear restores prerequisite")
 
 func check_range_slider() -> void:
 	var slider := preload("res://factory/device/range_slider.gd").new()
@@ -627,12 +630,15 @@ func run() -> void:
 		check(root.size == screen and (root.get_final_transform() * root.get_visible_rect().size).is_equal_approx(Vector2(screen)), "touch viewport matches the requested screen")
 	check_range_slider()
 	const TouchBuild := preload("res://player/talent_build.gd")
+	TouchBuild.Progress.profile_prefix = "user://touch_%d_" % Time.get_ticks_usec()
 	TouchBuild.storage_path = "user://touch_build_%d.cfg" % OS.get_process_id()
 	TouchBuild.Progress.storage_path = "user://touch_progress_%d.cfg" % OS.get_process_id()
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
 	await process_frame
 	tap(current_scene.get_node("Menu/Actions/Start"))
+	await create_timer(.35).timeout
+	tap(current_scene.get_node("SaveMenu").rows[0])
 	await scene_changed
 	current_scene.player.position = Vector2(23,144)
 	await process_frame
@@ -653,6 +659,7 @@ func run() -> void:
 	check(talents.is_queued_for_deletion(), "touch confirms the allocation")
 	await process_frame
 	await process_frame
+	current_scene.hub.opening_seed = 23456
 	current_scene.player.position = Vector2(278,208)
 	await process_frame
 	await process_frame
@@ -675,7 +682,7 @@ func run() -> void:
 	var hud = s.get_node("Overlay/Location")
 	var tr = hud.get_node("StruggleTrial")
 	var sheet = hud.get_node("BodyInspector")
-	var at := Vector2(380,335)
+	var at := Vector2(380,225)
 	var alt := Vector2(790,415)
 	check(s.get_node("InputDevice").using_touch or not OS.has_feature("mobile"),"mobile hints")
 	for point in [at,alt]:
@@ -698,6 +705,9 @@ func run() -> void:
 	check(s.get_node("InputDevice").using_touch,"touch device")
 	check_copy(s,hud)
 	var panel = hud.console
+	if not panel.drawer.visible:
+		tap(panel.portrait)
+		for frame in 16: await process_frame
 	var list_rect: Rect2 = panel.worn_grid.get_global_rect()
 	var selected: Rect2 = panel.quick_slots[sheet.selected].get_global_rect()
 	check(panel.quick_slots[sheet.selected].is_visible_in_tree() and not sheet.part_index.is_visible_in_tree(), "worn shortcut visible with full part list closed")

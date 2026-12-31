@@ -1,6 +1,7 @@
 extends Node2D
 
 const Rules := preload("res://factory/gate_rules.gd")
+const Terms := preload("res://factory/terms.gd")
 const AccessDoor := preload("res://factory/access_door.gd")
 const Actor := Rules.Actor
 const Readout := preload("res://factory/gate_readout.gd")
@@ -22,6 +23,8 @@ var encounter
 var rules := Rules.new()
 var screen := Readout.new()
 var cooldown := 0.0
+var _other_cooldown := 0.0
+var _exit_rule := -1
 var failed_check := ""
 var _success := 0.0
 var _side := 0
@@ -54,8 +57,10 @@ func install(stage, target: AccessDoor) -> void:
 
 func reroll(seed_value: int) -> void:
 	rules.roll(hash([seed_value,door.access_code]))
+	_exit_rule = rules.exit_rule() if Terms.rank("gate_recheck") else -1
 	rules.reset_zone()
 	cooldown = 0.0
+	_other_cooldown = 0.0
 	failed_check = ""
 	_success = 0.0
 	_scanned = false
@@ -64,7 +69,7 @@ func reroll(seed_value: int) -> void:
 	queue_redraw()
 
 func capture() -> Dictionary:
-	return {"rules":rules.conditions,"cooldown":cooldown,"side":_side,"scan":_scanned,
+	return {"rules":rules.conditions.duplicate(),"cooldown":cooldown,"opposite":_other_cooldown,"side":_side,"scan":_scanned,
 		"elapsed":rules.elapsed,"still":rules.still,"stopped":rules.stopped,"waited":rules.waited,"noisy":rules.noisy}
 
 func restore(data: Dictionary) -> void:
@@ -72,7 +77,9 @@ func restore(data: Dictionary) -> void:
 	_side = int(signf(_previous.y))
 	if data.is_empty(): return
 	rules.conditions.assign(data.rules)
+	_exit_rule = rules.exit_rule() if Terms.rank("gate_recheck") else -1
 	cooldown = data.cooldown
+	_other_cooldown = data.get("opposite",0.0)
 	_side = data.side
 	_scanned = data.scan
 	rules.elapsed = data.elapsed
@@ -94,21 +101,25 @@ func _on_noise(cue: Actor.NoiseCue, _origin: Vector2) -> void:
 func label(rule: int) -> String:
 	return rules.label(rule, encounter._last_count)
 
+func condition(index: int) -> int:
+	if index == 0 and _exit_rule >= 0 and _side == door.room_side: return _exit_rule
+	return rules.conditions[index]
+
 func summary() -> String:
-	var lines := PackedStringArray(["通行要求"])
+	var lines := PackedStringArray([tr("通行要求")])
 	for i in count:
-		lines.append("· " + label(rules.conditions[i]))
+		lines.append("· " + label(condition(i)))
 	return "\n".join(lines)
 
 func _physics_process(delta: float) -> void:
 	cooldown = maxf(0.0,cooldown-delta)
+	_other_cooldown = maxf(0.0,_other_cooldown-delta)
 	_success = maxf(0.0,_success-delta)
 	var at := to_local(actor.global_position)
 	var motion_squared := at.distance_squared_to(_previous)
 	_previous = at
 	var side := int(signf(at.y))
 	var crossed := side != 0 and _side != 0 and side != _side
-	if side: _side = side
 	# Only a continuous passage through this doorway counts. A duct, teleport
 	# or escort can move the player to the opposite side of several gates.
 	if actor.being_escorted or motion_squared > Rules.ZONE ** 2 or not _in_zone(at):
@@ -118,6 +129,14 @@ func _physics_process(delta: float) -> void:
 		if crossed:
 			_cross(side)
 			rules.reset_zone()
+	# Evaluate from the approach side first, then show the requirements for returning.
+	if crossed and _exit_rule >= 0:
+		var previous_cooldown := cooldown
+		cooldown = _other_cooldown
+		_other_cooldown = previous_cooldown
+		rules.reset_zone()
+		queue_redraw()
+	if side: _side = side
 	var distance_squared := at.length_squared()
 	var radius := SCAN_RANGE if _scanned else NOTICE_RANGE
 	screen.visible = not actor.being_escorted and not actor.restraint_controls and distance_squared <= radius*radius
@@ -138,7 +157,7 @@ func _cross(side: int) -> void:
 	failed_check = "禁止隐身" if actor.invisible_left > 0.0 else ""
 	for i in count:
 		if not failed_check.is_empty(): break
-		var rule := rules.conditions[i]
+		var rule := condition(i)
 		if rules.status(rule,actor,encounter,door.access_code,true,backwards) == Rules.Status.FAIL:
 			failed_check = label(rule)
 	if failed_check.is_empty():

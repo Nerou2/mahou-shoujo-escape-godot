@@ -205,6 +205,11 @@ func run() -> void:
 			await _settle()
 			check(title.more.has_focus() and title.start_button.visible, "menu: escape restores origin")
 			var button: Button = title.start_button
+			var load_button: Button = title.get_node("Menu/Load")
+			var load_box := load_button.get_global_rect()
+			var span := load_button.get_theme_font("font").get_string_size(tr(load_button.text),HORIZONTAL_ALIGNMENT_LEFT,-1,load_button.get_theme_font_size("font_size")).x
+			check(span+load_button.get_theme_stylebox("normal").get_minimum_size().x <= load_box.size.x, "load caption fits beside icon "+locale)
+			check(load_box.position.x-button.get_global_rect().end.x == 16 and title.more.global_position.x-load_box.end.x == 16,"home action gutters "+locale)
 			var text := button.get_theme_font("font").get_string_size(tr(button.text),HORIZONTAL_ALIGNMENT_LEFT,-1,button.get_theme_font_size("font_size"))
 			check(text.x + button.get_theme_stylebox("normal").content_margin_left <= button.get_node("Arrow").position.x, "start clears arrow " + locale)
 	Language.apply("zh_CN")

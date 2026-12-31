@@ -264,7 +264,15 @@ func run() -> void:
 	sheet._select(Suit)
 	check(body.is_worn(Suit) and panel.figure.texture == Portrait.SuitArt, "restored suit")
 	sheet._select(&"wrist")
-	tap(sheet.launcher)
+	if sheet.launcher.is_visible_in_tree():
+		tap(sheet.launcher)
+	else:
+		var inspect := InputEventAction.new()
+		inspect.action = &"inspect_body"
+		inspect.pressed = true
+		root.push_input(inspect)
+		inspect.pressed = false
+		root.push_input(inspect)
 	await process_frame
 	check(sheet.studio.is_visible_in_tree(), "wrist model opens in equipment details")
 	check(sheet.studio.model != null and sheet.studio.texture.texture == sheet.studio.viewport.get_texture(), "model after suit")
@@ -329,16 +337,20 @@ func run() -> void:
 	var choices := {}
 	for button in book.reader.find_children("*","Button",true,false):
 		choices[button.text] = button
-	for label in ["黑色","背面","蓝色","正面","黑色"]:
+	check(not choices.has("黑色") and not choices.has("蓝色"),"guide has no suit color controls")
+	for label in ["背面","正面"]:
 		tap(choices[label])
 		await _guide_frame()
-		check(choices[label].button_pressed, "guide suit option " + label)
-		var black: bool = label in ["黑色","背面"]
-		var rear: bool = label in ["背面","蓝色"]
-		check(Fabric._saved_suit_black() == black, "guide persists suit color " + label)
-		var expected := "latex_suit" + ("_black" if black else "") + ".glb"
-		check(book.studio.source.resource_path.get_file() == expected and (book.studio.yaw > 0) == rear, "guide suit facing " + label)
+		check(choices[label].button_pressed and (book.studio.yaw > 0) == (label=="背面"),"guide suit facing " + label)
 	book.queue_free()
+	var wardrobe := preload("res://pixel_top/residence/outfits.gd").new()
+	root.add_child(wardrobe)
+	wardrobe.tabs[1].pressed.emit()
+	wardrobe.filters[3].pressed.emit()
+	for black in [true,false,true]:
+		wardrobe.choices[wardrobe.Suit+int(black)].pressed.emit()
+		check(Fabric.suit_black==black and wardrobe.preview.texture.resource_path.contains("_black")==black,"wardrobe suit preview")
+	wardrobe.free()
 	Fabric.settings_path = Fabric.settings_path
 	check(Fabric.suit_black, "reload black finish")
 	check(Fabric.fabric(Portrait.SuitIIArt.resource_path) == Portrait.SuitIIArt, "type II unchanged")

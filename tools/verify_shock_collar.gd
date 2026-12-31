@@ -125,7 +125,16 @@ func check_load_run() -> void:
 	await scene_changed
 	await physics_frame
 	var actor: Actor = current_scene.player
-	check(Terms.danger==1 and not actor.shock_collar(),"ordinary start accepts detection without issuing a collar")
+	check(Terms.danger==0 and not actor.shock_collar(),"ordinary start removes detection without a collar")
+	Alert.initial = 90
+	set_meta(Terms.PENDING,DETECT.duplicate())
+	set_meta(Terms.DRAFT_SEED,701)
+	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
+	await scene_changed
+	await physics_frame
+	actor = current_scene.player
+	check(Terms.danger==1 and actor.shock_collar()!=null,"available detection survives departure with a collar")
+	Alert.initial = 0
 	var c := equip(actor,3)
 	c.rng.seed = 205
 	c.switch_mode(Mode.RANDOM)

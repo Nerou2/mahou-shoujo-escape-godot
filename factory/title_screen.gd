@@ -5,12 +5,13 @@ const Terms := preload("res://factory/terms.gd")
 
 const Night := preload("res://factory/night_ui.gd")
 const Medals := preload("res://factory/medal_menu.gd")
-var medal_score := 0
+var medal_score := 0.0
 var medal_hard := false
 var medal_aura := Medals.Art.new()
 var medal_profile: Build.Progress
 const BuildMode := preload("res://factory/build_mode.gd")
 
+const Slots := preload("res://factory/save_slots.gd")
 const Build := preload("res://player/talent_build.gd")
 const GuidePath := "res://factory/field_guide.gd"
 const DebugScene := "res://pixel_top/debug_factory.tscn"
@@ -51,13 +52,24 @@ const Alert := preload("res://factory/alert_rules.gd")
 
 func _ready() -> void:
 	Terms.install()
+	var previous: Slots.Session = Slots.Session.current
+	Slots.Session.current = null
+	Build.Progress.active_slot = 0
+	var conversion := {}
+	if not FileAccess.file_exists("user://moon_progress_g3/pending"):
+		var problem := Slots.import_profiles({},conversion)
+		if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
+	if previous:
+		var saved := Slots.read(previous.number)
+		if saved.has("data") and saved.data.has("profile"):
+			Build.Progress.active_slot = Build.Progress.run_slot(saved.data)
+			Slots.Session.current = Slots.Session.new(Build.Progress.active_slot,saved.data.profile,saved.data.id)
+			Slots.Session.current.bind_slot(previous.number,saved)
+	DisplayOptions.restore_wardrobe()
 	AudioMenu.Mix.route(&"Master")
 	get_window().title = "魔法少女又白给了 · " + $Menu/Location.text
-	character.texture = Portrait
 	character.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	character.flip_h = true
-	character.material = ShaderMaterial.new()
-	character.material.shader = Matte
+	_refresh_cover()
 	add_child(character)
 	move_child(character, 0)
 	resized.connect(_layout_cover)
@@ -83,14 +95,17 @@ func _ready() -> void:
 	switch.size = Vector2(146,50)
 	switch.add_theme_font_override("font",$Menu/Location.get_theme_font("font"))
 	$Menu.add_child(switch)
-	character.material.set_shader_parameter("outfit", DisplayOptions.fabric(Portrait.resource_path))
+	switch.overhead.position = Vector2(482,SettingsY)
+	switch.overhead.size = Vector2(222,50)
+	$Menu.add_child(switch.overhead)
+	_add_health_switch()
 	var pairing := _appearance_button("DevicePair",128)
 	DeviceMenu.bind_entry(pairing)
 	pairing.pressed.connect(_open_pairing.bind(pairing))
 
 	var load_button := Button.new()
 	load_button.name = "Load"
-	load_button.text = "读档"
+	load_button.text = "读取存档"
 	load_button.add_theme_font_override("font",$Menu/Location.get_theme_font("font"))
 	load_button.pressed.connect(_open_saves)
 	$Menu.add_child(load_button)
@@ -98,9 +113,8 @@ func _ready() -> void:
 	Alert.initial = preload("res://factory/terms_presets.gd").new().entries.get("last",{}).get("alert",0)
 	start_button.get_node("Arrow").add_theme_color_override("font_color",Finish.Ink)
 	_style_button(start_button, true)
-	load_button.size = Vector2(144,72)
 	if BuildMode.allows_tools():
-		debug_button.position.y = SettingsY - $Menu/Actions.position.y
+		debug_button.position.y = SettingsY + 62 - $Menu/Actions.position.y
 		_style_button(debug_button, false)
 		debug_button.add_theme_color_override("font_color", Finish.Quiet)
 		debug_button.pressed.connect(_launch.bind(DebugScene))
@@ -108,7 +122,6 @@ func _ready() -> void:
 		debug_button.free()
 		debug_button = null
 	exit_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	load_button.position = $Menu/Actions.position + Vector2(324,0)
 	_style_button(load_button, false)
 	load_button.draw.connect(func(): preload("res://factory/save_menu.gd").draw_tray(load_button,Vector2(28,36),false))
 	exit_button.tooltip_text = exit_button.text
@@ -152,9 +165,10 @@ func _ready() -> void:
 	resized.connect(_layout_corners)
 	_layout_corners()
 	for button: Button in [load_button,more,back_button,audio,$Menu/Help,$Menu/Catalog]:
+		button.clip_text = true
 		for state in ["normal","hover","pressed"]:
 			button.get_theme_stylebox(state).content_margin_left = 42
-	start_button.pressed.connect(func(): Passage.change(get_tree(),Passage.HOME))
+	start_button.pressed.connect(_open_saves.bind(true))
 	exit_button.pressed.connect(func(): get_tree().quit())
 	_fit_captions()
 	start_button.grab_focus()
@@ -164,14 +178,95 @@ func _ready() -> void:
 	if (OS.has_feature("android") or OS.has_feature("progress_test")) and not OS.has_feature("moonlight_integrated"):
 		preload("res://factory/portable_progress/entry.gd").mount(self)
 
+	if conversion: _show_conversion(conversion)
+
+var conversion_close: Button
+
+func _show_conversion(report: Dictionary) -> void:
+	$Menu.hide()
+	var overlay := ColorRect.new()
+	overlay.name = "Conversion"
+	overlay.color = Color("#060920bc")
+	overlay.theme = Finish.make_theme(preload("res://factory/art/fonts/body.otf"),24)
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	Night.frame(panel)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 660
+	column.add_theme_constant_override("separation",20)
+	panel.add_child(column)
+	if report.has("error"):
+		column.add_child(Finish.label("旧档尚未转换",32,Night.Gold,true))
+		column.add_child(Finish.label(report.error,24))
+	else:
+		var heading := tr("旧档已转入 %d 号位") % report.number
+		if report.replaced: heading += tr("　·　已替换预设档")
+		column.add_child(Finish.label(heading,32,Night.Gold,true))
+		var stats := HBoxContainer.new()
+		column.add_child(stats)
+		for cell in [["角色等级",report.before,report.level],["魔法币",report.balance,report.coins]]:
+			var box := VBoxContainer.new()
+			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			stats.add_child(box)
+			box.add_child(Finish.label(cell[0],21,Finish.Quiet))
+			box.add_child(Finish.label("%d  →  %d" % [cell[1],cell[2]],32,Night.Violet))
+		column.add_child(HSeparator.new())
+		column.add_child(Finish.label(tr("保留 %d 项技能、%d 件仓库物品。") % [report.skills,report.items],25))
+		column.add_child(Finish.label("技能降低 1 级，最低保留 1 级。天赋点可重新分配。\n勋章、历史危险值、预设和局内进度已重置。",22,Finish.Quiet))
+		column.add_child(Finish.label("原存档已保留。",21,Finish.Quiet))
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation",18)
+	column.add_child(buttons)
+	var close := Button.new()
+	close.name = "Close"
+	close.text = "知道了"
+	var browse := Button.new()
+	browse.name = "Browse"
+	browse.text = "查看存档"
+	browse.visible = not report.has("error") or report.has("full")
+	for action in [close,browse]:
+		action.custom_minimum_size = Vector2(184,64)
+		Night.action(action,action == browse or not browse.visible)
+		Device.bind_menu_accept(action)
+		buttons.add_child(action)
+	close.pressed.connect(func():
+		overlay.queue_free()
+		$Menu.show()
+		$Menu/Load.grab_focus()
+	)
+	browse.pressed.connect(func():
+		overlay.queue_free()
+		_open_saves()
+		var menu = get_node("SaveMenu")
+		if report.has("full"):
+			menu.closed.connect(_retry_conversion,CONNECT_DEFERRED)
+		else:
+			var slot: int = report.number-1
+			menu._show_page(slot / menu.PAGE_SIZE,slot)
+	)
+	conversion_close = close
+	overlay.tree_exiting.connect(func(): conversion_close = null)
+	(browse if browse.visible else close).grab_focus()
+
+func _retry_conversion() -> void:
+	if Slots.first_empty(): get_tree().reload_current_scene()
+
 var profile_level: int
 
 func _select_profile(id: int) -> void:
-	var old: int = Build.Progress.active_slot
-	Build.Progress.active_slot = id
-	if get_tree().reload_current_scene() != OK:
-		Build.Progress.active_slot = old if Build.Progress.slot_exists(old) else 0
-		$Menu.show()
+	var imported := {}
+	var problem := Slots.import_profiles(imported)
+	if imported.has(id):
+		var record := Slots.read(imported[id])
+		if record.has("data") and Slots.load_run(get_tree(),record.data,imported[id],record): return
+	if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
+	if get_tree().reload_current_scene() != OK: $Menu.show()
 
 func _add_profile_switch(profile: Build.Progress) -> void:
 	var button := Button.new()
@@ -179,36 +274,11 @@ func _add_profile_switch(profile: Build.Progress) -> void:
 	button.position = Vector2(482,29)
 	button.size = Vector2(222,52)
 	profile_level = profile.level
-	button.tooltip_text = "选择养成档案"
+	button.visible = Slots.Session.current != null
 	button.add_theme_font_override("font",$Menu/Location.get_theme_font("font"))
 	button.add_theme_font_size_override("font_size",20)
 	_style_button(button,false)
-	if profile.slot == 1: button.add_theme_color_override("font_color",Night.Gold)
-	for state in ["normal","hover","pressed"]:
-		button.get_theme_stylebox(state).content_margin_right = 47
-	button.draw.connect(func():
-		var ink := Night.Gold if profile.slot == 1 else Finish.Highlight
-		button.draw_polyline(PackedVector2Array([Vector2(178,21),Vector2(199,21),Vector2(193,15)]),ink,2,true)
-		button.draw_polyline(PackedVector2Array([Vector2(199,31),Vector2(178,31),Vector2(184,37)]),ink,2,true)
-	)
-	var choices := PopupMenu.new()
-	choices.name = "Profiles"
-	choices.add_theme_font_override("font", $Menu/Location.get_theme_font("font"))
-	choices.add_theme_font_size_override("font_size", 23)
-	choices.add_theme_constant_override("v_separation", 16)
-	button.add_child(choices)
-	choices.id_pressed.connect(func(id: int):
-		if id != Build.Progress.active_slot: _select_profile(id)
-	)
-	button.pressed.connect(func():
-		choices.clear()
-		for id in Build.Progress.list_slots():
-			choices.add_radio_check_item(TransferPanel.slot_caption(Build.Progress.profile_prefix, id), id)
-			choices.set_item_checked(choices.item_count - 1, id == Build.Progress.active_slot)
-		var rect: Rect2 = button.get_global_rect()
-		choices.max_size = Vector2i(480, 640)
-		choices.popup(Rect2i(Vector2i(rect.position + Vector2(0, rect.size.y)), Vector2i(320, mini(640, 16 + 52 * choices.item_count))))
-	)
+	button.pressed.connect(_open_saves)
 	$Menu.add_child(button)
 
 func _add_medal(profile: Build.Progress) -> void:
@@ -238,7 +308,7 @@ func _add_medal(profile: Build.Progress) -> void:
 			Medals.Art.paint(button,at,90,0)
 			var best := medal_profile.best_danger(medal_hard)
 			var label := tr("硬核") if medal_hard else tr("普通模式")
-			var caption := "%s  %d" % [label,best] if best or medal_hard else tr("徽章")
+			var caption := "%s  %s" % [label,Terms.score_text(best)] if best or medal_hard else tr("徽章")
 			button.draw_string(Medals.Body,Vector2(0,101),caption,HORIZONTAL_ALIGNMENT_CENTER,144,20,Night.Gold)
 	)
 	button.pressed.connect(func():
@@ -259,7 +329,7 @@ func _refresh_medal(button: Button, profile: Build.Progress, hard: bool) -> void
 	medal_hard = hard
 	medal_score = profile.medal_number(profile.worn_medal(hard),hard)
 	medal_aura.show_score(medal_score,hard)
-	button.tooltip_text = tr("%s　%d　·　右键切换成绩") % [tr("硬核") if hard else tr("普通模式"),profile.best_danger(hard)]
+	button.tooltip_text = tr("%s　%s　·　右键切换成绩") % [tr("硬核") if hard else tr("普通模式"),Terms.score_text(profile.best_danger(hard))]
 	button.queue_redraw()
 
 func _make_navigation() -> void:
@@ -297,8 +367,11 @@ func _make_navigation() -> void:
 		)
 		panel.closed.connect(func():
 			# Refresh cached progress and opening rules after replacing the active profile.
-			if panel.current_replaced:
-				_select_profile(Build.Progress.active_slot)
+			var imported := {}
+			var problem := Slots.import_profiles(imported)
+			if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
+			if panel.current_replaced or imported or not problem.is_empty():
+				if get_tree().reload_current_scene() != OK: $Menu.show()
 				return
 			$Menu.show()
 			transfer.grab_focus()
@@ -308,7 +381,7 @@ func _make_navigation() -> void:
 	)
 	$Menu.add_child(transfer)
 	utility_controls.append(transfer)
-	utility_controls.append_array([$Menu/Catalog,$Menu/Help,$Menu/Audio,$Menu/MapMarker])
+	utility_controls.append_array([$Menu/Catalog,$Menu/Help,$Menu/Audio,$Menu/MapMarker,$Menu/OverheadStanding])
 	if debug_button: utility_controls.append(debug_button)
 	if $Menu/Resolution.visible: utility_controls.append($Menu/Resolution)
 	utility_controls.append(back_button)
@@ -319,8 +392,6 @@ func _make_navigation() -> void:
 		$Menu.add_child(button)
 	more.name = "More"
 	more.text = "菜单"
-	more.position = $Menu/Actions.position + Vector2(484,0)
-	more.size = Vector2(144,72)
 	more.draw.connect(func():
 		for y in [29,36,43]:
 			more.draw_line(Vector2(20,y),Vector2(40,y),Finish.Highlight,2,true)
@@ -425,6 +496,11 @@ func _close_credits() -> void:
 	$Menu/Credits.grab_focus()
 
 func _input(event: InputEvent) -> void:
+	if conversion_close:
+		if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+			get_viewport().set_input_as_handled()
+			conversion_close.pressed.emit()
+		return
 	if not credits_view.visible and not ($Menu.visible and back_button.visible): return
 	var secondary: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT
 	if secondary and $Menu/Medal.is_visible_in_tree() and $Menu/Medal.get_global_rect().has_point(event.position): return
@@ -435,18 +511,32 @@ func _input(event: InputEvent) -> void:
 		else: _show_utilities(false)
 
 func _fit_captions() -> void:
-	$Menu/Profile.text = "%s    Lv.%d" % [tr(Build.Progress.slot_name(Build.Progress.active_slot)),profile_level]
-	# The drawn symbols reserve space even when a translated label is longer.
-	for button: Button in [start_button,$Menu/Load,$Menu/Audio,$Menu/Help,$Menu/Catalog]:
+	var sizing := preload("res://factory/key_bindings.gd")
+	for spec in [[$Menu/Location,308,24],[$Menu/TitleTop,514,121],[$Menu/TitleBottom,580,139]]:
+		var label: Label = spec[0]
+		var points := sizing.fit_key(label.get_theme_font("font"),tr(label.text),spec[1],spec[2])
+		label.add_theme_font_size_override("font_size",points)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.size.y = 177 if label == $Menu/TitleTop else (207 if label == $Menu/TitleBottom else 36)
+	$Menu.queue_redraw()
+	$Menu/Profile.text = "%s    Lv.%d" % [Build.Progress.active_name(),profile_level]
+	# Fit from the original row on every language change, never from the previous locale.
+	var row: Rect2 = $Menu/Actions.get_rect()
+	var load_button: Button = $Menu/Load
+	var load_font := load_button.get_theme_font("font")
+	var load_text := load_font.get_string_size(tr(load_button.text),HORIZONTAL_ALIGNMENT_LEFT,-1,18)
+	more.size = Vector2(144,row.size.y)
+	more.position = Vector2(row.end.x-more.size.x,row.position.y)
+	load_button.size = Vector2(clampf(ceilf(load_text.x)+64,144,224),row.size.y)
+	load_button.position = more.position - Vector2(load_button.size.x+16,0)
+	start_button.size.x = load_button.position.x-row.position.x-16
+	for button: Button in [start_button,load_button,more,back_button,$Menu/Audio,$Menu/Help,$Menu/Catalog]:
 		var points := 28 if button == start_button else 22
-		var span := button.size.x - (64 if button == $Menu/Load else 54)
+		var span := button.size.x - (64 if button == load_button else 54)
 		if button == start_button:
 			span = button.get_node("Arrow").position.x - button.get_theme_stylebox("normal").content_margin_left - 5
 		var font := button.get_theme_font("font")
-		var caption := tr(button.text)
-		while points > 16 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x > span:
-			points -= 1
-		button.add_theme_font_size_override("font_size",points)
+		button.add_theme_font_size_override("font_size",sizing.fit_key(font,tr(button.text),span,points))
 
 func _process(_delta: float) -> void:
 	if medal_profile: medal_profile.check_balance()
@@ -454,6 +544,7 @@ func _process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_fit_captions()
+		_refresh_medal($Menu/Medal,medal_profile,medal_hard)
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if $Menu.visible and not back_button.visible:
 			get_tree().quit()
@@ -469,6 +560,33 @@ func _appearance_button(id: String, width: float) -> Button:
 	_style_button(button, false)
 	$Menu.add_child(button)
 	return button
+
+func _refresh_cover() -> void:
+	character.flip_h = not DisplayOptions.healthy
+	if DisplayOptions.healthy:
+		character.material = null
+		character.texture = DisplayOptions.health_art()
+	else:
+		character.texture = Portrait
+		character.material = ShaderMaterial.new()
+		character.material.shader = Matte
+		character.material.set_shader_parameter("outfit", DisplayOptions.fabric(Portrait.resource_path))
+
+func _add_health_switch() -> void:
+	var button := CheckButton.new()
+	button.name = "HealthMode"
+	button.text = "健康模式"
+	button.size = Vector2(128,50)
+	button.add_theme_font_size_override("font_size",18)
+	_style_button(button,false)
+	button.button_pressed = DisplayOptions.healthy
+	button.toggled.connect(func(enabled: bool):
+		if not DisplayOptions.store_option("interface","healthy",enabled):
+			push_warning("Could not save health mode.")
+		_refresh_cover()
+		_layout_cover()
+	)
+	$Menu.add_child(button)
 
 func _add_compat_switch() -> void:
 	var button := CheckButton.new()
@@ -501,10 +619,16 @@ func _open_audio(origin: Button) -> void:
 	menu.closed.connect(func(): $Menu.show(); origin.queue_redraw(); origin.grab_focus())
 	add_child(menu)
 
-func _open_saves() -> void:
+func _open_saves(creating := false) -> void:
 	$Menu.hide()
 	var menu := preload("res://factory/save_menu.gd").new()
-	menu.closed.connect(func(): $Menu.show(); $Menu/Load.grab_focus())
+	menu.creating = creating
+	menu.saving = creating
+	menu.closed.connect(func():
+		$Menu.show()
+		if creating: start_button.grab_focus()
+		else: $Menu/Load.grab_focus()
+	)
 	add_child(menu)
 	if get_tree().has_meta(&"load_error"):
 		menu.message.text = get_tree().get_meta(&"load_error")
@@ -572,6 +696,7 @@ func _layout_corners() -> void:
 	var origin: Vector2 = $Menu.position
 	var top_right := Vector2(size.x-30,30) - origin
 	$Menu/DevicePair.position = top_right - Vector2($Menu/DevicePair.size.x,0)
+	$Menu/HealthMode.position = top_right - Vector2($Menu/HealthMode.size.x,-$Menu/DevicePair.size.y-10)
 	var footer := Vector2(30,size.y-70) - origin
 	$Menu/Credits.position = footer
 	$Menu/Language.position = footer + Vector2($Menu/Credits.size.x+12,0)
@@ -583,6 +708,7 @@ func _layout_cover() -> void:
 	var extra := size - CoverSize
 	$Menu.position = (extra * Vector2(.30, .50)).round()
 	var art_scale := minf(size.y / CoverSize.y, size.x / 1200.0) * .52
+	if DisplayOptions.healthy: art_scale = minf(size.y*.96/character.texture.get_height(),size.x*.42/character.texture.get_width())
 	character.scale = Vector2.ONE * art_scale
 	var art_height := character.texture.get_height() * art_scale
 	character.position = Vector2(size.x * .78, maxf(art_height * .5 + 7.0, size.y - art_height * .5))
@@ -613,7 +739,8 @@ func _draw() -> void:
 func _draw_menu() -> void:
 	var menu := $Menu as Control
 	Finish.draw_key(menu, Vector2(89,55), 12, -.51, Night.Gold)
-	Night.line(menu, Vector2(304,55), Vector2(462,55),Color("#c9bafb"))
+	var right: float = $Menu/Location.position.x + $Menu/Location.get_minimum_size().x + 14
+	if right < 444: Night.line(menu, Vector2(right,55), Vector2(462,55),Color("#c9bafb"))
 	menu.draw_set_transform(Vector2(364,233), -.29, Vector2(1,.36))
 	menu.draw_arc(Vector2.ZERO,325,0,TAU,150,Color("#ddd6ff40"),1.4,true)
 	menu.draw_arc(Vector2.ZERO,338,3.4,5.7,90,Color("#ffe6af61"),2,true)

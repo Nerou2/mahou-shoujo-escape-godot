@@ -117,9 +117,12 @@ func _process(delta: float) -> void:
 	if _pickup_pulse == 0.0: set_process(false)
 	queue_redraw()
 
+func safe_label()->String:
+	return "%s%d号保险柜" % [room,safe_number]
+
 func title()->String:
-	if passcode:return room+"电子保险箱"
-	return "%s%d号保险柜" % [room,safe_number] if kind=="safe" else TITLES[kind]
+	if passcode:return tr("%s电子保险箱") % tr(room)
+	return tr("%s%d号保险柜") % [tr(room),safe_number] if kind=="safe" else tr(TITLES[kind])
 
 func prepare(id:String,can_search:bool,fit:=Vector2.ONE,table_size:=Vector2.ZERO)->void:
 	kind=id

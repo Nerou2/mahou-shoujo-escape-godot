@@ -44,16 +44,17 @@ func _cost(source: Variant, destination := Vector2.INF) -> int:
 
 func _tool_error(item: Actor.Item, point: StringName, source: Variant) -> String:
 	if source is int and source == SLOTS.FEET and not actor.inventory.can_use_slot(source): return "足部受限"
+	if actor.body.miracle_rank and not actor.body.effective_binding_at(point): return "该部位没有装备"
 	if actor.body.suit_hand(point):
 		var suit := actor.body.binding_at(Actor.Body.Binding.SUIT_FRONT)
 		if item.can_use_on(suit,point): return ""
-		return "需要切割道具" if suit.leaking else "用针或锋利的铁片刺破手部"
+		return "需要切割道具" if suit.leaking else "针或锋利的铁片可刺破拘束衣手部"
 	if item.is_needle or (actor.body.sealed_suit and point == Actor.Body.Binding.SUIT_FRONT):
 		return "请选择手部" if actor.body.sealed_suit else "仅可刺破Ⅱ型拘束衣"
 	var binding := actor.body.binding_at(point)
 	if not binding: return "该部位没有装备"
 	if actor.body.covered_by_suit(point): return "先脱下拘束衣"
-	if actor.body.covered_by_armbinder(point): return "被" + actor.body.arm_cover_name() + "覆盖"
+	if actor.body.covered_by_armbinder(point): return tr("被%s覆盖") % tr(actor.body.arm_cover_name())
 	if actor.body.covered_by_tape(point): return "先去掉外层胶带"
 	if not item.can_use_on(binding, point): return "工具不适用"
 	return ""
@@ -109,7 +110,7 @@ func offer(source: Variant, item: Actor.Item, destination: Variant) -> Dictionar
 	else:
 		return {}
 	if reason.is_empty() and actor.mana < cost + extra: reason = "魔力不足"
-	return {"reason":reason, "cost":cost, "total":cost + extra, "label":"%s · %d 魔力" % [label, cost + extra]}
+	return {"reason":reason, "cost":cost, "total":cost + extra, "label":tr("%s · %d 魔力") % [tr(label), cost + extra]}
 
 func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 	var action := offer(source, item, destination)
@@ -144,8 +145,8 @@ func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 		var action_name := "换位" if source is int else "取回"
 		if destination is WallCrevice: action_name = "安装"
 		elif destination is Vector2: action_name = "移动"
-		var brief := action_name + " " + item.inventory_label()
-		actor.report_action("控物 · %s · 消耗 %d 魔力" % [brief, action.total], &"info", item, brief)
+		var brief := tr(action_name) + " " + item.inventory_label()
+		actor.report_action(tr("控物 · %s · 消耗 %d 魔力") % [brief, action.total], &"info", item, brief)
 	actor.start_control_cooldown()
 	actor.mana -= action.cost
 	actor.voluntary_action.emit()

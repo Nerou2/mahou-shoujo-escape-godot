@@ -33,7 +33,7 @@ func contains_pointer(point: Vector2) -> bool:
 	return to_local(point).length() <= 11.0 + 2.0 * grade
 
 func title() -> String:
-	return NAMES[grade] + "魔力漩涡"
+	return tr("%s魔力漩涡") % tr(NAMES[grade])
 
 func interaction_label(_actor: Actor, _slot: int) -> String:
 	return "%s · %d" % [title(), ceili(remaining)]

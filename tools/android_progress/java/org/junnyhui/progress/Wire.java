@@ -8,7 +8,7 @@ final class Wire {
     static final String REQUEST = "org.junnyhui.progress.REQUEST";
     static final String RESPONSE = "org.junnyhui.progress.RESPONSE";
     static final String COMPONENT = "org.junnyhui.progress.RequestActivity";
-    static final String GAME = "0.04";
+    static final String GAME = "0.05";
     static final String CAPABILITIES = "{\"methods\":[\"get_capabilities\",\"get_game_info\",\"import_progress\",\"export_progress\"]}";
     private static final String FIELD = "\"([a-z_]{1,16})\"\\s*:\\s*(\"[A-Za-z0-9_]{1,64}\"|[0-9]{1,6})";
     private static final Pattern FRAME = Pattern.compile("\\s*\\{\\s*" + FIELD + "\\s*,\\s*" + FIELD

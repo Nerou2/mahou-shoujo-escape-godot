@@ -6,10 +6,10 @@ const Transfer := preload("res://factory/save_transfer.gd")
 const Profile := preload("res://player/escape_progress.gd")
 const Slots := preload("res://factory/save_slots.gd")
 const FORMAT := "moonlight.progress"
-const GAME := "0.04"
+const GAME := Profile.SAVE_GAME
 const MAX_DOCUMENT := 64 * 1024 * 1024
 const MAX_FILE := 16 * 1024 * 1024
-const INVALID := "进度文件不完整、已损坏或与游戏 0.04 不兼容。"
+const INVALID := "进度文件不完整、已损坏或与当前版本不兼容。"
 const STORAGE := "写入进度失败，请检查可用空间。"
 const INTERRUPTED := "上次进度操作未能恢复，请保留应用数据，腾出空间后重启。"
 const EMPTY := "还没有可以备份的进度。"
@@ -17,24 +17,25 @@ const NO_SLOT := "请选择第 1 至 4 栏。"
 
 var _home: String
 var _vault: String
-var _prefix := "g2_"
+var _prefix := Profile.SAVE_PREFIX
 var _folders := {}
 var _keys: Array[String] = []
 var _fault := ""
 
 func _init(home: String = "user://") -> void:
 	_home = home
-	_vault = home.path_join("moon_progress")
+	_vault = home.path_join("moon_progress_g3")
 	# Only names derived from the game's slot registry may reach disk.
 	for id in range(Transfer.MAX_SLOT + 1):
-		for path in Transfer.slot_files("user://g2_", id):
-			var key := path.get_file().trim_prefix("g2_")
+		for path in Transfer.slot_files("user://" + Profile.SAVE_PREFIX, id):
+			var key := path.get_file().trim_prefix(Profile.SAVE_PREFIX)
 			if id >= 2:
 				var folder := path.get_base_dir().get_file()
 				_folders[folder + "_" + key] = folder
 				key = folder + "_" + key
 			_keys.append(key)
-	for index in range(1, Slots.COUNT + 1):
+	_keys.append("rpg.cfg")
+	for index in range(1, Slots.AUTO + 1):
 		_keys.append("run_%d.sav" % index)
 		_keys.append("run_%d.sav.bak" % index)
 	if DirAccess.make_dir_recursive_absolute(_vault) != OK:
@@ -157,7 +158,7 @@ func _undo_image() -> Dictionary:
 	var data := _load_meta(_vault.path_join("before"))
 	if data.is_empty() or not data.get("target") is float or data.target not in [0.0, 1.0, 2.0, 3.0, 4.0]:
 		return {}
-	if data.get("prefix") not in ["g2_", "v0.03_"] or not data.get("after") is Dictionary:
+	if data.get("prefix") != Profile.SAVE_PREFIX or not data.get("after") is Dictionary:
 		return {}
 	return data
 
@@ -263,6 +264,9 @@ func _valid_progress(cfg: ConfigFile) -> bool:
 	return true
 
 func _valid_file(key: String, data: PackedByteArray, path: String) -> bool:
+	if key == "rpg.cfg":
+		var index := _config(data)
+		return index != null and index.has_section("sources")
 	if key.ends_with(".cfg"):
 		# Deleting the last saved preset writes an empty ConfigFile.
 		var leaf := key.trim_prefix(str(_folders[key]) + "_") if _folders.has(key) else key
@@ -294,7 +298,7 @@ func _check(source: String, meta: Dictionary) -> String:
 		if data.is_empty() and meta.files[key] != "".sha256_text():
 			return INVALID
 		if not _valid_file(key, data, path):
-			return "进度文件异常或版本不兼容（%s）。" % key
+			return tr("进度文件异常或版本不兼容（%s）。") % key
 	return ""
 
 func backup(slot: int, label: String = "") -> String:
@@ -336,7 +340,7 @@ func _points(directory: String, files: Dictionary) -> String:
 	var build := "talents" + suffix
 	if not files.has(progress) and not files.has(build):
 		return "天赋点未知"
-	var credit := Profile.STARTER_LEVELS * Profile.PER_LEVEL if preset or _prefix == "v0.03_" else 0
+	var credit := Profile.STARTER_LEVELS * Profile.PER_LEVEL if preset else 0
 	if files.has(progress):
 		var cfg := _config(_read_bytes(_file(directory, progress)))
 		if not cfg:
@@ -346,9 +350,9 @@ func _points(directory: String, files: Dictionary) -> String:
 			return "天赋点未知"
 		credit = amount
 	var total := Profile.INITIAL + floori(float(credit) / Profile.PER_LEVEL)
-	var title := "预设天赋" if preset else "天赋"
+	var title := tr("预设天赋" if preset else "天赋")
 	if not files.has(build):
-		return "%s %d 点" % [title, total]
+		return tr("%s %d 点") % [title, total]
 	var talents := _config(_read_bytes(_file(directory, build)))
 	if not talents:
 		return "天赋点未知"
@@ -362,10 +366,10 @@ func _points(directory: String, files: Dictionary) -> String:
 		return "天赋点未知"
 	total = mini(total + bonus, Profile.MAXIMUM)
 	var remaining: int = total - xyz.x - xyz.y - xyz.z - mini(extra, 15) - 2 * spells
-	return "%s %d 点 · 剩余 %d 点" % [title, total, remaining] if remaining >= 0 else "天赋点未知"
+	return tr("%s %d 点 · 剩余 %d 点") % [title, total, remaining] if remaining >= 0 else "天赋点未知"
 
 func summary(slot: int = 0) -> Dictionary:
-	var title := "当前进度" if slot == 0 else "备份 %d" % slot
+	var title := "当前进度" if slot == 0 else tr("备份 %d") % slot
 	var result := {"exists": false, "name": title, "points": "", "time": "", "detail": "空栏位" if slot else "暂无进度"}
 	if slot < 0 or slot > 4:
 		result.detail = NO_SLOT
@@ -392,18 +396,18 @@ func summary(slot: int = 0) -> Dictionary:
 	if files.is_empty():
 		return result
 	var count := 0
-	for index in range(1, Slots.COUNT + 1):
+	for index in range(1, Slots.AUTO + 1):
 		if files.has("run_%d.sav" % index) or files.has("run_%d.sav.bak" % index):
 			count += 1
 	result.exists = true
 	result.points = _points(directory, files)
-	result.detail = "局内存档 %d 个" % count
+	result.detail = tr("局内存档 %d 个") % count
 	if files.has("talents_preset.cfg") or files.has("escape_progress_preset.cfg"):
-		result.detail += " · 含预设档"
+		result.detail += tr(" · 含预设档")
 	var extra := 0
 	for id in range(2, Transfer.MAX_SLOT + 1):
-		if files.has("slot%d_escape_progress.cfg" % id): extra += 1
-	if extra: result.detail += " · 额外档案 %d 个" % extra
+		if files.has((Profile.SLOT_FOLDER % id) + "_escape_progress.cfg"): extra += 1
+	if extra: result.detail += tr(" · 额外档案 %d 个") % extra
 	var local_epoch := updated + int(Time.get_time_zone_from_system().bias) * 60
 	result.time = Time.get_datetime_string_from_unix_time(local_epoch, true).left(16)
 	return result

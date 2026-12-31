@@ -1,5 +1,6 @@
 extends "res://tools/verify_touch.gd"
 
+const Actor := preload("res://player/player.gd")
 const PanelArt := preload("res://factory/portrait_panel.gd")
 const Motion := preload("res://factory/portrait_motion.gd")
 const Options := preload("res://factory/display_options.gd")
@@ -10,6 +11,7 @@ func back() -> void:
 	await process_frame
 
 func check_menu() -> void:
+	preload("res://player/escape_progress.gd").profile_prefix = "user://mobile_%d_" % Time.get_ticks_usec()
 	# The missing parent simulates a settings directory that cannot be written.
 	Options.settings_path = "user://test_display_%d/display.cfg" % OS.get_process_id()
 	Options.portrait_compat = false
@@ -30,10 +32,15 @@ func check_menu() -> void:
 	check(credits.is_visible_in_tree() and not title.credits_view.visible,"Android back returns from credits")
 	var marker := title.get_node("Menu/MapMarker") as Button
 	check(marker.text == "初版小人", "default original actor")
+	var overhead := title.get_node("Menu/OverheadStanding") as CheckButton
+	check(overhead.button_pressed and not overhead.get_global_rect().intersects(marker.get_global_rect()), "standing selector has its own hit area")
+	tap(overhead)
+	check(not Options.overhead_standing and Options.marker_style==Options.MarkerStyle.ORIGINAL, "standing view independent of actor style")
 	tap(marker)
 	check(marker.text == "海绵布丁版" and Options.pixel_enabled(), "PR4 from title")
 	tap(marker)
 	check(marker.text == "原版箭头" and not Options.pixel_enabled() and not FileAccess.file_exists(Options.settings_path), "map switch applies without storage")
+	check(overhead.disabled and not overhead.button_pressed, "arrow retains standing preference")
 	check(marker.get_tooltip().contains("尚未保存"), "temporary change indicated in tooltip")
 	var button: CheckButton = title.get_node("Menu/PortraitCompat")
 	tap(button)
@@ -43,6 +50,7 @@ func check_menu() -> void:
 	var cfg := ConfigFile.new()
 	check(Options.portrait_compat and cfg.load(Options.settings_path) == OK and cfg.get_value("portrait","compatibility",false), "compatibility switch persists")
 	check(cfg.get_value("map","pixel_actor",true) == false and not marker.get_tooltip().contains("尚未保存"), "pending marker persists with portrait and window")
+	check(not Options._saved_overhead(), "pending standing preference saved")
 	check(not button.get_global_rect().intersects(marker.get_global_rect()), "portrait option clear of map switch")
 	cfg.set_value("map","pixel_actor","redrawn")
 	cfg.save(Options.settings_path)
@@ -53,6 +61,8 @@ func check_menu() -> void:
 	check(title.get_node("Menu").visible, "back from saves")
 	tap(title.back_button)
 	tap(title.start_button)
+	await create_timer(.35).timeout
+	tap(current_scene.get_node("SaveMenu").rows[0])
 	await scene_changed
 	current_scene.hub.book()
 	await back()
@@ -60,6 +70,26 @@ func check_menu() -> void:
 
 func check_navigation(stage, hud) -> void:
 	var pause = hud.get_node("PauseMenu")
+	var panel = hud.console
+	check(panel.auto_fold.button_pressed and not panel.status_rail.visible,"no empty status tray")
+	stage.player.body.equip_binding(&"eyes",preload("res://player/restraint.gd").Kind.BLINDFOLD)
+	await process_frame
+	await process_frame
+	check(panel.status_rail.is_visible_in_tree(),"equipment exposes compact effects")
+	var strip = panel.sheet.effects
+	for button in strip.buttons:
+		if not button.is_visible_in_tree(): continue
+		tap(button)
+		await process_frame
+		check(strip.caption.is_visible_in_tree() and not panel.drawer.visible,"touch reads vertical effect")
+		await back()
+		check(strip.selected < 0 and not strip.caption.visible and not paused,"back closes only effect detail")
+		tap(button)
+		break
+	stage.player.body.remove_binding(&"eyes")
+	await process_frame
+	await process_frame
+	check(not panel.status_rail.visible and strip.selected < 0,"last effect closes tray")
 	tap(stage.minimap)
 	await process_frame
 	check(paused and stage.overview.visible, "open map")
@@ -72,6 +102,15 @@ func check_navigation(stage, hud) -> void:
 	tap(marker)
 	var cfg := ConfigFile.new()
 	check(stage.player.marker.pixel_mode and marker.text == "初版小人", "pause switch updates actor")
+	var overhead := pause.home.get_node("OverheadStanding") as CheckButton
+	check(not overhead.disabled and not overhead.button_pressed, "pause restores independent standing view")
+	var radius: float = stage.player.marker.shape.radius
+	var reach: float = stage.player.marker.jump_guide_radius()
+	tap(overhead)
+	check(Options.overhead_standing and Options._saved_overhead() and Options.marker_style==Options.MarkerStyle.ORIGINAL, "pause persists standing view only")
+	check(stage.player.marker.shape.radius==radius and stage.player.marker.jump_guide_radius()==reach,"standing view preserves collision and jump guide")
+	for pose in Actor.Posture.values():
+		check(stage.player.marker.uses_overhead(pose)==(pose==Actor.Posture.STANDING),"only standing uses the overhead view")
 	check(cfg.load(Options.settings_path) == OK and cfg.get_value("map","pixel_actor",false), "pause marker persists")
 	check(cfg.get_value("portrait","compatibility",false) and cfg.get_value("window","size") == Vector2i(1280,800), "map switch preserves other options")
 	tap(marker)

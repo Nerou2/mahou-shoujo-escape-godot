@@ -10,7 +10,7 @@ signal closed(records: Progress, hard: bool)
 
 var profile := Progress.new()
 var hard := profile.medal_mode()
-var best := 0
+var best := 0.0
 var unlocked := 0
 var worn := 0
 var mode := Button.new()
@@ -106,7 +106,7 @@ func _show_mode() -> void:
 	worn = profile.worn_medal(hard)
 	mode.text = "硬核  ⇄" if hard else "普通  ⇄"
 	mode.add_theme_color_override("font_color",Night.Gold if hard else Style.Paper)
-	stats.text = tr("已解锁  %d / 9　　最高撤离危险值  %d") % [Progress.MEDALS.filter(func(t): return t<=unlocked).size(),best]
+	stats.text = tr("已解锁  %d / 9　　最高撤离危险值  %s") % [Progress.MEDALS.filter(func(t): return t<=unlocked).size(),Progress.Terms.score_text(best)]
 	_select(worn if worn else maxi(20,unlocked))
 
 func _switch_mode() -> void:
@@ -164,7 +164,7 @@ func _select(tier: int) -> void:
 	equip.disabled = unlocked<tier or not profile.readable
 	equip.text = "未解锁" if unlocked<tier else ("摘下" if worn==tier else "佩戴")
 	hint.add_theme_color_override("font_color",Style.Quiet)
-	hint.text = tr("危险值 ≥ %d 时撤离") % tier
+	hint.text = tr("危险值 ≥ %d 时撤离") % tier if unlocked < tier else ""
 	if not profile.readable: hint.text = "无法读取档案"
 	display.queue_redraw()
 	Style.reveal(display)
@@ -172,7 +172,7 @@ func _select(tier: int) -> void:
 func _wear() -> void:
 	var target := 0 if selected==worn else selected
 	if not profile.wear_medal(target,hard):
-		hint.text = "佩戴状态未保存，请重新打开徽章页"
+		hint.text = "徽章保存失败，请重新打开徽章页"
 		return
 	worn = target
 	_select(selected)

@@ -1,5 +1,6 @@
 extends Control
 
+signal count_changed
 signal contact_changed(slot: StringName)
 
 const Catalog := preload("res://player/status_effect.gd")
@@ -22,10 +23,15 @@ const Style := preload("res://factory/interface_finish.gd")
 const SidebarIconSize := 42
 const SheetIconSize := 46
 const IconGap := 6
+const RailIconSize := 36
+const RailMinSize := 32
+const RailGap := 3
 const ToleranceInk := Color("#9edfff")
 const ToleranceRanks := ["", "Ⅰ", "Ⅱ", "Ⅲ"]
+var rail_edge := RailIconSize
+var effect_count := 0
 var buttons: Array[Button] = []
-var icons := HFlowContainer.new()
+var icons := FlowContainer.new()
 var caption := Label.new()
 var selected := -1
 var hovered := -1
@@ -184,8 +190,12 @@ func setup(inspector: Control) -> void:
 	actor.body.equipment_changed.connect(_equipment_changed)
 	_equipment_changed()
 
-func set_sidebar(enabled: bool) -> void:
+func set_sidebar(enabled: bool, rail := false) -> void:
 	sidebar = enabled
+	icons.vertical = rail
+	icons.layout_direction = Control.LAYOUT_DIRECTION_RTL if rail else Control.LAYOUT_DIRECTION_INHERITED
+	icons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT if rail else Control.PRESET_TOP_WIDE)
+	icons.add_theme_constant_override("v_separation",RailGap if rail else IconGap)
 	size_flags_vertical = Control.SIZE_FILL
 	if not enabled: custom_minimum_size.y = 0.0
 	visible = sidebar or active_mask != 0 or active_skills != 0
@@ -197,14 +207,23 @@ func _get_minimum_size() -> Vector2:
 		return Vector2.ZERO
 	return icons.get_combined_minimum_size()
 
+# Use full-size icons unless a small reduction saves a whole column.
+func rail_size(height: float) -> Vector2:
+	var capacity := maxi(1,floori((height + RailGap) / (RailMinSize + RailGap)))
+	var columns := ceili(float(effect_count) / capacity)
+	var rows := ceili(float(effect_count) / columns)
+	var step := clampi(floori((height + RailGap) / rows), RailMinSize + RailGap, RailIconSize + RailGap)
+	rail_edge = step - RailGap
+	return Vector2(columns,rows)*step - Vector2.ONE*RailGap
+
 func _fit_icons() -> void:
 	var edge := SheetIconSize
 	var gap := IconGap
-	if sidebar:
-		var count := 0
-		for button in buttons:
-			if button.visible:
-				count += 1
+	if icons.vertical:
+		edge = rail_edge
+		gap = RailGap
+	elif sidebar:
+		var count := effect_count
 		if count == 0 or size.x < 1 or size.y < 1:
 			return
 		# Fit whole columns to the sidebar before choosing the largest usable square.
@@ -298,10 +317,10 @@ func _contact_detail(index: int) -> String:
 				if not actor.has_protruding_screw(slot): continue
 			Id.WET:
 				if not _wet_times.has(slot): continue
-		var label: String = sheet.names_by_point.get(slot,"")
+		var label := tr(sheet.names_by_point.get(slot,""))
 		if index == Id.WET: label += tr(" %d 秒") % _wet_times[slot]
 		names.append(label)
-	return "、".join(names)
+	return tr("、").join(names)
 
 func _draw_contact(button: Button, index: int) -> void:
 	var edge := minf(button.size.x,button.size.y)
@@ -381,6 +400,12 @@ func _refresh(sample := true) -> void:
 				buttons[first_skill+i].visible = (skills & (1 << i)) != 0
 	active_mask = mask
 	active_skills = skills
+	var count := 0
+	for button in buttons:
+		if button.visible: count += 1
+	if effect_count != count:
+		effect_count = count
+		count_changed.emit()
 	if selected >= 0 and not buttons[selected].visible:
 		buttons[selected].set_pressed_no_signal(false)
 		selected = -1
@@ -388,6 +413,14 @@ func _refresh(sample := true) -> void:
 		hovered = -1
 	visible = sidebar or mask != 0 or skills != 0
 	_fit_icons()
+	_show_name()
+
+func clear_selection() -> void:
+	if selected >= 0:
+		buttons[selected].set_pressed_no_signal(false)
+		buttons[selected].release_focus()
+		selected = -1
+	hovered = -1
 	_show_name()
 
 func _choose(i: int) -> void:
@@ -402,6 +435,10 @@ func _hover(i: int, entered: bool) -> void:
 	elif hovered == i:
 		hovered = -1
 	_show_name()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and named >= 0:
+		_show_name()
 
 func _show_name() -> void:
 	named = hovered
@@ -516,95 +553,94 @@ func _update_caption() -> void:
 	if named not in [Id.THIN_HOOK,Id.CORNER,Id.SCREW] and count == shown_count:
 		return
 	shown_count = count
-	var detail: String = Catalog.IMPACT.get(named, "")
-	if named == Id.NECK_PRESSURE: detail = "行动体力消耗 +%d%%" % count
-	if named == Id.EXHAUSTED: detail = Catalog.NEXT_RECOVERY[count]
+	var detail := tr(Catalog.IMPACT.get(named, ""))
+	if named == Id.NECK_PRESSURE: detail = tr("行动体力消耗 +%d%%") % count
+	if named == Id.EXHAUSTED: detail = tr(Catalog.NEXT_RECOVERY[count])
 	if skill:
 		var rank: int = actor.build.skill(skill)
 		detail = tr("%d 级") % rank + " · "
-		if skill == &"breath": detail += "体力恢复 +%s%%" % String.num(count/10.0,1).trim_suffix(".0")
-		elif skill == &"blade" and count: detail += "魔力切割剩余 %d 次" % count
+		if skill == &"breath": detail += tr("体力恢复 +%s%%") % String.num(count/10.0,1).trim_suffix(".0")
+		elif skill == &"blade" and count: detail += tr("魔力切割剩余 %d 次") % count
 		elif skill == &"focus":
-			detail += "体力恢复不中断 · 速度 %d%%" % roundi(Skills.FOCUS_RECOVERY[rank] * 100)
-			if rank >= 3: detail += "　闪避 1 次" if count else "　闪避已用"
+			detail += tr("战斗中体力恢复不中断，速度为平时的 %d%%") % roundi(Skills.FOCUS_RECOVERY[rank] * 100)
+			if rank >= 3: detail += tr("　闪避 1 次") if count else tr("　闪避已用")
 		elif skill == &"firearms":
 			detail += tr("%s　%d / %d 发") % [tr(Skills.Firearm.NAMES[rank]),count,actor.build.magazine_capacity()]
 		elif skill == &"ecstasy":
-			detail += "快感低于一半时施法成功率下降"
-			if rank >= 2: detail += "，高潮时魔力损失减半"
-			if rank >= 3: detail += "，获得大贤者"
+			detail += tr("快感低于一半时施法成功率下降")
+			if rank >= 2: detail += tr("，高潮时魔力损失减半")
+			if rank >= 3: detail += tr("。高潮后获得「大贤者」，下次施法冷却翻倍")
 		elif skill == &"affinity":
-			detail += "魔力漩涡吸收速度 ×2"
-			if rank >= 3: detail += "，回魔量 +20%"
+			detail += tr("魔力漩涡吸收速度 ×2")
+			if rank >= 3: detail += tr("，所有魔力恢复量 +20%")
 		elif skill == &"toes":
-			detail += "脚趾敏感度 +%d" % Skills.TOE_BONUS[rank]
-			if rank >= 3: detail += " · 脚趾自由时可施法"
+			detail += tr("脚趾敏感度 +%d") % Skills.TOE_BONUS[rank]
+			if rank >= 3: detail += tr(" · 脚趾自由时可施法")
 			elif rank == 2: detail += tr(" · 脚趾自由且能碰到手部时，可辅助挣扎")
-			else: detail += " · 脚趾可用工具解开能碰到的手部拘束"
+			else: detail += tr(" · 脚趾可用工具解开能碰到的手部拘束")
 		elif skill == &"luck":
-			detail += Skills.rank_effect(skill, rank)
+			detail += tr(Skills.rank_effect(skill, rank))
 		elif skill == &"wave":
-			detail += tr("远程冷却 %s 秒") % str(actor.skill_cooldown(actor.Techniques.WAVE_COOLDOWN))
-			if rank >= 2: detail += " · 近战击退"
-			if rank >= 3: detail += " · 强化消耗 %d 魔力" % int(actor.Techniques.WAVE_MANA)
+			detail += tr("远程波动拳冷却 %s 秒") % str(actor.skill_cooldown(actor.Techniques.WAVE_COOLDOWN))
+			if rank >= 2: detail += tr(" · 近战击退")
+			if rank >= 3: detail += tr(" · 强化波动拳消耗 %d 魔力") % int(actor.Techniques.WAVE_MANA)
 		elif skill == &"eye":
-			detail += "背后的挂钩可见"
-			if rank >= 2: detail += "，显示视野内的墙缝"
-			if rank >= 3: detail += "和敌人的随身物品"
+			detail += tr("背后的挂钩可见")
+			if rank >= 3: detail += tr("，显示视野内的墙缝和敌人的随身物品")
+			elif rank >= 2: detail += tr("，显示视野内的墙缝")
 		elif skill == &"sense":
-			detail += "指向视野外最近的未发现漩涡"
-			if rank >= 3: detail += "和保险柜"
-			if rank >= 2: detail += " · 追踪敌人 10 秒"
+			detail += tr("感知术指向视野外最近的未知魔力漩涡和保险柜") if rank >= 3 else tr("感知术指向视野外最近的未知魔力漩涡")
+			if rank >= 2: detail += tr("，追踪视野外最近的敌人 10 秒")
 		elif skill == &"projection":
 			detail += actor.build.spell_hint(Build.DECOY)
 		else: detail += Skills.description(skill,rank)
 	elif named >= first_spell:
 		var spell = SpellBuffs[named - first_spell]
 		var left := str(count)
-		if spell == Build.MUSCLE: left = "剩余 %d 次" % count if count > 0 else "本次生效"
+		if spell == Build.MUSCLE: left = tr("剩余 %d 次") % count if count > 0 else tr("本次生效")
 		detail = spell.text(spell.status_text, {"left": left})
 	elif named >= first_trait:
 		detail = Build.trait_detail(named - first_trait)
 	elif named == Id.INTERFERENCE:
 		var gag = actor.body.effective_gag()
-		detail = "%s · 口部施法基础成功率 %d%%" % [gag.display_name, count] if count else "%s阻止口部施法" % gag.display_name
+		detail = tr("%s · 口部施法基础成功率 %d%%") % [tr(gag.display_name), count] if count else tr("%s阻止口部施法") % tr(gag.display_name)
 	elif named == Id.AROUSAL:
-		detail = "力量、灵巧各 −%d" % count
-		if not actor.build.skill(&"ecstasy"): detail += "，施法成功率下降"
+		detail = tr("力量、灵巧各 −%d") % count
+		if not actor.build.skill(&"ecstasy"): detail += tr("，施法成功率下降")
 	elif named == Id.CLIMAX:
-		detail = "暂时无法行动 · %d 秒" % count
+		detail = tr("暂时无法行动 · %d 秒") % count
 	elif named == Id.CORNER:
-		detail = "接触部位挣扎力量 +%d" % actor.CORNER_STRENGTH
+		detail = tr("接触部位挣扎力量 +%d") % actor.CORNER_STRENGTH
 	elif named == Id.SCREW:
-		detail = "低处接触部位挣扎力量 +%d" % actor.SCREW_STRENGTH
+		detail = tr("低处接触部位挣扎力量 +%d") % actor.SCREW_STRENGTH
 	elif named == Id.THIN_HOOK and actor.zipper_hook:
-		detail = "拉链已勾住" if actor.zipper_hook.mount_height != actor.Item.Height.LOW else "拉链已勾住 · 低位"
+		detail = actor.zipper_hook.latch_hint()
 	elif named == Id.THIN_HOOK:
 		var part = actor.body.binding_at(_assisted_slot())
 		var slips: int = part.trait_of("slip_track")
 		var actions: String = "挣扎和滑脱" if part.allows(part.Method.STRUGGLE) and slips > 0 else ("挣扎" if slips == 0 else "滑脱")
-		detail = "%s · %s伤害 ×2" % [sheet.names_by_point.get(_assisted_slot(), ""), actions]
+		detail = tr("%s · %s伤害 ×2") % [tr(sheet.names_by_point.get(_assisted_slot(), "")), tr(actions)]
 	elif named == Id.TINGLE:
-		detail = "快感自然消退速度 -%d%%" % count if count else "乳头敏感度每增加 1 点，快感自然消退速度降低 10%。"
+		detail = tr("快感自然消退速度 -%d%%") % count if count else tr("乳头敏感度每 +1，快感自然消退速度 −10%")
 	elif named == Id.AFTERGLOW:
 		detail = tr("%02d:%02d\n快感获取、体力上限、移速 -50%%\n体术伤害 -50%%，攻击间隔 +50%%") % [count/60,count%60]
 		if _tolerance_level:
 			var percent := roundi(actor.pleasure.TOLERANCE_REDUCTION[_tolerance_level] * 100)
 			detail += tr("\n临时耐受 %s · %02d 秒\n快感获取额外 -%d%%") % [ToleranceRanks[_tolerance_level], ceili(_tolerance_tick / 10.0), percent]
 	elif named == Id.MARK:
-		detail = "快感增量 ×1.5　整局" if count == 0 else "快感增量 ×1.5　%02d:%02d" % [count/60,count%60]
+		detail = tr("快感增量 ×1.5　整局") if count == 0 else tr("快感增量 ×1.5　%02d:%02d") % [count/60,count%60]
 	elif named == Id.OVERDRIVE:
-		detail = "所有震动装备高档运行，不耗电　%02d:%02d" % [count/60,count%60]
+		detail = tr("所有震动装备高档运行，不耗电　%02d:%02d") % [count/60,count%60]
 	elif named == Id.ENERGY:
 		detail += "　%02d:%02d" % [count/60,count%60]
 	elif named == Id.OIL:
-		detail = "滑脱伤害 ×2 · 剩余 %d 次" % count
+		detail = tr("滑脱伤害 ×2 · 剩余 %d 次") % count
 	if named == Id.THIN_HOOK and _active_hook(): detail += " · " + _active_hook().condition()
 	if named in [Id.CORNER,Id.SCREW,Id.ROUGH,Id.FRICTION,Id.LIP,Id.WET]:
 		var parts := _contact_detail(named)
 		if parts: detail += "\n" + parts
 	var button := buttons[named]
-	var message: String = detail if named == Id.BRACED else button.accessibility_name + (" · " + detail if detail else "")
+	var message: String = detail if named == Id.BRACED else tr(button.accessibility_name) + (" · " + detail if detail else "")
 	if caption.text != message:
 		button.accessibility_description = detail
 		caption.text = message
@@ -613,7 +649,7 @@ func _update_caption() -> void:
 func _place_name() -> void:
 	var icon := buttons[named].get_global_rect()
 	var bounds := get_global_rect()
-	var width := maxi(1, floori(bounds.size.x))
+	var width := 280 if icons.vertical else maxi(1, floori(bounds.size.x))
 	if width != caption_width:
 		caption_width = width
 		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -623,10 +659,17 @@ func _place_name() -> void:
 			caption.custom_minimum_size.x = width
 			caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			caption.reset_size()
+			# Measure after applying the wrap width, before placing the first frame.
+			caption.size.y = caption.get_minimum_size().y
+	if icons.vertical:
+		var left := bounds.position.x - caption.size.x - 10
+		var y_center := icon.get_center().y - caption.size.y * 0.5
+		caption.global_position = Vector2(left,maxf(bounds.position.y,y_center)).round()
+		return
 	var x := clampf(icon.get_center().x - caption.size.x * 0.5, bounds.position.x, maxf(bounds.position.x, bounds.end.x - caption.size.x))
 	# Anchor outside the entire grid so the readout never hides adjacent effects.
 	var y := bounds.position.y - caption.size.y - 4
 	var below := icons.get_global_rect().end.y + IconGap
-	if below + caption.size.y <= bounds.end.y:
+	if below + caption.size.y <= bounds.end.y or y < 0:
 		y = below
 	caption.global_position = Vector2(x, y).round()

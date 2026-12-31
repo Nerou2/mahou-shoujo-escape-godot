@@ -50,11 +50,12 @@ func interaction_label(actor: Actor, slot: int = pickup_slot(actor), include_nam
 	if slot < 0:
 		return ""
 	if relocates(actor, slot):
-		return "将%s移到身侧" % item.inventory_label() if include_name else "移到身侧"
+		return tr("将%s移到身侧") % item.inventory_label() if include_name else "移到身侧"
 	if actor.can_crouch_pickup(slot, item.height):
-		return "蹲下拿取" + (item.inventory_label() if include_name else "")
+		return tr("蹲下拿取%s") % item.inventory_label() if include_name else tr("蹲下拿取")
 	var part: String = actor.inventory.slot_label(slot)
-	return "用%s拿取%s" % [part.trim_suffix("部") if slot != actor.Inventory.Slot.FEET else "脚", item.inventory_label() if include_name else ""]
+	var limb := tr(part.trim_suffix("部") if slot != actor.Inventory.Slot.FEET else "脚")
+	return tr("用%s拿取%s") % [limb,item.inventory_label()] if include_name else tr("用%s拿取") % limb
 
 func take(actor: Actor, nudge := false) -> bool:
 	var slot := nudge_slot(actor) if nudge else pickup_slot(actor)
@@ -76,7 +77,7 @@ func finish_remote_pickup() -> void:
 	_after_take()
 
 func _nudge_to_ground(actor: Actor, taken: Item) -> void:
-	actor.item_to_ground.emit(taken, true)
+	actor.item_to_ground.emit(taken, true, Vector2.ZERO)
 
 func _after_take() -> void:
 	hide()

@@ -48,6 +48,16 @@ func roll(seed_value: int) -> void:
 		for rule in previous: pool.erase(rule)
 		conditions.append(pool[rng.randi_range(0,pool.size()-1)])
 
+func exit_rule() -> int:
+	# Replace one active condition without introducing a conflicting group.
+	var original := conditions[0]
+	for group in GROUPS:
+		if original in group:
+			var choices: Array = group.duplicate()
+			choices.erase(original)
+			return choices[posmod(hash(conditions), choices.size())]
+	return original
+
 func reset_zone() -> void:
 	elapsed = 0.0
 	still = 0.0
@@ -62,7 +72,8 @@ func sample(delta: float, moving: bool) -> void:
 	if still >= 2.0: waited = true
 
 func label(rule: int, baseline: int) -> String:
-	return LABELS[rule] % maxi(1,baseline) if rule == Rule.CUSTODY else LABELS[rule]
+	var text := tr(LABELS[rule])
+	return text % maxi(1,baseline) if rule == Rule.CUSTODY else text
 
 func _legs(body: Actor.Body) -> bool:
 	for point in [&"thigh_root",&"mid_thigh",&"above_knee",&"below_knee",&"mid_calf"]:

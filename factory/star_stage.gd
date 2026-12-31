@@ -7,6 +7,7 @@ const Gold := Color("#ffdb84")
 const Tints := [Color("#66d6ff"),Color("#ca96ff"),Gold]
 const Center := Vector2(720,450)
 const Hero := Vector2(965,414)
+const Night := preload("res://factory/night_ui.gd")
 const Film := preload("res://factory/star_film.gd")
 var film := Film.new()
 var sky_plane := ColorRect.new()
@@ -33,6 +34,10 @@ var clock := 0.0
 var elapsed := 0.0
 var grade := 0
 var banner := true
+var showcase := false:
+	set(value):
+		showcase = value
+		sky_plane.visible = showcase or grade>0
 var halo := GradientTexture2D.new()
 var sky := GradientTexture2D.new()
 var stars := PackedVector3Array()
@@ -89,6 +94,14 @@ func _ready() -> void:
 static func stop_at(index: int) -> float:
 	return First+Step*index
 
+static func fitted_size(font: Font, text: String, points: int, width: float) -> int:
+	var extent := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+	if extent <= width: return points
+	var size := maxi(14,floori(points*width/extent))
+	while size > 14 and font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x > width:
+		size -= 1
+	return size
+
 func play(prizes: Array) -> void:
 	feedback.stop()
 	sky_plane.show()
@@ -97,7 +110,11 @@ func play(prizes: Array) -> void:
 	highlights.clear()
 	for i in awards.size():
 		if awards[i].stars>awards[feature].stars: feature = i
-		if awards[i].stars==5: highlights.append(awards[i])
+		if awards[i].stars==5:
+			var award: Dictionary = awards[i]
+			award.label_size = fitted_size(Style.Display,award.label,79,485)
+			award.category_size = fitted_size(Style.Display,award.category,30,485)
+			highlights.append(award)
 	grade = awards[feature].stars
 	impact = 2.0 if awards.size()==1 else 4.0
 	spotlight = 0
@@ -183,7 +200,18 @@ func _glints() -> void:
 	draw_set_transform(size*.5-Center,0)
 
 func _draw() -> void:
-	if grade:
+	if showcase:
+		# Reuse the reveal sky after the dive, at a slower drift.
+		horizon.set_shader_parameter("logical_size",size)
+		horizon.set_shader_parameter("seconds",7.0+clock*.11)
+		horizon.set_shader_parameter("gilded",0.)
+		var edge := (size.x-Center.x*2)*.5
+		draw_rect(Rect2(0,0,edge+50,size.y),Color("#0c102ee8"))
+		Night.wash(self,Rect2(edge+50,0,680,size.y),Color("#0c102ee8"),Color("#0c102e66"))
+		Night.wash(self,Rect2(edge+730,0,300,size.y),Color("#0c102e66"),Color("#0c102e00"))
+		Night.wash(self,Rect2(0,0,size.x,(size.y-900)*.5+180),Color("#080c24fa"),Color("#080c2400"),true)
+		Night.wash(self,Rect2(0,(size.y-900)*.5+570,size.x,(size.y-900)*.5+330),Color("#090e2600"),Color("#090e26ff"),true)
+	elif grade:
 		horizon.set_shader_parameter("logical_size",size)
 		horizon.set_shader_parameter("seconds",elapsed)
 		horizon.set_shader_parameter("gilded",smoothstep(impact-.37,impact+.2,elapsed) if grade==5 else 0.)
@@ -208,7 +236,7 @@ func _draw() -> void:
 	lens.set_shader_parameter("burst",hit)
 	lens.set_shader_parameter("projecting",float(grade<5 or hit<0.))
 	lens.set_shader_parameter("idle",float(grade==0))
-	if not grade:
+	if not grade and not showcase:
 		glow(at,Vector2(890,660),Color("#6141daaa"))
 		glow(at-Vector2(112,64),Vector2(655,450),Color("#438ee884"))
 	for i in stars.size():
@@ -220,6 +248,8 @@ func _draw() -> void:
 	if grade:
 		if hit<0.: _spin(tint)
 		else: _ritual(at,tint,hit)
+	elif showcase:
+		_orbit(Vector2(1022,420),.97,clock*.027,Gold)
 	elif banner:
 		_orbit(at,1.0,clock*.038,Gold)
 		glow(at,Vector2(450,362),Color("#ffbb6099"))
@@ -368,7 +398,9 @@ func _ritual(at: Vector2, tint: Color, hit: float) -> void:
 	var scale_x := .055+.945*absf(cos(PI*flip))
 	var angle := -.18+.065*sin(hit*2.2)
 	var zoom := .08+.86*spread
-	if highlights[spotlight].card:
+	if highlights[spotlight].get("skin",false):
+		preload("res://factory/skin_card.gd").paint(self,highlights[spotlight].icon,Rect2(at-Vector2(220,302),Vector2(440,516)))
+	elif highlights[spotlight].card:
 		var card: Texture2D = highlights[spotlight].icon
 		draw_set_transform(size*.5-Center+at,angle,Vector2(scale_x,1)*zoom)
 		draw_texture_rect(card,Rect2(-276,-171,552,342),false)
@@ -402,8 +434,8 @@ func _spotlight(at: Vector2, hit: float) -> void:
 	draw_line(Vector2(x,392),Vector2(x+width,392),ink,1.3,true)
 	draw_line(Vector2(x,540),Vector2(x+width,540),ink,1.3,true)
 	Style.spark(self,Vector2(x+width,392),10,ink)
-	draw_string(Style.Display,Vector2(x,363),category,HORIZONTAL_ALIGNMENT_LEFT,width,30,ink)
-	draw_string_outline(Style.Display,Vector2(x,498),label,HORIZONTAL_ALIGNMENT_LEFT,width,79,6,Color("#190f2b",.67*show_name))
-	draw_string(Style.Display,Vector2(x,498),label,HORIZONTAL_ALIGNMENT_LEFT,width,79,Color(Color.WHITE,show_name))
+	draw_string(Style.Display,Vector2(x,363),category,HORIZONTAL_ALIGNMENT_LEFT,width,highlights[spotlight].category_size,ink)
+	draw_string_outline(Style.Display,Vector2(x,498),label,HORIZONTAL_ALIGNMENT_LEFT,width,highlights[spotlight].label_size,6,Color("#190f2b",.67*show_name))
+	draw_string(Style.Display,Vector2(x,498),label,HORIZONTAL_ALIGNMENT_LEFT,width,highlights[spotlight].label_size,Color(Color.WHITE,show_name))
 	if highlights.size()>1:
 		draw_string(Style.Display,Vector2(x,597),"%02d   /   %02d" % [spotlight+1,highlights.size()],HORIZONTAL_ALIGNMENT_LEFT,width,30,ink)

@@ -153,18 +153,18 @@ func _action(slot: int, target: int) -> String:
 			var reason := actor.thigh_move_block(source, slot)
 			return reason if not reason.is_empty() else "暂时无法存取"
 		if actor.inventory.drag_item(slot):
-			return "合并到大腿根" if Actor.Inventory.is_thigh(slot) else "合并到" + actor.inventory.slot_label(slot)
-		return "放入大腿根" if Actor.Inventory.is_thigh(slot) else "取到" + actor.inventory.slot_label(slot)
+			return "合并到大腿根" if Actor.Inventory.is_thigh(slot) else tr("合并到%s") % tr(actor.inventory.slot_label(slot))
+		return "放入大腿根" if Actor.Inventory.is_thigh(slot) else tr("取到%s") % tr(actor.inventory.slot_label(slot))
 	if target == INVALID:
 		if maxi(source, slot) >= SLOTS.size() and actor.mana < Actor.POCKET_COST: return "魔力不足"
 		return "无法放入"
 	if maxi(source,slot) >= SLOTS.size():
-		return "%s · %d 魔力" % [actor.inventory.pocket_action(source,slot),Actor.POCKET_COST]
-	var place := actor.inventory.slot_label(slot)
+		return tr("%s · %d 魔力") % [tr(actor.inventory.pocket_action(source,slot)),Actor.POCKET_COST]
+	var place := tr(actor.inventory.slot_label(slot))
 	var other := actor.inventory.item_at(slot)
-	if not other: return "移到" + place
-	if Actor.Inventory.can_stack(other, item): return "合并到" + place
-	return "交换 · " + other.inventory_label()
+	if not other: return tr("移到%s") % place
+	if Actor.Inventory.can_stack(other, item): return tr("合并到%s") % place
+	return tr("交换 · %s") % other.inventory_label()
 
 func _magic_destination(at: Vector2) -> Variant:
 	var hud = get_parent()
@@ -243,7 +243,9 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 	var point := get_global_transform() * at_position
 	var target := _destination(point, data, _slot_at(point))
 	if target == GROUND:
-		actor.discard_slot(source)
+		var screen := get_global_transform_with_canvas() * at_position
+		var world := actor.get_canvas_transform().affine_inverse() * screen
+		actor.discard_slot(source, null, false, actor.global_position.direction_to(world))
 	elif target >= 0 and (Actor.Inventory.is_thigh(source) or Actor.Inventory.is_thigh(target)):
 		actor.move_thigh(source,target)
 	elif target >= 0 and maxi(source, target) >= SLOTS.size():

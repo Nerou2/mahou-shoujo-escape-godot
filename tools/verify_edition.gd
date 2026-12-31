@@ -19,7 +19,8 @@ func _next_world_rolls(stage) -> Array:
 
 func _check_initial_doors(stage) -> void:
 	for door in stage.get_node("Doors").get_children():
-		check(not door.opened and is_zero_approx(stage.RunState._door_offset(door)), "closed at start: " + door.name)
+		var offset: float = stage.RunState._door_offset(door)
+		check(not door.opened and is_zero_approx(offset), "closed at start: seed=%d door=%s opened=%s offset=%s" % [stage.run_seed, stage.door_names.get(door,door.name), door.opened, offset])
 		if is_instance_of(door, stage.AccessDoor):
 			var free: bool = stage.debug_factory and door != stage.exit_gate
 			check(not door.enemy_access and door.free_passage == free, "reader permissions: " + door.name)
@@ -110,7 +111,7 @@ func _check_drop_rebound(stage) -> void:
 		actor.global_position = edge - Vector2(distance, 0)
 		actor.force_update_transform()
 		var key = stage.Loot.restraint_key()
-		actor.item_to_ground.emit(key, false)
+		actor.item_to_ground.emit(key, false, Vector2.ZERO)
 		var drop = stage.get_node("GroundItems").get_child(-1)
 		var closest := INF
 		for tick in 40:
@@ -275,21 +276,22 @@ func verify() -> void:
 	community.find_child("Back", true, false).pressed.emit()
 	await process_frame
 	check(title.get_node("Menu/Community").is_visible_in_tree(), "return from community menu")
-	check(title.start_button.is_visible_in_tree() and title.start_button.text == "开始游戏" and not title.has_node("Menu/Actions/Abilities") and title.has_node("Menu/Load"), "normal menu")
+	check(title.start_button.is_visible_in_tree() and title.start_button.text == "新游戏" and title.get_node("Menu/Load").text == "读取存档" and not title.has_node("Menu/Actions/Abilities") and title.has_node("Menu/Load"), "normal menu")
 	if not whitebox:
 		title._launch(slots.DEBUG_MAP)
 		check(current_scene == title and title.get_node("Menu").visible, "debug launch blocked")
 	var play: String = ProjectSettings.get_setting_with_override("application/run/play_scene")
 	check(change_scene_to_file(play) == OK, "start")
 	await scene_changed
-	await process_frame
 	var stage = current_scene
+	# Check the initial snapshot before a patrol can legitimately open a door.
+	_check_initial_doors(stage)
+	_check_room_access(stage)
+	await process_frame
 	var hud = stage.get_node("Overlay/Location")
 	var menu = hud.get_node("PauseMenu")
 	var sheet = hud.get_node("BodyInspector")
 	check(not stage.debug_factory and not stage.player.debug_all_spells, "normal gameplay")
-	_check_initial_doors(stage)
-	_check_room_access(stage)
 	var vault = stage.mission.vault
 	check(vault != null and vault.kind == "safe" and vault.door.has_lock and vault.loot.any(func(item):return item.key_for == stage.exit_gate.access_code), "exit card in locked monitoring safe")
 	check(ResourceLoader.exists("res://pixel_top/furniture/monitor-console.svg") and ResourceLoader.exists("res://pixel_top/models/monitor-console.tscn"), "monitor console exports")

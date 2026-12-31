@@ -86,7 +86,7 @@ func _traffic(unit: Patrol, units: Array, taken: Dictionary) -> Dictionary:
 	for other: Patrol in units:
 		if other == unit or other.health <= 0 or other.hunt_route < 0 or other.mode != Patrol.Mode.PATROL: continue
 		taken[other.hunt_route] = true
-		var target := hunts[other.hunt_route][other.hunt_stop]
+		var target: Vector2 = other.encounter.orders.target(other,hunts[other.hunt_route][other.hunt_stop])
 		var gap := absf(unit.global_position.distance_to(target) / unit.speed - other.global_position.distance_to(target) / other.speed)
 		busy[target] = busy.get(target,0) + (2 if gap < VISIT_GAP else 1)
 	return busy
@@ -95,7 +95,7 @@ func _traffic(unit: Patrol, units: Array, taken: Dictionary) -> Dictionary:
 func being_searched(target: Vector2, units: Array) -> bool:
 	for other: Patrol in units:
 		if other.hunt_route < 0 or other.mode != Patrol.Mode.PATROL or other._look_time <= 0.0: continue
-		if other.health > 0 and other.down_left <= 0.0 and hunts[other.hunt_route][other.hunt_stop] == target:
+		if other.health > 0 and other.down_left <= 0.0 and other.encounter.orders.target(other,hunts[other.hunt_route][other.hunt_stop]) == target:
 			return true
 	return false
 

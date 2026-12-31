@@ -3,7 +3,7 @@ extends ColorRect
 const Passage := preload("res://factory/scene_passage.gd")
 const Terms := preload("res://factory/terms.gd")
 const Medal := preload("res://factory/medal_art.gd")
-var new_medal := 0
+var new_medal := 0.0
 var medal_aura := Medal.new()
 var medal_message := ""
 
@@ -21,7 +21,7 @@ const Alert := preload("res://factory/alert_rules.gd")
 const Tones := preload("res://factory/shift_strip.gd").Tones
 const EntryHeight := 54
 const PageRows := 6
-const SummarySize := Vector2(450,52)
+const SummarySize := Vector2(432,52)
 signal map_requested
 var page := Control.new()
 var restart := Button.new()
@@ -34,6 +34,7 @@ var searched := 0
 var preview := false
 var progress: Progress
 var exit_line := ""
+var at_home := false
 var tape_scroll := preload("res://factory/touch_scroll.gd").new()
 var tapes := HFlowContainer.new()
 var detail := Button.new()
@@ -65,6 +66,7 @@ var pending_exit := -1
 var summary := {}
 var _quoted := {}
 var _shown_balance := -1
+var settlement_text := preload("res://factory/settlement_text.gd").new()
 var entries := []
 
 func _check_quote() -> void:
@@ -87,7 +89,7 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	_check_quote()
 
-func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes: int, debug: bool, seconds := 0.0, initial := 0, hard := false) -> void:
+func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes: int, debug: bool, seconds := 0.0, initial := 0, hard := false, rules := Terms.active, former := Terms.old_run()) -> void:
 	_check_quote()
 	if gain: gain.kill()
 	if pulse: pulse.kill()
@@ -145,7 +147,7 @@ func present(profile: Progress, carried: Progress.Cargo, alert_value: int, boxes
 	detail.visible = tape_scroll.visible
 	shown_xp = before
 	summary = {"date":Time.get_datetime_string_from_system(false,true),"seconds":int(seconds),
-		"terms":Terms.active.duplicate(),"alert_danger":Terms.alert_points(initial),"initial":initial,"alert":alert,"hard":hard,"searched":searched,"before":before,"target":target,
+		"term_revision":0 if former else Terms.REVISION,"terms":rules.duplicate(),"alert_danger":Terms.alert_points(initial),"initial":initial,"alert":alert,"hard":hard,"searched":searched,"before":before,"target":target,
 		"tiers":cargo.tiers.duplicate(),"custody_count":cargo.custody_count,"spare":spare.duplicate(),
 		"items":entries.slice(0,item_rows),"bonus":entries.slice(item_rows)}
 	summary.merge(_quoted)
@@ -211,17 +213,20 @@ func _save() -> void:
 		if tier>previous_tier:
 			new_medal = progress.medal_number(tier,hard)
 			medal_message = tr("获得徽章　%s") % tr(Medal.Titles[Progress.MEDALS.find(tier)])
-		elif tier==100 and best>previous_best:
+		elif tier==Progress.MEDALS.back() and best>previous_best:
 			new_medal = best
-			medal_message = tr("徽章新纪录　%d") % best
+			medal_message = tr("徽章新纪录　%s") % Terms.score_text(best)
 	medal_aura.show_score(new_medal,hard)
 	retry.visible = not preview and not saved
-	error = "进度未保存，请重试后再离开。" if retry.visible else ""
+	error = "进度保存失败，请重试。" if retry.visible else ""
 	if is_visible_in_tree(): (retry if retry.visible else home).grab_focus()
 	page.queue_redraw()
 
 func _entry(icon: Texture2D, title: String, result: String, info: String, tone: Color) -> void:
 	entries.append([title,result.strip_edges(),info])
+	title = settlement_text.render(title)
+	result = settlement_text.render(result.strip_edges())
+	info = settlement_text.render(info)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation",8)
@@ -231,12 +236,13 @@ func _entry(icon: Texture2D, title: String, result: String, info: String, tone: 
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(picture)
-	var caption := Style.label(title,16,tone)
+	var caption := Style.label(title.replace(" · ","\n") if not icon else title,16,tone)
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(caption)
 	row.add_child(Style.label(result.strip_edges(),16,Style.Print))
 	var meter := Style.label(info,17,Style.Quiet)
-	meter.custom_minimum_size.x = 140
+	meter.custom_minimum_size.x = 140 if icon else 85
 	meter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(meter)
 	row.draw.connect(func():
@@ -270,15 +276,16 @@ func _layout_entries() -> void:
 		if not row.visible: continue
 		row.custom_minimum_size = Vector2(856,EntryHeight-2) if expanded else Vector2.ZERO
 		row.get_child(0).custom_minimum_size.x = (8 if showing_bonus else 56) if expanded else 23
-		row.get_child(1).clip_text = showing_bonus
-		row.get_child(1).tooltip_text = row.get_child(1).text if showing_bonus else ""
-		row.get_child(1).add_theme_font_size_override("font_size",(18 if showing_bonus else 20) if expanded else 16)
+		row.get_child(1).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if expanded else TextServer.OVERRUN_NO_TRIMMING
+		row.get_child(1).tooltip_text = tr(row.get_child(1).text) if expanded else ""
+		row.get_child(1).add_theme_font_size_override("font_size",(16 if showing_bonus else 20) if expanded else 16)
 		row.get_child(2).add_theme_font_size_override("font_size",18 if expanded else 16)
 		row.get_child(3).visible = expanded
 		row.queue_redraw()
 	tape_scroll.size = Vector2(892,EntryHeight*PageRows) if expanded else SummarySize
 	detail.text = tr("收起") if expanded else tr("带回　%d") % item_rows
-	for button in [map,home,restart]: button.visible = not expanded
+	home.visible = not expanded
+	for button in [map,restart]: button.visible = not expanded and not at_home
 	retry.visible = not expanded and not preview and not saved
 	previous.visible = expanded
 	following.visible = expanded
@@ -351,14 +358,14 @@ func _ready() -> void:
 	tapes.add_theme_constant_override("h_separation",16)
 	tapes.add_theme_constant_override("v_separation",2)
 	tape_scroll.add_child(tapes)
-	_action(detail,"带回",818,118,_toggle_entries)
+	_action(detail,"带回",804,132,_toggle_entries)
 	detail.position.y = 52
 	_action(previous,"上一页",640,140,_turn.bind(-1))
 	_action(following,"下一页",796,140,_turn.bind(1))
 	_action(bound_button,"紧缚奖励",350,216,_toggle_entries.bind(true))
 	_action(map, "查看地图", 44, 136, _open_map)
 	_action(retry, "重试保存", 196, 140, _save)
-	_action(restart, "再来一局" if OS.has_feature("mobile") else "再来一局　" + Keys.label(&"restart"), 582, 166, _leave.bind(true))
+	_action(restart, "再来一局" if OS.has_feature("mobile") else tr("再来一局　") + tr(Keys.label(&"restart")), 582, 166, _leave.bind(true))
 	_action(home, "返回住宅", 766, 170, _leave.bind(false))
 	restart.clip_text = true
 	restart.tooltip_text = restart.text
@@ -367,7 +374,8 @@ func _ready() -> void:
 func _action(button: Button, title: String, x: float, width: float, callback: Callable) -> void:
 	page.add_child(button)
 	button.text = title
-	Night.action(button,button == home)
+	Night.action(button,button == home,6)
+	button.add_theme_font_size_override("font_size",17)
 	button.position = Vector2(x,478)
 	button.size = Vector2(width,48)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -382,24 +390,35 @@ func _open_map() -> void:
 func _clear_exit() -> void:
 	if pending_exit < 0: return
 	pending_exit = -1
-	error = "进度未保存，请重试后再离开。"
+	error = "进度保存失败，请重试。"
 	retry.grab_focus()
 	page.queue_redraw()
+
+func present_return(trip: Dictionary) -> void:
+	at_home = true
+	home.text = tr("关闭")
+	exit_line = tr("空间背包遗失 %d 格物品") % trip.cargo.lost_pockets if trip.cargo.lost_pockets else "魔法阵撤离"
+	present(trip.profile,trip.cargo,trip.alert,trip.boxes,trip.debug,trip.seconds,trip.initial,trip.hard,trip.terms,trip.get("term_revision",0)==0)
 
 func _leave(again: bool) -> void:
 	if retry.visible and pending_exit != int(again):
 		pending_exit = int(again)
-		error = "奖励未保存。再次选择「%s」将放弃奖励。" % ("再来一局" if again else "返回住宅")
+		error = tr("奖励未保存，再选「%s」将放弃奖励。") % (tr("再来一局") if again else tr(home.text))
 		retry.grab_focus()
 		page.queue_redraw()
 		return
 	pending_exit = -1
 	_check_quote()
 	var tree := get_tree()
+	if at_home:
+		hide()
+		queue_free()
+		tree.paused = false
+		return
 	var draft := {}
 	# Fixed openings and debug previews must not overwrite the player's choices.
 	if again and not preview and not progress.opening_locked():
-		draft = {"selected":summary.terms.duplicate(),"alert":summary.initial,"hardcore":summary.hard}
+		draft = {"selected":Terms.for_new_run(summary.terms,summary.term_revision==0),"alert":summary.initial,"hardcore":summary.hard}
 	if await Passage.change(tree,Passage.HOME) != OK:
 		error = "场景加载失败，请重试。"
 		page.queue_redraw()
@@ -426,6 +445,10 @@ func _input(event: InputEvent) -> void:
 		elif not (event is InputEventKey and Keys.matches(event,&"restart")): return
 		get_viewport().set_input_as_handled()
 		return
+	if at_home and back and pending_exit < 0:
+		get_viewport().set_input_as_handled()
+		_leave(false)
+		return
 	if back and pending_exit >= 0:
 		_clear_exit()
 		get_viewport().set_input_as_handled()
@@ -438,13 +461,19 @@ func _input(event: InputEvent) -> void:
 		_finish_gain()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and Keys.matches(event, &"restart"):
+	if not at_home and event is InputEventKey and event.pressed and not event.echo and Keys.matches(event, &"restart"):
 		get_viewport().set_input_as_handled()
 		_leave(true)
 
-func _text(x: float, y: float, words: String, points: int, ink: Color, width := -1.0, heading := false) -> void:
+func _text(x: float, y: float, words: String, points: int, ink: Color, width := -1.0, heading := false, limit := -1.0) -> void:
 	var align := HORIZONTAL_ALIGNMENT_RIGHT if width > 0 else HORIZONTAL_ALIGNMENT_LEFT
-	page.draw_string(Style.Display if heading else Body,Vector2(x,y),words,align,width,points,ink)
+	var font := Style.Display if heading else Body
+	var caption := tr(words)
+	var available := maxf(width,limit)
+	if available > 0:
+		var measured := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+		if measured > available: points = floori(points * available / measured)
+	page.draw_string(font,Vector2(x,y),caption,align,width,points,ink)
 
 # Mask only the current row, leaving buttons and save errors interactive throughout.
 func _stage(rect: Rect2, start: float, color: Color, clock: float) -> void:
@@ -465,45 +494,45 @@ func _draw_page() -> void:
 	page.draw_line(Vector2(0,111),Vector2(980,111),Style.Edge)
 	var crest := Vector2(77,56)
 	if new_medal:
-		_text(352,42,medal_message,19,Style.Gold)
+		_text(352,42,medal_message,19,Style.Gold,-1,false,335)
 	else:
 		page.draw_circle(crest,33,Style.Gold,false,1.5,true)
 		page.draw_arc(crest,39,.22,PI-.22,48,Style.Gold,1,true)
 		page.draw_arc(crest,39,PI+.22,TAU-.22,48,Style.Gold,1,true)
 		Style.draw_key(page,crest+Vector2(-10,8),10,-.65,Style.Gold)
 		for side in [-1,1]: Style.spark(page,crest+Vector2(39*side,0),6,Style.Gold)
-	_text(141,62 if exit_line else 71,"撤离成功",40,Style.Gold,-1,true)
-	if exit_line: _text(143,92,exit_line,16,Style.Paper)
-	_text(450,42 if tape_scroll.visible else 64,"已打开 %d 个箱柜" % searched,19,Style.Quiet,486)
+	_text(141,62 if exit_line else 71,"撤离成功",40,Style.Gold,-1,true,200)
+	if exit_line: _text(143,92,exit_line,16,Style.Paper,-1,false,201)
+	_text(450,42 if tape_scroll.visible else 64,tr("已打开 %d 个箱柜") % searched,19,Style.Quiet,486)
 	if expanded:
 		var count := tapes.get_child_count()-item_rows if showing_bonus else item_rows
-		_text(352,84,"紧缚奖励" if showing_bonus else "带回物品　%d" % count,22,Style.Paper)
+		_text(352,84,"紧缚奖励" if showing_bonus else tr("带回物品　%d") % count,22,Style.Paper)
 		var y := tape_scroll.scroll_vertical
 		var last := mini(count,ceili((y+tape_scroll.size.y)/float(EntryHeight)))
 		_text(44,509,"%d – %d  /  %d" % [1+floori(y/float(EntryHeight)),last,count],18,Style.Quiet)
 		return
-	_text(44,166,"带回资料",26,Style.Paper,-1,true)
-	_text(250,164,"%d 份" % cargo.count,22,Style.Mint,181)
+	_text(44,166,"带回资料",26,Style.Paper,-1,true,200)
+	_text(250,164,tr("%d 份") % cargo.count,22,Style.Mint,181)
 	_stage(Rect2(36,123,404,56),.14,Style.Mint,tally)
 	for i in 3:
 		var y := 209 + i * 40
 		var tone: Color = Style.QualityInk[i+1]
 		page.draw_texture_rect(Papers[i], Rect2(44,y-22,26,26),false)
-		_text(81,y,Progress.Inventory.Item.RARITY_NAMES[i+1]+"资料",19,tone)
+		_text(81,y,tr("%s资料") % tr(Progress.Inventory.Item.RARITY_NAMES[i+1]),19,tone,-1,false,116)
 		_text(202,y,"× %d" % cargo.tiers[i],19,Style.Quiet)
-		var value := "%d 点经验" % (cargo.tiers[i]*(i+1))
+		var value := tr("%d 点经验") % (cargo.tiers[i]*(i+1))
 		if target == Progress.LIMIT:
-			value = "+%d 魔法币" % (spare[i]*Progress.Pool.RATES[i]) if spare[i] else "—"
+			value = tr("+%d 魔法币") % (spare[i]*Progress.Pool.RATES[i]) if spare[i] else "—"
 		_text(280,y,value,19,Style.Gold if spare[i] else Style.Paper,151)
 		_stage(Rect2(36,y-29,404,40),.38+i*.22,tone,tally)
 	page.draw_line(Vector2(44,309),Vector2(431,309),Style.Edge)
 	_text(44,342,"撤离奖励",19,Style.Paper)
-	_text(280,342,"已满级" if before == Progress.LIMIT else "%d 点经验" % Progress.ESCAPE_XP,19,Style.Paper,151)
+	_text(280,342,"已满级" if before == Progress.LIMIT else tr("%d 点经验") % Progress.ESCAPE_XP,19,Style.Paper,151)
 	_stage(Rect2(36,301,404,53),1.06,Style.Paper,tally)
 	var rank := Alert.tier_for(alert)
-	_text(44,379,"%s　%d" % [Alert.NAMES[rank],alert],19,Tones[rank])
-	if alert_bonus: _text(189,379,"+%d 魔法币" % alert_bonus,19,Style.Gold)
-	if before < Progress.LIMIT: _text(300,379,"经验 +%d%%" % alert,18,Tones[rank],131)
+	_text(44,379,"%s　%d" % [tr(Alert.NAMES[rank]),alert],19,Tones[rank])
+	if alert_bonus: _text(189,379,tr("+%d 魔法币") % alert_bonus,19,Style.Gold,-1,false,109)
+	if before < Progress.LIMIT: _text(300,379,tr("经验 +%d%%") % alert,18,Tones[rank],131)
 	_stage(Rect2(36,354,404,39),1.27,Tones[rank],tally)
 	var replay := not preview and target - before < cargo.earned(alert) and target < Progress.LIMIT
 	_text(44,428,"补发经验" if replay else "本局经验",20,Style.Paper)
@@ -513,15 +542,17 @@ func _draw_page() -> void:
 	_draw_reward()
 	_stage(Rect2(515,121,432,279),1.61,Style.Highlight,tally)
 	_stage(Rect2(515,400,432,68),0,Style.Gold,settled*.34)
-	if not error.is_empty(): _text(44,461,error,16,Color("#ffac94"))
+	if not error.is_empty(): _text(44,461,error,16,Color("#ffac94"),-1,false,390)
 
 func _draw_reward() -> void:
 	var old := Progress.level_at(before)
 	var level := Progress.level_at(shown_xp)
 	var full := level == Progress.MAX_LEVEL
-	_text(525,166,"角色等级",26,Style.Paper,-1,true)
+	_text(525,166,"角色等级",26,Style.Paper,-1,true,166)
 	if preview: _text(693,164,"调试预览 · 不保存",17,Style.Quiet,243)
-	elif level > old and saved: _text(734,164,"天赋点 +%d" % (level-old),22,Style.Mint,202)
+	elif level > old and saved: _text(734,164,tr("天赋点 +%d") % (level-old),22,Style.Mint,202)
+	elif Progress.Session.current:
+		_text(693,164,Progress.active_name(),17,Style.Quiet,243)
 	elif progress.slot != 0:
 		var profile_label: String = tr("预设局 · 独立进度") if progress.slot == 1 else tr("槽位 %d · 独立进度") % progress.slot
 		_text(693,164,profile_label,17,Style.Quiet,243)
@@ -533,7 +564,6 @@ func _draw_reward() -> void:
 		Style.spark(page,Vector2(811,215),9,Style.Gold)
 	else:
 		_text(527,253,str(level),62,Style.Gold)
-		_text(614,251,"级",24,Style.Quiet)
 	_text(525,312,"经验",18,Style.Quiet)
 	_text(676,312,Progress.xp_label(shown_xp),19,Style.Paper,260)
 	var left := shown_xp % Progress.PER_LEVEL
@@ -552,23 +582,25 @@ func _draw_reward() -> void:
 			page.draw_line(c+ray*(26-16*light),c+ray*(33-15*light),Color(Style.Gold,light),2,true)
 		page.draw_rect(Rect2(525,330-5*light,409,11+10*light),Color(Style.Gold,.23*light))
 	for i in range(1,10): page.draw_rect(Rect2(525+roundi(i*40.9),330,2,11),Style.Inset)
-	_text(525,386,"天赋点上限",19,Style.Paper)
+	_text(525,386,"天赋点上限",19,Style.Paper,-1,false,186)
 	var points := str(Progress.capacity(shown_xp))
 	if level > old: points = "%d  →  %s" % [Progress.capacity(before),points]
 	_text(716,386,points,22,Style.Mint,220)
 	if shown_xp != target: return
 	var gross: int = summary.gross_coins
-	if (cargo.custody_count or gross > coins) and (preview or (saved and coins > 0)):
-		var formula := str(gross)
+	if gross > 0 and (preview or saved):
+		var label := tr("奖励折算")
 		if cargo.custody_count:
-			var rate := Progress.custody_percent(cargo.custody_count)/100.0
-			formula = "%d × %.1f" % [gross-summary.custody_bonus,rate]
-			if gross > coins: formula += " → %d" % gross
-		_text(525,457,tr("收押 %d 次") % cargo.custody_count if cargo.custody_count else tr("奖励折算"),17,Style.Quiet)
-		_text(660,457,"%s → %d" % [formula,coins],17,Style.Gold,276)
-	if preview or not saved: return
-	if full or coins:
-		_text(525,426,"魔法币",19,Style.Paper)
+			label = tr("收押 %d 次 ×%.1f") % [cargo.custody_count,Progress.custody_percent(cargo.custody_count)/100.0]
+		_text(525,457,label,16,Style.Quiet,-1,false,133)
+		_text(660,457,Progress.income_formula(summary),17,Style.Gold,276)
+	if preview:
+		_text(525,426,"预计获得魔法币",19,Style.Paper)
+		_text(715,426,"+%d" % coins,22,Style.Gold,221)
+		return
+	if not saved: return
+	if full or gross:
+		_text(525,426,"魔法币余额",19,Style.Paper)
 		_text(715,426,"%d  ( +%d )" % [progress.archive.coins,coins],22,Style.Gold,221)
 	elif level <= old:
-		_text(525,426,"还差 %s 点经验升级" % Progress.format_credit(Progress.PER_LEVEL - left),18,Style.Quiet)
+		_text(525,426,tr("还差 %s 点经验升级") % Progress.format_credit(Progress.PER_LEVEL - left),18,Style.Quiet,-1,false,410)

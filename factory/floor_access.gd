@@ -34,6 +34,17 @@ func _index(point: Vector2) -> int:
 func contains(point: Vector2) -> bool:
 	return _cells[_index(point)] == REACHED
 
+# Cover the entire footprint with cells connected to the starting room.
+func covers(area: Rect2) -> bool:
+	var first := Vector2i(((area.position - _origin) / STEP).floor())
+	var last := Vector2i(((area.end - _origin) / STEP).ceil())
+	if first.x < 0 or first.y < 0 or last.x >= _width or last.y * _width >= _cells.size(): return false
+	for y in range(first.y,last.y + 1):
+		var row := y * _width
+		for x in range(first.x,last.x + 1):
+			if _cells[row + x] != REACHED: return false
+	return true
+
 # Exclusions added after the flood reserve interactions without blocking movement.
 func free_points(area: Rect2, spacing: float) -> PackedVector2Array:
 	var points := PackedVector2Array()

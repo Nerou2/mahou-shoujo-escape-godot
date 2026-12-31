@@ -12,6 +12,8 @@ var exit: Gate
 var vault: Fixture
 var inventory: Progress.Inventory
 var _open := false
+var _check_seconds := 0
+var _paused := false
 var _goal_flash := 0.0
 var _cargo_flash := 0.0
 var _delta_count := 0
@@ -42,14 +44,19 @@ func _update_cargo() -> void:
 
 func _process(_delta: float) -> void:
 	var cleared := exit.enemy_access or exit.phase != Gate.Phase.SECURED
-	if cleared != _open:
+	var seconds := ceili(exit.verification_left)
+	if cleared != _open or seconds != _check_seconds or _paused != exit.verification_paused:
 		_open = cleared
+		_check_seconds = seconds
+		_paused = exit.verification_paused
 		_update_goal()
 
 func _update_goal() -> void:
 	var previous := objective
 	if _open:
 		objective = "从大门撤离"
+	elif _check_seconds:
+		objective = "回到大门继续核验" if _paused else "等待大门核验"
 	elif cargo.held_card:
 		objective = "到大门刷卡"
 	elif cargo.thigh_card:
@@ -66,8 +73,14 @@ func _update_goal() -> void:
 		_goal_tween.tween_method(func(t: float):
 			_goal_flash = t
 			queue_redraw(),1.0,0.0,.58)
-	accessibility_name = "主任务　%s。次要任务　收集资料，已持有 %d 份。" % [objective, cargo.count]
+	_refresh_text()
+
+func _refresh_text() -> void:
+	accessibility_name = tr("主任务　%s。次要任务　收集资料，已持有 %d 份。") % [tr(objective), cargo.count]
 	queue_redraw()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and cargo: _refresh_text()
 
 func _draw() -> void:
 	var font := get_theme_default_font()
@@ -82,7 +95,10 @@ func _draw() -> void:
 		draw_polyline(PackedVector2Array([Vector2(10,18),Vector2(16,24),Vector2(29,11)]),Style.Mint,3,true)
 	else:
 		Style.draw_key(self,Vector2(14,23),5,-.63,Style.Gold)
-	draw_string(font,Vector2(36,25),objective,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Style.Gold)
+	var goal := tr(objective)
+	if _check_seconds and not _paused: goal += tr(" %d 秒") % _check_seconds
+	var points := preload("res://factory/key_bindings.gd").fit_key(font,goal,size.x-44,18)
+	draw_string(font,Vector2(36,25),goal,HORIZONTAL_ALIGNMENT_LEFT,-1,points,Style.Gold)
 	draw_line(Vector2(12,36),Vector2(size.x-10,36),Style.Rim)
 	if _cargo_flash>0:
 		var tone := Style.Mint if _delta_count>0 else Color("#ff998c")

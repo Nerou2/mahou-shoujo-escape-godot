@@ -2,17 +2,27 @@ extends RefCounted
 
 # Keep each open window's balance independent of other revisions of the same profile.
 static var _fixed := {}
+const Session := preload("res://player/save_session.gd")
+var session: Session
 var path: String
 var profile_id := ""
 var _key: String:
 	get: return path + "|" + profile_id
 var _balance: int
 
-func _init(file: String) -> void:
+func _init(file: String, game: Session = null) -> void:
 	path = file
+	session = game
+
+func load_config(cfg: ConfigFile) -> Error:
+	return session.read(cfg,"progress") if session else cfg.load(path)
+
+func _lock() -> void:
+	if session: session.wallet_fixed = true
+	else: _fixed[_key] = true
 
 func locked() -> bool:
-	return _fixed.has(_key)
+	return session.wallet_fixed if session else _fixed.has(_key)
 
 func remember(amount: int) -> void:
 	_balance = ~amount
@@ -46,14 +56,14 @@ func read(config: ConfigFile, wallet: Dictionary, records: Dictionary) -> void:
 		var fixed = config.get_value("wallet","fixed",-1)
 		var receipt = config.get_value("wallet","receipt","")
 		var proof = config.get_value("escape","balance_check","")
-		if fixed is bool and fixed: _fixed[_key] = true
+		if fixed is bool and fixed: _lock()
 		if code is int and code < 0 and fixed is bool and proof == str(~code,fixed).sha256_text():
 			if wallet.get("coins") is int and wallet.coins == ~code and fixed == locked() and receipt == _digest(records): return
 			# Keep valid edits spendable. Only repair a structurally invalid wallet.
 			if not wallet.get("coins") is int or wallet.coins < 0:
 				wallet.coins = ~code
 				if config.has_section_key("escape","archive"): config.set_value("escape","archive",wallet)
-		_fixed[_key] = true
+		_lock()
 	if wallet.get("coins") is int and wallet.coins >= 0:
 		stamp(config,wallet.coins,records)
 		save(config)
@@ -61,9 +71,9 @@ func read(config: ConfigFile, wallet: Dictionary, records: Dictionary) -> void:
 # A late display edit must never write the old window's inventory over a newer save.
 func mark() -> void:
 	if locked(): return
-	_fixed[_key] = true
+	_lock()
 	var config := ConfigFile.new()
-	var status := config.load(path)
+	var status := load_config(config)
 	if status == ERR_FILE_NOT_FOUND and profile_id.is_empty():
 		config.set_value("wallet","fixed",true)
 		save(config)
@@ -81,7 +91,8 @@ static func _matches(config: ConfigFile, written: ConfigFile) -> bool:
 			if present and written.get_value(section,key) != config.get_value(section,key): return false
 	return true
 
-func save(config: ConfigFile) -> bool:
+func save(config: ConfigFile, immediate := false) -> bool:
+	if session: return session.store("progress",config,immediate)
 	var temp := path + ".%d.tmp" % OS.get_process_id()
 	if config.save(temp) != OK: return false
 	var written := ConfigFile.new()

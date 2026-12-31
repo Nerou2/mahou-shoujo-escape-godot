@@ -1,33 +1,46 @@
 extends "res://factory/iron_skill_fx.gd"
 
-const Atlas := preload("res://factory/art/patrol_iron.png")
+const Atlas := preload("res://factory/art/skins/iron_base.png")
+const Girl := preload("res://factory/art/patrol_iron.png")
+const Triad := preload("res://factory/art/patrol_iron_triad.png")
+const Options := preload("res://factory/display_options.gd")
 const TurretIcon := preload("res://factory/art/restraint_turret.svg")
 const Tile := 128
 const Scale := .4
 const Ink := Color("#111725")
-# Each attack yaw has a matching torso and pair of sockets in build_iron.py.
+# Each attack yaw has a matching torso and pair of sockets in bake_iron.cjs.
 const YawStep := PI/24
+var deploy_site := Vector2.INF
 var turn := 0
 var shoulder_axis := Vector2.RIGHT
 var chest_axis := Vector2(0,.225)
-var portrait := AtlasTexture.new()
+static var _icon := AtlasTexture.new()
+var portrait: AtlasTexture:
+	get: return icon()
 
-func _init() -> void:
-	portrait.atlas = Atlas
-	portrait.region = Rect2(0,0,Tile,Tile)
-	portrait.filter_clip = true
+static func active_sheet() -> Texture2D:
+	if Options.iron_triad: return Triad
+	return Girl if Options.iron_skin == Options.Skins.IRON else Atlas
+
+static func icon() -> AtlasTexture:
+	var sheet := active_sheet()
+	if _icon.atlas != sheet:
+		_icon.atlas = sheet
+		_icon.region = Rect2(0,0,Tile,Tile)
+		_icon.filter_clip = true
+	return _icon
 
 # All joints and attack targets share the same screen-aligned space.
 func _part(u, frame: int, pos: Vector2, angle: float, side: int, tint: Color) -> void:
 	u.draw_set_transform(pos.rotated(-u.global_rotation),angle-u.global_rotation,Vector2(side*Scale,Scale))
-	u.draw_texture_rect_region(Atlas,Rect2(-Tile/2,-Tile/2,Tile,Tile),Rect2(frame%6*Tile,floori(frame/6.0)*Tile,Tile,Tile),tint)
+	u.draw_texture_rect_region(active_sheet(),Rect2(-Tile/2,-Tile/2,Tile,Tile),Rect2(frame%6*Tile,floori(frame/6.0)*Tile,Tile,Tile),tint)
 	u.draw_set_transform(Vector2.ZERO,-u.global_rotation)
 
 func _turn_to_target(u, wind: float) -> void:
 	var facing: Vector2 = u.aim
 	var amount := smoothstep(0,.46,wind)
 	match u.act:
-		u.Act.DEPLOY, u.Act.RETRACT: amount = 0
+		u.Act.DEPLOY, u.Act.RETRACT: amount = 1
 		u.Act.FREE:
 			amount = 1-smoothstep(.24,1,1-remaining/Duration)
 			facing = point-origin if action in [u.Act.BREACH,u.Act.HOLD] else direction
@@ -83,7 +96,7 @@ func _arm(u, side: int, center: Vector2, stride: float, slump: float, wind: floa
 	match pose:
 		u.Act.DEPLOY, u.Act.RETRACT:
 			var grip := smoothstep(.03,.48,wind) if pose==u.Act.DEPLOY else 1.0-smoothstep(.08,.9,wind)
-			wrist = wrist.lerp(Vector2(side*8,12),grip)
+			wrist = wrist.lerp(shoulder_axis*side*8-chest_axis*6+Vector2(0,10),grip)
 			angle += side*.58*grip
 			closed = grip>.52
 		u.Act.HOLD:
@@ -161,6 +174,21 @@ func _arm(u, side: int, center: Vector2, stride: float, slump: float, wind: floa
 	elif pose==u.Act.BREACH and not returning and stretch>.93:
 		_sparks(u,target+target.normalized().orthogonal()*side*5,fposmod(u.left*4+side*.25,1),Amber,6,13)
 
+const OrbOffsets := [Vector2(-46,-33),Vector2(0,-58),Vector2(46,-33)]
+const OrbLight := [Color("#ffca32"),Color("#48deff"),Color("#ae62ff")]
+
+func _orbs(u, center: Vector2, tint: Color, slump: float, brace: float) -> void:
+	# Keep the arc facing the camera through a turn, independent of claw reach.
+	for i in OrbOffsets.size():
+		var phase: float = u._drive_phase*.6+i*TAU/3
+		var offset: Vector2 = OrbOffsets[i]*Scale
+		if i!=1 and (u.act==u.Act.HAMMER or (u.act==u.Act.FREE and remaining>0 and action==u.Act.HAMMER)):
+			offset += Vector2((i-1)*5,-8)*smoothstep(0,.62,brace)
+		offset += Vector2(cos(phase)*.55,sin(phase)*1.1)*(1-slump)
+		var pos := Vector2(center.x*.55,minf(center.y,0))+offset
+		u.draw_circle(pos,6.4,Color(OrbLight[i],(.18+.06*cos(phase))*(1-slump)))
+		_part(u,78+i+(3 if cos(phase)>0 else 0),pos,0,1,tint)
+
 func paint(u) -> void:
 	u.draw_set_transform(Vector2.ZERO,-u.global_rotation)
 	var wind := clampf(1-u.left/u.windup_time(),0,1)
@@ -173,6 +201,7 @@ func paint(u) -> void:
 	var hit := clampf(u._flash_left/u.HIT_FLASH,0,1)
 	var tint := Color.WHITE.lerp(Color("#677389"),slump*.85)*(1+hit*.85)
 	var center := Vector2(0,-5+slump*5+absf(stride)-hit*1.6)
+	if Options.iron_triad: center.y += 3*(1-slump)
 	var brace := 0.0
 	match u.act:
 		u.Act.DEPLOY, u.Act.RETRACT:
@@ -195,7 +224,8 @@ func paint(u) -> void:
 	u.draw_set_transform(Vector2(0,11).rotated(-u.global_rotation),-u.global_rotation,Vector2(1,.42))
 	u.draw_circle(Vector2.ZERO,17,Color("#080e1a85"))
 	for s in [-1,1]:
-		_part(u,5,Vector2(s*(5+brace*1.4),11-stride*s*2.8),s*slump*.3,s,tint)
+		var stance := 6.4 if Options.iron_triad else 5.0
+		_part(u,5,Vector2(s*(stance+brace*1.4),11-stride*s*2.8),s*slump*.3,s,tint)
 	var near := signi(turn) if absi(turn)>=2 and absi(turn)<=22 else 0
 	for s in [-1,1]:
 		if s!=near: _arm(u,s,center,stride,slump,wind,tint)
@@ -204,6 +234,7 @@ func paint(u) -> void:
 	else:
 		_part(u,6+(absi(turn)-1)*3,center,0,signi(turn),tint)
 	if near!=0: _arm(u,near,center,stride,slump,wind,tint)
+	if Options.iron_triad: _orbs(u,center,tint,slump,brace)
 	var core := center+chest_axis*7.45
 	if broken:
 		u.draw_circle(core,3.5,Ink)
@@ -245,11 +276,23 @@ func paint(u) -> void:
 	if u.shield_left>0: draw_shield(u)
 	if u.act in [u.Act.DEPLOY, u.Act.RETRACT]: _deploy(u,wind)
 
+func status_y() -> int:
+	return -40 if Options.iron_triad else -28
+
 func _deploy(u, wind: float) -> void:
 	var placing: bool = u.act==u.Act.DEPLOY
 	var fill := wind if placing else 1.0-wind
 	var tint := Amber if placing else Color("#76ecff")
-	var center := Vector2(0,12)
+	var center: Vector2 = deploy_site-u.global_position
+	if placing:
+		# Keep the progress bar above the sparks when deploying toward the top of the screen.
+		var top := minf(status_y()-12,center.y-20)
+		u.draw_rect(Rect2(-17,top,34,11),Ink)
+		u.draw_texture_rect(TurretIcon,Rect2(-16,top+.5,10,10),false)
+		u.draw_rect(Rect2(-4,top+4,19,3),Color("#445261"))
+		u.draw_rect(Rect2(-4,top+4,19*fill,3),tint)
+		u.draw_rect(Rect2(-4+19*fill,top+3.5,.7,4),Hot)
+	if not center.is_finite(): return
 	var radius := 15.0+4.0*(1.0-fill)
 	for side in [-1,1]:
 		var pad := center+Vector2(side*9,0)
@@ -258,9 +301,3 @@ func _deploy(u, wind: float) -> void:
 			_sparks(u,pad,fposmod(wind*6+.21*side,1.0),Amber,4,5)
 	if not placing:
 		u.draw_arc(center,radius+wind*5,0,TAU,40,Color(tint,(1.0-wind)*.52),.85,true)
-		return
-	u.draw_rect(Rect2(-17,-38,34,11),Ink)
-	u.draw_texture_rect(TurretIcon,Rect2(-16,-37.5,10,10),false)
-	u.draw_rect(Rect2(-4,-34,19,3),Color("#445261"))
-	u.draw_rect(Rect2(-4,-34,19*fill,3),tint)
-	u.draw_rect(Rect2(-4+19*fill,-34.5,.7,4),Hot)

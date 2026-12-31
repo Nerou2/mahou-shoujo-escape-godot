@@ -45,6 +45,8 @@ var variant := 0
 var heel_variant := 0
 var stride_left := 0.0
 var hit_wait := 0.0
+var landing_wait := 0.0
+var heavy_landing := false
 
 func _init(player: Actor) -> void:
 	name = "HopAudio"
@@ -59,12 +61,27 @@ func _init(player: Actor) -> void:
 		voices.append(voice)
 	actor.action_reported.connect(_on_action)
 	actor.hop_landed.connect(_on_landing)
+	actor.toppled.connect(_on_topple)
+	actor.pleasure.value_changed.connect(_on_value)
 	actor.walked.connect(_on_walked)
 	actor.impacted.connect(_on_impact)
 	actor.techniques.strike.connect(_on_strike)
 
 func _physics_process(delta: float) -> void:
-	if not get_tree().paused: hit_wait = maxf(0.0, hit_wait - delta)
+	if get_tree().paused: return
+	hit_wait = maxf(0.0, hit_wait - delta)
+	if landing_wait > 0:
+		landing_wait = maxf(0.0,landing_wait-delta)
+		if landing_wait == 0.0:
+			_play(preload("res://factory/audio/fall_impact.wav"), -8.0 if heavy_landing else -14.0, .92 if heavy_landing else 1.08)
+
+func _on_topple(origin: Actor.Posture, sounded: bool) -> void:
+	# SoundWave already played a normal fall or hook break. This foley never alerts enemies.
+	landing_wait = 0.0 if sounded else Actor.impact_delay(origin)
+	heavy_landing = origin == Actor.Posture.STANDING
+
+func _on_value(amount: float) -> void:
+	if amount == 0.0: landing_wait = 0.0
 
 func _on_impact() -> void:
 	if hit_wait > 0.0: return

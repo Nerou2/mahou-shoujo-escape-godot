@@ -85,12 +85,42 @@ func tap(moves) -> void:
 	moves.punch_held = false
 	moves.advance(.01,true)
 
+func recoil() -> void:
+	for rank in [Gun.PISTOL,Gun.RIFLE,Gun.SNIPER]:
+		var base := Gun.deviation(rank,0,0,1,50)
+		check(base>0 and is_equal_approx(base,Gun.deviation(rank,0,0,1,0)),"no extra spread through 50")
+		check(is_equal_approx(-base,Gun.deviation(rank,0,0,-1,50)),"symmetric rested spread")
+		var factors := {51:1.05,75:2.25,90:3.0,100:3.5,130:5.0}
+		for level in factors:
+			check(is_equal_approx(Gun.deviation(rank,0,0,1,level),base*factors[level]),"linear spread at "+str(level))
+		var after_shot := Gun.deviation(rank,1,Gun.SETTLE[rank],0,0)
+		check(after_shot>0 and Gun.deviation(rank,1,0,0,0)==0,"kick settles")
+		var next := Gun.deviation(rank,1,maxf(0,Gun.SETTLE[rank]-Gun.INTERVAL[rank]),0,0)
+		check((next>0)==(rank!=Gun.SNIPER),"sniper settles before next shot")
+	var cadence: float = Gun.SETTLE[2]-Gun.INTERVAL[2]
+	var left := Gun.deviation(Gun.RIFLE,7,cadence,-1,50)
+	check(left<0 and is_equal_approx(Gun.deviation(Gun.RIFLE,7,cadence,-1,75),left*2.25),"sustained rifle deviation scales in both directions")
+	check(Gun.deviation(Gun.RIFLE,7,cadence,1,50)-left>deg_to_rad(2*Gun.SPREAD[Gun.RIFLE]),"sustained fire widens spread")
+
 func ballistics(stage, p, rank: int) -> void:
 	var unit := Patrol.new()
 	unit.max_health = 100
-	unit.position = Vector2(-2500,-2500)
+	unit.position = p.global_position + Vector2(-25,-15)
 	stage.get_node("PatrolEncounter").units.front().get_parent().add_child(unit)
 	unit.set_physics_process(false)
+	var survey = stage.perception
+	survey._fixture(unit,stage.get_node("Sight").view())
+	survey.selected = survey.scene_at(unit.global_position)
+	var from: Vector2 = p.marker.global_position
+	var aim := from.direction_to(unit.global_position)
+	var moves = p.techniques
+	moves.advance(2,true)
+	moves.spread_state = 812
+	p.pleasure.value = 80.0
+	var expected := aim.rotated(moves.firearm_deviation())
+	check(not expected.is_equal_approx(aim) and stage.firearm_direction(from,Vector2.RIGHT).is_equal_approx(expected),"lock-on applies deviation after targeting")
+	survey.selected = -1
+	unit.position = Vector2(-2500,-2500)
 	var wall := StaticBody2D.new()
 	var box := CollisionShape2D.new()
 	box.shape = RectangleShape2D.new()
@@ -108,14 +138,23 @@ func ballistics(stage, p, rank: int) -> void:
 		m.rounds = 1
 		p.marker.global_position = start + Vector2(0,lane)
 		p.marker.global_rotation = PI*.5
+		var origin: Vector2 = p.marker.global_position
+		var state: int = m.spread_state
+		p.pleasure.value = 50.0
+		var normal: float = m.firearm_deviation()
+		p.pleasure.value = 75.0
+		var direction: Vector2 = stage.firearm_direction(origin,Vector2.RIGHT)
+		check(is_equal_approx(direction.angle(),normal*2.25),"live aim applies current pleasure")
 		if guide:
 			unit.visible = true
 			var hp := unit.health
 			guide._physics_process(0)
 			check(guide.visible and guide.ready_to_fire and guide.marked == (lane == 0),"sight identifies first target")
 			check(unit.health == hp and m.rounds == 1,"preview has no side effects")
+		check(m.spread_state==state,"aim preview leaves spread untouched")
 		tap(m)
 		var bullet = last_shot(stage)
+		check(bullet.direction.is_equal_approx(direction) and m.spread_state!=state,"one spread sample per shot")
 		bullet._physics_process(1)
 		if guide:
 			check((guide.global_position + guide.tip).is_equal_approx(bullet.global_position),"sight endpoint matches bullet")
@@ -126,7 +165,7 @@ func ballistics(stage, p, rank: int) -> void:
 		elif lane == 64:
 			check(not bullet._hit_patrol and bullet._impact_left>0 and is_equal_approx(bullet.global_position.x,start.x+22),"wall blocks")
 		else:
-			check(bullet.is_queued_for_deletion() and is_equal_approx(bullet.global_position.x,start.x+Gun.RANGE[rank]),"expires at range")
+			check(bullet.is_queued_for_deletion() and bullet.global_position.is_equal_approx(origin+direction*Gun.RANGE[rank]),"expires at range")
 
 func test_rank(rank: int) -> void:
 	var stage = load(ProjectSettings.get_setting_with_override("application/run/play_scene")).instantiate()
@@ -221,13 +260,22 @@ func test_rank(rank: int) -> void:
 	tap(m)
 	check(not m.rounds and p.mana>1.25,"bound hands block reload")
 	p.body.remove_binding(&"wrist")
+	var pending: int = m.spread_state
 	bar.punch.button_down.emit()
 	bar.punch.button_up.emit()
 	m.advance(.01,true)
+	check(m.spread_state==pending,"reloading does not reroll spread")
 	check(m.rounds==1 and p.mana==1.25 and m.reloading,"partial reload by button")
 	if rank == 2:
 		var data = bytes_to_var(var_to_bytes(stage.RunState.capture(stage)))
 		check(Slots._can_restore(data),"valid snapshot")
+		var spread_state: int = m.spread_state
+		var spread: float = m.firearm_deviation()
+		var legacy: Dictionary = data.duplicate(true)
+		legacy.actor.cooldowns.erase("spread_state")
+		check(Slots._can_restore(legacy),"accept previous firearm save")
+		legacy.actor.cooldowns.spread_state = "bad"
+		check(not Slots._can_restore(legacy),"reject invalid spread state")
 		var loaded: Dictionary = data.duplicate(true)
 		loaded.actor.cooldowns.rounds = count
 		check(Slots._can_restore(loaded),"full new magazine above old cap")
@@ -251,6 +299,7 @@ func test_rank(rank: int) -> void:
 			await physics_frame
 			p = current_scene.player
 			m = p.techniques
+			check(m.spread_state==spread_state and is_equal_approx(m.firearm_deviation(),spread),"restore pending spread without reroll")
 			check(not has_meta(&"load_error") and m.rounds==1 and m.reloading and m.punch_left>0.5,"restore reload")
 			m.advance(2,true)
 			check(m.rounds==1 and p.mana<2,"no duplicate reload")
@@ -297,6 +346,7 @@ func inactive_run() -> void:
 	await process_frame
 
 func run() -> void:
+	recoil()
 	allocation()
 	await inactive_run()
 	for rank in [1,2,3]: await test_rank(rank)

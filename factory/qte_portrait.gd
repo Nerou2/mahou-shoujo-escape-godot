@@ -33,6 +33,7 @@ func present(body: Portrait.Body, point: StringName, target: Portrait.Body.Bindi
 	if target and target.upper_rope:
 		# The sleeve's inner shoulder slots have no separate contact profile.
 		profile = &"upper_arm"
+	if Portrait.StandingLayer.Options.healthy: profile = &""
 	match profile:
 		&"shoulder_left", &"shoulder_right", &"upper_arm", &"forearm", &"hand", &"nipples":
 			mesh_path = "res://factory/art/qte/arm_motion.res"

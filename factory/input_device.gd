@@ -46,8 +46,8 @@ func interaction_key(alternate := false) -> String:
 
 func interaction_hint(action: String, hold := false, alternate := false) -> String:
 	var key := interaction_key(alternate)
-	if key.is_empty(): return "长按　" + action if hold else action
-	return ("长按 " if hold else "") + key + "　" + action
+	if key.is_empty(): return tr("长按　") + tr(action) if hold else tr(action)
+	return (tr("长按 ") if hold else "") + key + "　" + tr(action)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:

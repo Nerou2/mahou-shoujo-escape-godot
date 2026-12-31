@@ -32,6 +32,7 @@ var stick := TouchSticks.new(TouchSticks.Mode.DIRECTIONS)
 func _ready() -> void:
 	intro.hide()
 	add_child(intro)
+	if preload("res://factory/display_options.gd").healthy: intro.self_modulate.a = 0.0
 	add_child(stick)
 	stick.changed.connect(_answer_touch)
 	actor.balance.threshold_reached.connect(_start_intro)

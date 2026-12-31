@@ -6,6 +6,28 @@ const Terms = preload("res://factory/terms.gd")
 const B = State.Binding
 const Points = [&"wrist", &"mid_thigh", &"mid_calf", &"ankle"]
 
+func check_plug(p, sheet, seat: Vector2) -> void:
+	const Core := B.PLUG_CORE
+	var strip = sheet.effects
+	p.body.equip_binding(&"mouth", B.Kind.MOUTH_PLUG)
+	check(p.body.is_worn(Core), "plug: core installed")
+	p.apply_fitted_posture(p.Posture.STANDING, seat)
+	check(p.surface_bonus_at(&"mouth").y == 2 and p.surface_bonus_at(Core) == Vector2i.ZERO, "plug: only exterior touches friction pad")
+	var bed = current_scene.bed
+	p.apply_fitted_posture(p.Posture.STANDING, bed.to_global(bed.corners[0]) + Vector2.UP * 10)
+	check(p.has_sharp_corner(&"mouth") and not p.has_sharp_corner(Core), "plug: only exterior receives bed corner support")
+	check(p.equipment_stats_at(Core).z == 0 and p.environment_at(Core) == Vector2i.ZERO, "plug: no corner bonus in readout")
+	check(p.escape.start(Core, Method.STRUGGLE) and p.escape.balance.strength == p.personal_strength_at(Core, true), "plug: struggle ignores corner")
+	p.escape.cancel()
+	current_scene.get_node("Overlay/Location/StruggleTrial")._close()
+	var hatch: Prop = current_scene.scenery.filter(func(prop): return prop is Prop and prop.kind == "service").front()
+	p.apply_fitted_posture(p.Posture.SUPINE, hatch.to_global(hatch.extent * 0.5 - Vector2(2,2)))
+	check(p.has_protruding_screw(&"mouth") and not p.has_protruding_screw(Core), "plug: only exterior receives screw support")
+	check(p.struggle_strength_at(Core) == p.personal_strength_at(Core, true), "plug: no screw bonus to struggle")
+	strip._refresh()
+	check(strip._contact_detail(strip.Id.SCREW) == sheet.names_by_point[&"mouth"], "plug: status only credits exterior")
+	p.body.remove_binding(&"mouth")
+
 func run() -> void:
 	set_meta(Terms.DRAFT_SEED,1493757781)
 	seed(9876)
@@ -109,6 +131,7 @@ func run() -> void:
 		p.global_position = site-Vector2.DOWN*face.normal*10
 		check(p.surface_bonus_at(&"wrist") == Vector2i.ZERO, "far face "+str(spec))
 	for slot in Points: b.remove_binding(slot)
+	check_plug(p, sheet, seat)
 	b.primary_family = B.Family.ROPE
 	b.equip_binding(&"wrist")
 	b.equip_binding(point)

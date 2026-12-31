@@ -48,6 +48,9 @@ func _counts():
 		var drones := 0
 		for unit in e.units:
 			if unit.kind == Patrol.Kind.DRONE: drones += 1
+			elif unit.kind == Patrol.Kind.BOX and not unit.iron:
+				var health_by_tier := [51,64,77,89] if unit.elite else [34,43,51,60]
+				check(unit.max_health==health_by_tier[e.alert.tier] and unit.health==unit.max_health,"security: box health at %s" % row[0])
 		check(drones==row[1] and s.live_count()==row[1]+row[2] and s.limit()==row[3],"security: count at %s" % row[0])
 	for kind in 2:
 		var unit = e.units[kind]
@@ -56,6 +59,43 @@ func _counts():
 			s.disabled(unit)
 			check(unit.repair_left == [[300,240,180,120,90,60],[360,300,240,180,150,120]][kind][i],"security: downtime")
 		unit.repair_left = 0
+
+func _patrol_recovery(elite: bool) -> void:
+	for kind in [Patrol.Kind.DRONE, Patrol.Kind.BOX]:
+		var u := Patrol.new()
+		u.kind = kind
+		u.max_health = Patrol.DRONE_HEALTH if kind == Patrol.Kind.DRONE else Patrol.BOX_HEALTH
+		u.base_health = u.max_health
+		u.health = u.max_health
+		if elite: u.make_elite(2)
+		u.take_hit(5,false)
+		var hp := u.health
+		u._recover(8.0)
+		check(u.health == hp, "security: wait eight seconds before healing")
+		for i in 60: u._recover(1.0/60.0)
+		check(u.health == hp+1, "security: one point per second")
+		u._recover(0.75)
+		u.take_hit(1,false)
+		u._recover(8.25)
+		check(u.health == hp, "security: hit resets delay and fractional point")
+		for mode in [Patrol.Mode.CHASE, Patrol.Mode.SEARCH, Patrol.Mode.ESCORT]:
+			u.mode = mode
+			u._recover(15.0)
+			u.mode = Patrol.Mode.RETURN
+			u._recover(8.75)
+			check(u.health == hp, "security: new wait after chase, search or escort")
+		u._apply_stun(1.0,true)
+		u._recover(15.0)
+		u.down_left = 0.0
+		u.mode = Patrol.Mode.INVESTIGATE
+		u._recover(8.5)
+		check(u.health == hp, "security: no progress during stun")
+		u._recover(0.5)
+		check(u.health == hp+1, "security: investigation counts as quiet time")
+		u._recover(90.0)
+		check(u.health == u.max_health and u.recovery == 0.0 and u.peace == 0.0, "security: health cap clears timers")
+		u._beam.free()
+		u.free()
 
 func _shutdown():
 	var unit = e.units[0]
@@ -68,6 +108,8 @@ func _shutdown():
 	check(notice.compact() and notice.icon.get_width() == notice.icon.get_height() and "停机" in notice.words and "警戒" in notice.words, "shutdown reports exact alert and one sprite frame")
 	var count: int = stage.get_node("GroundItems").get_child_count()
 	check(unit.health==0 and unit.bonus_claimed and unit.repair_left==60,"security: down and bonus")
+	unit._recover(90.0)
+	check(unit.health == 0 and unit.repair_left == 60,"security: no healing past shutdown")
 	s.advance(59.9)
 	check(unit.health==0 and unit.boot_left==0,"security: no early wake")
 	s.advance(0.11)
@@ -136,6 +178,7 @@ func _reinforce():
 	await process_frame
 
 func run() -> void:
+	for elite in [false,true]: _patrol_recovery(elite)
 	seed(31416)
 	preload("res://factory/alert_rules.gd").initial = 0
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
@@ -220,7 +263,17 @@ func run() -> void:
 	e._quiet_seconds = 42.0
 	e._noise_cooldown = 12.0
 	e._passed_last_check = true
+	var patrols: Array = e.saved_enemies().filter(func(u): return u.kind != Patrol.Kind.TURRET)
+	var patients: Array[int] = []
+	for elite in [false,true]:
+		var patient: Patrol = patrols.filter(func(u): return u.kind == Patrol.Kind.DRONE and u.elite == elite and u.health > 0 and not e.on_assignment(u)).front()
+		patient.disengage()
+		patient.health = patient.max_health - 3
+		patient._recover(8.5)
+		patients.append(patrols.find(patient))
 	var snap := State.capture(stage)
+	for index in patients:
+		check(snap.shift.units[index].get("recovery") == 0.5, "security: save fractional recovery")
 	check(State.Slots._can_restore(snap),"security: valid save")
 	check(snap.custody_count == 1,"custody: save completed returns")
 	var invalid_custody := snap.duplicate()
@@ -246,10 +299,21 @@ func run() -> void:
 	broken.shift.units[0].repair_count = 1
 	broken.shift.units[0].repair_left = 481.0
 	check(not State.Slots._can_restore(broken),"security: reject excess repair time")
+	broken = snap.duplicate(true)
+	var healing: Dictionary = broken.shift.units[patients.front()]
+	healing.recovery = 1.0
+	check(not State.Slots._can_restore(broken),"security: reject banked whole point")
+	healing.recovery = 0.5
+	healing.peace = 1.0
+	check(not State.Slots._can_restore(broken),"security: reject recovery before delay")
+	healing.peace = NAN
+	check(not State.Slots._can_restore(broken),"security: reject invalid patrol delay")
 	var legacy := snap.duplicate(true)
 	legacy.erase("custody_count")
 	for key in ["_quiet_seconds","_noise_cooldown","_passed_last_check","_noise_epoch"]: legacy.shift.timers.erase(key)
 	for row in legacy.shift.units:
+		row.erase("peace")
+		row.erase("recovery")
 		row.erase("noise_epoch")
 		row.erase("repair_count")
 		row.repair_left = minf(row.repair_left,120.0)
@@ -258,11 +322,23 @@ func run() -> void:
 	for row in legacy.shift.units:
 		for field in ["repair_left","boot_left","bonus_claimed","reinforcement","retire_left"]: row.erase(field)
 	check(State.Slots._can_restore(legacy),"security: accept old save")
+	# Live boxes in an earlier save could have more health than their new maximum.
+	for row in snap.shift.units:
+		if row.kind==Patrol.Kind.BOX and not row.has("iron") and row.health>0:
+			row.health = 119 if row.elite else 79
 	if State.Slots.load_run(self,bytes_to_var(var_to_bytes(snap))):
 		await scene_changed
 		await physics_frame
 		bind_stage()
+		patrols = e.saved_enemies().filter(func(u): return u.kind != Patrol.Kind.TURRET)
+		for index in patients:
+			var patient: Patrol = patrols[index]
+			check(patient.elite == snap.shift.units[index].elite and patient.recovery >= 0.5 and patient.recovery < 0.7, "security: reload patrol rank and fractional recovery")
+			for i in 30: patient._physics_process(1.0/60.0)
+			check(patient.health == patient.max_health-2, "security: patrol heals on physics ticks")
 		check(stage.custody_count == 1,"custody: restore without another capture")
+		var active_boxes = e.units.filter(func(u): return u.kind==Patrol.Kind.BOX and not u.iron and u.health>0)
+		check(not active_boxes.is_empty() and active_boxes.all(func(u): return u.health==u.max_health),"security: cap legacy boxes when restoring")
 		check(absf(e._quiet_seconds-42.0)<0.2 and absf(e._noise_cooldown-12.0)<0.2 and e._passed_last_check,"quiet: restore timing and streak")
 		drone = e.units[0]
 		bag = stage.player.inventory

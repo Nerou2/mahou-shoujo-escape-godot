@@ -55,7 +55,7 @@ startActivityForResult(request, 4702);
 收到 RESULT_OK 后，从 `org.junnyhui.progress.RESPONSE` 读取 JSON 字符串，核对 protocol 和 id 后再检查 status。以下为游戏版本查询成功时的返回示例。
 
 ```json
-{"protocol":1,"id":"req_000002","status":"ok","data":{"game":"0.04"}}
+{"protocol":1,"id":"req_000002","status":"ok","data":{"game":"0.05"}}
 ```
 
 只有 ok 表示请求成功。cancelled 表示玩家取消或拒绝，busy 表示暂时无法接单。还可能返回 timeout、failed、invalid、too_large、unsupported_version、unsupported_method 或 duplicate。接口不存在、调用被系统阻止、应用进程被回收、收到 RESULT_CANCELED 或无法匹配响应时，请回到游戏检查当前进度，不要自动重试写入。

@@ -91,6 +91,16 @@ static func touch_side(board: Control, point: Vector2) -> int:
 		if Rect2(origin-Vector2(58,14),Vector2(116,60)).has_point(local): return side
 	return -1
 
+# The button has sprung back but the original key must be lifted before another press.
+static func released(c: Control, key: Rect2, recoil: float) -> void:
+	var tint := Color("#ff88ac")
+	var cap := key.grow(1.0)
+	plate(c,cap,9,Color(tint,.09+.25*recoil),tint)
+	var y := key.position.y-7.0-sin(PI*recoil)*8
+	for side: int in [-1,1]:
+		var at := Vector2(key.get_center().x+side*key.size.x*.34,y)
+		c.draw_polyline(PackedVector2Array([at+Vector2(-5,4),at,at+Vector2(5,4)]),tint,2.2,true)
+
 static func keycap(c: Control, center: Vector2, label: String, active: bool, down: bool, release := false) -> void:
 	var ink := Style.Gold if release else (Active if active else Inlay)
 	var pos := center + Vector2(0,16 + (3 if down else 0))
@@ -111,7 +121,8 @@ static func keycap(c: Control, center: Vector2, label: String, active: bool, dow
 				step = Vector2.UP
 			c.draw_polyline(PackedVector2Array([tip-step*8+step.orthogonal()*9,tip,tip-step*8-step.orthogonal()*9]),Color(ink,1.0-k*.56),2.5,true)
 	var font := c.get_theme_default_font()
-	c.draw_string(font,pos+Vector2(-49,9),label,HORIZONTAL_ALIGNMENT_CENTER,98,24,Style.Paper if active or down else Style.Quiet)
+	var points := preload("res://factory/key_bindings.gd").fit_key(font,label,96,24)
+	c.draw_string(font,pos+Vector2(-49,roundf(points*.375)),label,HORIZONTAL_ALIGNMENT_CENTER,98,points,Style.Paper if active or down else Style.Quiet)
 
 static func pulse(c: Control, at: Vector2, remaining: float) -> void:
 	var travel := 1.0 - remaining * remaining
