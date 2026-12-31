@@ -17,7 +17,7 @@ func _init() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var moves = actor.techniques
-	visible = moves.allowed(moves.Move.PUNCH) and not (actor.body.blindfold_level or actor.locked or actor.recovery_stage() < actor.Recovery.ACTIVE or actor.posture_target >= 0 or actor.casting or stage.aimed_spell or stage.throw_button.button_pressed)
+	visible = moves.allowed(moves.Move.PUNCH) and not (actor.body.trait_of("blinded") > 0 or actor.locked or actor.recovery_stage() < actor.Recovery.ACTIVE or actor.posture_target >= 0 or actor.casting or stage.aimed_spell or stage.throw_button.button_pressed)
 	if not visible: return
 	global_position = actor.marker.global_position
 	var direction: Vector2 = stage.firearm_direction(global_position, Vector2.UP.rotated(actor.marker.global_rotation))

@@ -55,7 +55,7 @@ func _on_climax(_scale: float) -> void:
 	portrait.refresh_expression(actor.body)
 
 func _voice_result() -> void:
-	var muffled := actor.body.effective_gag() != null
+	var muffled: bool = actor.body.trait_of("mouth_bound") > 0
 	var pool := &"climax_muffled" if muffled else &"climax"
 	climax_line_selected.emit(_pick_spoken(pool, Actor.Pleasure.ExpressionStage.BREATHLESS, muffled))
 
@@ -74,7 +74,7 @@ func report(words: String, cue: StringName) -> void:
 		_next_movement_ms = now + MOVEMENT_COOLDOWN_MS
 	var tone := actor.voice_tier()
 	var voice_cue := Barks.context_for(cue, actor.body, tone)
-	var muffled := actor.body.effective_gag() != null
+	var muffled: bool = actor.body.trait_of("mouth_bound") > 0
 	if not lines.is_empty() and lines[0].words == words:
 		if cue != &"hop" and lines[0].tier == tone and lines[0].voice_cue == voice_cue and lines[0].muffled == muffled and lines[0].age < 1.35:
 			return

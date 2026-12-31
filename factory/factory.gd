@@ -198,12 +198,12 @@ func _fit_camera() -> void:
 	camera.force_update_scroll()
 
 func _selected_bolt_target() -> Patrol:
-	return perception.enemy_at(perception.selected) if player.body.blindfold_level == 0 else null
+	return perception.enemy_at(perception.selected) if player.body.trait_of("blinded") == 0 else null
 
 func _launch_bolt(direction: Vector2, subject: Node2D, charge: float, damage: int) -> void:
 	var bolt := MagicBolt.new()
 	bolt.direction = direction
-	if player.body.blindfold_level == 0 and player.bolt_aim.is_zero_approx():
+	if player.body.trait_of("blinded") == 0 and player.bolt_aim.is_zero_approx():
 		# Resolve the current selection on release, including casts from the HUD.
 		bolt.target = _selected_bolt_target()
 		if not bolt.target and subject is Patrol and subject.health > 0 and not subject.is_queued_for_deletion():
@@ -228,7 +228,7 @@ func _patrol_changed(unit: Patrol) -> void:
 
 func firearm_direction(origin: Vector2, facing: Vector2) -> Vector2:
 	var unit = perception.enemy_at(perception.selected)
-	if unit and not player.body.blindfold_level and $Sight.can_see(unit.global_position,false,true) and not origin.is_equal_approx(unit.global_position):
+	if unit and player.body.trait_of("blinded") == 0 and $Sight.can_see(unit.global_position,false,true) and not origin.is_equal_approx(unit.global_position):
 		return origin.direction_to(unit.global_position)
 	return facing
 
@@ -297,7 +297,7 @@ static func strike_nearest(attacker: Actor, move: Actor.Techniques.Move, directi
 		if move == Actor.Techniques.Move.KICK:
 			if toward.dot(direction) < -0.00001:
 				continue
-		elif attacker.body.arm_grade > 0 and not attacker.environment_contact(&"hand", origin + toward * entry, unit.heights & heights):
+		elif attacker.body.trait_of("arm_bound") > 0 and not attacker.environment_contact(&"hand", origin + toward * entry, unit.heights & heights):
 			continue
 		if entry == best and toward.dot(direction) <= aim.dot(direction):
 			continue
@@ -325,7 +325,7 @@ static func strike_nearest(attacker: Actor, move: Actor.Techniques.Move, directi
 func lock_visible(target: Node2D) -> bool:
 	return target is Openable and not target is AccessDoor and target in openables and target.is_visible_in_tree() \
 			and not target.is_queued_for_deletion() and target.allows_magic and target.has_lock \
-			and player.body.blindfold_level == 0 and $Sight.can_see(target.handle_toward(player.global_position), false, true)
+			and player.body.trait_of("blinded") == 0 and $Sight.can_see(target.handle_toward(player.global_position), false, true)
 
 func _visible_lock_metres(target: Node2D) -> float:
 	if not lock_visible(target): return -1.0
@@ -371,7 +371,7 @@ func _held_capsule() -> ShockCapsule:
 func _throw_allowed(at: Vector2) -> bool:
 	if player.busy_for_action() or player.restraint_controls or player.transfer_destination >= 0 or hold_target or aimed_spell:
 		return false
-	return player.global_position.distance_to(at) <= ShockCapsule.THROW_REACH[player.body.arm_grade] and $Sight.can_see(at,false,true) and $RoomSight.clear_between(player.global_position,at)
+	return player.global_position.distance_to(at) <= ShockCapsule.THROW_REACH[player.body.trait_of("arm_bound")] and $Sight.can_see(at,false,true) and $RoomSight.clear_between(player.global_position,at)
 
 func _sync_throw_button() -> void:
 	throw_button.visible = $InputDevice.using_touch and _held_capsule() != null
@@ -432,7 +432,7 @@ func _update_area_preview() -> void:
 	elif burst:
 		area_aim.present(player.global_position, at, 0.0, spell_reach(aimed_spell), at.is_finite() and $Sight.view().has_point(at))
 	else:
-		var reach: float = ShockCapsule.THROW_REACH[player.body.arm_grade]
+		var reach: float = ShockCapsule.THROW_REACH[player.body.trait_of("arm_bound")]
 		area_aim.present(player.global_position, at, reach, ShockCapsule.RADIUS, at.is_finite() and _throw_allowed(at))
 
 func _finish_area_drag(event: InputEvent) -> void:
@@ -449,7 +449,7 @@ func _cast_at(at: Vector2) -> void:
 	if aimed_spell == Actor.Talents.REMOTE:
 		var door := _pointed_lock(at)
 		if not door:
-			_blocked(player.unlock_reason(Actor.LockBlock.BLINDFOLD) if player.body.blindfold_level else "请选择视野内的锁")
+			_blocked(player.unlock_reason(Actor.LockBlock.BLINDFOLD) if player.body.trait_of("blinded") > 0 else "请选择视野内的锁")
 			return
 		if player.cast_spell(aimed_spell, &"", door) == Actor.Spell.Result.STARTED:
 			aimed_spell = null
@@ -464,7 +464,7 @@ func _throw_capsule(at: Vector2) -> bool:
 	if player.recovery_stage() < Actor.Recovery.ACTION:
 		return _blocked(player.recovery_block(Actor.Recovery.ACTION))
 	if not item or not _throw_allowed(at):
-		var far: bool = player.global_position.distance_to(at) > ShockCapsule.THROW_REACH[player.body.arm_grade]
+		var far: bool = player.global_position.distance_to(at) > ShockCapsule.THROW_REACH[player.body.trait_of("arm_bound")]
 		player.report_action("超出投掷范围" if far else "无法向这里投掷", &"blocked", item)
 		return false
 	player.inventory.remove_at(player.inventory.selected)
@@ -854,9 +854,9 @@ func _hold_duration(target: Node2D, slot: int, nudge := false) -> float:
 		if tool.use_method == Actor.Body.Binding.Method.PICK:return 0.25
 		var grade := 0
 		if Actor.Inventory.is_hand(slot):
-			grade = player.body.arm_grade
+			grade = player.body.trait_of("arm_bound")
 		elif slot == Actor.Inventory.Slot.FEET:
-			grade = player.body.leg_grade()
+			grade = player.body.trait_of("leg_bound")
 		return Actor.EscapeActions.TOOL_SECONDS[grade] * player.tool_time_factor(tool) * player.action_time_factor()
 	if slot == Actor.Inventory.Slot.MOUTH:
 		return HOLD_BASE * player.action_time_factor() if nudge or target is Openable or _relocates(target, slot) else 0.0
@@ -1311,7 +1311,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		var target: Patrol
-		if player.body.blindfold_level == 0:
+		if player.body.trait_of("blinded") == 0:
 			var world: Vector2 = get_canvas_transform().affine_inverse() * event.position
 			target = perception.enemy_at(perception.scene_at(world))
 		player.press_bolt(&"bolt_pointer", target)

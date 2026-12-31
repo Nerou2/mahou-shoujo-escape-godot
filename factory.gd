@@ -1539,7 +1539,7 @@ func _finish_crouch_pickup(request:Dictionary)->void:
 	var slot:int=request.slot
 	var bag:=player.inventory
 	var valid:=target!=null and not target.is_queued_for_deletion() and target.is_visible_in_tree()
-	if valid and player.recovery_stage()>=Actor.Recovery.ACTION and not player.locked and not player.restraint_controls and player.body.arm_grade==0 and bag.selected==request.selected and (not item or player.can_take_item(slot,item)):
+	if valid and player.recovery_stage()>=Actor.Recovery.ACTION and not player.locked and not player.restraint_controls and player.body.trait_of("arm_bound")==0 and bag.selected==request.selected and (not item or player.can_take_item(slot,item)):
 		if target is CabinetTrack:
 			if not target.has_lock and interaction_slot(target)==slot and $RoomSight.sees(target.interaction_point()) and super._finish_interaction(target,slot,request.source):
 				return
@@ -1781,6 +1781,6 @@ func _finish_escape()->void:
 	carried.custody_count = custody_count
 	if $Overlay/Location.hero_voice.moment(&"escaped"):
 		report.exit_line = preload("res://factory/action_barks.gd").MOMENTS[&"escaped"]
-		if player.body.effective_gag() != null: report.exit_line = "唔……（出来了。）"
+		if player.body.trait_of("mouth_bound") > 0: report.exit_line = "唔……（出来了。）"
 	carried.bonus = Progress.Bonus.new(player,$PatrolEncounter.alert.value,hardcore,$Overlay/Location/BodyInspector.names_by_point)
 	report.present(player.build.progress,carried,$PatrolEncounter.alert.value,total,debug_factory,run_seconds,initial_alert,hardcore)

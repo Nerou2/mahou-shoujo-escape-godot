@@ -17,7 +17,7 @@ func _init(perception) -> void:
 
 # A source is an exact inventory slot, pickup or open container. Never resolve by name.
 func _source_error(source: Variant, item: Actor.Item) -> String:
-	if actor.body.blindfold_level > 0: return "眼部受限"
+	if actor.body.trait_of("blinded") > 0: return "眼部受限"
 	if actor.control_left() > 0.0: return "魔力控物冷却中"
 	if source is int:
 		if Actor.Inventory.is_thigh(source): return "需要用手取出"

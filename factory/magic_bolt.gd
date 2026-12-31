@@ -162,7 +162,7 @@ func _physics_process(delta: float) -> void:
 		if _impact_left <= 0.0:
 			queue_free()
 	else:
-		if not is_instance_valid(target) or target.health == 0 or _source.body.blindfold_level > 0:
+		if not is_instance_valid(target) or target.health == 0 or _source.body.trait_of("blinded") > 0:
 			target = null
 		if target and _remaining < MAX_TRAVEL:
 			var offset := target.global_position - global_position

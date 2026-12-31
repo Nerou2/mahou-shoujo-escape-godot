@@ -486,11 +486,10 @@ func _update_caption() -> void:
 	elif named >= first_spell:
 		count = _spell_count(SpellBuffs[named - first_spell])
 	elif named == Id.INTERFERENCE:
-		var gag = actor.body.effective_gag()
-		if not gag: return
-		count = roundi(100 * gag.gag_cast_chance())
+		if actor.body.trait_of("mouth_bound") == 0: return
+		count = 100 - actor.body.trait_of("mouth_bound")
 	elif named == Id.NECK_PRESSURE:
-		count = roundi(100 * (actor.body.stamina_cost_factor - 1.0))
+		count = actor.body.trait_of("neck_pressure")
 	elif named == Id.EXHAUSTED:
 		if not actor.exhausted: return
 		count = actor.recovery_stage()

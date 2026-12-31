@@ -27,12 +27,12 @@ func view() -> Rect2:
 	return room.view()
 
 func _radius(rect: Rect2) -> float:
-	var fraction: float=RADII[actor.body.blindfold_level] if actor.body.blindfold_level else 0.5
+	var fraction: float=RADII[actor.body.trait_of("blinded")] if actor.body.trait_of("blinded") > 0 else 0.5
 	return minf(rect.size.x, rect.size.y)*fraction*(1.0-Terms.factor("dark"))
 
 func sync_exploration(viewport := view()) -> void:
 	room.sync(viewport)
-	var level: int = maxi(int(Terms.rank("dark")>0),actor.body.blindfold_level)
+	var level: int = maxi(int(Terms.rank("dark")>0),actor.body.trait_of("blinded"))
 	if room.revision == _recorded_revision and level == _recorded_level:
 		return
 	_recorded_revision = room.revision
@@ -116,7 +116,7 @@ func _visible_in_view(point: Vector2, viewport: Rect2, ignore_blindfold: bool, c
 		return exposed
 	if current_only and not exposed:
 		return false
-	if (actor.body.blindfold_level == 0 and not Terms.rank("dark")) or actor.global_position.distance_to(point) <= _radius(viewport):
+	if (actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")) or actor.global_position.distance_to(point) <= _radius(viewport):
 		if exposed or room.memory.knows(point):
 			return true
 	for i in _nearby_restored(viewport):
@@ -148,14 +148,14 @@ func visible_anchor(bounds: Rect2, outline := PackedVector2Array(), ignore_blind
 		var part := Shapes.intersection(room.exposed[i], shape)
 		if part.is_empty():
 			continue
-		if ignore_blindfold or (actor.body.blindfold_level == 0 and not Terms.rank("dark")):
+		if ignore_blindfold or (actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")):
 			return Shapes.center(part)
 		var nearest := Shapes.closest(part, actor.global_position)
 		if actor.global_position.distance_to(nearest) <= _radius(viewport):
 			return nearest
 	if ignore_blindfold:
 		return Vector2.INF
-	if (actor.body.blindfold_level == 0 and not Terms.rank("dark")):
+	if (actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")):
 		return room.memory.anchor(shape)
 	for i in _nearby_restored(viewport):
 		if not window.intersects(_restored_bounds[i]):
@@ -169,7 +169,7 @@ func _process(_delta: float) -> void:
 	var viewport := view()
 	sync_exploration(viewport)
 	room.memory.upload()
-	var level: int = maxi(int(Terms.rank("dark")>0),actor.body.blindfold_level)
+	var level: int = maxi(int(Terms.rank("dark")>0),actor.body.trait_of("blinded"))
 	visible = level > 0
 	if visible:
 		if level != _last_level or room.revision != _last_revision:
@@ -181,7 +181,7 @@ func _process(_delta: float) -> void:
 	_last_level = level
 
 func _draw() -> void:
-	if not actor or not actor.body or (actor.body.blindfold_level == 0 and not Terms.rank("dark")):
+	if not actor or not actor.body or (actor.body.trait_of("blinded") == 0 and not Terms.rank("dark")):
 		return
 	draw_set_transform_matrix(global_transform.affine_inverse())
 	# Darken the remembered map as well. Architectural fog is drawn above this layer.

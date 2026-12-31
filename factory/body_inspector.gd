@@ -987,7 +987,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 	site_preview.visible = not studio.visible
 	if site_preview.is_visible_in_tree(): site_preview.queue_redraw()
 	if studio.is_visible_in_tree() or (studio.compact and item != null):
-		var sleeve_grade := Binding.Traits.of(kind, "sleeve")
+		var sleeve_grade: int = item.trait_of("sleeve") if item else Binding.Traits.of(kind, "sleeve")
 		var show_sleeve := sleeve_grade > 0
 		var asset := equipment_model(kind,item,body.wears_garter())
 		if not studio.compact:
@@ -1037,19 +1037,19 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 				notes.text += tr("双手共用一个道具栏。")
 		elif kind == Binding.Kind.TAPE_TOGETHER:
 			notes.text = tr("双手共用耐久 · 无法持物")
-		elif Binding.Traits.of(kind, "jacket"):
+		elif (item.trait_of("jacket") if item else Binding.Traits.of(kind, "jacket")):
 			notes.text = tr("胸下皮带 · 手腕") if kind == Binding.Kind.JACKET else tr("双肩、胸侧 · 加固皮带")
 			if body.jacket_wrist() and body.jacket_upper(): notes.text += tr(" · 挣扎伤害减半")
 			if item and item.hook_assisted: notes.text += tr("\n借力中 · 挣扎 ×2")
 			elif near_hook: notes.text += tr("\n面向挂钩借力")
-		elif Binding.Traits.of(kind, "sleeve"):
+		elif (item.trait_of("sleeve") if item else Binding.Traits.of(kind, "sleeve")):
 			if item and item.zipper_open:
 				notes.text = tr("拉链已开 · 解除大臂加固带")
 			elif item and not body.sleeve_allows_slip_attempt(item):
 				notes.text = tr("滑脱需先卸下肩带")
 			elif item and item.slip_floor_ratio() > 0.0 and item.slip_room() <= 0.000001:
 				notes.text = tr("滑脱需先松开加固带")
-			if Binding.Traits.of(kind, "prayer_sleeve") and near_hook:
+			if (item.trait_of("prayer_sleeve") if item else Binding.Traits.of(kind, "prayer_sleeve")) and near_hook:
 				if body.is_worn(Binding.JACKET_UPPER): notes.text += tr("\n先解开大臂加固带")
 				elif item and item.has_lock: notes.text += tr("\n先给袋身开锁")
 				else: notes.text += tr("\n背对挂钩可脱袋")
@@ -1065,10 +1065,10 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 			notes.text += HOOK_ACTIVE if item and item.hook_assisted else shoulder_hint
 		elif kind == Binding.Kind.CHASTITY_BELT:
 			notes.text = tr("先开锁，再徒手解开") if item and item.has_lock else tr("用手解开。")
-		elif Binding.Traits.of(kind, "key_only"):
+		elif (item.trait_of("key_only") if item else Binding.Traits.of(kind, "key_only")):
 			if kind == Binding.Kind.HANDCUFFS and body.is_worn(Body.Upper.WRIST_SLOT):
 				notes.text = tr("腕绳无法挣脱 · ")
-			if Binding.Traits.of(kind, "weakens"): notes.text += tr("基础力量 −1")
+			if (item.trait_of("weakens") if item else Binding.Traits.of(kind, "weakens")): notes.text += tr("基础力量 −1")
 			if kind == Binding.Kind.ANKLE_STOCKS: notes.text += tr("移速、步幅和转身速率 −25%\n移动体力消耗 +25%")
 		elif kind == Binding.Kind.HIGH_HEELS:
 			notes.text += tr("\n足部栏禁用")
@@ -1094,10 +1094,10 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		elif kind == Binding.Kind.BELL_RING:
 			notes.text += tr("\n双臂自由时可用空手按住铃铛。")
 			if level == 4: notes.text += tr("铃声提高一档。")
-		elif Binding.Traits.of(kind, "release_gain"):
-			notes.text += tr("双手自由可取下 · 基础快感 +%d") % Binding.Traits.of(kind, "release_gain")
-		elif Binding.Traits.of(kind, "mouth_piece") and template.grade == 1:
-			notes.text += tr("\n口部施法成功率 −%d%%") % Binding.Traits.of(kind, "mouth_bound")
+		elif (item.trait_of("release_gain") if item else Binding.Traits.of(kind, "release_gain")):
+			notes.text += tr("双手自由可取下 · 基础快感 +%d") % (item.trait_of("release_gain") if item else Binding.Traits.of(kind, "release_gain"))
+		elif (item.trait_of("mouth_piece") if item else Binding.Traits.of(kind, "mouth_piece")) and template.grade == 1:
+			notes.text += tr("\n口部施法成功率 −%d%%") % (item.trait_of("mouth_bound") if item else Binding.Traits.of(kind, "mouth_bound"))
 		elif kind == Binding.Kind.PLUG_CORE:
 			notes.text += tr("\n先解锁口栓，再挣扎内件。") if body.binding_at(&"mouth").has_lock else tr("\n仅挣扎内件")
 		elif kind == Binding.Kind.MOUTH_PLUG:
@@ -1112,7 +1112,7 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		elif item and body.harness_secures_blindfold(item):
 			notes.text += tr("\n眼罩主动滑脱效果减半")
 		elif item and item.family == Binding.Family.COLLAR:
-			notes.text += tr("\n%s · 行动消耗的体力 +%d%%") % [tr(Binding.STATE_NAMES[item.state()]), roundi((body.stamina_cost_factor - 1.0) * 100)]
+			notes.text += tr("\n%s · 行动消耗的体力 +%d%%") % [tr(Binding.STATE_NAMES[item.state()]), body.trait_of("neck_pressure")]
 			if item.charm: notes.text += tr("\n附魔 · ") + tr(Binding.CHARM_TEXT[item.charm])
 			if item.kind == Binding.Kind.BELL_COLLAR:
 				notes.text += tr("\n双臂自由时可用空手按住铃铛")

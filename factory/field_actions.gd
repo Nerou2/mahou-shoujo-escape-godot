@@ -24,7 +24,7 @@ static func perform(encounter, unit, points: int, remaining: int, done: Dictiona
 	alert.value = points
 	var slots := body.inspection_locks().keys()
 	var preferred := _targets(behavior)
-	var bound := body.arm_grade == 3 and body.fully_bound
+	var bound: bool = body.trait_of("arm_bound") == 3 and body.trait_of("leg_bound") == 3
 	if behavior.begins_with("struggle:"):
 		var target := StringName(behavior.trim_prefix("struggle:"))
 		if target in slots:

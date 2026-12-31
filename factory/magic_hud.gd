@@ -377,7 +377,7 @@ func _unlock_cost(spell: Spell, point: StringName = &"") -> int:
 	if actor.casting == spell: return actor._paid_mana
 	# The advanced slot enters aiming mode. A selected restraint belongs to its own button.
 	if spell == Actor.Talents.REMOTE:
-		if actor.body.blindfold_level > 0 and not actor.can_touch_lock(): return Actor.LockBlock.BLINDFOLD
+		if actor.body.trait_of("blinded") > 0 and not actor.can_touch_lock(): return Actor.LockBlock.BLINDFOLD
 		return actor.spell_cost(spell)
 	var target = _unlock_target()
 	if target is StringName: return actor.unlock_cost(spell, target)

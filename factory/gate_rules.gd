@@ -111,16 +111,16 @@ func status(rule: int, p: Actor, encounter, code: StringName, crossing := false,
 	var ok := false
 	match rule:
 		Rule.WRISTS: ok = body.covered_by_suit(&"wrist") or body.is_worn(&"wrist") or body.is_worn(body.Upper.WRIST_SLOT) or body.jacket_wrist() or body.is_worn(&"armbinder")
-		Rule.FREE_HANDS: ok = not body.hands_bound and body.hand_capacity == 2
-		Rule.FREE_FEET: ok = not body.feet_bound and not body.ankles_together and not Actor.Body.K9.no_feet(body)
+		Rule.FREE_HANDS: ok = body.trait_of("hands_bound") == 0 and body.hand_capacity == 2
+		Rule.FREE_FEET: ok = body.trait_of("feet_bound") == 0 and body.trait_of("ankles_together") == 0 and not Actor.Body.K9.no_feet(body)
 		Rule.NO_CUFFS: ok = not _metal_cuffs(body)
 		Rule.LEGS: ok = _legs(body)
 		Rule.ANKLES: ok = body.covered_by_suit(&"ankle") or body.is_worn(&"ankle")
 		Rule.EYES: ok = body.is_worn(&"eyes")
-		Rule.MOUTH: ok = body.effective_gag() != null
+		Rule.MOUTH: ok = body.trait_of("mouth_bound") > 0
 		Rule.COLLAR: ok = body.is_worn(&"neck")
 		Rule.HEELS: ok = body.wearing_heels
-		Rule.UPPER_LOWER: ok = body.arm_grade > 0 and _legs(body)
+		Rule.UPPER_LOWER: ok = body.trait_of("arm_bound") > 0 and _legs(body)
 		Rule.SIX: ok = body.restraint_total() >= 6
 		Rule.LOCKED: ok = true in body.inspection_locks().values()
 		Rule.CUSTODY: ok = body.restraint_total() >= maxi(1,encounter._last_count)
