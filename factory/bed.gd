@@ -104,7 +104,7 @@ func constrain_travel(actor: CharacterBody2D, start: Vector2, end: Vector2) -> V
 	return end
 
 func duration(actor: CharacterBody2D) -> float:
-	return TRANSFER_SECONDS[actor.body.leg_grade()] * actor.action_time_factor()
+	return TRANSFER_SECONDS[actor.body.trait_of("leg_bound")] * actor.action_time_factor()
 
 func cancel_transfer(actor: CharacterBody2D) -> void:
 	if transferring:

@@ -93,8 +93,8 @@ func allowed(move: Move) -> bool:
 	if actor.posture == actor.Posture.SUPINE:
 		return false
 	if move == Move.PUNCH:
-		return actor.posture == actor.Posture.STANDING and actor.body.arm_grade <= 1 and not actor.body.hands_bound
-	return actor.posture == actor.Posture.SITTING or (actor.body.leg_impairment <= 1 and not actor.body.feet_bound)
+		return actor.posture == actor.Posture.STANDING and actor.body.trait_of("arm_bound") <= 1
+	return actor.posture == actor.Posture.SITTING or (actor.body.trait_of("leg_bound") <= 1 and actor.body.trait_of("feet_bound") == 0)
 
 func ready_for(move: Move, early_by := 0.0) -> bool:
 	if not allowed(move) or actor.locked or actor.recovery_stage() < actor.Recovery.ACTIVE or actor.posture_target >= 0:
@@ -123,14 +123,14 @@ func punch_recovery() -> float:
 
 func punch_interval() -> float:
 	if gun_rank: return Firearm.INTERVAL[gun_rank]
-	return PUNCH_INTERVAL * _interval_factor() * (1.5 if actor.body.arm_grade == 1 else 1.0)
+	return PUNCH_INTERVAL * _interval_factor() * (1.5 if actor.body.trait_of("arm_bound") == 1 else 1.0)
 
 func kick_interval() -> float:
 	var base: float = actor.skill_cooldown(KICK_INTERVAL) * _interval_factor()
 	if actor.posture == actor.Posture.SITTING:
 		var grade: int = actor.body.movement_penalty(false)
 		return base * (1.5 + 0.5 * grade)
-	return base * (1.5 if actor.body.leg_impairment == 1 else 1.0)
+	return base * (1.5 if actor.body.trait_of("leg_bound") == 1 else 1.0)
 
 func _interval_factor() -> float:
 	return (1.0+Terms.factor("slow")) * (AFTERGLOW_INTERVAL_FACTOR if actor.pleasure.after_left > 0.0 else 1.0)
@@ -168,7 +168,7 @@ func advance(delta: float, can_act: bool) -> void:
 		return
 	if kick_requested and kick_left <= 0.0:
 		kick_requested = false
-		var falls: bool = actor.posture == actor.Posture.SITTING and actor.body.fully_bound
+		var falls: bool = actor.posture == actor.Posture.SITTING and actor.body.trait_of("leg_bound") == 3
 		var landing := Transform2D.IDENTITY
 		if falls:
 			landing = actor.landing_pose(actor.Posture.SUPINE)
@@ -238,13 +238,13 @@ func _fire_or_reload() -> void:
 
 func attack_reach(move: Move) -> float:
 	if move == Move.PUNCH:
-		return PUNCH_REACH * REACH_BY_GRADE[actor.body.arm_grade]
+		return PUNCH_REACH * REACH_BY_GRADE[actor.body.trait_of("arm_bound")]
 	var grade: int = actor.body.movement_penalty(false)
 	var posture_factor := 0.5 if actor.posture == actor.Posture.SITTING else 1.0
 	return KICK_REACH * REACH_BY_GRADE[grade] * posture_factor
 
 func seated_kick_damage() -> int:
-	return 1 if actor.body.leg_grade() > 0 else 0
+	return 1 if actor.body.trait_of("leg_bound") > 0 else 0
 
 func _strike(move: Move) -> void:
 	swing = move

@@ -102,7 +102,7 @@ func bind(player: Actor, menu: Control) -> void:
 	player.pleasure.value_changed.connect(_pleasure_changed)
 	player.pleasure.changed.connect(_follow_climax)
 	player.body.equipment_changed.connect(_equipment_changed)
-	was_muffled = actor.body.effective_gag() != null
+	was_muffled = actor.body.trait_of("mouth_bound") > 0
 	player.body.binding_equipped.connect(_binding_equipped)
 	player.spell_cast.connect(_spell_cast)
 	player.noise_made.connect(func(cue, _at):
@@ -145,13 +145,13 @@ func _binding_equipped(item: Actor.Body.Binding) -> void:
 		impact(Priority.EQUIP)
 
 func bindings_returned() -> void:
-	if actor.body.effective_gag():
+	if actor.body.trait_of("mouth_bound") > 0:
 		_event_line(&"gag_on", Priority.CONDITION)
 	else:
 		_react("impact", Priority.CONDITION)
 
 func _mouth_changed() -> void:
-	_event_line(&"gag_on" if actor.body.effective_gag() != null else &"gag_off", Priority.MOUTH)
+	_event_line(&"gag_on" if actor.body.trait_of("mouth_bound") > 0 else &"gag_off", Priority.MOUTH)
 
 func _spell_cast(spell: Actor.Spell, result: int, _method: int) -> void:
 	if result == Actor.Spell.Result.STARTED:
@@ -179,7 +179,7 @@ func _spell_cast(spell: Actor.Spell, result: int, _method: int) -> void:
 	# Spells without a recorded name still use the common chant and failure cues.
 	if spell.voice.is_empty(): return
 	var family: StringName = spell.voice
-	var muffled := actor.body.effective_gag() != null
+	var muffled: bool = actor.body.trait_of("mouth_bound") > 0
 	if muffled:
 		family = StringName("%s_muffled" % family)
 	if playing and active_priority == Priority.MOUTH:
@@ -209,7 +209,7 @@ func moment(cue: StringName) -> bool:
 		&"alarm_trap": priority = Priority.INTERRUPTION
 	if muted_by_menu or (actor.pleasure.lock_left > 0.0 and priority != Priority.EXIT):
 		return false
-	var muffled := actor.body.effective_gag() != null
+	var muffled: bool = actor.body.trait_of("mouth_bound") > 0
 	var group := String(cue)
 	var keys: PackedStringArray
 	if muffled:
@@ -236,13 +236,13 @@ func miracle(cue: String) -> bool:
 	var priority := Priority.MOMENT if cue == "sight" else Priority.CONDITION
 	var key := "miracle/" + cue
 	if not ResourceLoader.exists(ROOT + key + ".wav"): return false
-	if actor.body.effective_gag() != null:
+	if actor.body.trait_of("mouth_bound") > 0:
 		var group := "gag_tense" if cue in ["caught", "break", "finale"] or actor.voice_tier() >= 2 else "gag_murmur"
 		return _speak(group, reactions[group], priority, 0)
 	return _speak(key, PackedStringArray([key]), priority, 0, 0)
 
 func _begin_chant() -> void:
-	_event_line(&"chant_muffled" if actor.body.effective_gag() != null else &"chant", Priority.CHANT)
+	_event_line(&"chant_muffled" if actor.body.trait_of("mouth_bound") > 0 else &"chant", Priority.CHANT)
 
 func _event_line(family: StringName, priority: Priority) -> void:
 	if muted_by_menu or actor.pleasure.lock_left > 0.0:
@@ -303,7 +303,7 @@ func _follow_climax() -> void:
 		if available < .33:
 			_stop_climax()
 			return
-		var clip := breaths.pick(actor.body.effective_gag() != null, available)
+		var clip := breaths.pick(actor.body.trait_of("mouth_bound") > 0, available)
 		var key: String = clip[0]
 		if not _speak(key, PackedStringArray([key]), Priority.CLIMAX, 0, Actor.Pleasure.ExpressionStage.BREATHLESS, clip[1]): return
 		_breath_until = meter.voice_elapsed + clip[2] - clip[1] + breaths.rng.randf_range(.01,.09)
@@ -318,7 +318,7 @@ func trial_action(group: StringName, index: int, beat: TrialVoice.Beat) -> void:
 		priority = Priority.INTERRUPTION
 	elif beat in [TrialVoice.Beat.FREED, TrialVoice.Beat.REST]:
 		priority = Priority.RESULT
-	if actor.body.effective_gag() != null:
+	if actor.body.trait_of("mouth_bound") > 0:
 		if beat in [TrialVoice.Beat.BEGIN, TrialVoice.Beat.PROGRESS, TrialVoice.Beat.MISS]:
 			effort()
 		else:
@@ -327,10 +327,10 @@ func trial_action(group: StringName, index: int, beat: TrialVoice.Beat) -> void:
 	_line("qte/%s/%02d" % [group, index + 1], priority)
 
 func effort() -> void:
-	_react("gag_effort" if actor.body.effective_gag() != null else "effort", Priority.EFFORT, 1800)
+	_react("gag_effort" if actor.body.trait_of("mouth_bound") > 0 else "effort", Priority.EFFORT, 1800)
 
 func impact(priority := Priority.IMPACT) -> void:
-	_react("impact_muffled" if actor.body.effective_gag() != null else "impact", priority, 1800)
+	_react("impact_muffled" if actor.body.trait_of("mouth_bound") > 0 else "impact", priority, 1800)
 
 func _interrupt_breath() -> void:
 	recovery_started_ms = -1
@@ -355,7 +355,7 @@ func _track_recovery() -> void:
 		return
 	if playing or muted_by_menu or pending_physical >= 0 or actor.locked:
 		return
-	var family := "recovering_muffled" if actor.body.effective_gag() != null else "recovering"
+	var family := "recovering_muffled" if actor.body.trait_of("mouth_bound") > 0 else "recovering"
 	_line("reaction/%s/01" % family, Priority.RECOVERY, actor.voice_tier())
 	next_breath_ms = now + ceili(stream.get_length() * 1000.0) + 1600
 
@@ -377,7 +377,7 @@ func _play_physical() -> void:
 	if muted_by_menu or actor.pleasure.lock_left > 0.0:
 		return
 	var family: String = PhysicalLines[cue]
-	if actor.body.effective_gag() != null:
+	if actor.body.trait_of("mouth_bound") > 0:
 		family += "_muffled"
 	if cue == Actor.PhysicalCue.EXHAUSTED:
 		_event_line(family, Priority.CONDITION)
@@ -388,7 +388,7 @@ func _play_physical() -> void:
 
 func _equipment_changed() -> void:
 	# Installation has its own signal. Checking the slot here also catches wear and tool removal.
-	var muffled := actor.body.effective_gag() != null
+	var muffled: bool = actor.body.trait_of("mouth_bound") > 0
 	var released := was_muffled and not muffled
 	was_muffled = muffled
 	if released and not actor.body.miracle_rank:
@@ -405,7 +405,7 @@ func _update_delivery(rising: bool) -> void:
 	last_voice_tier = stage
 	if not rising or actor.pleasure.lock_left > 0.0 or stage < Actor.Pleasure.ExpressionStage.SOFT:
 		return
-	var family := "gag_tense" if actor.body.effective_gag() != null else "edge"
+	var family := "gag_tense" if actor.body.trait_of("mouth_bound") > 0 else "edge"
 	if entered_fourth and not muted_by_menu:
 		# Let an action finish, then play the first breath of this tier if it still applies.
 		if playing and active_priority > Priority.AMBIENT:
@@ -442,14 +442,14 @@ func clear_pending() -> void:
 
 func _queue_line(next: Callable, match_expression := true) -> void:
 	pending_line = next
-	pending_muffled = actor.body.effective_gag() != null
+	pending_muffled = actor.body.trait_of("mouth_bound") > 0
 	pending_bound = actor.body.has_bindings()
 	pending_expression = actor.voice_tier() if match_expression else -1
 
 func _finish_line() -> void:
 	var next := pending_line
 	pending_line = Callable()
-	if next.is_valid() and not muted_by_menu and actor.body.effective_gag() != null == pending_muffled and actor.body.has_bindings() == pending_bound and (pending_expression < 0 or actor.voice_tier() == pending_expression):
+	if next.is_valid() and not muted_by_menu and (actor.body.trait_of("mouth_bound") > 0) == pending_muffled and actor.body.has_bindings() == pending_bound and (pending_expression < 0 or actor.voice_tier() == pending_expression):
 		next.call()
 
 func _speak(group: String, keys: PackedStringArray, priority: Priority, cooldown: int, take := -1, start := 0.0) -> bool:

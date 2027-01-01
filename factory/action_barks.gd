@@ -379,7 +379,7 @@ const Binding := preload("res://player/restraint.gd")
 const Body := preload("res://player/body_parts.gd")
 
 static func context_for(cue: StringName, body: Body, tone: int) -> StringName:
-	if body.effective_gag() != null and cue not in [&"enemy", &"open"]:
+	if body.trait_of("mouth_bound") > 0 and cue not in [&"enemy", &"open"]:
 		if cue in [&"hop", &"punch", &"kick"]:
 			return StringName("%s_muffled" % cue)
 		if tone == 3: return &"strained_muffled"

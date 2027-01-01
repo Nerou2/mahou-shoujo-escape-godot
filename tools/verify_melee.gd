@@ -41,7 +41,7 @@ func _seated_kick(s, target: Patrol, points: Array, grade: int) -> void:
 	var p = s.player
 	var tech = p.techniques
 	for point in points: p.body.equip_binding(point)
-	check(p.body.leg_grade()==grade, "seated kick fixture %s" % str(points))
+	check(p.body.trait_of("leg_bound")==grade, "seated kick fixture %s" % str(points))
 	var damage := 1 if grade > 0 else 0
 	var panel = s.get_node("Overlay/Location").console
 	panel.preview.source = panel.moves.kick
@@ -246,7 +246,7 @@ func run() -> void:
 	tech.advance(1.0,true)
 	check(left.health<after,"inclusive rim distance")
 	p.body.equip_binding(&"mid_upper_arm")
-	check(p.body.arm_grade==1 and tech.allowed(tech.Move.PUNCH),"restricted punch fixture")
+	check(p.body.trait_of("arm_bound")==1 and tech.allowed(tech.Move.PUNCH),"restricted punch fixture")
 	var rim: float = p.Footprint.RADIUS + p.HAND_EXTENSION[1] + left.hull_radius
 	after = left.health
 	left.position = origin + Vector2.UP*19

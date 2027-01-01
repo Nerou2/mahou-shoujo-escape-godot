@@ -229,7 +229,7 @@ func _cuff_tighten(stage,p,b) -> void:
 		await process_frame
 		var label := "iron tightens cuffs at alert %d" % row[0]
 		check(cuffs and is_equal_approx(cuffs.durability,cuffs.initial_for(Binding.Method.STRUGGLE)*row[1]),label+": fit")
-		check(body.ankles_together == row[2],label+": ankles together")
+		check(bool(body.trait_of("ankles_together")) == row[2],label+": ankles together")
 		check(body.movement_penalty(true) == row[3],label+": walking penalty "+str(body.movement_penalty(true)))
 		check((strip.Id.ANKLE in body.active_effects) == row[2] and strip.buttons[strip.Id.ANKLE].visible == row[2],label+": status effect")
 	for slot in body._worn.keys(): body.remove_binding(slot)

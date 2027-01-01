@@ -1,7 +1,7 @@
 # 拘束具数据
 
 查询经 `player/restraint_traits.gd`：`Traits.row(kind)` 取一行，`Traits.of(kind, name)` 取谓词等级；其他脚本经 `Binding.Traits` 调用。手里有实物时用 `item.trait_of(name)`，它把当前状态算进去。名称一律写字面量，静态检查靠它找调用者。
-返回值是整数；要布尔值的地方写 `> 0`。
+返回值是整数；要布尔值的地方写 `> 0`。整套穿戴算出来的效果问身体：`body.trait_of(name)`，见「全身谓词」。
 
 ## 字段
 
@@ -82,9 +82,30 @@
 - catch_edge：上着锁时至少为 1。
 - deep_gag：假阳具款为 1；塞芯掉了为 0。
 - mouth_bound：深款有任一轨松脱为 75，否则 100；Ⅱ型恒为表值 100。
-- voice_strain：深款至少 30，马具口球 40。口套未松脱另加的 8 点在 `body_parts.gd` 的 `gag_pressure()`。
+- voice_strain：深款至少 30，其中马具口球 40。口套未松脱另加的 8 点算在全身的 `voice_strain` 里。
 
 写了 `lockable` 的种类要真能存住锁。绳索、手部胶带、饰品、白布口塞、布团、X 形胶带堵嘴、口栓内件和Ⅱ型全身衣不写 `lockable`，其余种类都要写。
+
+## 全身谓词
+
+`body.trait_of(name)` 问整套穿戴的效果，`item.trait_of(name)` 问手里这一件。返回不小于 0 的整数，名字没登记就报错。问全身时接收者写 `body`，静态检查靠它分清两张表。名称登记在 `player/restraint_traits.gd` 的 `BODY_NAMES`。变身期间全部是 0。
+
+| 名称 | 含义 | 等级 | 怎么来 |
+|---|---|---|---|
+| `arm_bound` | 手臂受限 | 0–3 | 大臂 1，小臂 2；手被绑 2，再加小臂 3 |
+| `leg_bound` | 腿部受限 | 0–3 | 大腿 1，小腿或踝部 `hobbles` 2；脚被绑且大腿、小腿都受限 3 |
+| `hands_bound` | 手被绑 | 1／0 | 手部件、全身衣、拘束衣的大臂带，以及占 `armbinder` 槽的（单手套、前爪套、拘束衣腕件） |
+| `feet_bound` | 脚被绑 | 1／0 | 并踝，或脚掌、脚趾有拘束具 |
+| `ankles_together` | 并踝 | 1／0 | 踝部件与全身衣；短链脚镣、未勒紧的皮革踝铐不算 |
+| `blinded` | 视线受阻 | 0–5 | 眼罩品级 |
+| `mouth_bound` | 口部受限：少掉的口部念咒成功率 | 0–100 | 占嘴那一件的 `mouth_bound`；大于 0 即嘴被占 |
+| `voice_strain` | 出声难忍 | 0–48 | 占嘴那一件的 `voice_strain`；马具口球外有未松脱口套另加 8 |
+| `breathless` | 呼吸不畅 | 1／0 | 深款、布团、Ⅱ型、未松脱的口套，不叠加 |
+| `neck_pressure` | 颈部压迫 | 0／10／25 | 项圈贴身 10、紧勒 25 |
+
+`mouth_bound`、`voice_strain`、`breathless`、`neck_pressure` 现问现算；其余在整套重算时存下。
+
+这些不是谓词，直接读身体：件数与容量 `restraint_count`、`worn_restraints`、`leg_pieces`、`impairment_sources`、`forefoot_binding_count`、`hand_capacity`、`palm_finger_count`；只分大臂、小臂的 `arm_impairment`（立绘和状态图标用）；要知道占嘴的是哪一件时用 `effective_gag()`；`sealed_suit`、`wearing_heels`、`upper_back_method`。
 
 ## 判断种类
 

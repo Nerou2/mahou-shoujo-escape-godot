@@ -116,14 +116,14 @@ func _muzzle(p, panel, sheet) -> void:
 	const Effect := preload("res://player/status_effect.gd").Id.BREATHLESS
 	var body = p.body
 	body.equip_binding(Mouth,Kind.CLOTH_WAD)
-	check(body.breathless and Effect in body.active_effects, "cloth wad breathing")
+	check(bool(body.trait_of("breathless")) and Effect in body.active_effects, "cloth wad breathing")
 	p.stamina = 20.0
 	p.recover_stamina(1.0)
 	var reduced: float = p.stamina - 20.0
 	body.take_off(Mouth)
 	p.stamina = 20.0
 	p.recover_stamina(1.0)
-	check(not body.breathless and is_equal_approx(reduced, (p.stamina - 20.0)*0.6), "cloth wad recovery ratio")
+	check(not bool(body.trait_of("breathless")) and is_equal_approx(reduced, (p.stamina - 20.0)*0.6), "cloth wad recovery ratio")
 	p.stamina = 100.0
 	body.equip_binding(Cover)
 	check(not body.is_worn(Cover), "no muzzle alone")
@@ -142,16 +142,16 @@ func _muzzle(p, panel, sheet) -> void:
 		check(cover != null and cover.level == base.level, "muzzle matches harness")
 		if not cover: return
 		check(panel.gag.texture.resource_name == "口套", "muzzle art")
-		check(body.active_effects.count(Effect) == 1 and body.breathless, "single breathing penalty")
+		check(body.active_effects.count(Effect) == 1 and bool(body.trait_of("breathless")), "single breathing penalty")
 		check(body.allows_active(cover,Method.CUT) and not body.allows_active(cover,Method.STRUGGLE), "tight muzzle allows cutting only vs struggle")
 		cover.slip_durability = cover.initial_for(Method.SLIP)*0.5
 		body.settle_equipment(false)
-		check(body.muzzle_factor() == 0.5 and body.breathless == variant and (Effect in body.active_effects) == variant, "slip loosens muzzle independently")
+		check(body.muzzle_factor() == 0.5 and bool(body.trait_of("breathless")) == variant and (Effect in body.active_effects) == variant, "slip loosens muzzle independently")
 		for i in 4:
 			body.set_sample_fit(Cover, 100 - i*25)
 			check(p.escape.can_start(Cover,Method.STRUGGLE) == (i > 0), "muzzle gate %d" % i)
 			check(is_equal_approx(body._struggle_factor(cover), i*0.25), "muzzle struggle factor %d" % i)
-			check(body.breathless == (variant or i < 2) and (Effect in body.active_effects) == body.breathless, "muzzle breathing %d" % i)
+			check(bool(body.trait_of("breathless")) == (variant or i < 2) and (Effect in body.active_effects) == bool(body.trait_of("breathless")), "muzzle breathing %d" % i)
 			sheet._select(Cover)
 			check(("体力恢复 −40%" in sheet.notes.text) == (i < 2), "muzzle recovery note %d" % i)
 			check(p.escape.can_start(Mouth,Method.STRUGGLE) == (i > 0), "gag interaction %d" % i)
@@ -163,15 +163,15 @@ func _muzzle(p, panel, sheet) -> void:
 		bad.erase(Mouth)
 		check(not Slots._valid_bindings(data,bad), "orphan muzzle rejected")
 		body.apply_tool(Cover,Method.CUT,1.0)
-		check(not body.is_worn(Cover) and body.binding_at(Mouth) == base and body.breathless == variant, "muzzle cut alone")
+		check(not body.is_worn(Cover) and body.binding_at(Mouth) == base and bool(body.trait_of("breathless")) == variant, "muzzle cut alone")
 		Run._restore_actor(p,data)
 		check(body.is_worn(Cover) and body.muzzle_factor() == 0.75, "muzzle restored")
 		body.take_off(Mouth)
-		check(not body.is_worn(Cover) and not body.breathless, "muzzle follows gag")
+		check(not body.is_worn(Cover) and not bool(body.trait_of("breathless")), "muzzle follows gag")
 	body.equip_binding(Mouth, Kind.HARNESS_GAG)
 	body.equip_binding(Cover)
 	body.equip_binding(Mouth, Kind.BIT_GAG)
-	check(not body.is_worn(Cover) and not body.breathless, "muzzle removed on replacement")
+	check(not body.is_worn(Cover) and not bool(body.trait_of("breathless")), "muzzle removed on replacement")
 	body.take_off(Mouth)
 
 func _harness(p, panel) -> void:
@@ -200,7 +200,7 @@ func _plug(p, panel, sheet, kind: int, grade: int) -> void:
 	check(plug.level == grade and plug.durability == 108.0 and core != null, "level %d plug with core" % grade)
 	if not core: return
 	check(core.durability == 43.0 and not core.trait_of("slip_track") and not core.trait_of("lockable"), "core durability")
-	check(panel.gag.texture == art.get_frame_texture(&"plug",0) and body.breathless and plug.trait_of("deep_gag"), "silver plug")
+	check(panel.gag.texture == art.get_frame_texture(&"plug",0) and body.trait_of("breathless") > 0 and plug.trait_of("deep_gag") > 0, "silver plug")
 	_odds(p.UNLOCK, Spell.Method.NONE, 0)
 	for way in Method.values():
 		check(core.allows(way) == (way == Method.STRUGGLE), "core method %d" % way)
@@ -228,10 +228,10 @@ func _plug(p, panel, sheet, kind: int, grade: int) -> void:
 	p.escape.advance(120.0)
 	check(body.worn_restraints == worn_count, "core does not add walking penalty")
 	check(not body.is_worn(Core) and body.binding_at(Mouth) == plug and plug.has_lock and plug.durability == 108.0, "core releases alone with exterior still locked")
-	check(panel.gag.texture == art.get_frame_texture(&"plug",1) and not body.breathless and not plug.trait_of("deep_gag"), "open plug")
+	check(panel.gag.texture == art.get_frame_texture(&"plug",1) and body.trait_of("breathless") == 0 and plug.trait_of("deep_gag") == 0, "open plug")
 	_odds(p.UNLOCK, Spell.Method.MOUTH, 50)
 	Run._restore_actor(p,Run._actor(p))
-	check(not body.is_worn(Core) and body.binding_at(Mouth).plug_open and body.binding_at(Mouth).has_lock and not body.breathless, "open plug persists with exterior locked")
+	check(not body.is_worn(Core) and body.binding_at(Mouth).plug_open and body.binding_at(Mouth).has_lock and body.trait_of("breathless") == 0, "open plug persists with exterior locked")
 	check(not body.take_off(Mouth) and body.unlock(Mouth), "plug: outer lock still holds after the core is removed")
 	body.take_off(Mouth)
 	body.equip_binding(Mouth,kind)

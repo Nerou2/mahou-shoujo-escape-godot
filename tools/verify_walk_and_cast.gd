@@ -69,7 +69,7 @@ func blindfold_casting(p):
 	p._advance_cast(1.5)
 	check(is_equal_approx(p.cast_progress,0.5),"calm: halfway before blindfold")
 	p.body.equip_binding(&"eyes",p.body.Binding.Kind.BLINDFOLD)
-	check(p.body.blindfold_level > 0 and p.action_time_factor() > standard,"blindfold: physical actions still slower")
+	check(p.body.trait_of("blinded") > 0 and p.action_time_factor() > standard,"blindfold: physical actions still slower")
 	check(is_equal_approx(p.cast_seconds(p.BOLT),charge),"blindfold: standard bolt charge unaffected")
 	check(is_equal_approx(bar.spell_readout(calm).windup,3.0),"blindfold: HUD shows unchanged windup")
 	p._advance_cast(1.49)

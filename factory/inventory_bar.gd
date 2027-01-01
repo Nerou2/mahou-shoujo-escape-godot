@@ -397,7 +397,7 @@ func _draw_control() -> void:
 		Style.spark(manipulate,center+Vector2.from_angle(angle)*30,5,Style.Gold)
 
 func _sync_control() -> void:
-	var blind := player.body.blindfold_level > 0
+	var blind: bool = player.body.trait_of("blinded") > 0
 	manipulate.disabled = blind
 	if blind: manipulate.button_pressed = false
 	manipulate.icon = Face.symbol_texture(&"eyes_blocked" if blind else &"telekinesis")
@@ -630,7 +630,7 @@ func _refresh() -> void:
 	var thigh := player.body.thigh_storage_site() != &""
 	thigh_row.visible = thigh
 	var labels := PackedStringArray([tr("空间背包 · 存取 %d 魔力") % Actor.POCKET_COST])
-	if thigh: labels.append(tr("大腿根" if player.body.arm_grade <= 1 else "大腿根 · 双手受限"))
+	if thigh: labels.append(tr("大腿根" if player.body.trait_of("arm_bound") <= 1 else "大腿根 · 双手受限"))
 	storage_key.tooltip_text = "\n".join(labels)
 	storage_key.queue_redraw()
 	_orb_slot = -1
@@ -651,12 +651,12 @@ func _refresh() -> void:
 		var summary := item.stack_summary() if item else ""
 		buttons[i].tooltip_text = tr("空间背包 · %s · 存取 %d 魔力") % [item.inventory_label() if item else tr("空栏"), Actor.POCKET_COST]
 		if Inventory.is_thigh(i):
-			buttons[i].modulate = Color.WHITE if player.body.arm_grade <= 1 else Color("#888ca0")
+			buttons[i].modulate = Color.WHITE if player.body.trait_of("arm_bound") <= 1 else Color("#888ca0")
 			var action := "取出"
 			if _merge_into_thigh(i):
 				action = "合并到此栏" if Inventory.can_stack(item, held_item) else "超出堆叠上限"
 			buttons[i].tooltip_text = tr("大腿根 · ") + (item.inventory_label() + " · " + action if item else tr("从手中放入"))
-			if player.body.arm_grade > 1: buttons[i].tooltip_text = "双手受限"
+			if player.body.trait_of("arm_bound") > 1: buttons[i].tooltip_text = "双手受限"
 		buttons[i].accessibility_name = buttons[i].tooltip_text
 		if summary:
 			buttons[i].tooltip_text += "\n" + summary

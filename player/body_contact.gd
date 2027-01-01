@@ -43,23 +43,23 @@ static func hand_sources(pose: int, rear: int) -> Array:
 		if rear == Upper.Back.PRAYER: return SHOULDERS
 	return NO_SOURCES
 
-static func heights(profile: StringName, pose: int, arm_grade: int, rear := -1) -> int:
+static func heights(profile: StringName, pose: int, arm_bound: int, rear := -1) -> int:
 	if profile == &"hand":
 		var sources := hand_sources(pose, rear)
 		if not sources.is_empty():
-			return heights(sources[0], pose, arm_grade, rear) | heights(sources[1], pose, arm_grade, rear)
+			return heights(sources[0], pose, arm_bound, rear) | heights(sources[1], pose, arm_bound, rear)
 	if rear in [Upper.Back.JAPANESE, JACKET] and profile in [&"forearm", &"hand"]:
 		return MID if pose in [0, CROUCHING] else LOW
 	if pose == CROUCHING:
-		var standing := heights(profile, 0, arm_grade, rear)
+		var standing := heights(profile, 0, arm_bound, rear)
 		return (standing >> 1) | (standing & LOW)
 	if rear == Upper.Back.PRAYER and profile in [&"forearm", &"hand"]:
 		# Above the elbow and the upper arm share a height profile.
 		return PROFILES[&"upper_arm"][pose][0]
 	if profile == &"hand":
-		if pose == 0 and arm_grade > 0:
+		if pose == 0 and arm_bound > 0:
 			return MID
-		if pose == 1 and arm_grade >= 2:
+		if pose == 1 and arm_bound >= 2:
 			return LOW
 	return PROFILES[profile][pose][0]
 

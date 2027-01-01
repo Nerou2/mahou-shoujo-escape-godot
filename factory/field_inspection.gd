@@ -66,8 +66,8 @@ static func interval(cost: int) -> float:
 static func restrictions(body) -> int:
 	if body.miracle_rank: return 0
 	var flags := 0
-	if body.arm_grade or body.hand_capacity < 2: flags |= HANDS
-	if body.leg_grade() or body.feet_bound: flags |= LEGS
+	if body.trait_of("arm_bound") > 0 or body.hand_capacity < 2: flags |= HANDS
+	if body.trait_of("leg_bound") > 0 or body.trait_of("feet_bound") > 0: flags |= LEGS
 	if body.is_worn(&"armbinder") or body.wearing_jacket(): flags |= SLEEVE
 	if body.is_worn(Binding.SUIT_FRONT): flags |= SUIT
 	return flags

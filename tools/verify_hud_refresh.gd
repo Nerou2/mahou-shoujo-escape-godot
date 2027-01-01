@@ -20,9 +20,9 @@ const Magnet := preload("res://factory/magnet_hook.gd")
 const Hook := preload("res://pixel_top/thin_hook.gd")
 const K9 := preload("res://mods/k9/distribution.gd")
 const K9Terms := preload("res://mods/k9/k9_terms.gd")
-const CACHED := ["blindfold_level", "hands_bound", "restraint_count", "worn_restraints", "leg_pieces", "upper_rope",
-	"upper_back_method", "ankles_together", "impairment_sources", "forefoot_binding_count", "feet_bound", "ankles_only",
-	"leg_impairment", "hand_capacity", "palm_finger_count", "arm_impairment", "arm_grade", "fully_bound", "active_effects",
+const CACHED := ["_blinded", "_hands_bound", "restraint_count", "worn_restraints", "leg_pieces", "upper_rope",
+	"upper_back_method", "_ankles_together", "impairment_sources", "forefoot_binding_count", "_feet_bound", "_leg_bound",
+	"hand_capacity", "palm_finger_count", "arm_impairment", "_arm_bound", "active_effects",
 	"_has_wet_ropes"]
 var body
 var actor
@@ -46,7 +46,7 @@ func snapshot() -> Array:
 	for key in CACHED:
 		var value = body.get(key)
 		out.append(value.duplicate() if value is Array else value)
-	out.append([body.has_wet_ropes(), body.movement_penalty(true), body.leg_grade(), body.impairment_at(&"wrist"), body.impairment_at(&"ankle"), body.stamina_cost_factor])
+	out.append([body.has_wet_ropes(), body.movement_penalty(true), body.trait_of("leg_bound"), body.impairment_at(&"wrist"), body.impairment_at(&"ankle"), body.stamina_cost_factor])
 	for slot in body._worn:
 		var item = body._worn[slot]
 		var gear = body.active_gear.get(item)
@@ -98,11 +98,11 @@ func settlement() -> void:
 	settles("ankles drawn together", "ED", func(): body.fit_site(&"ankle", 1.2))
 	settles("ankles stay together", "D", func(): body.fit_site(&"ankle", 1.1))
 	settles("ankles released at initial fit", "ED", func(): body.fit_site(&"ankle", 1.0))
-	check(not body.feet_bound and not body.ankles_only, "ankle threshold restores movement")
+	check(body.trait_of("feet_bound") == 0 and not (body.trait_of("ankles_together") > 0 and body.forefoot_binding_count == 0), "ankle threshold restores movement")
 	body.miracle_rank = 1
 	body.settle_equipment()
 	settles("ankle fit while transformed", "D", func(): body.fit_site(&"ankle", 1.2))
-	check(not body.ankles_together and not body.feet_bound, "transformation masks ankle pressure")
+	check(body.trait_of("ankles_together") == 0 and body.trait_of("feet_bound") == 0, "transformation masks ankle pressure")
 	bare()
 	wear(&"neck", B.Kind.COLLAR, 0.5)
 	settles("collar starts to press", "ED", func():

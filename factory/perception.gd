@@ -119,7 +119,7 @@ func on_spell_cast(spell: Spell, result: Spell.Result, _method: Spell.Method) ->
 	var view: Rect2 = sight.view()
 	_scan(view)
 	_scanning_spell = true
-	restored_view = factory.player.body.blindfold_level > 0 and sight.restore(view)
+	restored_view = factory.player.body.trait_of("blinded") > 0 and sight.restore(view)
 	new_count = 0
 	if factory.get("traps"):
 		new_count += factory.traps.reveal(sight)
@@ -798,7 +798,7 @@ func show_detail(index: int) -> bool:
 
 func _process(_delta: float) -> void:
 	var view: Rect2 = sight.view()
-	var level: int = factory.player.body.blindfold_level
+	var level: int = factory.player.body.trait_of("blinded")
 	sight.sync_exploration(view)
 	if _world_dirty or level != _last_eye_level or sight.room.revision != _last_sight_revision or (factory.locker != null and factory.locker.opened) != _last_open:
 		_world_dirty = false

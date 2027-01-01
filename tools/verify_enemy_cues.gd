@@ -27,7 +27,7 @@ func run() -> void:
 	encounter.change_alert(-encounter.alert.value, true)
 	var gun = encounter.turrets[1]
 	player.global_position = gun.global_position + Vector2.from_angle(deg_to_rad(150)) * 64
-	player.body.blindfold_level = 5
+	player.body.commit_binding(&"eyes", player.body.Binding.new(player.body.Binding.Kind.BLINDFOLD, 5))
 	stage.camera.offset = Vector2.ZERO
 	stage.camera.reset_smoothing()
 	stage.camera.force_update_scroll()

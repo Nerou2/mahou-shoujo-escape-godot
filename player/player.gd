@@ -125,8 +125,8 @@ func sync_skill_room() -> void:
 func breathing_bonus() -> float:
 	var level := build.skill(&"breath")
 	if not level: return 0.0
-	if not body.effective_gag(): return 0.25
-	if level == 1 or body.breathless: return 0.0
+	if body.trait_of("mouth_bound") == 0: return 0.25
+	if level == 1 or body.trait_of("breathless") > 0: return 0.0
 	return 0.125 if level == 2 else 0.25
 
 func blade_limit() -> int:
@@ -388,7 +388,7 @@ var magic_proficiency: int:
 var strength: int:
 	get:
 		var penalty := body.shackle_strength_penalty() if body else 0
-		return maxi(0, build.points.x + (3 if miracle_time > 0 else 0) + build.skill(&"power") + home_rank - penalty - (Terms.rank("weak") if body and (body.hands_bound or body.hand_capacity<2) else 0))
+		return maxi(0, build.points.x + (3 if miracle_time > 0 else 0) + build.skill(&"power") + home_rank - penalty - (Terms.rank("weak") if body and (body.trait_of("hands_bound") > 0 or body.hand_capacity<2) else 0))
 	set(value):
 		build.points.x = clampi(value, 0, 10)
 		if is_node_ready():
@@ -689,12 +689,12 @@ func _equipment_changed() -> void:
 		else: _active_motors.erase(slot)
 	if motors_changed:
 		_sync_empathy_device(0.0, true)
-	if casting == BOLT and body.blindfold_level > 0:
+	if casting == BOLT and body.trait_of("blinded") > 0:
 		_cast_target = null
 	pleasure.gain_factor = body.pleasure_factor
 	var hands := body.hand_capacity
 	var feet := body.can_hold_with_toes
-	var mouth := body.effective_gag() == null
+	var mouth := body.trait_of("mouth_bound") == 0
 	var slot := inventory.handle_slot
 	if (_holding_round_knob and not _can_hold_knob(slot)) or (slot == Inventory.Slot.MOUTH and not mouth) or (slot == Inventory.Slot.FEET and not feet) or (Inventory.is_hand(slot) and (hands == 0 or not in_operation_area(slot, grip_contact(), false))):
 		grip_invalidated.emit()
@@ -783,7 +783,7 @@ func unlock_cost(spell: Spell, point: StringName = &"", target: Variant = null, 
 			return spell_cost(spell)
 		if spell != Talents.REMOTE or continuing:
 			return LockBlock.CONTACT if fingers else LockBlock.FINGERS
-	if body.blindfold_level > 0:
+	if body.trait_of("blinded") > 0:
 		return LockBlock.BLINDFOLD
 	var metres := 0.0
 	if not worn:
@@ -999,7 +999,7 @@ func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, h
 		casting = spell
 		_cast_location = location
 		_cast_slot = point
-		_cast_target = null if spell == BOLT and body.blindfold_level > 0 else target
+		_cast_target = null if spell == BOLT and body.trait_of("blinded") > 0 else target
 		if spell == BOLT:
 			bolt_front = Vector2.UP.rotated(marker.global_rotation)
 			bolt_aim = Vector2.ZERO
@@ -1028,7 +1028,7 @@ func _finish_cast(result: Spell.Result, method: Spell.Method, manual_cancel := f
 	if spell == BOLT:
 		if result == Spell.Result.SUCCESS:
 			var direction := Vector2.UP.rotated(marker.global_rotation) if bolt_aim.is_zero_approx() else bolt_aim
-			var level := body.blindfold_level
+			var level: int = body.trait_of("blinded")
 			if level > 0:
 				target = null
 				if spell_rng.randf() < level * spell.blind_deviation:
@@ -1225,16 +1225,17 @@ func _destination_grade(source: int, destination: int) -> int:
 			if not escape.foot_in_reach(&"toes"): return -1
 		elif posture != Posture.SITTING:
 			return -1
-	if body.arm_impairment < 2 and not body.hands_bound:
+	var arm := body.trait_of("arm_bound")
+	if arm < 2:
 		return 0
 	if involves_feet and (Inventory.is_hand(source) or Inventory.is_hand(destination)) and inventory.has_empty_slot():
-		return maxi(body.arm_grade, body.leg_grade())
+		return maxi(arm, body.trait_of("leg_bound"))
 	return -1
 
 func _thigh_hand_block(hand: int) -> String:
 	if recovery_stage() < Recovery.ACTION: return recovery_block(Recovery.ACTION)
 	if not Inventory.is_hand(hand): return "请用手部栏存取"
-	if body.arm_grade > 1: return "双手受限"
+	if body.trait_of("arm_bound") > 1: return "双手受限"
 	if not inventory.slot_enabled(hand): return "这只手受限"
 	if hand == inventory.handle_slot: return "先松开把手"
 	if locked or restraint_controls or posture_target >= 0 or transfer_destination >= 0 or (bed and bed.transferring):
@@ -1431,7 +1432,7 @@ func uses_standing_hop() -> bool:
 	return _prefer_hop and can_switch_gait()
 
 func _free_stride() -> bool:
-	return not body.feet_bound and body.leg_pieces == 0 and not inventory.feet_occupied()
+	return body.trait_of("feet_bound") == 0 and body.leg_pieces == 0 and not inventory.feet_occupied()
 
 func uses_scoot() -> bool:
 	if posture == Posture.CROUCHING:
@@ -1441,7 +1442,7 @@ func uses_scoot() -> bool:
 func can_switch_gait() -> bool:
 	if posture == Posture.CROUCHING:
 		return body.forefoot_binding_count == 0
-	return posture == Posture.STANDING and (body.leg_pieces == 0 or body.ankles_only or inventory.feet_occupied())
+	return posture == Posture.STANDING and (body.leg_pieces == 0 or (body.trait_of("ankles_together") > 0 and body.forefoot_binding_count == 0) or inventory.feet_occupied())
 
 func gait_label() -> String:
 	if uses_standing_hop():
@@ -1495,14 +1496,14 @@ func direct_rise(value: Posture) -> bool:
 	return build.points.x >= 5 and posture == Posture.SUPINE and value == Posture.STANDING and not body.wearing_heels
 
 func _requires_back_support(value: Posture) -> bool:
-	return not direct_rise(value) and value == Posture.STANDING and body.fully_bound and body.arm_grade > 0
+	return not direct_rise(value) and value == Posture.STANDING and body.trait_of("leg_bound") == 3 and body.trait_of("arm_bound") > 0
 
 # A taut zipper can support the rise without granting the wall bonus.
 func _has_rise_support(target: Posture, braced: bool) -> bool:
 	return braced or (zipper_hook != null and zipper_hook.supports_rise(target))
 
 func _heels_block_rising(target: Posture) -> bool:
-	return target == Posture.STANDING and posture == Posture.SITTING and body.wearing_heels and body.fully_bound and body.arm_grade >= 2
+	return target == Posture.STANDING and posture == Posture.SITTING and body.wearing_heels and body.trait_of("leg_bound") == 3 and body.trait_of("arm_bound") >= 2
 
 func _posture_path(value: Posture) -> bool:
 	if k9_prone: return value == Posture.SUPINE
@@ -1628,16 +1629,18 @@ func _advance_posture(delta: float) -> void:
 	if _heels_block_rising(target) or (needs_support and not _has_rise_support(target, braced)):
 		_fail_posture_change()
 		return
-	var grade := body.leg_grade()
+	var leg := body.trait_of("leg_bound")
+	var arm := body.trait_of("arm_bound")
+	var grade: int = leg
 	var seconds := 1.0
-	var rate := 1.0 + 0.5 * body.arm_grade
+	var rate: float = 1.0 + 0.5 * arm
 	if posture == Posture.SUPINE:
-		grade = maxi(grade, body.arm_grade)
+		grade = maxi(grade, arm)
 		seconds = 1.6
 		rate = 1.5
 	elif target == Posture.STANDING:
 		seconds = 2.0
-		rate = 2.5 + body.arm_grade
+		rate = 2.5 + arm
 	if posture == Posture.CROUCHING or target == Posture.CROUCHING:
 		seconds *= 0.5
 	if _quick_rise and free_to_open():
@@ -1645,8 +1648,8 @@ func _advance_posture(delta: float) -> void:
 		seconds *= 0.45
 		rate /= 0.45
 	if direct_rise(target):
-		rate = 1.5 + body.leg_grade()
-		grade = body.leg_grade()
+		rate = 1.5 + leg
+		grade = leg
 	seconds *= action_time_factor() * (1.0 + 0.4 * grade) * (1.0 - 0.006 * (REFERENCE_STRENGTH + current_dexterity))
 	if body.wearing_heels:
 		seconds *= 2.0
@@ -1878,23 +1881,24 @@ func _in_contact_area(profile: StringName, point: Vector2, on_ground: bool) -> b
 	# Subtract world positions before rotating to preserve the cone boundary on distant walls.
 	var offset := marker.global_transform.affine_inverse().basis_xform(point - marker.global_position)
 	if profile == &"hand" and not offset.is_zero_approx():
+		var arm := body.trait_of("arm_bound")
 		var rim := marker.radius_toward(posture, point - global_position)
-		var reach: float = rim + HAND_EXTENSION[body.arm_grade]
+		var reach: float = rim + HAND_EXTENSION[arm]
 		var distance := offset.length()
 		if distance > reach and not is_equal_approx(distance, reach):
 			return false
-		if body.upper_back_method != Contact.JACKET and absf(Vector2.DOWN.angle_to(offset)) > HAND_HALF_ANGLE[body.arm_grade] + 0.00001:
+		if body.upper_back_method != Contact.JACKET and absf(Vector2.DOWN.angle_to(offset)) > HAND_HALF_ANGLE[arm] + 0.00001:
 			return false
 	return Contact.in_area(profile, posture, offset, on_ground, body.upper_back_method)
 
 # Preview only. Height checks for actual transfers still use the current posture.
 func can_crouch_pickup(slot: int, height: int) -> bool:
-	return (posture == Posture.STANDING and height == support_height() and body.arm_grade == 0
+	return (posture == Posture.STANDING and height == support_height() and body.trait_of("arm_bound") == 0
 		and Inventory.is_hand(slot) and (inventory.hand_capacity == 2 or Inventory.is_hand(inventory.selected)) and inventory.handle_slot < 0
 		and not step.active and recovery_stage() >= Recovery.ACTIVE)
 
 func hands_free_for_pickup() -> bool:
-	return body.arm_grade == 0 and inventory.hand_capacity == 2
+	return body.trait_of("arm_bound") == 0 and inventory.hand_capacity == 2
 
 func free_to_open() -> bool:
 	# A storage garter alone does not restrict movement.
@@ -1974,9 +1978,9 @@ func _contact_heights(profile: StringName, pose: Posture = posture) -> int:
 	if Body.K9.contact_blocked(body, profile): return 0
 	if pose == Posture.SUPINE and profile == &"mouth" and Body.K9.active(body): return supported_heights(Item.Height.LOW)
 	if on_stool and pose == Posture.SITTING:
-		var standing := Contact.heights(profile, Posture.STANDING, body.arm_grade, body.upper_back_method)
+		var standing := Contact.heights(profile, Posture.STANDING, body.trait_of("arm_bound"), body.upper_back_method)
 		return Contact.MID if standing == Contact.HIGH else standing & ~Contact.HIGH
-	return supported_heights(Contact.heights(profile, pose, body.arm_grade, body.upper_back_method))
+	return supported_heights(Contact.heights(profile, pose, body.trait_of("arm_bound"), body.upper_back_method))
 
 func supported_heights(heights: int) -> int:
 	if support_height() == Item.Height.MEDIUM:
@@ -2029,7 +2033,7 @@ func grip_slot(handle := Vector2.INF, round_knob := false, height := Item.Height
 	return mouth if can_bite else -1
 
 func difficult_interaction(slot: Inventory.Slot) -> bool:
-	return slot == Inventory.Slot.FEET and (body.leg_impairment >= 2 or body.effective_binding_at(&"ankle") != null)
+	return slot == Inventory.Slot.FEET and (body.trait_of("leg_bound") >= 2 or body.effective_binding_at(&"ankle") != null)
 
 func begin_grip(handle: Vector2, pull: Callable, round_knob := false, reverse_axis := Vector2.ZERO) -> void:
 	_grip_reverse_axis = reverse_axis
@@ -2436,7 +2440,7 @@ func answer_balance(key: int) -> void:
 			_lose_balance()
 
 func _lose_balance(hook_broke := false) -> void:
-	_land_fall(Posture.SUPINE if posture != Posture.STANDING or body.leg_grade() >= 2 else Posture.SITTING, true, hook_broke)
+	_land_fall(Posture.SUPINE if posture != Posture.STANDING or body.trait_of("leg_bound") >= 2 else Posture.SITTING, true, hook_broke)
 
 func _physics_process(delta: float) -> void:
 	var game: Talents.Progress.Session = Talents.Progress.Session.current
@@ -2555,7 +2559,7 @@ func _resolve_volume(cue: NoiseCue, personal: bool) -> int:
 		NoiseCue.CLIMAX:
 			if pleasure.voice == Pleasure.Voice.QUIET:
 				volume = Bells.Volume.SMALL
-			elif body.effective_gag() == null or not body.breathless:
+			elif body.trait_of("mouth_bound") == 0 or body.trait_of("breathless") == 0:
 				volume = Bells.Volume.LARGE
 	if personal and cue not in [NoiseCue.ALARM, NoiseCue.MONITOR] and inventory.carries_relic(Item.Relic.SILENCE):
 		volume -= 1
@@ -2996,7 +3000,7 @@ func _land_fall(landing: Posture, trigger_equipment: bool, hook_broke := false) 
 	marker.queue_redraw()
 
 func _on_climax(scale: float) -> void:
-	pleasure.prepare_voice(stamina / stamina_limit, scale, body.gag_pressure())
+	pleasure.prepare_voice(stamina / stamina_limit, scale, body.trait_of("voice_strain") / 100.0)
 	var landing := posture if has_back_support() else Posture.SUPINE
 	var rank := build.skill(&"ecstasy")
 	mana = maxf(0.0, mana - mana_limit * (0.1 if rank >= 2 else 0.2) * scale)
@@ -3016,7 +3020,7 @@ func _advance_step(delta: float) -> void:
 
 func _hop_cost(sprinting: bool) -> float:
 	var surcharge := (HOP_SPRINT_COST - HOP_COST) * sprint_cost_factor() if sprinting else 0.0
-	return (HOP_COST + surcharge + EXTRA_HOP_COST[body.arm_grade]) * move_cost_factor
+	return (HOP_COST + surcharge + EXTRA_HOP_COST[body.trait_of("arm_bound")]) * move_cost_factor
 
 func sprint_cost_factor() -> float:
 	return Talents.Skills.SPRINT_COST[build.skill(&"stride")]
@@ -3072,8 +3076,8 @@ func take_dive_impact() -> void:
 
 func _add_fall_gain(moving := false) -> bool:
 	var fall_dex := dexterity if build.points.y >= 10 else current_dexterity
-	var leg := body.leg_grade()
-	var raw := FallBalance.raw_load(body.arm_grade, leg, body.impairment_sources, body.forefoot_binding_count, body.fall_factor)
+	var leg: int = body.trait_of("leg_bound")
+	var raw := FallBalance.raw_load(body.trait_of("arm_bound"), leg, body.impairment_sources, body.forefoot_binding_count, body.fall_factor)
 	var gain := FallBalance.BASE_GAIN * (1.0+Terms.factor("floor") if moving else 1.0) * (2.0 if body.wearing_heels else 1.0)
 	if prayer_bound:
 		gain *= Body.Upper.PRAYER_FALL_FACTOR
@@ -3088,7 +3092,7 @@ func recover_stamina(delta: float) -> void:
 		delta *= Talents.Skills.FOCUS_RECOVERY[build.skill(&"focus")]
 	if on_stool: delta *= SEATED_RECOVERY
 	elif bed and bed.on_surface and posture == Posture.SUPINE: delta *= Bed.SUPINE_RECOVERY
-	if body.breathless: delta *= 0.6
+	if body.trait_of("breathless") > 0: delta *= 0.6
 	if body.collar_charm == Charm.BREATH: delta *= 0.9
 	stamina += (BASE_REST_RECOVERY + strength * RECOVERY_PER_STRENGTH) * delta * (1.0 + breathing_bonus()) * (1.0-Terms.factor("rest"))
 
@@ -3126,7 +3130,7 @@ func approach_delay() -> float:
 func steady_interaction(active: bool) -> void:
 	_interaction_axis = Vector2.ZERO
 	if not active or zipper_hook or _gripped_move.is_valid(): return
-	if not (body.feet_bound or body.arm_grade > 0 or body.leg_impairment > 0 or uses_scoot() or uses_standing_hop()): return
+	if not (body.trait_of("feet_bound") > 0 or body.trait_of("arm_bound") > 0 or body.trait_of("leg_bound") > 0 or uses_scoot() or uses_standing_hop()): return
 	# Finish any committed step. Suppress only the direction held on approach.
 	_cancel_windup()
 	pointer_steering = false

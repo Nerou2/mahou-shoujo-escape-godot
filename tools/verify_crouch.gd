@@ -250,7 +250,7 @@ func _leg_fall_gain(p: Actor, free_gain: float) -> void:
 	for grade in 4:
 		if grade > 0:
 			p.body.equip_binding([&"mid_thigh", &"mid_calf", &"sole"][grade - 1])
-		check(p.body.leg_grade() == grade, "fall: leg fixture %d" % grade)
+		check(p.body.trait_of("leg_bound") == grade, "fall: leg fixture %d" % grade)
 		var expected: float = free_gain * [1.0, 1.28 * 0.9, 1.56 * 0.9, 1.72 * 1.35][grade]
 		p.balance.clear()
 		p.stamina = p.stamina_limit

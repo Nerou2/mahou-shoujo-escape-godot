@@ -570,7 +570,7 @@ func show_equipment(body: Body, rope: UpperRope = null) -> void:
 	var can_spread := standard_front and not has_suit and not body.is_worn(&"mid_calf") and body.forefoot_binding_count == 0
 	var pose := 0
 	if ankle and ankle.kind == Body.Binding.Kind.LEATHER_ANKLE_CUFFS:
-		pose = 3 if body.ankles_together else (1 if can_spread else 2)
+		pose = 3 if body.trait_of("ankles_together") > 0 else (1 if can_spread else 2)
 	elif ankle and ankle.kind == Body.Binding.Kind.SHORT_ANKLE_SHACKLES:
 		pose = 5 if can_spread else 6
 	elif ankle and ankle.kind == Body.Binding.Kind.ANKLE_SHACKLES:

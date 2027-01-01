@@ -490,9 +490,9 @@ func _return_tool(item: Item, _at_side := false) -> void:
 	source.queue_redraw()
 
 func _refresh() -> void:
-	var level := player.body.blindfold_level
+	var level := player.body.trait_of("blinded")
 	shade_mask.visible = level > 0
-	if level:
+	if level > 0:
 		shade_mask.material.set_shader_parameter("viewer",player.get_global_transform_with_canvas().origin)
 		shade_mask.material.set_shader_parameter("radius",get_viewport_rect().size.y*Sight.RADII[level])
 		shade_mask.material.set_shader_parameter("darkness",Sight.DARKNESS[level])

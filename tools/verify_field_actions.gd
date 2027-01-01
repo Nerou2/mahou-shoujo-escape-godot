@@ -120,7 +120,7 @@ func check_full() -> void:
 	var body = stage.player.body
 	for slot in [&"above_knee",&"below_knee",&"sole",&"above_elbow",&"below_elbow",&"wrist"]:
 		body.equip_binding(slot,body.default_kind(slot),false,true,false,true,1.25)
-	check(body.arm_grade == 3 and body.fully_bound,"field: full restraint projection")
+	check(body.trait_of("arm_bound") == 3 and body.trait_of("leg_bound") == 3,"field: full restraint projection")
 	var calf = body.binding_at(&"below_knee")
 	calf.durability -= 1
 	var done := {}

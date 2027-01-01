@@ -54,11 +54,11 @@ func check_rules(p, sheet) -> void:
 	suit.receive_escape_damage(5000, Method.STRUGGLE, true)
 	body.apply_tool(Suit, Method.CUT, 10, true)
 	check(suit.durability == 999 and not body.take_off(Suit), "no damage or direct release")
-	check(body.arm_grade == 3 and body.leg_grade() == 3 and body.palm_finger_count == 2 and body.forefoot_binding_count == 0, "arms and legs bound, forefeet free")
+	check(body.trait_of("arm_bound") == 3 and body.trait_of("leg_bound") == 3 and body.palm_finger_count == 2 and body.forefoot_binding_count == 0, "arms and legs bound, forefeet free")
 	for id in [body.Status.Id.WRIST, body.Status.Id.PALM, body.Status.Id.FINGERS, body.Status.Id.ARMS_BOUND, body.Status.Id.LEGS_BOUND, body.Status.Id.ANKLE]:
 		check(id in body.active_effects, "suit effect " + str(id))
 	check(body.covered_by_suit(&"neck") and body.covered_by_suit(&"ankle") and not body.covered_by_suit(&"sole") and not body.covered_by_suit(&"mouth"), "neck to ankle coverage")
-	check(body.ankles_only and body.Status.Id.SOLE not in body.active_effects and body.Status.Id.TOES not in body.active_effects, "suit and ankle restraint still leave forefoot free")
+	check((bool(body.trait_of("ankles_together")) and body.forefoot_binding_count == 0) and body.Status.Id.SOLE not in body.active_effects and body.Status.Id.TOES not in body.active_effects, "suit and ankle restraint still leave forefoot free")
 	var wrist = body.binding_at(&"wrist")
 	var start: float = wrist.durability
 	body.apply_tool(&"wrist", Method.CUT, 20, true)
@@ -147,7 +147,7 @@ func rise_on_hook(p, hud) -> void:
 	var bar = hud.get_node("PostureControls")
 	var stand: Button = bar.buttons[p.Posture.STANDING]
 	bar._refresh_actions()
-	check(p.posture == p.Posture.CROUCHING and not p.has_back_support() and p.body.fully_bound, "neck: crouched beyond wall support")
+	check(p.posture == p.Posture.CROUCHING and not p.has_back_support() and p.body.trait_of("leg_bound") == 3, "neck: crouched beyond wall support")
 	check(not stand.disabled, "neck: latched zipper enables standing")
 	var at: Vector2 = p.global_position
 	var stamina: float = p.stamina
@@ -177,8 +177,8 @@ func run() -> void:
 	var panel = hud.console.portrait
 	var body = current_scene.player.body
 	body.equip_binding(Suit)
-	check(body.ankles_only and body.ankles_together and body.Status.Id.ANKLE in body.active_effects, "suit alone holds ankles together")
-	check(body.leg_grade() == 3 and body.Status.Id.LEGS_BOUND in body.active_effects, "suit still binds legs")
+	check(bool(body.trait_of("ankles_together")) and body.forefoot_binding_count == 0 and body.Status.Id.ANKLE in body.active_effects, "suit alone holds ankles together")
+	check(body.trait_of("leg_bound") == 3 and body.Status.Id.LEGS_BOUND in body.active_effects, "suit still binds legs")
 	var mover = current_scene.player
 	var hopping: bool = mover.uses_standing_hop()
 	check(mover.can_switch_gait(), "suit alone allows gait switch")
@@ -192,7 +192,7 @@ func run() -> void:
 		body.equip_binding(slot)
 		check(body.forefoot_binding_count == 1 and effect in body.active_effects and not mover.can_switch_gait(), "independent foot effect " + str(slot))
 		check(legs.get_shader_parameter(&"worn_slots") == 1 << body.LIMBS[1].find(slot), "suit shows only " + str(slot))
-		check(body.take_off(slot) and body.ankles_only and mover.can_switch_gait(), "foot item removable while suited " + str(slot))
+		check(body.take_off(slot) and (bool(body.trait_of("ankles_together")) and body.forefoot_binding_count == 0) and mover.can_switch_gait(), "foot item removable while suited " + str(slot))
 		check(legs.get_shader_parameter(&"worn_slots") == 0, "suit clears " + str(slot))
 	body.equip_binding(&"sole", State.Binding.Kind.FINE_ROPE, false, false, false, true, 0.0, -1, true)
 	body.equip_binding(&"toes", State.Binding.Kind.TOE_CUFFS)
@@ -204,7 +204,7 @@ func run() -> void:
 	body.equip_binding(&"footwear")
 	check(legs.get_shader_parameter(&"wearing_heels") and legs.get_shader_parameter(&"worn_slots") == 0, "suit shows shoes replacing both bands")
 	check(body.take_off(&"footwear") and not legs.get_shader_parameter(&"wearing_heels"), "suit clears shoes")
-	check(body.open_zipper(Suit) and not body.fully_bound and not body.feet_bound, "suit releases leg and ankle effects")
+	check(body.open_zipper(Suit) and not body.trait_of("leg_bound") == 3 and not bool(body.trait_of("feet_bound")), "suit releases leg and ankle effects")
 	body.equip_binding(&"wrist")
 	body.equip_binding(&"ankle")
 	body.equip_binding(&"mouth")

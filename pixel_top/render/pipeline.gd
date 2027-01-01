@@ -358,7 +358,7 @@ func _frame() -> void:
 	shader.set_shader_parameter("pan",velocity)
 	shader.set_shader_parameter("jitter",jitter)
 	shader.set_shader_parameter("valid",valid)
-	shader.set_shader_parameter("low_visibility",stage.player.body.blindfold_level > 0 or Terms.rank("dark")>0)
+	shader.set_shader_parameter("low_visibility",stage.player.body.trait_of("blinded") > 0 or Terms.rank("dark")>0)
 	var write := frame%2
 	history[1-write].render_target_update_mode = SubViewport.UPDATE_DISABLED
 	history[write].render_target_update_mode = SubViewport.UPDATE_ALWAYS

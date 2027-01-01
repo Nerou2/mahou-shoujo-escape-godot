@@ -94,8 +94,8 @@ static func uses_overhead(pose: int) -> bool:
 
 static func _pose_row(body: Actor.Body, include_legs := true) -> int:
 	if not body: return 0
-	var arms := body.arm_grade > 0 or body.upper_rope != null or body.is_worn(&"shoulder_left") or body.is_worn(&"shoulder_right")
-	var legs := include_legs and (body.leg_grade() > 0 or body.is_worn(&"ankle"))
+	var arms: bool = body.trait_of("arm_bound") > 0 or body.upper_rope != null or body.is_worn(&"shoulder_left") or body.is_worn(&"shoulder_right")
+	var legs: bool = include_legs and (body.trait_of("leg_bound") > 0 or body.is_worn(&"ankle"))
 	return int(arms) + 2 * int(legs)
 
 static func base_sheet(style: int, pose: int) -> Texture2D:
@@ -118,7 +118,7 @@ static func draw_actor(canvas: Node2D, pose: int, heading: float, center: Vector
 	if top_down:
 		var player := body.get_parent() as Actor
 		var base := Transform2D(-canvas.global_rotation,center)*motion*Transform2D(0,Vector2.ONE*pixel_size*OVERHEAD_SCALE,0.0,Vector2.ZERO)
-		overhead.draw(canvas,base,heading,stride,row,body.fully_bound,jumping,pr4,Outfit.pearl,transformed,player.build.progress.wears_santa_hat)
+		overhead.draw(canvas,base,heading,stride,row,body.trait_of("leg_bound") == 3,jumping,pr4,Outfit.pearl,transformed,player.build.progress.wears_santa_hat)
 		return
 	if pr4 and stride and (lying or (row & 2 and not jumping)):
 		center += Vector2.UP.rotated(-canvas.global_rotation) * pixel_size
@@ -366,7 +366,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, -global_rotation, Vector2(1.0, 0.46))
 			draw_circle(Vector2.ZERO, RIM_RADIUS, Color("#19203465"), true, -1, true)
 		if Actor.Inventory.is_hand(player.inventory.selected) or (player.inventory.hand_capacity == 0 and player.inventory.selected != Actor.Inventory.Slot.FEET):
-			var half_angle: float = Actor.HAND_HALF_ANGLE[player.body.arm_grade]
+			var half_angle: float = Actor.HAND_HALF_ANGLE[player.body.trait_of("arm_bound")]
 			var sources := Actor.Contact.hand_sources(pose, player.body.upper_back_method)
 			if player.body.upper_back_method == Actor.Contact.JACKET:
 				half_angle = PI * 0.5
