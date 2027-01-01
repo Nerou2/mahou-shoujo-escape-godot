@@ -259,14 +259,26 @@ func _retry_conversion() -> void:
 
 var profile_level: int
 
-func _select_profile(id: int) -> void:
+func _select_profile(id: int, pending := {}) -> void:
 	var imported := {}
 	var problem := Slots.import_profiles(imported)
+	var extra_problem := _apply_transfer_extras(pending, imported, "")
 	if imported.has(id):
 		var record := Slots.read(imported[id])
 		if record.has("data") and Slots.load_run(get_tree(),record.data,imported[id],record): return
 	if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
+	elif not extra_problem.is_empty(): get_tree().set_meta(&"load_error",extra_problem)
 	if get_tree().reload_current_scene() != OK: $Menu.show()
+
+# After the profiles are seeded into start runs, put an imported package's
+# wardrobe/bar into the run that belongs to the same profile. Extras for
+# profiles that were not seeded (run slots full or import failed) are dropped.
+func _apply_transfer_extras(pending: Dictionary, imported: Dictionary, problem: String) -> String:
+	for origin in pending:
+		if not imported.has(int(origin)): continue
+		var extra_problem: String = TransferPanel.apply_profile_extras(int(imported[int(origin)]),int(origin),pending[origin])
+		if not extra_problem.is_empty() and problem.is_empty(): problem = extra_problem
+	return problem
 
 func _add_profile_switch(profile: Build.Progress) -> void:
 	var button := Button.new()
@@ -362,13 +374,15 @@ func _make_navigation() -> void:
 				portable.open_from_manager(panel.current_replaced)
 			, CONNECT_ONE_SHOT)
 		panel.slot_changed.connect(func(id: int):
+			var pending: Dictionary = panel.take_pending_extras()
 			panel.queue_free()
-			_select_profile(id)
+			_select_profile(id, pending)
 		)
 		panel.closed.connect(func():
 			# Refresh cached progress and opening rules after replacing the active profile.
 			var imported := {}
 			var problem := Slots.import_profiles(imported)
+			problem = _apply_transfer_extras(panel.take_pending_extras(), imported, problem)
 			if not problem.is_empty(): get_tree().set_meta(&"load_error",problem)
 			if panel.current_replaced or imported or not problem.is_empty():
 				if get_tree().reload_current_scene() != OK: $Menu.show()

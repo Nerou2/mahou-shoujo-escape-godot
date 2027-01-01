@@ -16,6 +16,8 @@ const ROOT := "user://save_transfer/"
 const ZIP_NAME := "save_transfer.zip"
 const MAX_BYTES := 64 * 1024 * 1024
 const NAMES := [Profile.SAVE_PREFIX + "escape_progress.cfg", Profile.SAVE_PREFIX + "talents.cfg", Profile.SAVE_PREFIX + "talents_slots.cfg", Profile.SAVE_PREFIX + "talents_terms.cfg"]
+# Optional profile fields that only live inside a run's embedded profile snapshot.
+const EXTRAS := ["wardrobe", "bar"]
 const PRESET := [Profile.SAVE_PREFIX + "escape_progress_preset.cfg", Profile.SAVE_PREFIX + "talents_preset.cfg", Profile.SAVE_PREFIX + "talents_preset_slots.cfg", Profile.SAVE_PREFIX + "talents_preset_terms.cfg"]
 # 0.04 exported the ordinary names even when the source was a preset.
 const OLD_NAMES := ["g2_escape_progress.cfg", "g2_talents.cfg", "g2_talents_slots.cfg", "g2_talents_terms.cfg"]
@@ -51,6 +53,8 @@ var overwrite_button: Button
 var confirm_button: Button
 var cancel_button: Button
 var incoming: Dictionary = {}
+var incoming_extras: Dictionary = {}
+var pending_extras: Dictionary = {}
 var import_number: int = 0
 var target_slot: int = -1
 var restore_button: Button
@@ -354,6 +358,7 @@ func _confirm_restore() -> void:
 		contents[NAMES[i]] = bytes
 	if not _valid_contents(contents): return
 	if not _replace_set(0, contents, WriteMode.RESTORE_PERSONAL): return
+	pending_extras.erase(0)
 	if current_slot == 0: current_replaced = true
 	var message: String = tr("已恢复个人档上一版本（%d 个文件）。备份保持不变。") % contents.size()
 	_status("已恢复个人档上一版本")
@@ -690,11 +695,24 @@ func _write_export(path: String, number: int) -> bool:
 		_log("  + %s  %d B" % [NAMES[i], cfg.size()])
 	if files.is_empty(): return _fail(label + tr(" 为空，没有可导出的文件"))
 	if not entries.has(NAMES[0]): return _fail("尚无养成进度，暂时无法导出")
+	var extras: Dictionary = {}
+	if snapshot:
+		# wardrobe (current look) and bar (skill bar order) exist only in the run's
+		# embedded profile snapshot; the four legacy cfg files do not carry them.
+		for key in EXTRAS:
+			if not snapshot.has(key) or not snapshot[key] is Dictionary: continue
+			var extra_cfg := ConfigFile.new()
+			Profile.Session.unpack(extra_cfg, snapshot[key])
+			var extra_text := extra_cfg.encode_to_text()
+			var extra_bytes := extra_text.to_utf8_buffer()
+			extras[key] = {"size": extra_bytes.size(), "sha256": _sha(extra_bytes), "config": extra_text}
+			_log("  + profile.%s  %d B" % [key, extra_bytes.size()])
 	var manifest: Dictionary = {
 		"format": 1, "game": Profile.SAVE_GAME, "source_slot": id, "source_slot_name": slot_name(id),
 		"exported_at": Time.get_datetime_string_from_system(), "godot": Engine.get_version_info()["string"],
 		"os": OS.get_name(), "files": files,
 	}
+	if not extras.is_empty(): manifest["profile_extras"] = extras
 	entries["manifest.json"] = JSON.stringify(manifest).to_utf8_buffer()
 	var temp := ROOT + "export_tmp.zip"
 	if not _pack(temp, entries):
@@ -758,6 +776,7 @@ func _read_import(path: String, number: int) -> bool:
 	reader.close()
 	if parsed.is_empty(): return false
 	incoming = parsed["contents"]
+	incoming_extras = parsed.get("extras", {})
 	import_number = number
 	var detail := PackedStringArray()
 	for key in incoming:
@@ -770,6 +789,12 @@ func _read_import(path: String, number: int) -> bool:
 			conversion.before, conversion.level, conversion.balance, conversion.coins, conversion.items, conversion.skills]
 		package_label.text += "
 天赋、勋章、历史和保底重置。旧局内存档不转换。"
+	if not incoming_extras.is_empty():
+		var extra_labels := PackedStringArray()
+		if incoming_extras.has("wardrobe"): extra_labels.append("外观选择")
+		if incoming_extras.has("bar"): extra_labels.append("技能栏顺序")
+		package_label.text += "\n另含：" + "、".join(extra_labels) + "（写入新生成的开局读档）"
+		_log("  附带 profile_extras：" + "、".join(extra_labels))
 	compat_label.text = _compat_text(import_report)
 	compat_box.visible = not compat_label.text.is_empty()
 	compat_label.visible = compat_box.visible
@@ -933,6 +958,14 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 		return {}
 	var old: bool = meta.game == "0.04"
 	var preset: bool = roles[0] in OLD_PRESET
+	var extras: Dictionary = {}
+	if meta.has("profile_extras"):
+		if old:
+			_fail("0.04 存档包不能包含 profile_extras")
+			return {}
+		var parsed_extras = _valid_extras(meta["profile_extras"])
+		if parsed_extras == null: return {}
+		extras = parsed_extras
 	for leaf in raw:
 		if old:
 			if (preset and (meta.source_slot != 1 or leaf not in OLD_PRESET)) or (not preset and leaf not in OLD_NAMES):
@@ -957,7 +990,7 @@ func _validate(reader: ZIPReader, sizes: Dictionary) -> Dictionary:
 	var source: String = "预设档（旧格式）" if legacy_preset else "未知来源（旧格式）"
 	if meta.has("source_slot"): source = "养成进度" if meta.source_slot == 1 else meta.source_slot_name
 	if old: source = meta.source_slot_name
-	return {"contents": contents, "source": source,
+	return {"contents": contents, "extras": extras, "source": source,
 		"time": meta.get("exported_at", "无导出时间")}
 
 # Only run after checking every member, including the optional configs that will
@@ -980,6 +1013,80 @@ func _convert_previous(contents: Dictionary) -> Dictionary:
 	if not _valid_contents(result): return {}
 	conversion = report
 	return result
+
+# Optional manifest["profile_extras"]: {"wardrobe": {size, sha256, config}, "bar": {...}}.
+# wardrobe/bar only exist inside a run's embedded profile snapshot, not in the four
+# legacy cfgs. Returns the packed ConfigFile sections, or null after reporting why.
+func _valid_extras(value) -> Variant:
+	if not (value is Dictionary):
+		_fail("profile_extras 必须是对象")
+		return null
+	var unsafe_value := RegEx.new()
+	if unsafe_value.compile("\\b(Object|Resource|SubResource|ExtResource)\\s*\\(") != OK:
+		_fail("配置检查初始化失败")
+		return null
+	var result: Dictionary = {}
+	for key in value:
+		if key not in EXTRAS:
+			_fail("未知的 profile_extras 字段 " + str(key))
+			return null
+		var row = value[key]
+		if not (row is Dictionary):
+			_fail("profile_extras 条目无效 " + str(key))
+			return null
+		var config_text = row.get("config")
+		var size_value = row.get("size")
+		var digest = row.get("sha256")
+		if not (config_text is String) or not (size_value is int or size_value is float) or int(size_value) != size_value or not (digest is String):
+			_fail("profile_extras 条目缺少 size/sha256/config " + str(key))
+			return null
+		var bytes: PackedByteArray = (config_text as String).to_utf8_buffer()
+		if int(size_value) < 0 or int(size_value) != bytes.size() or bytes.size() > MAX_BYTES or _sha(bytes) != digest:
+			_fail("profile_extras 大小或 SHA-256 不符 " + str(key))
+			return null
+		var text: String = bytes.get_string_from_utf8()
+		if text.to_utf8_buffer() != bytes or unsafe_value.search(text) != null:
+			_fail("配置含有不支持的编码或对象 " + key)
+			return null
+		var cfg := ConfigFile.new()
+		if cfg.parse(text) != OK:
+			_fail("配置无法读取 " + key)
+			return null
+		var sections: Dictionary = Profile.Session.pack(cfg)
+		if not _valid_extra_sections(String(key), sections): return null
+		result[String(key)] = sections
+	return result
+
+# Same shape rules Profiles.valid() applies, limited to one optional key.
+func _valid_extra_sections(key: String, sections: Dictionary) -> bool:
+	for section in sections:
+		if not (section is String) or not (sections[section] is Dictionary):
+			_fail("附带配置结构无效 " + key)
+			return false
+		for field in sections[section]:
+			if not (field is String) or field.is_empty():
+				_fail("附带配置字段无效 " + key)
+				return false
+	if key == "wardrobe":
+		var outfit = sections.get("portrait")
+		if not (outfit is Dictionary) or not (outfit.get("home_casual") is bool) or outfit.get("pearl") not in [false,true,"skin"]:
+			_fail("外观配置字段无效")
+			return false
+		if not (outfit.get("suit_black", false) is bool):
+			_fail("外观配置字段无效")
+			return false
+		for field in ["iron_skin","home_skin","health_skin"]:
+			if not (outfit.get(field,&"") is StringName):
+				_fail("外观配置字段无效")
+				return false
+	elif key == "bar":
+		for section in sections:
+			for field in sections[section]:
+				var order = sections[section][field]
+				if not (order is PackedStringArray) or order.size() > 256:
+					_fail("技能栏顺序字段无效")
+					return false
+	return true
 
 func _valid_contents(contents: Dictionary, converting := false) -> bool:
 	if not contents.has(NAMES[0]): return _fail("缺少养成进度文件")
@@ -1043,6 +1150,7 @@ func _reset_placement() -> void:
 	result_box.hide()
 	result_label.text = ""
 	incoming = {}
+	incoming_extras = {}
 	import_report = {}
 	conversion = {}
 	compat_label.text = ""
@@ -1433,6 +1541,10 @@ func _commit_import(id: int, overwrite: bool) -> void:
 		_fail("0.05 读档位已满，请先腾出一个手动存档位", "读档位已满，未写入")
 		return
 	if not _replace_set(id, incoming, WriteMode.OVERWRITE if overwrite else WriteMode.NEW_SLOT): return
+	if incoming_extras.is_empty():
+		pending_extras.erase(id)
+	else:
+		pending_extras[id] = incoming_extras.duplicate(true)
 	var count: int = incoming.size()
 	var message: String
 	if overwrite:
@@ -1450,6 +1562,29 @@ func _commit_import(id: int, overwrite: bool) -> void:
 	_log("[%d] PASS %s" % [import_number, message])
 	_status((tr("已覆盖") if overwrite else tr("已放入")) + tr(slot_name(id)))
 	_show_result(id, message + tr("\n是否切换到这个档案？"))
+
+# wardrobe/bar parsed from imported packages, keyed by profile slot (0..4).
+# The title screen takes this once, right before it seeds the profiles into runs.
+func take_pending_extras() -> Dictionary:
+	var result: Dictionary = pending_extras
+	pending_extras = {}
+	return result
+
+# Write imported wardrobe/bar into the freshly seeded start run of that profile.
+# Returns an empty string on success, or a user-facing problem. The revision
+# check keeps a concurrently changed run from being overwritten.
+static func apply_profile_extras(number: int, origin: int, extras: Dictionary) -> String:
+	if extras.is_empty(): return ""
+	if number < 1 or number > Saves.COUNT or origin < 0 or origin > MAX_SLOT: return "附带配置无法写入新开局读档"
+	var record: Dictionary = Saves.read(number)
+	if not record.has("data") or not record.data.has("profile"): return "新开局读档不存在，无法写入附带配置"
+	var data: Dictionary = record.data.duplicate(true)
+	if int(Profile.run_slot(data)) != origin or not data.get("start", false): return "新开局读档与导入档案不符，未写入附带配置"
+	for key in EXTRAS:
+		if extras.has(key): data.profile[key] = (extras[key] as Dictionary).duplicate(true)
+	if not Saves.Profiles.valid(data): return "附带配置与开局读档不兼容，未写入"
+	if not Saves.write(number, data, record): return "附带配置写入开局读档失败"
+	return ""
 
 func _has_dialog() -> bool:
 	return placement.visible or result_box.visible or delete_box.visible or restore_box.visible
