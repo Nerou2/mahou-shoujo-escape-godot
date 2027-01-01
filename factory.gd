@@ -1800,7 +1800,7 @@ func _physics_process(delta:float)->void:
 			perception.survey_changed.emit()
 	if not debug_factory and _shown_inspection!=$PatrolEncounter.inspection_seconds:_refresh_counter()
 	_update_minimap(hud)
-	if not escaped and (not exit_gate.verification_time.is_valid() or exit_gate.phase!=AccessDoor.Phase.SECURED) and exit_gate.to_local(player.global_position).y < -21.8*MapFloor.PLAN_SCALE and $Floor.location_at(player.position)==exit_gate.get_meta(&"room"):
+	if not escaped and $Floor.location_at(player.position)==exit_gate.get_meta(&"room") and exit_gate.has_passed_exit(player):
 		_finish_escape()
 	if not escaped and not hardcore and not debug_factory and run_seconds >= _next_autosave:
 		# Let movement, custody and inventory changes finish before taking the snapshot.

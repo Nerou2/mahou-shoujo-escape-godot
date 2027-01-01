@@ -78,10 +78,24 @@ func break_panel() -> void:
 	enemy_access = true
 	super()
 
+# Older saves may already be past the gate with the panel closed.
+# The saved reader side still identifies the accepted outward trip.
+func exit_cleared() -> bool:
+	if not verification_time.is_valid() and enemy_access: return true
+	if verification_left > 0 or _entry_side == 0: return false
+	return phase != Phase.SECURED or _entry_side > 0
+
+func has_passed_exit(actor: Actor) -> bool:
+	if verification_time.is_valid() and not exit_cleared(): return false
+	# Reuse the closing sensor so the trailing edge follows posture and facing.
+	return to_local(actor.global_position).y < 0.0 and not _in_doorway(actor)
+
 func advance(delta: float, actor: Actor) -> void:
+	var offset := to_local(actor.global_position)
+	if phase == Phase.SECURED and verification_left <= 0 and offset.y >= 0:
+		_entry_side = 0
 	if enemy_access:
 		return
-	var offset := to_local(actor.global_position)
 	if verification_left > 0:
 		verification_paused = actor.being_escorted or not (_in_sensor(offset) or front.in_front(actor) or back.in_front(actor))
 		if verification_paused: return
@@ -193,6 +207,7 @@ func _show_verification() -> void:
 	reader.display(1.0 - verification_left / _verification_total, false)
 
 func reset_verification() -> void:
+	_entry_side = 0
 	if verification_left <= 0: return
 	verification_left = 0.0
 	verification_paused = false

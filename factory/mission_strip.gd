@@ -43,7 +43,7 @@ func _update_cargo() -> void:
 	_update_goal()
 
 func _process(_delta: float) -> void:
-	var cleared := exit.enemy_access or exit.phase != Gate.Phase.SECURED
+	var cleared := exit.exit_cleared()
 	var seconds := ceili(exit.verification_left)
 	if cleared != _open or seconds != _check_seconds or _paused != exit.verification_paused:
 		_open = cleared

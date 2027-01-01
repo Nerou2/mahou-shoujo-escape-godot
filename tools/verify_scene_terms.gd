@@ -147,7 +147,9 @@ func verification() -> void:
 	stage.finish_box_pickup(vault,card)
 	swipe()
 	check(gate.verification_left==8.0 and not gate.opened,"eight seconds without archive paper")
+	check(not gate.exit_cleared(),"card scan alone does not clear verification")
 	gate.reset_verification()
+	check(not gate.exit_cleared(),"cancelled verification cannot grant passage")
 	var paper:Stage.Actor.Item=stage.archive_papers.front()
 	for box in stage.containers:
 		if paper in box.loot:
@@ -167,7 +169,46 @@ func verification() -> void:
 	gate.advance(7.0,p)
 	check(gate.verification_paused and gate.verification_left==1.5,"leaving pauses check")
 
+func exit_after_inspection() -> void:
+	const Actions := preload("res://factory/field_actions.gd")
+	var gate:=stage.exit_gate
+	var patrol:=stage.get_node("PatrolEncounter")
+	var drone=patrol.units[0]
+	var result:=Actions.perform(patrol,drone,40,2,{},"travel")
+	check(result.get("consumes_stock",false) and not p.body._worn.is_empty(),"drone adds a restraint")
+	gate.advance(1.0,p)
+	check(gate.phase==gate.Phase.WAITING,"door opens fully")
+	var outward:=gate.global_transform.y.normalized()*-1.0
+	p.perform_motion(outward*12.75)
+	stage._physics_process(0.016)
+	check(not stage.escaped,"verified actor still on the hall side")
+	p.perform_motion(outward*6.0)
+	stage._physics_process(0.016)
+	check(not stage.escaped,"verified actor partly through the gate")
+	# Simulate an older save on the landing, where the panel has already closed.
+	p.perform_motion(outward*12.25)
+	p.force_update_transform()
+	for tick in 90: gate.advance(1.0/60,p)
+	stage.mission._process(0.016)
+	check(gate.phase==gate.Phase.SECURED,"closed gate on the landing")
+	check(stage.mission.objective=="从大门撤离","keep the exit objective after closing")
+	var landing:=p.global_position
+	var reader:=gate.reader_state(p)
+	p.global_position=gate.to_global(Vector2(0,40))
+	gate.advance(0.016,p)
+	check(not gate.exit_cleared(),"returning to the hall clears the trip")
+	p.global_position=landing
+	gate.restore_reader(reader,p)
+	gate.reset_verification()
+	check(not gate.exit_cleared(),"custody clears a completed check")
+	gate.restore_reader(reader,p)
+	stage._physics_process(0.016)
+	check(stage.escaped and stage.report.visible and stage.report.saved,"settle after the door closes")
+	paused=false
+
 func run() -> void:
+	Stage.Progress.profile_prefix = "user://scene_terms_%d_" % Time.get_ticks_usec()
+	Stage.Progress.storage_path = Stage.Progress.profile_prefix+"progress.cfg"
 	Stage.InterfaceOptions.foundry=true
 	State.Alert.initial=0
 	set_meta(Terms.PENDING,Selected)
@@ -200,6 +241,7 @@ func run() -> void:
 		p.global_position=gate.to_global(Vector2(0,13))
 		gate.advance(1.6,p)
 		check(gate.phase==gate.Phase.OPENING and not gate.verification_left,"resume and open after remaining time")
+		exit_after_inspection()
 	else:
 		check(false,"load scene terms")
 	unload_current_scene()
