@@ -7,6 +7,7 @@ const Build := preload("res://player/talent_build.gd")
 const Terms := preload("res://factory/terms.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Art := preload("res://pixel_top/residence/interior.gd")
+const Passage := preload("res://factory/scene_passage.gd")
 const Report := preload("res://factory/escape_report.gd")
 var failures := 0
 var checks := 0
@@ -26,6 +27,9 @@ func run():
 	Progress.storage_path = base+"_profile.cfg"
 	Build.storage_path = base+"_build.cfg"
 	var b := Build.new()
+	var tapes := b.progress.tapes.duplicate()
+	tapes[&"miracle"] = Build.Skills.thresholds(&"miracle").back()
+	check(b.progress._commit(b.progress.archive.duplicate(true),tapes),"unlock rank three for home")
 	b.points = Vector3i(2,0,10)
 	b.sensitivity.clear()
 	b.adjust_sensitivity(&"sole",b.sensitivity_remaining())
@@ -139,7 +143,7 @@ func run():
 	var pose: int = p.posture
 	var rules := Terms.active.duplicate()
 	p.miracle_time = .2
-	p.body.miracle_rank = 1
+	p.body.miracle_rank = 3
 	p.body.settle_equipment()
 	ring._physics_process(10.98)
 	check(not stage.escaped,"requires full 15 seconds")
@@ -152,9 +156,11 @@ func run():
 	check(p.posture==pose and is_equal_approx(p.marker.rotation,.5),"posture and direction")
 	check(p.stamina==11 and p.mana==7 and p.pleasure.value==37,"live meters")
 	check(State._actor(p).wear==worn,"worn gear")
+	check(p.starlight==100 and home.miracle.button.visible,"full home charge during returning form")
 	check(p.miracle_time>0 and not home.hub.can_depart(),"temporary transformation keeps gear")
 	var report = home.hub.get_parent().get_child(-1)
 	check(report is Report and report.visible and report.saved and report.summary.terms==rules,"report on arrival")
+	check(report.cargo.gate_patterns.is_empty() and report.progress.cabinet().is_empty(),"teleport keeps worn gear without collecting it")
 	check(report.cargo.lost_pockets==2 and report.cargo.supplies.get("capsule/0")==1 and not report.cargo.supplies.has("knife/0"),"first occupied slot only")
 	check(not report.restart.visible and not report.map.visible,"home controls")
 	report.home.pressed.emit()
@@ -162,15 +168,74 @@ func run():
 	check(not paused and current_scene == home and p.can_process(),"close resumes home")
 	for i in 20: await physics_frame
 	check(p.miracle_time==0.0 and not p.body.miracle_rank and p.body.has_bindings(),"form expires at home")
+	check(p.starlight==100 and not home.miracle.button.disabled,"arrival charge remains after form expires")
 	for rank in 4:
 		await check_shipment(path,rank,false)
 	await check_shipment(path,3,true)
+	await check_home_miracle()
 	unload_current_scene()
 	await process_frame
 	for file in [Progress.storage_path,Build.storage_path]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	print("CIRCLE ",checks," checks ",failures," failures")
 	quit(int(failures>0))
+
+func check_home_miracle() -> void:
+	# Start without the random restraints carried back by the circle or surrender.
+	remove_meta(Passage.rescue_key())
+	change_scene_to_file(Passage.HOME)
+	await scene_changed
+	await physics_frame
+	var home = current_scene
+	var p = home.player
+	var body = p.body
+	var button: Button = home.hud.transformation_button
+	check(button.is_visible_in_tree() and not button.disabled,"home transform button ready")
+	var profile = p.build.progress
+	var before: Array = profile.cabinet().duplicate(true)
+	var patterns := []
+	body.equip_binding(&"mouth",body.Binding.Kind.BALL_GAG)
+	body.equip_binding(&"wrist",body.Binding.Kind.BELT)
+	body.equip_binding(&"above_knee",body.Binding.Kind.BELT,false,false,true)
+	body.equip_binding(&"ankle",body.Binding.Kind.BELT,false,true,true,true)
+	for slot in [&"mouth",&"wrist",&"above_knee",&"ankle"]:
+		var pattern := Progress.Collection.pattern(slot,body.binding_at(slot))
+		check(pattern not in patterns and pattern not in before,"distinct new pattern for %s" % slot)
+		patterns.append(pattern)
+	check(body._worn.size()==4 and body.binding_at(&"ankle").has_lock,"three unlocked items and a locked ankle")
+	button.pressed.emit()
+	check(p.starlight==0 and body.miracle_rank==3 and not home.hub.can_depart(),"transform spends charge without removing gear")
+	check(profile.cabinet()==before,"masking gear does not collect it")
+	home._reload_overlay()
+	await process_frame
+	check(home.hud.transformation_button.is_visible_in_tree() and p.starlight==0 and body.miracle_rank==3,"rebuild keeps active form and spent charge")
+	home.hud.transformation_button.pressed.emit()
+	check(p.finale_time>0,"home finale activated")
+	for i in 300:
+		if not p.miracle_time: break
+		await physics_frame
+	check(p.miracle_time==0 and p.finale_time==0 and body._worn.size()==1 and body.is_worn(&"ankle"),"home finale leaves locked item")
+	var saved := Progress.new().cabinet()
+	check(saved.size()==before.size()+3 and not saved.has(patterns[3]),"only removed patterns enter cabinet")
+	for entry in patterns.slice(0,3):
+		check(saved.count(entry)==1,"home finale pattern saved once %s" % entry.slot)
+	check(p.starlight==0 and home.miracle.button.disabled,"no refill on finale")
+	check(Slots.load_run(self,State.capture(home)),"reload home after finale")
+	await scene_changed
+	home = current_scene
+	check(home.player.starlight==0 and home.miracle.button.disabled and home.player.build.progress.cabinet()==saved,"home save preserves spent charge and collection")
+	home.player.body.remove_binding(&"ankle")
+	home.miracle.gain(100)
+	home.miracle.button.pressed.emit()
+	check(home.player.miracle_time>0 and home.hub.can_depart(),"depart transformed")
+	if not home.hub.can_depart(): return
+	home.hub.depart()
+	home.hub.get_child(-1).confirmed.emit()
+	await scene_changed
+	var next = current_scene.player
+	check(not next.body.at_home and next.strength==next.build.points.x+next.build.skill(&"power") and next.magic_proficiency==next.build.points.z,"factory stats have no home transformation bonus")
+	check(next.starlight==0 and next.miracle_time==0 and next.body.miracle_rank==0 and next.build.skill(&"miracle")==3,"new run has independent charge and form")
+	check(Engine.time_scale==1.0,"home intro speed reset on departure")
 
 # Follow real withdrawals through the scene switch and reopen the saved profile.
 func check_shipment(path: String, rank: int, surrender: bool) -> void:
@@ -213,6 +278,7 @@ func check_shipment(path: String, rank: int, surrender: bool) -> void:
 	await scene_changed
 	var home = current_scene
 	var saved := Progress.new()
+	check(home.player.starlight==100 and home.miracle.button.visible,"full home charge, surrender %s" % surrender)
 	check(saved.archive.stock == expected,"warehouse %d surrender %s: %s" % [rank,surrender,saved.archive.stock])
 	if surrender:
 		check(not paused and home.player.bed.on_surface,"surrender returns to bed")

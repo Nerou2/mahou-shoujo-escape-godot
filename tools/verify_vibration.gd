@@ -456,6 +456,8 @@ func run() -> void:
 	b.nipple_rings = true
 	check(not p.escape.can_untie(Slot),"hands needed")
 	var panel = current_scene.get_node("Overlay/Location/BodyInspector")
+	var sidebar = panel.get_parent().console
+	sidebar._peek(true)
 	panel._select(Slot)
 	await process_frame
 	check(panel.motor_label.visible and panel.ratings.visible and panel.ratings.percent == ceili(100.0*b.motor.charge/b.motor.capacity) and panel.ratings.rows.has("剩余电量") and not panel.motor_label.text.contains("电量") and not panel.struggle_meter.visible,"equipment charge readout")
@@ -464,7 +466,16 @@ func run() -> void:
 		b.motor.charge = b.motor.capacity * sample[0] / 100.0
 		panel._motor_readout()
 		check(panel.ratings.rows["剩余电量"] == sample[1] and panel.ratings.percent == sample[0], "live battery %d" % sample[0])
+		check(panel.hud_charge.is_visible_in_tree() and panel.hud_charge.text == "%d%%" % sample[0], "HUD charge %d" % sample[0])
 	b.motor.charge = original_charge
+	panel._select(&"wrist")
+	check(not panel.hud_charge.visible, "no HUD battery on a non-powered item")
+	panel._select(Slot)
+	panel._open()
+	check(panel.ratings.is_visible_in_tree() and not panel.hud_charge.visible, "detail shows the battery only in ratings")
+	panel._close()
+	sidebar._peek(true)
+	check(panel.hud_charge.is_visible_in_tree() and panel.hud_charge.text == "%d%%" % ceili(100.0*original_charge/b.motor.capacity), "HUD charge restored after detail")
 	panel.motor_mode.item_selected.emit(3)
 	check(b.motor.mode == 3, "whitebox mode picker")
 	await _check_qte(p,seed_value)

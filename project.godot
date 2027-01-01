@@ -82,7 +82,7 @@ use_remote={
 
 transfer_item={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":84), Object(InputEventJoypadButton,"device":-1,"button_index":0)]
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":0)]
 }
 
 discard_item={

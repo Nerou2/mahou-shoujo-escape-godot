@@ -124,12 +124,12 @@ func _refresh(message: String = "") -> void:
 	for group in tabs:
 		var count := 0
 		for id in Keys.Groups[group]:
-			if Keys.bindings[id] != Keys.defaults[id]: count += 1
+			if id in buttons and Keys.bindings[id] != Keys.defaults[id]: count += 1
 		tabs[group].text = group if count == 0 else "%s · %d" % [tr(group),count]
 	for action in buttons:
 		restores[action].visible = listening == &"" and pending.is_empty() and Keys.bindings[action] != Keys.defaults[action]
 		var waiting: bool = listening == action or (pending.has(action) and pending[action] != Keys.bindings[action])
-		var label := tr(Keys.label(action))
+		var label := tr(Keys.key_name(Keys.bindings[action]))
 		var cap: Label = caps[action]
 		cap.text = label
 		if waiting and pending.is_empty():
@@ -304,7 +304,7 @@ func _propose(code: int) -> void:
 		stop()
 		return
 	var other := Keys.conflict(Keys.bindings, listening, code)
-	if other != &"" and Keys.bindings[listening] in Keys.MarkerButtons:
+	if other != &"" and (Keys.bindings[listening] == KEY_NONE or Keys.bindings[listening] in Keys.MarkerButtons):
 		_flash(listening,Color("#ff817d"))
 		status.text = tr("该键已用于「%s」") % tr(Keys.labels[other])
 		return

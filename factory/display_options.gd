@@ -15,6 +15,7 @@ static var settings_path := "user://display.cfg":
 		marker_style = _saved_marker()
 		overhead_standing = _saved_overhead()
 		scene_quality = _saved_quality()
+		Engine.max_fps = _saved_frame_limit()
 		ui_percent = _saved_percent()
 		hud_opacity = _saved_opacity()
 		auto_fold = _saved_toggle("auto_fold",true)
@@ -29,6 +30,7 @@ static var settings_path := "user://display.cfg":
 const BORDERLESS := Vector2i.ZERO
 const EXCLUSIVE := Vector2i(-1, -1)
 
+const FRAME_LIMITS := [60, 90, 120, 144, 0]
 const UI_SIZES := [80, 90, 100, 110, 120]
 # Position is a fraction of the available travel, so edges survive resizing.
 const DEFAULT_MAP := Vector3(0, 1, 1)
@@ -44,6 +46,7 @@ static var health_skin := Skins.CASUAL
 static var minimap_layout := _saved_minimap()
 
 static func _static_init() -> void:
+	Engine.max_fps = _saved_frame_limit()
 	Skins.healthy = _saved_toggle("healthy",false)
 
 static func _saved_toggle(key: String, fallback: bool) -> bool:
@@ -57,6 +60,12 @@ static func _saved_opacity() -> Vector2i:
 	if cfg.load(settings_path) != OK: return full
 	var value: Variant = cfg.get_value("interface","hud_opacity",full)
 	return value.clamp(Vector2i.ZERO,full) if value is Vector2i else full
+
+static func _saved_frame_limit() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK: return 60
+	var limit: Variant = cfg.get_value("window","max_fps",60)
+	return limit if limit is int and limit in FRAME_LIMITS else 60
 
 static func _saved_percent() -> int:
 	var cfg := ConfigFile.new()
@@ -224,6 +233,9 @@ static func store_option(section: String, key: String, value: Variant) -> bool:
 		overhead_standing = value
 	elif section == "map" and key == "lighting":
 		scene_quality = value
+	elif section == "window" and key == "max_fps":
+		if not value is int or value not in FRAME_LIMITS: return false
+		Engine.max_fps = value
 	elif section == "interface" and key == "percent":
 		ui_percent = value
 	elif section == "interface" and key == "hud_opacity":

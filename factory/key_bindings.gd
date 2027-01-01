@@ -18,7 +18,7 @@ const Groups := {
 	},
 	"战斗": {
 		&"punch":"近身打 / 波动拳", &"kick":"飞踢", &"cast_bolt":"魔法弹",
-		&"cast_perception":"感知术", &"cycle_findings":"切换感知目标",
+		&"cast_perception":"感知术", &"cycle_findings":"切换感知目标", &"miracle":"变身 / 星光终幕",
 	},
 	"法术栏": {
 		&"spell_1":"法术栏 1", &"spell_2":"法术栏 2", &"spell_3":"法术栏 3", &"spell_4":"法术栏 4",
@@ -32,7 +32,7 @@ const Groups := {
 const SpellKeys := [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_MINUS]
 # Negative codes distinguish mouse buttons from physical keyboard keys.
 const MarkerButtons := {-MOUSE_BUTTON_MIDDLE:"鼠标中键", -MOUSE_BUTTON_XBUTTON1:"鼠标侧键 1", -MOUSE_BUTTON_XBUTTON2:"鼠标侧键 2"}
-const Extra := {&"map_marker":-MOUSE_BUTTON_MIDDLE, &"interrupt":KEY_X, &"map":KEY_M, &"history":KEY_H, &"restart":KEY_R, &"trial_pause":KEY_P, &"pick_hit":KEY_SPACE, &"arm_struggle":KEY_SPACE, &"retry":KEY_R, &"reveal":KEY_V}
+const Extra := {&"transfer_item":KEY_NONE, &"miracle":KEY_T, &"map_marker":-MOUSE_BUTTON_MIDDLE, &"interrupt":KEY_X, &"map":KEY_M, &"history":KEY_H, &"restart":KEY_R, &"trial_pause":KEY_P, &"pick_hit":KEY_SPACE, &"arm_struggle":KEY_SPACE, &"retry":KEY_R, &"reveal":KEY_V}
 const Movement := [&"move_west",&"move_east",&"move_north",&"move_south"]
 # Shared with the expanded map. These shortcuts only compete with its toggle.
 const MapCommands := {
@@ -90,7 +90,7 @@ func reload_keys() -> void:
 				layout[&"map"] = candidate
 				break
 	# New field shortcuts must not displace existing custom bindings.
-	for action in [&"interrupt", &"arm_struggle"]:
+	for action in [&"interrupt", &"arm_struggle", &"miracle"]:
 		if saved is Dictionary and saved.has(String(action)): continue
 		for code in [Extra[action]] + range(KEY_A, KEY_Z + 1) + range(KEY_F1, KEY_F12 + 1):
 			if conflict(layout, action, code) == &"":
@@ -99,6 +99,7 @@ func reload_keys() -> void:
 	_apply(layout if valid(layout) else defaults)
 
 static func allowed(code: int, action: StringName = &"") -> bool:
+	if code == KEY_NONE: return action == &"transfer_item"
 	if action == &"map_marker":
 		if code in MarkerButtons: return true
 		if code in MapCommands: return false
@@ -137,10 +138,12 @@ func _apply(layout: Dictionary) -> void:
 		# Replace only the primary keyboard event. Keep arrow keys, dead zones and gamepad bindings.
 		var events: Array = ProjectSettings.get_setting("input/" + action).events
 		InputMap.action_erase_events(action)
-		var primary := InputEventKey.new()
-		primary.physical_keycode = layout[action]
-		InputMap.action_add_event(action, primary)
-		for i in range(1,events.size()):
+		if layout[action] != KEY_NONE:
+			var primary := InputEventKey.new()
+			primary.physical_keycode = layout[action]
+			InputMap.action_add_event(action, primary)
+		for i in events.size():
+			if i == 0 and events[i] is InputEventKey: continue
 			InputMap.action_add_event(action,events[i])
 	bindings = layout.duplicate()
 	spell_codes.clear()
@@ -151,9 +154,10 @@ static func code_of(event: InputEventKey) -> Key:
 	return event.physical_keycode if event.physical_keycode else event.keycode
 
 static func matches(event: InputEventKey, action: StringName) -> bool:
-	return code_of(event) == bindings.get(action)
+	return code_of(event) != KEY_NONE and code_of(event) == bindings.get(action)
 
 static func key_name(code: int) -> String:
+	if code == KEY_NONE: return "未绑定"
 	if code in MarkerButtons: return MarkerButtons[code]
 	if code >= KEY_EXCLAM and code <= KEY_ASCIITILDE: return String.chr(code)
 	match code:
@@ -181,7 +185,7 @@ static func fit_key(font: Font, text: String, width: float, points: int) -> int:
 	return points
 
 static func label(action: StringName) -> String:
-	return key_name(bindings[action])
+	return "" if bindings[action] == KEY_NONE else key_name(bindings[action])
 
 static func fall_code(event: InputEventKey) -> int:
 	for i in Movement.size():

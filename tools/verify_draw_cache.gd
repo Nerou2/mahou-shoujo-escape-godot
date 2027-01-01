@@ -127,6 +127,7 @@ func run() -> void:
 	archive.skin_pool.five = 89
 	check(Slots.write(9,skin_game),"seed skin RPG save")
 	await restore(9)
+	check(Progress.new().select_skin_up(Pool.Skins.SWIM),"persist UP in RPG slot")
 	check(Slots.checkpoint(10,State.capture(current_scene),{}),"fork skin draw")
 	var skin_ten := Progress.new().draw_prizes(10,true)
 	var skin_state := rewards(Progress.new())
@@ -135,6 +136,7 @@ func run() -> void:
 	check(rewards(Progress.new())==skin_state,"skin ownership and pity on disk")
 	await restore(9)
 	player = Progress.new()
+	check(Pool.Skins.target(player.archive.skin_pool)==Pool.Skins.SWIM,"original slot retains selected UP")
 	var skin_singles := []
 	for i in 10: skin_singles.append_array(player.draw_prizes(1,true))
 	check(skin_singles==skin_ten and rewards(player)==skin_state,"skin pool replay across sibling saves")

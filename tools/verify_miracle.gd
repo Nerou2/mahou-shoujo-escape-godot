@@ -40,6 +40,14 @@ func reload_stage(legacy := false, prior_shift := {}) -> void:
 		await physics_frame
 	else: check(false,"load run")
 
+func _press_transform() -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_T
+		event.keycode = KEY_T
+		event.pressed = down
+		root.push_input(event,true)
+
 func check_iron_poses(b) -> void:
 	var old_aim: Vector2 = b.aim
 	b.act = b.Act.CLAW
@@ -333,8 +341,13 @@ func run() -> void:
 	check(p.starlight==13,"escape charge")
 	p.body.equip_binding(&"mouth",p.body.Binding.Kind.BALL_GAG)
 	check(p.escape.can_untie(&"mouth"),"unlocked before transformation")
+	var hand = p.Inventory.Slot.LEFT_HAND
+	var height = p.held_height(hand)
+	p.inventory.select(hand)
+	check(p.inventory.receive(s.Loot.tool(4),hand,height,height) and p.transfer_targets(hand) != 0,"hold a transferable tool")
 	s.miracle.gain(100)
-	s.miracle.activate()
+	_press_transform()
+	check(not s.miracle.hud.console.bag.transfer.get_popup().visible and p.inventory.item_at(hand) != null,"T leaves the item in place")
 	check(p.body.miracle_rank==3 and p.miracle_time==15.0,"manual activation")
 	p.mana=p.mana_limit
 	p.invisible_left=8.0
@@ -362,7 +375,7 @@ func run() -> void:
 	check(not p.escape.start(&"mouth",untie),"existing gear cannot be untied during transformation")
 	p.body.equip_binding(&"wrist")
 	check(not p.body.is_worn(&"wrist"),"immunity")
-	s.miracle.activate()
+	_press_transform()
 	check(p.finale_time>0,"finisher")
 	check(s.miracle.hud.hero_voice.stream.resource_path.ends_with("/miracle/finale.wav"),"finisher voice")
 	for i in 240: await physics_frame

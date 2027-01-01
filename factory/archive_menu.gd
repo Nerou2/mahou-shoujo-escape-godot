@@ -35,7 +35,7 @@ const Line := Color("#595e89")
 const Dark := Color("#151b38ed")
 const Purple := Color("#c9a7ff")
 const Tabs := ["仓库","星轨抽取","录像带兑换"]
-enum View { DEPOT, BANNER, EXCHANGE, ODDS, HISTORY, REVEAL, RESULT, PACK, UNKNOWN }
+enum View { DEPOT, BANNER, EXCHANGE, ODDS, HISTORY, REVEAL, RESULT, PACK, UNKNOWN, SKIN_UP }
 
 var profile := Profile.new()
 var view := View.DEPOT
@@ -160,7 +160,7 @@ func _back() -> void:
 		return
 	if view == View.REVEAL:
 		stage.end()
-	elif view in [View.RESULT,View.HISTORY,View.ODDS]:
+	elif view in [View.RESULT,View.HISTORY,View.ODDS,View.SKIN_UP]:
 		_open(View.BANNER)
 	else:
 		sending = true
@@ -276,6 +276,7 @@ func _open(next: int) -> void:
 	if not profile.readable: notice.text = "局外存档读取失败"
 	match view:
 		View.BANNER: _banner()
+		View.SKIN_UP: _skin_up_page()
 		View.RESULT: _result()
 		View.ODDS: _odds()
 		View.HISTORY: _history()
@@ -291,7 +292,7 @@ func _coin(c: Control, at: Vector2, r: float, ink: Color) -> void:
 func _switch_pool(skins: bool) -> void:
 	if skins and Skins.remaining(profile.archive).is_empty(): return
 	skin_pool = skins
-	if skins: cover_id = &""
+	if skins: cover_id = Skins.target(Skins.counters(profile.archive))
 	_open(View.BANNER)
 
 func _banner() -> void:
@@ -323,6 +324,44 @@ func _enlarge(parent: Control, area: Rect2, art: Texture2D) -> void:
 	button.pressed.connect(func(): preload("res://factory/skin_viewer.gd").new().present(self,art))
 	parent.add_child(button)
 
+func _skin_up_button(area: Rect2) -> void:
+	var pool := Skins.counters(profile.archive)
+	var active := Skins.target(pool) != &""
+	_btn(sheet,area,"更换 UP" if active else "自选 UP",_open.bind(View.SKIN_UP),true)
+
+func _skin_up_page() -> void:
+	var pool := Skins.counters(profile.archive)
+	var target := Skins.target(pool)
+	var remaining := Skins.remaining(profile.archive)
+	var hint := "抽到五星时，所选款概率为 50%。没抽中，下次五星必得。"
+	if remaining.size()==1: hint = "仅剩一款，下次五星必得。"
+	elif pool.get("up_due",false): hint = "下次五星必得所选款，更换目标保留保底。"
+	_label(sheet,Rect2(81,143,225,68),"自选 UP",38,Gold,true)
+	_label(sheet,Rect2(301,147,858,60),hint,23,White)
+	if target != &"":
+		_btn(sheet,Rect2(1178,149,174,56),"取消 UP",_choose_skin_up.bind(&""))
+	var grid := _grid(Rect2(80,235,1290,608),4)
+	var focus: Button
+	for id: StringName in remaining:
+		var on := id == target
+		var entry: Dictionary = Skins.LIST[id]
+		var b := _btn(grid,Rect2(0,0,307,284),"",_choose_skin_up.bind(id),on)
+		b.custom_minimum_size = b.size
+		b.accessibility_name = tr(entry.name)
+		b.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var art: Texture2D = load(entry.card)
+		b.draw.connect(SkinCard.paint.bind(b,art,Rect2(24,22,259,174)))
+		_label(b,Rect2(8,205,291,44),entry.name,25,Ink if on else White,true,HORIZONTAL_ALIGNMENT_CENTER)
+		_label(b,Rect2(8,246,291,28),"当前 UP" if on else _skin_category(id),18,Ink if on else Fog,false,HORIZONTAL_ALIGNMENT_CENTER)
+		if on or not focus: focus = b
+	if focus: focus.grab_focus()
+
+func _choose_skin_up(id: StringName) -> void:
+	if not profile.select_skin_up(id):
+		notice.text = "UP 选择未保存"
+		return
+	_switch_pool(true)
+
 func _skin_banner() -> void:
 	var remaining := Skins.remaining(profile.archive)
 	if remaining.is_empty():
@@ -346,6 +385,7 @@ func _skin_banner() -> void:
 	_label(sheet,Rect2(430,428,214,48),"五星不重复",22,Gold,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	_btn(sheet,Rect2(102,637,175,55),"卡池说明",_open.bind(View.ODDS))
 	_btn(sheet,Rect2(294,637,175,55),"抽取记录",_open.bind(View.HISTORY))
+	_skin_up_button(Rect2(486,637,162,55))
 	if ids.is_empty():
 		cover_id = &""
 		cover_title.text = "星衣典藏"
@@ -426,9 +466,11 @@ func _draw_controls() -> void:
 		return
 	var a := Skins.counters(profile.archive) if skin_pool else profile.archive
 	var boutique := skin_pool and view==View.BANNER
+	var up := Skins.target(a) if skin_pool else &""
+	var show_up: bool = skin_pool and (up != &"" or a.get("up_due",false))
 	var track := _panel(Rect2(66,739,1308,101))
 	track.draw.connect(func():
-		var y := 71 if skin_pool else 88
+		var y := 71 if skin_pool and not show_up else 88
 		for i in 9:
 			var fill := clampf((a.five-i*10)/10.0,0,1)
 			var x := 36+i*58
@@ -436,7 +478,13 @@ func _draw_controls() -> void:
 			if fill: track.draw_rect(Rect2(x,y,54*fill,4),Gold)
 		Style.spark(track,Vector2(36+a.five*5.8,y+2),6,Gold)
 	)
-	_label(sheet,Rect2(101,754 if skin_pool else 747,520,44),tr("距五星至多   %d   抽") % (90-a.five),25,Gold)
+	_label(sheet,Rect2(101,754 if skin_pool and not show_up else 747,520,44),tr("距五星至多   %d   抽") % (90-a.five),25,Gold)
+	if show_up:
+		var status := tr("已保留 UP 保底，请选择目标")
+		if up != &"":
+			var guaranteed: bool = a.get("up_due",false) or Skins.remaining(profile.archive).size()==1
+			status = tr("下次五星必得「%s」" if guaranteed else "五星 UP　%s　50%%") % tr(Skins.LIST[up].name)
+		_label(sheet,Rect2(102,784,520,39),status,20,White)
 	if not skin_pool and (a.choice_due or a.radiance==3):
 		_label(sheet,Rect2(102,784,520,39),"下次五星必得自选",19,Fog)
 	for count in [1,10]:
@@ -601,6 +649,8 @@ func _card(prize: Dictionary, index: int) -> void:
 
 func _result() -> void:
 	_label(sheet,Rect2(90,124,500,58),"抽取结果",32,White,true)
+	if skin_pool and not Skins.remaining(profile.archive).is_empty():
+		_skin_up_button(Rect2(613,126,186,53))
 	for i in results.size(): _card(results[i],i)
 	if profile.archive.common_vouchers:
 		_btn(sheet,Rect2(817,126,255,53),tr("普通自选  × %d") % profile.archive.common_vouchers,_pick_group.bind(0,true),true)
@@ -620,7 +670,7 @@ func _odds() -> void:
 		[Purple,"四星　5.1%","罕见消耗品 80%，罕见录像带和普通录像带自选券各 10%。",four_pity],
 		[Stage.Tints[0],"三星　94.3%","普通消耗品 ×1。","同类奖品等概率抽取。单抽和十连共用保底。五星优先，四星顺延。"]]
 	if skin_pool:
-		rows[0] = [Gold,"五星　0.6%","从未拥有的皮肤中等概率抽取一款。","抽到即解锁，可在自宅衣柜换装。"]
+		rows[0] = [Gold,"五星　0.6%","选定 UP 后，抽到五星时有 50% 概率获得所选款。未抽中则下次五星必得。","未选 UP 时，所有未解锁的皮肤等概率出现。抽中所选款后自动取消 UP。"]
 	for i in rows.size():
 		var y := 266+i*116
 		var r: Array = rows[i]
@@ -629,6 +679,7 @@ func _odds() -> void:
 		_label(sheet,Rect2(379,y+42,948,66),r[3],19,Fog,false,HORIZONTAL_ALIGNMENT_LEFT,true)
 	if skin_pool:
 		_label(sheet,Rect2(122,634,1120,50),"皮肤池独立保底",24,Gold,true)
+		_label(sheet,Rect2(122,729,1190,50),"更换或取消 UP 会保留保底。重新选定后生效。",21,Fog)
 		_label(sheet,Rect2(122,680,1190,50),"集齐所有皮肤后暂时关闭。十连中途集齐会立即停抽，只扣实际抽数的魔法币。",21)
 		return
 	_label(sheet,Rect2(122,634,1120,50),"星辉保护（仅五星）",24,Gold,true)

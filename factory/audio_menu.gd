@@ -48,6 +48,7 @@ var sound_tab: Button
 var keys_tab: Button
 var video_tab: Button
 var video_page := VBoxContainer.new()
+var frame_choices: Array[Button] = []
 var scale_choices: Array[Button] = []
 var reset_minimap: Button
 var opacity_sliders: Array[HSlider] = []
@@ -125,7 +126,7 @@ func _page(selected: Button) -> void:
 		tabs[i].set_pressed_no_signal(active)
 
 func _make_video_page() -> void:
-	video_page.add_theme_constant_override("separation",8)
+	video_page.add_theme_constant_override("separation",6)
 	var header := HBoxContainer.new()
 	video_page.add_child(header)
 	var title := Style.label("场景光影",25,Style.Print,true)
@@ -147,17 +148,20 @@ func _make_video_page() -> void:
 		option.button_pressed = level == DisplayOptions.scene_quality
 		option.size_flags_vertical = SIZE_EXPAND_FILL
 		option.accessibility_name = choices[level][0]
-		var copy := VBoxContainer.new()
+		var copy := HBoxContainer.new()
 		copy.mouse_filter = MOUSE_FILTER_IGNORE
-		copy.alignment = BoxContainer.ALIGNMENT_CENTER
-		copy.add_theme_constant_override("separation",6)
+		copy.add_theme_constant_override("separation",14)
 		option.add_child(copy)
 		copy.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		copy.offset_left = 106
+		copy.offset_left = 84
 		copy.offset_right = -64
 		var label := Style.label(choices[level][0],24,Style.Print,true)
+		label.custom_minimum_size.x = 110
 		copy.add_child(label)
-		copy.add_child(Style.label(choices[level][1],19,Style.Paper))
+		var description := Style.label(choices[level][1],18,Style.Paper)
+		description.size_flags_horizontal = SIZE_EXPAND_FILL
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		copy.add_child(description)
 		option.draw.connect(_draw_lighting.bind(option,level))
 		option.pressed.connect(func():
 			if level == DisplayOptions.scene_quality: return
@@ -166,19 +170,21 @@ func _make_video_page() -> void:
 			lighting_changed.emit()
 		)
 	video_page.add_child(HSeparator.new())
-	var sizes := HBoxContainer.new()
-	sizes.add_theme_constant_override("separation",8)
-	video_page.add_child(sizes)
-	var caption := Style.label("局内界面",23,Style.Print,true)
-	caption.size_flags_horizontal = SIZE_EXPAND_FILL
-	sizes.add_child(caption)
+	var limits := _choice_row("帧率上限")
+	var rates := ButtonGroup.new()
+	for limit: int in DisplayOptions.FRAME_LIMITS:
+		var choice := _choice(limits,rates,str(limit) if limit else "不限帧",limit == Engine.max_fps)
+		frame_choices.append(choice)
+		choice.pressed.connect(func():
+			if limit == Engine.max_fps: return
+			var saved := DisplayOptions.store_option("window","max_fps",limit)
+			notice.text = "" if saved else "本次生效，尚未保存"
+		)
+	var sizes := _choice_row("局内界面")
 	var scales := ButtonGroup.new()
 	for percent: int in DisplayOptions.UI_SIZES:
-		var choice := _button(sizes,"%d%%"%percent,98)
+		var choice := _choice(sizes,scales,"%d%%"%percent,percent == DisplayOptions.ui_percent)
 		scale_choices.append(choice)
-		choice.toggle_mode = true
-		choice.button_group = scales
-		choice.button_pressed = percent == DisplayOptions.ui_percent
 		choice.pressed.connect(func():
 			if percent == DisplayOptions.ui_percent: return
 			var saved := DisplayOptions.store_option("interface","percent",percent)
@@ -202,6 +208,23 @@ func _make_video_page() -> void:
 		notice.text = "" if saved else "本次生效，尚未保存"
 		interface_changed.emit()
 	)
+
+func _choice_row(title: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	video_page.add_child(row)
+	var caption := Style.label(title,23,Style.Print,true)
+	caption.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(caption)
+	return row
+
+func _choice(row: HBoxContainer, group: ButtonGroup, caption: String, selected: bool) -> Button:
+	var button := _button(row,caption,98)
+	button.toggle_mode = true
+	button.button_group = group
+	button.button_pressed = selected
+	button.add_theme_color_override("font_pressed_color",Night.Gold)
+	return button
 
 func _opacity_control(row: HBoxContainer, caption: String, axis: int) -> void:
 	var column := VBoxContainer.new()
@@ -240,16 +263,16 @@ func _draw_lighting(button: Button, level: int) -> void:
 	var mark := Vector2(button.size.x-40,center.y)
 	button.draw_arc(mark,11,0,TAU,32,tone,2,true)
 	if button.button_pressed: button.draw_circle(mark,6,tone,true,-1,true)
-	button.draw_circle(center,12,tone,true,-1,true)
+	button.draw_circle(center,10,tone,true,-1,true)
 	if level == DisplayOptions.Quality.CLASSIC:
-		button.draw_circle(center+Vector2(5,-4),10,Night.Ink,true,-1,true)
+		button.draw_circle(center+Vector2(4,-3),8,Night.Ink,true,-1,true)
 		return
 	for i in 8:
 		var ray := Vector2.from_angle(i*PI/4.)
-		button.draw_line(center+ray*17,center+ray*23,tone,2,true)
+		button.draw_line(center+ray*13,center+ray*18,tone,2,true)
 	if level == DisplayOptions.Quality.HIGH:
-		Night.orbit(button,center,27,tone)
-		Style.spark(button,center+Vector2(20,-18),6,tone)
+		Night.orbit(button,center,18,tone)
+		Style.spark(button,center+Vector2(15,-12),4,tone)
 
 static func settings_icon(button: Button, at: Vector2, ink: Color) -> void:
 	for i in 3:

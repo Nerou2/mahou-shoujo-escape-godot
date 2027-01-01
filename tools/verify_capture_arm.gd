@@ -125,6 +125,42 @@ func check_arm_shortcut():
 	event.pressed = false
 	root.push_input(event)
 
+func check_voice_priority():
+	var ui := a.controls
+	var meter := a.actor.pleasure
+	var cutin = stage.get_node("Overlay/Location/ClimaxCutin")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SPACE
+	key.keycode = KEY_SPACE
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	var touch := InputEventScreenTouch.new()
+	for press in [key,click,touch,pad]:
+		check(ui.game and ui.board.is_visible_in_tree(),"start with a live struggle")
+		p.stamina = p.stamina_limit
+		meter.gain(meter.maximum)
+		check(p.capture_arm==a and not ui.game and not ui.is_visible_in_tree(),"climax interrupts the struggle without releasing the grip")
+		meter.advance((meter.voice_window.x+meter.voice_window.y)*0.5)
+		check(meter.in_voice_window() and cutin.prompt.is_visible_in_tree(),"visible voice window while held")
+		touch.position = cutin.prompt.get_global_rect().get_center()
+		click.position = touch.position
+		press.pressed = true
+		root.push_input(press,true)
+		press.pressed = false
+		root.push_input(press,true)
+		check(meter.voice==meter.Voice.QUIET and not ui.game,"voice input owns the press: "+press.get_class())
+		meter.advance(0.5)
+		check(not ui.visible and meter.voice==meter.Voice.QUIET,"no arm controls during the remaining lock")
+		meter.advance(90.0)
+		check(not cutin.visible and ui.button.is_visible_in_tree() and not ui.button.disabled,"grip controls return on recovery")
+		key.pressed = true
+		root.push_input(key,true)
+		key.pressed = false
+		root.push_input(key,true)
+		check(ui.game and ui.board.visible,"space resumes struggle after recovery")
+
 func run():
 	preload("res://factory/display_options.gd").shock_collar_enabled = true
 	var dims := OS.get_cmdline_user_args()
@@ -289,6 +325,8 @@ func run():
 		await physics_frame
 	if held_side!=-1:hold_side(held_side,false,touch)
 	check(a.hp==0 and not p.capture_arm and not a.controls.visible,"struggle alone destroys and releases")
+	await reload_run(saved)
+	check_voice_priority()
 	await reload_run(saved)
 	if a.controls.game:a.controls.button.pressed.emit()
 	p.mana=80

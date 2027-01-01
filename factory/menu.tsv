@@ -5688,3 +5688,35 @@ K9 已覆盖该部位	K9 already covers this slot	この部位はK9が使用中
 旧档转换保存失败，请检查存储空间和存档目录权限。	Couldn’t save. Check free space and folder permissions.	保存できませんでした。空き容量と書き込み権限を確認してください。
 　警戒 %s	　Alert %s	　警戒度 %s
 固定架已有工具	Mount occupied	固定具は使用中
+帧率上限	FPS limit	FPS上限
+不限帧	No cap	無制限
+更换 UP	Change	変更
+自选 UP	Pick a 5★	★5を選択
+取消 UP	Clear pick	選択解除
+当前 UP	Selected	選択中
+UP 选择未保存	Couldn’t save your pick.	選択を保存できませんでした
+抽到五星时，所选款概率为 50%。没抽中，下次五星必得。	50% chance on a 5★. If you miss, the next 5★ is your pick.	★5の当選時に50%で選択したスキンが出ます。外れたら次の★5で確定。
+仅剩一款，下次五星必得。	One skin left. Your next 5★ unlocks it.	残り1種。次の★5で必ず入手できます。
+下次五星必得所选款，更换目标保留保底。	Your next 5★ is guaranteed, even if you change your pick.	次の★5は選択したスキンで確定。変更しても保証は続きます。
+已保留 UP 保底，请选择目标	Guarantee saved. Pick a skin.	確定権あり。スキンを選んでください。
+下次五星必得「%s」	Next 5★ guaranteed: %s	次の★5は「%s」で確定
+五星 UP　%s　50%%	5★ pick  %s  50%%	★5 UP　%s　50%%
+选定 UP 后，抽到五星时有 50% 概率获得所选款。未抽中则下次五星必得。	Each 5★ has a 50% chance to be your pick. If you miss, the next 5★ is guaranteed.	★5当選時、50%の確率で選択したスキンが出ます。外れたら次の★5で確定します。
+未选 UP 时，所有未解锁的皮肤等概率出现。抽中所选款后自动取消 UP。	Without a pick, all unowned skins are equally likely. Your pick clears when you win it.	未選択時は未所持の全スキンが同じ確率で出ます。選択したスキンを入手すると選択は解除されます。
+更换或取消 UP 会保留保底。重新选定后生效。	Changing or clearing your pick keeps the guarantee. It applies to your next selection.	選択を変更・解除しても保証は残り、次に選んだスキンに適用されます。
+装备压住防滑面	Press gear against a non-slip surface	装備を滑り止めに当てる
+地垫需要贴地，侧面护边按实际高度判定。在自宅也能贴墙或借助沙发。	Mats require floor contact. Match the height of a side strip. At home, use a wall or the sofa.	マットは床に接したとき、側面の滑り止めは高さが合うときに有効。自宅では壁やソファも使える。
+按 {transfer_item} 选择去向	press {transfer_item} to pick a slot	{transfer_item} で移動先を選ぶ
+点「换位」再选去向	select Swap and pick a slot	「入れ替え」で移動先を選ぶ
+按 {miracle} 变身	Press {miracle} to transform	{miracle} で変身
+累计 1、3、6 盘时分别达到 1、2、3 级。首次解锁或读档后再次击败铁男时，立即变身。解锁后自带，星辉满 100 时%s。3 级时再次使用可施放星光终幕。回家时星辉充满，家中变身不带入下一局。	Get 1, 3 or 6 tapes for levels 1, 2 or 3. Transform instantly on unlock or when beating Iron Man again after loading. Always equipped once unlocked. %s at 100 Star Glow. At Lv 3, use again for Starlight Finale. Star Glow refills at home. A home transformation ends when you leave.	累計1、3、6本でLv 1、2、3に到達。初回解放時とロード後に再び鉄男を倒したときは即座に変身。解放後は常に装備され、星輝が100になったら%s。Lv 3では再使用で星光終幕を放てる。帰宅時に星輝が全回復し、自宅での変身は出発時に解除される。
+家中变身	Transforming at home	自宅での変身
+在家用星光终幕解下的拘束具，也按平时的规则收入拘束具柜。	Restraints removed by Starlight Finale at home go into the cabinet under the usual rules.	自宅で星光終幕を使って外した拘束具も通常どおり拘束具棚に収められる。
+按住 {interact} 交互，按 {interrupt} 打断行动。{mouth_nudge} 用口拨动物品。{cycle_item_slot} 切换道具栏，拖动物品换位，{discard_item} 丢弃。	Hold {interact} to interact. Press {interrupt} to stop. Use {mouth_nudge} to nudge items with your mouth and {cycle_item_slot} to switch slots. Drag to swap, or press {discard_item} to drop.	{interact} 長押しで操作、{interrupt} で中断。{mouth_nudge} で口を使ってアイテムを動かす。{cycle_item_slot} で枠を切り替え、ドラッグで入れ替え、{discard_item} で捨てる。
+拖动物品换位，或{transfer_hint}。把物品拖到地图上松开，或按 {discard_item}，都能朝鼠标方向丢出。	Drag to swap items, or {transfer_hint}. Drop an item on the map or press {discard_item} to throw it toward the cursor.	ドラッグで入れ替えるか、{transfer_hint}。マップ上で離すか {discard_item} を押すとカーソルの方向に投げる。
+墙面可以帮你稳住身体、借力起身。	Use a wall to steady yourself or stand up.	壁に寄りかかると姿勢を安定させたり、立ち上がったりできる。
+自宅借力	Support at home	自宅での補助
+贴住墙面或沙发，滑脱灵巧 +2。抵住硬桌沿或柜角，挣扎力量 +2。茶几是低位，书桌和餐桌是中位。	Walls and sofas give +2 Dexterity for slipping free. Table edges and cabinet corners give +2 Strength for struggling. The coffee table is low. The desk and dining table are mid-height.	壁やソファで脱出時の器用さ+2。硬い机の縁や棚の角でもがくと筋力+2。ローテーブルは低め、書斎机と食卓は中段。
+变身 / 星光终幕	Transform / Finale	変身 / 星光終幕
+未绑定	Unbound	未設定
+终幕	Finale	終幕

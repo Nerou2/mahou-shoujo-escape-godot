@@ -24,6 +24,7 @@ static func topics(touch: bool) -> Array:
 		rates.append(Loot.rates(tier,false,0,false,0))
 		peaks.append(Loot.rates(tier,false,0,false,cap))
 	for action in Keys.bindings: keys[action] = String(TranslationServer.translate(Keys.label(action)))
+	keys.transfer_hint = String(TranslationServer.translate("按 {transfer_item} 选择去向" if keys.transfer_item else "点「换位」再选去向")).format(keys)
 	return [
 	{"title":"铁男与变身", "group":"探索", "sections":{
 		"铁男":String(TranslationServer.translate("铁男在主走廊待机。满警戒时离开旧工具间、击毁 5 台巡卫或拿到基地大门钥匙卡，他就会从待机位出发。每局仅唤醒一次。脱战 %d 秒后，每秒恢复 %d 点生命。收押后，损坏的门会修好。")) % [Iron.RECOVERY_DELAY,Iron.RECOVERY_PER_SECOND],
@@ -36,7 +37,8 @@ static func topics(touch: bool) -> Array:
 		"反击":"铁男破门需要 4 秒。同一扇门在 10 秒内挡住他两次，再开门也无法让他停手。被抓住后，挣扎或施法击破捕获臂。挣脱后 6 秒内，铁男受到的伤害提高 50%。",
 		"收押":"警戒达到 90 时，附近的铁男会亲自押你回旧工具间，给你穿上Ⅱ型拘束衣。警戒低于 90 或铁男够不到你时，由拘束盒押送。",
 		"击败奖励":preload("res://factory/guide_security.gd").iron_reward(),
-		"变身":String(TranslationServer.translate("累计 1、3、6 盘时分别达到 1、2、3 级。首次解锁或读档后再次击败铁男时，立即变身。解锁后自带，星辉满 100 时%s。3 级时再次使用可施放星光终幕。")) % TranslationServer.translate("点星辉图标变身" if touch else "按 T 变身"),
+		"变身":String(TranslationServer.translate("累计 1、3、6 盘时分别达到 1、2、3 级。首次解锁或读档后再次击败铁男时，立即变身。解锁后自带，星辉满 100 时%s。3 级时再次使用可施放星光终幕。回家时星辉充满，家中变身不带入下一局。")) % String(TranslationServer.translate("点星辉图标变身" if touch else "按 {miracle} 变身")).format(keys),
+		"家中变身":"在家用星光终幕解下的拘束具，也按平时的规则收入拘束具柜。",
 		"星辉":"穿上拘束具 +5，上锁 +3，挣脱或滑脱 +8。击毁巡逻机器人 +10，击毁精英 +20。"
 	}},
 	{"title":"第一步去哪儿？", "group":"探索", "sections":{
@@ -62,7 +64,7 @@ static func topics(touch: bool) -> Array:
 		"地图与记录":"拖动小地图移位，拖动右上角缩放。轻点展开，双指缩放，点空白处收起。点右上角的时钟查看事件。"}} if touch else
 	{"title":"常用按键有哪些？", "group":"操作", "sections":{
 		"移动与换姿":String(TranslationServer.translate("{move_north} {move_west} {move_south} {move_east} 移动，{sprint} 加速。{switch_gait} 切换步态，蹲下时可选步行或挪动。{toggle_reverse} 切换后退。{posture_stand} 站立，{posture_sit} 坐下，{posture_lie} 仰躺，{posture_crouch} 蹲下。")).format(keys),
-		"交互与道具":String(TranslationServer.translate("按住 {interact} 交互，按 {interrupt} 打断行动。{mouth_nudge} 用口拨动物品。{cycle_item_slot} 切换道具栏，{transfer_item} 换位，{discard_item} 丢弃。")).format(keys),
+		"交互与道具":String(TranslationServer.translate("按住 {interact} 交互，按 {interrupt} 打断行动。{mouth_nudge} 用口拨动物品。{cycle_item_slot} 切换道具栏，拖动物品换位，{discard_item} 丢弃。")).format(keys),
 		"法术与查看":String(TranslationServer.translate("按法术图标上的快捷键施法。{cycle_findings} 切换发现，{map} 展开地图，{history} 回看事件。拖动地图移位，滚轮缩放。")).format(keys)}},
 	{"title":"开局怎么分配点数？", "group":"天赋配置", "sections":{
 		"被动技能":"带出首盘录像带可学会同名技能，重复带出可升级。在「被动技能」页点等级切换效果，装上后生效。录像带进度保留。",
@@ -127,7 +129,7 @@ static func topics(touch: bool) -> Array:
 		"拘束具":"一把普通拘束具钥匙能打开一把普通锁。金属铐具在开锁后直接脱落，皮带通常还要再解开。"}},
 	{"title":"物品拿不下怎么办？", "group":"道具栏", "sections":{
 		"切换道具栏":"点空栏，或点「切换」。点立绘查看各部位能碰到的高度。" if touch else String(TranslationServer.translate("按 {cycle_item_slot} 切换可用的道具栏。按 {inspect_body} 查看各部位能碰到的高度。")).format(keys),
-		"整理物品":"拖动物品换位，或点「换位」再选去向。拖到地图上松手，朝松手方向丢出。点「丢弃」则向前丢。" if touch else String(TranslationServer.translate("拖动物品换位，或按 {transfer_item} 选择去向。把物品拖到地图上松开，或按 {discard_item}，都能朝鼠标方向丢出。")).format(keys),
+		"整理物品":"拖动物品换位，或点「换位」再选去向。拖到地图上松手，朝松手方向丢出。点「丢弃」则向前丢。" if touch else String(TranslationServer.translate("拖动物品换位，或{transfer_hint}。把物品拖到地图上松开，或按 {discard_item}，都能朝鼠标方向丢出。")).format(keys),
 		"空间背包":"初始 2 格，法力达到 5 点、10 点时各增加 1 格。开局可从仓库带入同等数量的物品。随身栏和背包之间可直接拖动交换，能叠放时优先合并。每次存取或交换消耗 5 点魔力。",
 		"足部栏":"脚掌或脚趾被绑时，脚上限带 1 件，不能带稀有消耗品。只绑脚掌时，仍可把道具装进墙缝。「足趾灵活」1 级可用脚上的工具解开能碰到的手部拘束，2 级起可辅助挣扎。",
 		"用脚安装磁力钩":"脚趾自由时，用脚拿住磁力钩，坐着面向安装点，或仰躺背对安装点。只能装在低位。",
@@ -197,7 +199,8 @@ static func topics(touch: bool) -> Array:
 		"滑脱":"防滑面提供 2 点灵巧。外露扣头、卷边或绳结抵住折边时，提供 3 点灵巧。只取最高加成，离开后失效，与挂钩借力不叠加。",
 		"湿紧":"绳索沾水后，滑脱门槛降低 8 个百分点，徒手解开耗时增加 25%。离水 60 秒后恢复。",
 		"单人床":"在床上仰躺时，体力恢复速度提高 75%。在床上坐着或躺着挣扎、滑脱，体力消耗降低 30%。",
-		"靠墙时":"墙面可以帮你稳住身体、借力起身。它不提供床角的力量加成。"}},
+		"靠墙时":"墙面可以帮你稳住身体、借力起身。",
+		"自宅借力":"贴住墙面或沙发，滑脱灵巧 +2。抵住硬桌沿或柜角，挣扎力量 +2。茶几是低位，书桌和餐桌是中位。"}},
 	{"title":"单手套先解哪一层？", "group":"拘束具", "sections":{
 		"挣扎选哪件":"在单手套、加固带和里面的拘束具中，选带 ★ 的那件。它的挣扎耐久剩余比例最高。多件带 ★ 时任选一件，选其他的无效。",
 		"借助挂钩":"肩带和肩绳都能正对或背对挂钩借力。两侧肩绳可以分别挣脱或滑脱。仰躺时，脚朝向中、低位挂钩，脚趾和脚掌也能借力。拘束衣正面的肩带、胸侧和胸下皮带也能勾住。借力时，对应部位的挣扎和滑脱伤害翻倍。离开挂钩后失效。勾住后，想松开就选「脱钩」，拉链保持关闭。",

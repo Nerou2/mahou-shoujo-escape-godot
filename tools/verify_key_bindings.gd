@@ -22,16 +22,25 @@ func run() -> void:
 	var manager := root.get_node("KeyboardBindings") as Keys
 	manager.reload_keys()
 	check(Keys.valid(Keys.defaults), "defaults valid")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	check(Keys.matches(key_event(KEY_T),&"miracle") and not key_event(KEY_T).is_action("transfer_item"), "T belongs only to transformation")
+	check(Keys.label(&"transfer_item").is_empty() and pad.is_action_pressed("transfer_item"), "unbound keyboard transfer keeps gamepad A")
+	check(Keys.allowed(KEY_NONE,&"transfer_item") and not Keys.allowed(KEY_NONE,&"miracle"), "only transfer can be unbound")
+	var help := str(Help.topics(false))
+	check("按 T 变身" in help and "点「换位」再选去向" in help and "按  选择去向" not in help, "default guide uses pointer transfer")
 	for code in [KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_BACKSPACE, KEY_EQUAL, KEY_MINUS, KEY_0, KEY_KP_ADD, KEY_KP_SUBTRACT, KEY_KP_0]:
 		var reserved := Keys.defaults.duplicate()
 		reserved[&"map"] = code
 		check(not manager.save_layout(reserved), "map rejects navigation key %d" % code)
-	var legacy := {"map":KEY_HOME, "interact":KEY_M, "punch":KEY_X, "kick":KEY_SPACE}
+	var legacy := {"map":KEY_HOME, "interact":KEY_M, "punch":KEY_X, "kick":KEY_SPACE, "transfer_item":KEY_I, "use_remote":KEY_T}
 	check(Options.store_option("keyboard", "bindings", legacy), "legacy fixture")
 	manager.reload_keys()
 	check(Keys.valid(Keys.bindings) and Keys.bindings[&"interact"] == KEY_M and Keys.bindings[&"map"] not in Keys.MapCommands, "repair map only when M is taken")
 	check(Keys.bindings[&"punch"] == KEY_X and Keys.bindings[&"interrupt"] != KEY_X,"preserve legacy X")
 	check(Keys.bindings[&"kick"] == KEY_SPACE and Keys.bindings[&"arm_struggle"] != KEY_SPACE,"preserve legacy Space")
+	check(Keys.bindings[&"use_remote"] == KEY_T and Keys.bindings[&"miracle"] != KEY_T and key_event(KEY_I).is_action("transfer_item"), "keep custom T and transfer keys on migration")
 	check(manager.save_layout(Keys.defaults), "clear legacy fixture")
 	check(Keys.bindings[&"arm_struggle"] == KEY_SPACE and Keys.conflict(Keys.defaults, &"arm_struggle", KEY_A) == &"move_west", "arm shortcut shares pick key but not movement")
 	var font := preload("res://factory/art/fonts/body.otf")
@@ -74,6 +83,25 @@ func run() -> void:
 	await process_frame
 	check(kb.buttons[&"map_marker"].is_visible_in_tree() and Keys.label(&"map_marker")=="鼠标中键","marker default")
 	check(kb.grid.get_combined_minimum_size().y<=358,"marker fits interaction page")
+	check(kb.caps[&"transfer_item"].text=="未绑定", "show unbound transfer in settings")
+	tap(kb.buttons[&"transfer_item"])
+	press_key(KEY_T)
+	check(kb.listening==&"transfer_item" and "变身" in kb.status.text and Keys.label(&"miracle")=="T", "unbound transfer cannot displace transformation")
+	press_key(KEY_I)
+	manager.reload_keys()
+	check(key_event(KEY_I).is_action("transfer_item") and pad.is_action_pressed("transfer_item") and "按 I 选择去向" in str(Help.topics(false)), "custom keyboard transfer, pad and guide")
+	kb._restore_one(&"transfer_item")
+	manager.reload_keys()
+	check(not key_event(KEY_I).is_action("transfer_item") and pad.is_action_pressed("transfer_item") and Keys.bindings==Keys.defaults, "restore only keyboard transfer")
+	tap(kb.tabs["战斗"])
+	await process_frame
+	tap(kb.buttons[&"miracle"])
+	press_key(KEY_I)
+	manager.reload_keys()
+	check(Keys.matches(key_event(KEY_I),&"miracle") and "按 I 变身" in str(Help.topics(false)) and "按 I 变身" not in str(Help.topics(true)), "transformation rebinding updates desktop guide")
+	kb._restore_one(&"miracle")
+	tap(kb.tabs["交互"])
+	await process_frame
 	tap(kb.buttons[&"map_marker"])
 	press_key(KEY_HOME)
 	check(kb.listening==&"map_marker" and kb.status.text=="该键用于地图操作","marker map shortcut conflict")

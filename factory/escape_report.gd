@@ -419,7 +419,8 @@ func _leave(again: bool) -> void:
 	# Fixed openings and debug previews must not overwrite the player's choices.
 	if again and not preview and not progress.opening_locked():
 		draft = {"selected":Terms.for_new_run(summary.terms,summary.term_revision==0),"alert":summary.initial,"hardcore":summary.hard}
-	if await Passage.change(tree,Passage.HOME) != OK:
+	var trip := [] if preview else Passage.Journey.RETURN
+	if await Passage.change(tree,Passage.HOME,trip) != OK:
 		error = "场景加载失败，请重试。"
 		page.queue_redraw()
 		return

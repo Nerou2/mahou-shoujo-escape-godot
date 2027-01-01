@@ -1,5 +1,6 @@
 extends Node2D
 
+const Keys := preload("res://factory/key_bindings.gd")
 const Face := preload("res://factory/command_face.gd")
 const Skills := preload("res://player/skills.gd")
 const SkillName: String = Skills.NAMES[&"miracle"]
@@ -14,9 +15,9 @@ var p
 var duration: float:
 	get: return Skills.MIRACLE_SECONDS[p.body.miracle_rank]
 var hud
-var button := Button.new()
-var portrait := TextureRect.new()
-var cut := Control.new()
+var button: Button
+var portrait: TextureRect
+var cut: Control
 var trail := PackedVector2Array()
 var beam_end := Vector2.ZERO
 var charge_display := 0.0
@@ -28,10 +29,17 @@ var previous_speed := 1.0
 func install(world) -> void:
 	stage = world
 	p = world.player
-	hud = world.get_node("Overlay/Location")
 	world.add_child(self)
 	z_index = 6
 	p.body.binding_notice.connect(_notice)
+	attach_hud()
+
+# Home replaces its overlay when the loadout changes. Keep the running form and its clock.
+func attach_hud() -> void:
+	hud = stage.get_node("Overlay/Location")
+	button = Button.new()
+	portrait = TextureRect.new()
+	cut = Control.new()
 	portrait.texture = Costume
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -45,7 +53,8 @@ func install(world) -> void:
 	Face.skin(button,2,4,Color("#292949"))
 	button.get_theme_stylebox("normal").border_color = Gold.darkened(.25)
 	button.add_theme_stylebox_override("disabled",Face.Style.box(Color("#292949"),Color("#50506b"),2,0,6))
-	button.size = Vector2(166,52)
+	button.custom_minimum_size = Vector2(72,Face.CommandHeight)
+	hud.input_device.changed.connect(button.queue_redraw)
 	button.accessibility_name = SkillName
 	button.pressed.connect(activate)
 	button.draw.connect(_button_art)
@@ -58,7 +67,7 @@ func install(world) -> void:
 	hud.add_child(cut)
 	cut.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cut.draw.connect(_intro_art)
-	cut.hide()
+	cut.visible = intro > 0
 	refresh()
 
 func say(key: String) -> void:
@@ -79,7 +88,7 @@ func gain(amount: int) -> void:
 	refresh()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T and button.visible and not button.disabled:
+	if event is InputEventKey and event.pressed and not event.echo and Keys.matches(event,&"miracle") and button.visible and not button.disabled:
 		activate()
 		get_viewport().set_input_as_handled()
 
@@ -163,7 +172,7 @@ func _beam(delta: float) -> void:
 	var origin: Vector2 = p.marker.global_position
 	var axis: Vector2 = p.finale_axis
 	var ray := PhysicsRayQueryParameters2D.create(origin,origin+axis*420,1,[p.get_rid()])
-	var enemies: Array = stage.get_node("PatrolEncounter").enemies
+	var enemies: Array = [stage.post] if p.body.at_home else stage.get_node("PatrolEncounter").enemies
 	var skip := ray.exclude
 	for enemy in enemies: skip.append(enemy.get_rid())
 	ray.exclude = skip
@@ -173,7 +182,8 @@ func _beam(delta: float) -> void:
 		for enemy in enemies:
 			var at: Vector2 = enemy.global_position
 			if enemy.health > 0 and (at-origin).dot(axis) >= 0 and (at-origin).dot(axis) <= origin.distance_to(beam_end) and absf((at-origin).cross(axis)) <= 14+enemy.hull_radius:
-				enemy.take_hit(damage,false,0.0,enemy.HitSource.AREA)
+				if p.body.at_home: enemy.take_hit(damage,false)
+				else: enemy.take_hit(damage,false,0.0,enemy.HitSource.AREA)
 	if p.finale_time <= 0:
 		_cleanse()
 		finish()
@@ -182,6 +192,7 @@ func refresh() -> void:
 	var active: bool = p.miracle_time > 0
 	portrait.visible = active and not hud.console.portrait.fixed_outfit
 	button.visible = active or p.build.skill(&"miracle") > 0
+	button.accessibility_name = "星光终幕" if active and p.body.miracle_rank == 3 else SkillName
 	button.disabled = (p.body.miracle_rank < 3 or p.finale_time > 0) if active else p.starlight < 100
 	if active or charge_flash <= 0 or p.starlight < charge_display:
 		charge_display = p.starlight
@@ -216,40 +227,44 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 func _button_art() -> void:
-	button.draw_set_transform(Vector2(0, (button.size.y - 52.0) * .5))
+	var width := button.size.x
 	var active: bool = p.miracle_time > 0
 	var firing: bool = p.finale_time > 0
 	var ready := not button.disabled
 	var ratio := charge_display*.01
 	var label := SkillName if ready else "星辉"
-	var value := "" if ready else str(p.starlight)
+	var value := str(p.starlight)
 	if active:
 		ratio = p.finale_time/(Beam+Charge) if firing else p.miracle_time/duration
-		label = "星光终幕" if p.body.miracle_rank == 3 else SkillName
-		value = "" if p.body.miracle_rank == 3 else "%.1f s" % p.miracle_time
+		label = "终幕" if p.body.miracle_rank == 3 else SkillName
+		value = "%.1fs" % (p.finale_time if firing else p.miracle_time)
 	var ink := Gold if ready else (Face.Style.Mint if active else Lilac)
 	var wave := .5-.5*cos(glow_time*TAU*.48) if ready else 0.0
-	var center := Vector2(26,26)
+	var center := Vector2(width * .5,45)
 	var pulse := maxf(wave,charge_flash)
 	if pulse > 0:
 		button.draw_circle(center,23,Color(ink,.11*pulse),true,-1,true)
-		Face.Style.spark(button,Vector2(42,10),5*pulse,Color(ink,pulse))
+		Face.Style.spark(button,center + Vector2(17,-15),5*pulse,Color(ink,pulse))
 	var edge := 38.0 + 3*pulse - (4 if button.button_pressed else 0)
 	button.draw_texture_rect(Emblem,Rect2(center-Vector2.ONE*edge*.5,Vector2.ONE*edge),false)
-	button.draw_string(Face.BodyFont,Vector2(52,26),label,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Gold if ready else Face.Paper)
+	var title := tr(label)
+	button.draw_string(Face.BodyFont,Vector2(3,86),title,HORIZONTAL_ALIGNMENT_CENTER,width-6,Keys.fit_key(Face.BodyFont,title,width-6,18),Gold if ready else Face.Paper)
 	if ready and not hud.input_device.using_touch and not hud.input_device.using_gamepad:
-		Face.keycap(button,Rect2(133,5,23,24),Gold)
-		button.draw_string(Face.BodyFont,Vector2(133,23),"T",HORIZONTAL_ALIGNMENT_CENTER,23,16,Gold)
-	elif not value.is_empty():
-		button.draw_string(Face.BodyFont,Vector2(102,26),value,HORIZONTAL_ALIGNMENT_RIGHT,54,18,ink)
-	var track := Rect2(52,34,104,9)
+		var key := Keys.label(&"miracle")
+		var span := clampf(ceilf(Face.BodyFont.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)+7,23,width-8)
+		var left := floorf((width-span)*.5)
+		Face.keycap(button,Rect2(left,3,span,20),Gold)
+		button.draw_string(Face.BodyFont,Vector2(left,19),key,HORIZONTAL_ALIGNMENT_CENTER,span,Keys.fit_key(Face.BodyFont,key,span-3,15),Gold)
+	elif not ready or active:
+		button.draw_string(Face.BodyFont,Vector2(0,19),value,HORIZONTAL_ALIGNMENT_CENTER,width,15,ink)
+	var track := Rect2(7,92,width-14,7)
 	button.draw_rect(track,Color("#101328"))
 	var fill := Rect2(track.position,Vector2(track.size.x*ratio,track.size.y))
 	if fill.size.x > 0:
 		Face.Night.wash(button,fill,ink.darkened(.27),ink.lightened(.25*pulse))
 		button.draw_rect(Rect2(fill.position,Vector2(fill.size.x,2)),Color(Color.WHITE,.24))
 		if ready:
-			var x := fill.position.x + fmod(glow_time,2.1)*174-14
+			var x := fill.position.x + fmod(glow_time,2.1)*(track.size.x+34)-14
 			for side in [-1,1]:
 				var shine := Rect2(x,track.position.y,side*12,track.size.y).abs().intersection(fill)
 				if shine.has_area():
@@ -257,7 +272,7 @@ func _button_art() -> void:
 					var b := .75*(1-absf(shine.end.x-x)/12)
 					Face.Night.wash(button,shine,Color(Color.WHITE,a),Color(Color.WHITE,b))
 	for i in range(1,4):
-		button.draw_rect(Rect2(51+i*26,34,2,9),Color("#191b34"))
+		button.draw_rect(Rect2(track.position.x + roundf(i*track.size.x*.25)-1,track.position.y,2,track.size.y),Color("#191b34"))
 	if charge_flash > 0:
 		Face.Style.spark(button,Vector2(fill.end.x,track.get_center().y),8*charge_flash,Color(Color.WHITE,charge_flash))
 

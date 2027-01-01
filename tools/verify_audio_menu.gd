@@ -25,6 +25,12 @@ func stroke(code: Key, ctrl := false) -> void:
 func run() -> void:
 	var file := "user://test_volume_%d.cfg" % OS.get_process_id()
 	Options.settings_path = file
+	check(Engine.max_fps == 60,"video: default frame cap")
+	var bad := ConfigFile.new()
+	bad.set_value("window","max_fps",-1)
+	check(bad.save(file)==OK,"video: invalid cap fixture")
+	Options.settings_path = file
+	check(Engine.max_fps == 60,"video: invalid saved cap falls back to 60")
 	check(Options.store_option("map","pixel_actor",false), "seed unrelated setting")
 	change_scene_to_file("res://factory/title_screen.tscn")
 	await scene_changed
@@ -73,6 +79,17 @@ func run() -> void:
 	check(menu.keyboard.visible and not menu.compare.visible,"audio: ctrl tab opens keyboard")
 	stroke(KEY_TAB,true)
 	check(menu.video_page.visible and menu.qualities[Options.scene_quality].has_focus(),"settings: ctrl tab focuses active quality")
+	await process_frame
+	await process_frame
+	var ticks := Engine.physics_ticks_per_second
+	check(menu.frame_choices[0].button_pressed, "video: 60 selected on first open")
+	for i in [1,2,3,4,0,2]:
+		var choice: Button = menu.frame_choices[i]
+		tap(choice)
+		var expected: int = [60,90,120,144,0][i]
+		check(Engine.max_fps == expected and Engine.physics_ticks_per_second == ticks, "video: render cap only %d" % expected)
+		check(choice.button_pressed and menu.frame_choices.filter(func(b): return b.button_pressed).size()==1, "video: one cap selected")
+		check(not choice.get_global_rect().intersects(menu.scale_choices[i].get_global_rect()),"video: frame and scale rows separated")
 	stroke(KEY_TAB,true)
 	check(track.has_focus() and menu.audio_page.visible,"audio: restores channel focus")
 	stroke(KEY_HOME)
@@ -104,9 +121,11 @@ func run() -> void:
 	check(cfg.load(file)==OK and not cfg.get_value("map","pixel_actor",true), "preserve map setting")
 	check(cfg.get_value("audio","levels",{}).get("Motor")==[31,true], "flush on close")
 	Options.settings_path = file+".other"
+	check(Engine.max_fps == 60, "video: clean profile")
 	Mix.route(&"Master")
 	check(not AudioServer.is_bus_mute(motor),"independent defaults")
 	Options.settings_path = file
+	check(Engine.max_fps == 120, "video: restore cap from disk")
 	change_scene_to_file(ProjectSettings.get_setting_with_override("application/run/play_scene"))
 	await scene_changed
 	await physics_frame
@@ -125,6 +144,16 @@ func run() -> void:
 	await process_frame
 	menu = pause.get_node("AudioMenu")
 	check(menu.sliders[&"Speaker"].value == 38,"speaker level persists")
+	tap(menu.video_tab)
+	await process_frame
+	await process_frame
+	check(menu.frame_choices[2].button_pressed,"video: paused menu reflects title choice")
+	tap(menu.frame_choices[4])
+	Options.settings_path = file
+	check(paused and Engine.max_fps == 0,"video: unlimited persists without unpausing")
+	tap(menu.sound_tab)
+	await process_frame
+	await process_frame
 	tap(menu.mutes[&"Motor"])
 	check(not AudioServer.is_bus_mute(motor) and is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(motor)),0.31),"restore motor volume")
 	for key in menu.tests:

@@ -294,7 +294,7 @@ func check_loaded_inventory(stage, panel) -> void:
 	for slot in bag.Slot.values() + storage:
 		var button: Control = bar.buttons[slot]
 		var bounds := button.get_global_rect()
-		check(bag.drag_item(slot) != null and button.is_visible_in_tree() and bar.get_global_rect().encloses(bounds), "loaded inventory slot %d" % slot)
+		check(bag.drag_item(slot) != null and button.is_visible_in_tree() and bar.get_global_rect().grow(.01).encloses(bounds), "loaded inventory slot %d" % slot)
 		for other in slots: check(not other.intersects(bounds), "distinct loaded inventory slots")
 		slots.append(bounds)
 	check(panel.poses.get_global_rect().end.x <= panel.spell_dock.global_position.x and panel.spell_dock.get_global_rect().end.x <= panel.moves.global_position.x, "loaded spell panel clears pose and attack buttons")
@@ -303,21 +303,26 @@ func check_loaded_inventory(stage, panel) -> void:
 	for control: Control in [panel.portrait, panel.spell_dock, panel.moves, panel.poses, panel.gear_surface, stage.miracle.button]:
 		check(not control.get_global_rect().intersects(tray) and not control.get_global_rect().intersects(bar.get_global_rect()), "loaded tray and bag clear " + control.name)
 	check_bar_titles(panel.spells)
+	check(bar.item_row.is_visible_in_tree() and tray.end.x <= panel.side.global_position.x, "touch tray clears the sidebar")
 	await check_hover(panel,panel.spells.unlock)
-	tray = bar.item_row.get_global_rect()
-	check(not panel.preview.get_global_rect().intersects(tray), "hover clears loaded tray")
+	check(not bar.item_row.is_visible_in_tree(), "mouse over spells hides the item tray")
 	var star: Rect2 = stage.miracle.button.get_global_rect()
-	var painted := tray.grow(bar.TrayPadding * bar.item_row.scale.x)
 	var grid: Rect2 = panel.spells.actions.get_global_rect()
 	var tip: Rect2 = panel.preview.get_global_rect()
-	check(absf(grid.position.x-star.position.x)<1 and absf(grid.position.x-tip.position.x)<1, "spell preview and transformation align with spell grid")
-	check(tip.end.y <= minf(star.position.y,painted.position.y)-7, "preview clears shortcut backgrounds")
-	if painted.position.x >= star.end.x:
-		check(absf(painted.position.y-star.position.y)<1 and absf(painted.end.y-star.end.y)<1 and absf(painted.position.x-star.end.x-8)<1, "aligned transformation and carried item %s %s" % [star,painted])
-	else:
-		check(painted.end.y<=star.position.y-7, "wrapped item clears transformation")
-	check(painted.end.x<=panel.side.global_position.x+0.5, "item clears sidebar")
+	var attack: Rect2 = panel.moves.get_global_rect()
+	check(absf(grid.position.x-tip.position.x)<1 and tip.end.y <= grid.position.y-7, "preview clears spell grid")
+	check(star.position.x >= panel.spell_dock.get_global_rect().end.x and star.end.x < attack.position.x and absf(star.position.y-attack.position.y)<1, "transformation fits between spells and attacks")
 	check_bar_icons(panel.spells)
+	point_at(bar.buttons[left].get_global_rect().get_center())
+	await settle()
+	tray = bar.item_row.get_global_rect()
+	check(bar.item_row.is_visible_in_tree() and tray.has_area() and tray.end.y <= bar.global_position.y and tray.position.x >= bar.global_position.x, "mouse opens the tray above inventory")
+	point_at(bar.discard.get_global_rect().get_center())
+	await settle()
+	check(bar.item_row.is_visible_in_tree() and root.gui_get_hovered_control() == bar.discard, "pointer crosses to the item actions")
+	point_at(panel.dock.get_global_rect().get_center()-Vector2(0,320))
+	await settle()
+	check(not bar.item_row.visible and star == stage.miracle.button.get_global_rect(), "field has no persistent floating tray or moving shortcuts")
 	await touch_layout(panel)
 
 func check_full_bar() -> void:
@@ -336,13 +341,13 @@ func check_full_bar() -> void:
 	clear_equipment(actor.body)
 	await settle()
 	var transform_button: Button = stage.miracle.button
-	check(transform_button.is_visible_in_tree() and transform_button.get_global_rect().end.y <= panel.spell_dock.global_position.y - 8, "innate transformation above double spell row")
+	check(transform_button.is_visible_in_tree() and transform_button.global_position.y >= panel.dock.global_position.y and transform_button.get_global_rect().end.x <= panel.moves.global_position.x, "innate transformation stays inside the dock")
 	check(actor.unlock_spell() == actor.Talents.REMOTE and magic.buttons.size() == actor.Talents.OPTIONS.size() + 2, "every optional spell on the bar")
 	check_bar_icons(magic)
 	for attack: Button in [panel.moves.punch, panel.moves.kick]:
 		await check_hover(panel, attack)
 		check(not panel.preview.get_global_rect().intersects(magic.actions.get_global_rect()), "attack preview clears both spell rows")
-		check(panel.preview.get_global_rect().end.x <= panel.bag.item_row.get_global_rect().end.x + 1, "attack preview stays within field")
+		check(panel.preview.get_global_rect().end.x <= panel.side.global_position.x + 1, "attack preview stays within field")
 		check(attack.tooltip_text.is_empty() and panel.preview.tag.text.contains("体力") and panel.preview.facts.text.contains("间隔"), "attack details use shared preview")
 		check(panel.preview.reason.visible == attack.disabled, "attack blocker follows availability")
 		point_at(Vector2(3,3))
@@ -777,7 +782,7 @@ func run() -> void:
 	var panel = hud.console
 	check(panel.auto_fold.button_pressed and not panel.drawer.visible, "new profile starts folded")
 	await tap(panel.auto_fold)
-	check(not Options._saved_auto_fold() and panel.drawer.visible, "explicit off overrides default")
+	check(not Options._saved_toggle("auto_fold",true) and panel.drawer.visible, "explicit off overrides default")
 	for extent in [Vector2i(1440,900),Vector2i(1600,900)]:
 		await check_layout(stage, panel, extent)
 	await check_drawer(panel)

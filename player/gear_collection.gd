@@ -25,11 +25,28 @@ static func pattern(slot: StringName, item: B) -> Dictionary:
 static func iron_suit() -> Dictionary:
 	return pattern(B.SUIT_FRONT,B.new(B.Kind.LATEX_SUIT_II))
 
+static func _collectible(body, slot: StringName, item: B) -> bool:
+	if item.kind==B.Kind.LATEX_SUIT_II: return false
+	if slot in body.BAND_SITES or slot==B.PLUG_CORE: return false
+	return slot not in Upper.SHOULDERS or item.upper_rope != null
+
+# Capture physical gear before changing scenes, including layers hidden by transformation.
+static func at_gate(body, defeated_iron: bool) -> Array:
+	var entries := []
+	for slot in body._worn:
+		var item: B = body._worn[slot]
+		if not _collectible(body,slot,item): continue
+		var entry := pattern(slot,item)
+		if entry not in entries: entries.append(entry)
+		if item.liner:
+			var inner := pattern(slot,item.liner)
+			if inner not in entries: entries.append(inner)
+	if defeated_iron: entries.append(iron_suit())
+	return entries
+
 static func released(body, slot: StringName, item: B, event: StringName) -> Dictionary:
 	if event not in [&"escaped",&"slipped",&"removed",&"untied",&"unlocked_removed",&"detached",&"unzipped"]: return {}
-	if item.was_cut or item.kind==B.Kind.LATEX_SUIT_II: return {}
-	if slot in body.BAND_SITES or slot==B.PLUG_CORE: return {}
-	if slot in Upper.SHOULDERS and not item.upper_rope: return {}
+	if item.was_cut or not _collectible(body,slot,item): return {}
 	for remaining in body._worn.values():
 		if remaining==item: return {}
 		if item.upper_rope and remaining.upper_rope==item.upper_rope: return {}
