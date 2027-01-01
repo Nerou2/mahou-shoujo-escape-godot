@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "id": "community_panel",
+  "name": "F8 控制面板",
+  "entry": "main.gd",
+  "pck_replace": true,
+  "description": "适用于 0.04 编辑器和 Windows 白盒版。用 F8 或悬浮按钮开关，更新后请重启游戏。"
+}
