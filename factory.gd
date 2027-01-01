@@ -1067,20 +1067,11 @@ func has_surface_nearby()->bool:
 func surface_bonus(part:StringName, item:Actor.Body.Binding)->Vector2i:
 	var cell:=_nearby()
 	if cell.surfaces.is_empty() or not item:return Vector2i.ZERO
-	var result:=Vector2i.ZERO
+	var contacts := 0
 	for prop in cell.surfaces:
-		match prop.leverage(player,part):
-			SceneFurnishing.Surface.EDGE: result.x=maxi(result.x,2)
-			SceneFurnishing.Surface.ROUGH: result.x=maxi(result.x,3)
-			SceneFurnishing.Surface.PAD:
-				if not water_contact(part):result.y=maxi(result.y,2)
-			SceneFurnishing.Surface.LIP:
-				if item.trait_of("catch_edge"):result.y=3
-	if result.x and (not item.trait_of("abrades") or not player.body.allows_active(item,item.Method.STRUGGLE)):result.x=0
-	# The bonus changes the fit threshold itself. Other restrictions still apply.
-	if result.y and (not item.trait_of("slip_track") or item.hook_assisted or item.action_dexterity(result.y)==0 or not player.body.allows_active(item,item.Method.SLIP,0,false)):
-		result.y=0
-	return result
+		contacts |= 1 << prop.leverage(player,part)
+	var wet := (contacts & (1 << SceneFurnishing.Surface.PAD)) != 0 and water_contact(part)
+	return SceneFurnishing.Surface.bonus(player,item,contacts,wet)
 
 func supports_part(actor:Actor,part:StringName)->bool:
 	return supporting_corner(actor,part) != null
@@ -1838,8 +1829,9 @@ func _finish_escape(by_circle := false)->void:
 	var slots := player.build.skill(&"pyramid") if by_circle else Actor.Inventory.MAX_POCKETS
 	var carried:=Progress.Cargo.new(player.inventory,exit_gate.access_code,slots)
 	carried.custody_count = custody_count
-	var boss = $PatrolEncounter.iron_unit
-	carried.iron_at_gate = not by_circle and not debug_factory and boss != null and boss.health<=0
+	if not by_circle and not debug_factory:
+		var boss = $PatrolEncounter.iron_unit
+		carried.gate_patterns = Progress.Collection.at_gate(player.body,boss != null and boss.health<=0)
 	if not by_circle and $Overlay/Location.hero_voice.moment(&"escaped"):
 		report.exit_line = preload("res://factory/action_barks.gd").MOMENTS[&"escaped"]
 		if player.body.effective_gag() != null: report.exit_line = "唔……（出来了。）"

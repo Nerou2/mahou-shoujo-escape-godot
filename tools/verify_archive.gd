@@ -296,6 +296,98 @@ func press(b: Button) -> void:
 		event.pressed = down
 		root.push_input(event,true)
 
+func skin_up() -> void:
+	const Skins := Pool.Skins
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97813
+	var candidates := Skins.remaining({})
+	var hits := 0
+	var wrong := 0
+	var misses := {}
+	for i in 10000:
+		var pool := Skins.counters({})
+		pool.five = 89
+		pool.up = Skins.SWIM
+		var drop := Pool.roll(pool,rng,candidates)
+		if drop.id == Skins.SWIM:
+			hits += 1
+			if pool.has("up") or pool.has("up_due"): wrong += 1
+		else:
+			misses[drop.id] = true
+			if not pool.get("up_due",false): wrong += 1
+			pool.five = 89
+			if Pool.roll(pool,rng,candidates).id != Skins.SWIM or pool.has("up_due") or pool.has("up"): wrong += 1
+	print("Skin UP gold hits: ",hits,"/10000")
+	check(hits>4800 and hits<5200 and misses.size()==candidates.size()-1,"skin UP splits gold evenly, hits=%d" % hits)
+	check(wrong==0,"skin UP guarantees exactly one gold after a miss")
+	var last := Skins.counters({})
+	last.up = Skins.HAT
+	last.five = 89
+	check(Pool.roll(last,rng,[Skins.HAT]).id==Skins.HAT and not last.has("up"),"sole remaining skin is guaranteed")
+	var hidden := Pool.initial()
+	hidden.skin_pool = Skins.counters(hidden)
+	hidden.skin_pool.up = Skins.NUDE_TONE
+	hidden.skin_pool.up_due = true
+	hidden.skin_pool.five = 89
+	Skins.healthy = true
+	var safe := Pool.roll(hidden.skin_pool,rng,Skins.remaining(hidden))
+	check(Pool.valid(hidden) and safe.id!=Skins.NUDE_TONE and Skins.target(hidden.skin_pool)==&"","device-hidden target stays unavailable")
+	Skins.healthy = false
+	check(Skins.target(hidden.skin_pool)==Skins.NUDE_TONE and hidden.skin_pool.up_due,"hidden UP guarantee restored")
+	var a := Pool.initial()
+	a.coins = 20
+	a.skin_pool = Skins.counters(a)
+	a.skin_pool.five = 89
+	# Gold on pulls 1 and 5, with an off-target first gold.
+	a.draw_id = "0000000000000000000000000000001c"
+	var config := ConfigFile.new()
+	config.set_value("escape","credit",0)
+	config.set_value("escape","archive",a)
+	config.save(Progress.storage_path)
+	var stale := Progress.new()
+	var menu := Menu.new()
+	menu.view = Menu.View.BANNER
+	root.add_child(menu)
+	menu._switch_pool(true)
+	await process_frame
+	var at := menu.sheet.global_position + Vector2(565,663)
+	finger(0,at,true)
+	finger(0,at,false)
+	await process_frame
+	check(menu.view==Menu.View.SKIN_UP,"skin banner opens UP picker")
+	at = menu.sheet.global_position + Vector2(546,362)
+	finger(0,at,true)
+	finger(0,at,false)
+	await process_frame
+	check(menu.view==Menu.View.BANNER and menu.cover_id==Skins.SWIM and Skins.target(Skins.counters(menu.profile.archive))==Skins.SWIM,"touch chooses UP and previews the target")
+	menu.free()
+	var p := Progress.new()
+	check(p.archive.coins==20 and p.archive.skin_pool.five==89 and p.archive.skin_pool.draws==0,"selecting UP preserves coins and pity")
+	check(not stale.select_skin_up(Skins.HAT) and not stale.archive.skin_pool.has("up"),"stale selection rolls back")
+	var first := p.draw_prizes(1,true)
+	check(first.size()==1 and first[0].id==Skins.OFFICE and p.archive.skin_pool.get("up_due",false),"skin UP miss persists")
+	p = Progress.new()
+	check(not p.select_skin_up(Skins.OFFICE) and not p.select_skin_up(&"invalid"),"cannot select owned or unknown skins")
+	check(p.select_skin_up(&"") and p.select_skin_up(Skins.HAT) and p.archive.skin_pool.get("up_due",false),"change target retains guarantee")
+	check(p.draw_prizes(1).size()==1 and p.archive.skin_pool.get("up_due",false),"normal pool leaves skin UP intact")
+	for i in 3:
+		check(p.draw_prizes(1,true)[0].stars<5 and p.archive.skin_pool.get("up_due",false),"non-gold draw keeps UP")
+	p = Progress.new()
+	check(p.draw_prizes(1,true)[0].id==Skins.HAT and not p.archive.skin_pool.has("up_due") and not p.archive.skin_pool.has("up"),"next gold after reload grants changed target and clears UP")
+	var bad := p.archive.duplicate(true)
+	bad.skin_pool.up = Skins.HAT
+	check(not Pool.valid(bad),"owned UP rejected")
+	bad.skin_pool.up = &"unknown"
+	check(not Pool.valid(bad),"unknown UP rejected")
+	bad.skin_pool.up = Skins.SWIM
+	bad.skin_pool.up_due = 1
+	check(not Pool.valid(bad),"non-boolean UP guarantee rejected")
+	config.save(Progress.storage_path)
+	p = Progress.new()
+	check(p.select_skin_up(Skins.SWIM),"choose skin before ten-pull")
+	var ten := p.draw_prizes(10,true)
+	check(ten.size()==10 and ten[0]==first[0] and ten[4].id==Skins.SWIM and p.archive.coins==10 and not p.archive.skin_pool.has("up"),"ten-pull resolves miss and UP in the same batch")
+
 func skin_rewards() -> void:
 	const Skins := Pool.Skins
 	const Wardrobe := preload("res://pixel_top/residence/outfits.gd")
@@ -947,6 +1039,9 @@ func run() -> void:
 	Progress.profile_prefix = base+"_"
 	Build.storage_path = base+"_build.cfg"
 	rates()
+	Progress.storage_path = base+"_up.cfg"
+	await skin_up()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))
 	Progress.storage_path = base+"_hat.cfg"
 	await skin_rewards()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.storage_path))

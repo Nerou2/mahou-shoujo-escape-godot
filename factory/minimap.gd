@@ -21,9 +21,11 @@ func arrange(console: Control, mission: Control) -> void:
 	var bottom: float = minf(console.poses.position.y - 16, console.spell_dock.position.y - 8)
 	var area := Rect2(Vector2(12, Field.HEADER + 8),Vector2(console.dock.size.x - 24,bottom - Field.HEADER - 8))
 	if not area.has_area(): return
-	var tray: Rect2 = console.bag.item_row.get_global_rect()
+	var tray: Rect2 = console.bag.item_row.get_global_rect() if console.bag.item_row.visible else Rect2()
 	if tray.has_area(): tray = tray.grow(console.bag.TrayPadding * console.bag.item_row.scale.x)
-	if console.spells.context.visible: tray = tray.merge(console.spells.context.get_rect())
+	if console.spells.context.visible:
+		var context: Rect2 = console.spells.context.get_rect()
+		tray = tray.merge(context) if tray.has_area() else context
 	var button: Button = console.hud.transformation_button
 	var star := button.get_global_rect() if button and button.is_visible_in_tree() else Rect2()
 	if area != _bounds or tray != _tray or star != _star:

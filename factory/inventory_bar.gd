@@ -30,6 +30,8 @@ var action_keys: Dictionary[Button, Label] = {}
 const TrayPadding := 6.0
 const TrayHeight := 56.0
 var item_row := HBoxContainer.new()
+var _over_inventory := false
+var _bell_action := false
 var discard := Button.new()
 var discard_menu := PopupMenu.new()
 var _discard_slot := -1
@@ -169,6 +171,7 @@ func _ready() -> void:
 	_tray_action(discard, "丢弃")
 	transfer.about_to_popup.connect(_offer_transfer)
 	transfer.get_popup().visibility_changed.connect(_place_transfer, CONNECT_DEFERRED)
+	transfer.get_popup().visibility_changed.connect(_sync_tray, CONNECT_DEFERRED)
 	transfer.get_popup().id_pressed.connect(_choose_destination)
 	transfer.get_popup().window_input.connect(_transfer_menu_input)
 	item_row.add_child(transfer)
@@ -695,13 +698,13 @@ func _refresh() -> void:
 			_wear = item.wear_label() if wear else ""
 			caption.tooltip_text = caption.text + ("　" + _wear if wear else "")
 			caption.queue_redraw()
-			var bell_action := player.bells.can_hold(slot)
-			if bell_action:
+			_bell_action = player.bells.can_hold(slot)
+			if _bell_action:
 				caption.text = "松开铃铛" if holding_bell else "按住铃铛"
 				caption.tooltip_text = caption.text
 				caption.add_theme_color_override("font_color",Style.Gold)
-			caption.disabled = item == null and not bell_action
-			caption.visible = bell_action or not line.is_empty()
+			caption.disabled = item == null and not _bell_action
+			caption.visible = _bell_action or not line.is_empty()
 			_show_item(slot,item,grade)
 			discard.visible = item != null
 	var popup := transfer.get_popup()
@@ -749,6 +752,7 @@ func show_use(remote: Actor.Item, now: float, action: String) -> void:
 	_remote_seconds = seconds
 	_remote_touch = device.using_touch
 	remote_button.visible = remote != null
+	_sync_tray()
 	if not remote: return
 	remote_button.disabled = seconds > 0
 	remote_button.icon = remote.icon
@@ -761,7 +765,9 @@ func show_use(remote: Actor.Item, now: float, action: String) -> void:
 func _sync_transfer(refresh_targets := false) -> void:
 	var destination := player.transfer_destination
 	var active := destination >= 0
-	cancel_transfer.visible = active
+	if active != cancel_transfer.visible or refresh_targets:
+		cancel_transfer.visible = active
+		_sync_tray()
 	transfer_bar.track(buttons[destination] if active else null,player.transfer_progress)
 	# Inventory, equipment and pose changes refresh the choices. Only temporary locks and progress need polling.
 	if equip.visible:
@@ -871,6 +877,25 @@ func _show_shortcut() -> void:
 	_action_key(transfer,transfer_key)
 	_action_key(cancel_transfer,transfer_key)
 	_action_key(discard,"" if device.using_touch else ("R3" if device.using_gamepad else Keys.label(&"discard_item")))
+	_over_inventory = false
+	_sync_tray()
+
+# Keep actions without a pointer alternative within reach, even with the mouse on the map.
+func field_tray() -> bool:
+	return device.show_action_names or device.using_gamepad or _bell_action or equip.visible or remote_button.visible or cancel_transfer.visible
+
+func _sync_tray() -> void:
+	item_row.visible = field_tray() or _over_inventory or transfer.get_popup().visible
+
+func _point_inventory(at: Vector2) -> void:
+	if not panel_bounds or device.show_action_names or device.using_gamepad: return
+	var over := panel_bounds.get_global_rect().has_point(at)
+	if not over and _over_inventory and item_row.visible and not field_tray():
+		# Include the gutter so the pointer can reach the buttons from the slots.
+		over = item_row.get_global_rect().grow((TrayPadding+3)*item_row.scale.x).has_point(at)
+	if _over_inventory == over: return
+	_over_inventory = over
+	_sync_tray()
 
 func _cycle(direction := 1) -> void:
 	if not player.locked and not get_viewport().gui_is_dragging():
@@ -927,6 +952,8 @@ func _select_slot(slot: int) -> void:
 		inventory.select(slot)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_point_inventory(event.position)
 	if event.is_action_pressed("transfer_item"):
 		if player.transfer_destination >= 0:
 			player.cancel_transfer()
@@ -934,6 +961,7 @@ func _input(event: InputEvent) -> void:
 			_sync_transfer()
 			if not transfer.visible:
 				return
+			item_row.show()
 			transfer.show_popup()
 		get_viewport().set_input_as_handled()
 		return

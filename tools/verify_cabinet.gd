@@ -23,6 +23,8 @@ func _layers(body: Room.Body, profile: Profile) -> void:
 	for damage in [true,false]:
 		check(body.equip_upper_rope(Upper.Front.BOX,Upper.Back.PRAYER,3),"apply rope set")
 		var points := Upper.slots_for(Upper.Back.PRAYER)
+		var carried := Room.Collection.at_gate(body,false)
+		check(carried.count(Room.Collection.pattern(points.front(),body.binding_at(points.front())))==1,"gate counts the entire rope set once")
 		if damage: body.apply_tool(points.front(),B.Method.CUT,.01)
 		for point in points:
 			check(profile.cabinet().size()==start,"no partial collection")
@@ -132,6 +134,8 @@ func run() -> void:
 	body.equip_binding(&"armbinder",B.Kind.ARMBINDER)
 	check(body.open_zipper(&"armbinder") and profile.cabinet().size()==3,"zipper assistance")
 	body.commit_binding(B.SUIT_FRONT,B.new(B.Kind.LATEX_SUIT_II))
+	check(Room.Collection.at_gate(body,false).is_empty(),"wearing suit II alone does not unlock it at the gate")
+	check(Room.Collection.at_gate(body,true)==[Room.Collection.iron_suit()],"defeating iron grants suit II once")
 	body.remove_binding(B.SUIT_FRONT,&"escaped")
 	check(profile.cabinet().size()==3,"suit II cannot be learned at home")
 	check(Profile.new().cabinet()==profile.cabinet(),"profile persists")
@@ -187,8 +191,9 @@ func run() -> void:
 	check(body.unlock(&"wrist") and body.take_off(&"wrist") and profile.cabinet().size()==3,"reusable")
 	var cargo := Profile.Cargo.new(p.inventory,&"exit")
 	profile.run_id = "test_cabinet"
-	check(profile.bank(profile.credit,{},cargo) and profile.cabinet().size()==3,"ordinary victory")
-	cargo.iron_at_gate = true
+	cargo.gate_patterns = Room.Collection.at_gate(body,false)
+	check(profile.bank(profile.credit,{},cargo) and profile.cabinet().size()==3,"repeat belt pattern at gate")
+	cargo.gate_patterns = Room.Collection.at_gate(body,true)
 	check(profile.bank(profile.credit,{},cargo) and Profile.new().cabinet().has(Room.Collection.iron_suit()),"iron gate reward")
 	var room := Room.new(body,profile.cabinet())
 	check(room.try_on(B.SUIT_FRONT,Room.Collection.iron_suit()) and room.model.sealed_suit,"suit II fitting")

@@ -26,6 +26,7 @@ var shown_build: Actor.Talents
 var actions := HBoxContainer.new()
 const HEIGHTS := [Item.Height.LOW,Item.Height.MEDIUM,Item.Height.HIGH]
 @onready var player: Actor = $Player
+var miracle := preload("res://factory/miracle.gd").new()
 var spell_fx := preload("res://factory/spell_fx.gd").new()
 var racks: Array[Fixed] = []
 var seats: Array[Stool] = []
@@ -86,7 +87,8 @@ func _ready() -> void:
 	$Floor.texture = $Art.get_texture()
 	add_child(ManaCircle.new(player,Art.RUG,Art.RUG_RADIUS,false))
 	add_child(ManaCircle.new(player,Art.POST,Art.MAT_HALF_SIZE,true))
-	var obstacles := StaticBody2D.new()
+	var obstacles := preload("res://pixel_top/residence/home_surfaces.gd").new(player)
+	player.surface_source = obstacles
 	obstacles.collision_layer = 7
 	obstacles.collision_mask = 0
 	add_child(obstacles)
@@ -187,7 +189,8 @@ func _ready() -> void:
 	)
 	get_viewport().size_changed.connect(_layout)
 	var tree := get_tree()
-	if tree.has_meta(State.Slots.PENDING):
+	var loading_home := tree.has_meta(State.Slots.PENDING)
+	if loading_home:
 		_restore_home(tree.get_meta(State.Slots.PENDING))
 		tree.remove_meta(State.Slots.PENDING)
 	elif tree.has_meta(Passage.CIRCLE_RETURN):
@@ -201,8 +204,6 @@ func _ready() -> void:
 		player.body.start_home_motors()
 		player.techniques.cancel_input()
 		player.finale_time = 0.0
-		if player.miracle_time > 0.0:
-			player.mana_recovery_tick.connect(_countdown_form)
 		player.body.equipment_changed.connect(_check_freed)
 		var report := preload("res://factory/escape_report.gd").new()
 		overlay.add_child(report)
@@ -223,6 +224,10 @@ func _ready() -> void:
 			player.recharge_equipment(true)
 			tree.set_meta(Passage.rescue_key(),State.residence_wear(player.body))
 		player.body.equipment_changed.connect(_check_freed)
+	# Charge on arrival only. A home save already owns its remaining starlight.
+	if not loading_home and player.build.skill(&"miracle") > 0:
+		player.starlight = 100
+	miracle.install(self)
 	player.body.binding_notice.connect(_collect_release)
 	_layout()
 	_refresh()
@@ -311,18 +316,10 @@ func _restore_home(data: Dictionary) -> void:
 		player._transfer_returning = inv.item_at(player.transfer_destination)
 	door.set_leaf_state(data.doors[0],false)
 	practice_door.set_leaf_state(data.doors[1],false)
-	if player.miracle_time > 0: player.mana_recovery_tick.connect(_countdown_form)
 	player.body.equipment_changed.connect(_check_freed)
 
-func _countdown_form(delta: float) -> void:
-	if player.miracle_time > delta:
-		player.miracle_time -= delta
-		return
-	player.mana_recovery_tick.disconnect(_countdown_form)
-	preload("res://factory/miracle.gd").end_form(player,hud,false,true)
-
 func _check_freed() -> void:
-	if not player.body.has_bindings(): get_tree().remove_meta(Passage.rescue_key())
+	if hub.can_depart(): get_tree().remove_meta(Passage.rescue_key())
 
 func _setup_tool(source: Desk, at: Vector2, key: StringName) -> void:
 	source.position = at
@@ -654,6 +651,7 @@ func _reload_overlay() -> void:
 	release = hud.get_node("BodyInspector")
 	attacks = hud.get_node("TechniqueBar")
 	_attach_controls()
+	miracle.attach_hud()
 	hud.console.fold.button_pressed = folded
 	_layout()
 	_refresh()

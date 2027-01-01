@@ -49,9 +49,8 @@ func _sync_button() -> void:
 func attach(source, data := {}) -> void:
 	arm = source
 	actor = arm.actor
-	show()
+	actor.pleasure.changed.connect(_sync_lock)
 	_sync_button()
-	button.disabled = _blocked()
 	if data.has("round"):
 		_start(0)
 		for key in Round.SAVE_FIELDS: game.set(key,data.round[key])
@@ -59,9 +58,20 @@ func attach(source, data := {}) -> void:
 		used = data.used
 		actor.muscle_active = data.muscle
 		game.held.fill(false)
+	_sync_lock()
 	_layout()
 
+func _sync_lock() -> void:
+	# The voice check owns the field immediately, even between two arm ticks.
+	if actor.pleasure.lock_left > 0.0:
+		_stop()
+		hide()
+	elif not visible:
+		button.disabled = _blocked()
+		show()
+
 func detach() -> void:
+	actor.pleasure.changed.disconnect(_sync_lock)
 	_stop()
 	hide()
 	arm=null
@@ -150,11 +160,10 @@ func _notification(what: int) -> void:
 		mouse.clear()
 
 func _input(event: InputEvent) -> void:
-	if not arm: return
+	if not arm or actor.capture_arm != arm or not is_visible_in_tree(): return
 	if event is InputEventKey and event.pressed and not event.echo and Keys.matches(event, &"arm_struggle"):
-		if is_visible_in_tree() and actor.capture_arm == arm:
-			_toggle()
-			get_viewport().set_input_as_handled()
+		_toggle()
+		get_viewport().set_input_as_handled()
 		return
 	if not game:return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:

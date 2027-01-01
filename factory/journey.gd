@@ -5,6 +5,7 @@ const Style := preload("res://factory/interface_finish.gd")
 const FontBody := preload("res://factory/art/fonts/body.otf")
 const OUT := ["正在出门", "正在前往地下工厂", "正在想办法输给杂兵", "正在被绑得严严实实"]
 const RESCUE := ["正在作为肉货被严密紧缚放置高潮", "正在被严密打包", "正在被装箱", "正在运输", "正在被路过的前辈顺手解救", "被送回了家"]
+const RETURN := ["正在逃出地下工厂", "正在偷摸找地方解开身上的拘束具", "正在整理仪容仪表", "正在坐公交车回家"]
 const TELEPORT := ["正在传送"]
 const GOLD := Color("ffe1a5")
 var lines: Array

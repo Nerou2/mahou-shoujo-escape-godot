@@ -298,7 +298,7 @@ var budget: int:
 class Cargo:
 	var bonus: Bonus
 	var custody_count := 0
-	var iron_at_gate := false
+	var gate_patterns := []
 	var recordings := {}
 	var supplies := {}
 	var supply_samples := {}
@@ -588,10 +588,11 @@ func bank(target: int, carried := {}, cargo: Cargo = null, alert := 0, summary :
 	if target < credit or target > LIMIT: return false
 	var added := gains(carried)
 	var first := cargo != null and new_cargo()
-	var unlock := cargo != null and cargo.iron_at_gate and not cabinet().has(Collection.iron_suit())
-	if target == credit and added.is_empty() and not first and not unlock: return true
+	var owned := cabinet()
+	var unlocks := cargo.gate_patterns.filter(func(entry): return entry not in owned) if cargo else []
+	if target == credit and added.is_empty() and not first and unlocks.is_empty(): return true
 	var next := archive.duplicate(true)
-	if unlock: next.cabinet = cabinet()+[Collection.iron_suit()]
+	if not unlocks.is_empty(): next.cabinet = owned + unlocks
 	var awards := _awards.duplicate()
 	if not run_id.is_empty():
 		awards[run_id] = awards.get(run_id,0) + target - credit
@@ -642,6 +643,16 @@ func defeat_iron() -> int:
 	history[run_id] = row
 	if not _commit(next,totals,credit,_awards,history,_settlements,IRON_COINS): return -1
 	return 4 if extra else skill_level(&"miracle")
+
+func select_skin_up(id: StringName) -> bool:
+	if id != &"" and id not in Pool.Skins.remaining(archive): return false
+	var next := archive.duplicate(true)
+	next.skin_pool = Pool.Skins.counters(next)
+	if next.skin_pool.get("up",&"") == id: return true
+	# The guarantee belongs to the pool and survives changing or clearing the target.
+	if id == &"": next.skin_pool.erase("up")
+	else: next.skin_pool.up = id
+	return _commit(next,tapes,credit,_awards,_tape_awards,_settlements,0,true)
 
 func draw_prizes(count: int, skin_pool := false) -> Array:
 	check_balance()

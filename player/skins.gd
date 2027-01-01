@@ -34,6 +34,24 @@ static func remaining(data: Dictionary) -> Array:
 static func counters(data: Dictionary) -> Dictionary:
 	return data.get("skin_pool",{"draws":0,"four":0,"five":0,"tape_due":false})
 
+static func target(pool: Dictionary) -> StringName:
+	var id: StringName = pool.get("up",&"")
+	return id if id != &"" and available(id) else &""
+
+static func roll(pool: Dictionary, candidates: Array, rng: RandomNumberGenerator) -> StringName:
+	var id := target(pool)
+	if id not in candidates:
+		return candidates[rng.randi_range(0,candidates.size()-1)]
+	if candidates.size() == 1 or pool.get("up_due",false) or rng.randi_range(0,1) == 0:
+		pool.erase("up")
+		pool.erase("up_due")
+		return id
+	# A miss is uniform over the other skins only.
+	pool.up_due = true
+	var others := candidates.duplicate()
+	others.erase(id)
+	return others[rng.randi_range(0,others.size()-1)]
+
 static func valid(data: Dictionary) -> bool:
 	if not data.get("skins",[]) is Array or not data.get("skin_pool",{}) is Dictionary: return false
 	var seen := {}
@@ -41,6 +59,9 @@ static func valid(data: Dictionary) -> bool:
 		if not id is StringName or not LIST.has(id) or id == HAT or seen.has(id): return false
 		seen[id] = true
 	var pool := counters(data)
+	if not pool.get("up_due",false) is bool: return false
+	# A device may temporarily hide a selected skin without invalidating the save.
+	if pool.has("up") and (not pool.up is StringName or not LIST.has(pool.up) or owns(data,pool.up)): return false
 	for key in ["four","five","draws"]:
 		if not pool.get(key) is int or pool[key] < 0: return false
 	return pool.five <= 89 and pool.get("tape_due") is bool

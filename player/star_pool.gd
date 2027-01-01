@@ -94,7 +94,7 @@ static func roll(data: Dictionary, rng: RandomNumberGenerator, skins := []) -> D
 	data.five = 0 if stars == 5 else data.five + 1
 	data.four = 0 if stars == 4 else data.four + 1
 	if stars == 5:
-		if not skins.is_empty(): return {"stars":5,"id":skins[rng.randi_range(0,skins.size()-1)]}
+		if not skins.is_empty(): return {"stars":5,"id":Skins.roll(data,skins,rng)}
 		if _featured(data,rng): return {"stars":5,"id":CHOICE}
 		var gold: Array = Skills.RARE if rng.randi_range(0,1) == 0 else CARDS
 		return {"stars":5,"id":gold[rng.randi_range(0,gold.size()-1)]}

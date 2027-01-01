@@ -23,6 +23,20 @@ const FACES := {
 	"monitor-console": [PAD, Height.MEDIUM, 1, 1.0, 0.0],
 }
 
+# The same part can reach several surfaces. Only the best bonus per action applies.
+static func bonus(actor, item, contacts: int, wet := false) -> Vector2i:
+	var result := Vector2i.ZERO
+	if contacts & (1 << ROUGH): result.x = 3
+	elif contacts & (1 << EDGE): result.x = 2
+	if contacts & (1 << LIP) and item.trait_of("catch_edge"): result.y = 3
+	elif contacts & (1 << PAD) and not wet: result.y = 2
+	if result.x and (not item.trait_of("abrades") or not actor.body.allows_active(item,item.Method.STRUGGLE)):
+		result.x = 0
+	# The bonus changes the fit threshold itself. Other restrictions still apply.
+	if result.y and (not item.trait_of("slip_track") or item.hook_assisted or item.action_dexterity(result.y)==0 or not actor.body.allows_active(item,item.Method.SLIP,0,false)):
+		result.y = 0
+	return result
+
 var kind: int
 var heights: int
 var normal: int

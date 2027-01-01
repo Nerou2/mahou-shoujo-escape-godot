@@ -168,6 +168,7 @@ var shock_mode: OptionButton
 var add_egg_buttons: Dictionary[StringName, Button] = {}
 var ratings := preload("res://factory/equipment_ratings.gd").new()
 var motor_label := Label.new()
+var hud_charge := Label.new()
 var shock_meter := preload("res://factory/shock_meter.gd").new()
 var effort_buttons := HBoxContainer.new()
 var struggle := ActionButton.new()
@@ -341,6 +342,14 @@ func _ready() -> void:
 	tracks.vertical = true
 	info.add_child(tracks)
 	tracks.add_child(motor_label)
+	tracks.add_child(hud_charge)
+	hud_charge.custom_minimum_size = Vector2(104,22)
+	hud_charge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_charge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_charge.add_theme_font_size_override("font_size",14)
+	hud_charge.add_theme_color_override("font_color",ratings.Mint)
+	hud_charge.draw.connect(_draw_hud_charge)
+	hud_charge.hide()
 	tracks.add_child(shock_meter)
 	motor_label.add_theme_font_size_override("font_size",14)
 	motor_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -976,8 +985,9 @@ func displayed_binding(slot: StringName) -> Binding:
 	return body.binding_at(slot)
 
 func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> void:
-	_motor_readout()
 	var item := displayed_binding(selected)
+	ratings.present(item, true)
+	_motor_readout()
 	if nipple_rings:
 		nipple_rings.disabled = body.covered_by_suit(&"nipples")
 		nipple_rings.set_pressed_no_signal(body.motor != null)
@@ -1003,7 +1013,6 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 			level = 4
 	if Binding.Traits.of(kind, "plug_socket"): dildo_gag = not item or item.trait_of("deep_gag") > 0
 	var template := Binding.Traits.row(kind)
-	ratings.present(item, true)
 	studio.visible = item != null or show_sample
 	site_preview.visible = not studio.visible
 	if site_preview.is_visible_in_tree(): site_preview.queue_redraw()
@@ -1602,6 +1611,11 @@ func _add_egg(site: StringName) -> void:
 	var slot := body.equip_egg(site)
 	if slot != &"": _select(slot)
 
+func _draw_hud_charge() -> void:
+	if ratings.percent < 0: return
+	var center := Vector2(28,roundf(hud_charge.size.y * .5))
+	ratings.draw_scale(hud_charge,"剩余电量",ratings.rows["剩余电量"],center,50)
+
 func _motor_readout() -> void:
 	var item := body.binding_at(selected) if trying else body.effective_binding_at(selected)
 	shock_meter.display(item.shock if item else null)
@@ -1614,6 +1628,8 @@ func _motor_readout() -> void:
 			shock_mode.disabled = item.shock.switched_off
 			if shock_mode.selected != item.shock.mode: shock_mode.select(item.shock.mode)
 	motor_label.visible = item != null and item.motor != null
+	# Only the shared tracks move to the HUD. The full ratings stay in the sheet.
+	hud_charge.visible = motor_label.visible and not tracks.vertical and ratings.percent >= 0
 	if motor_label.visible:
 		if motor_mode:
 			motor_mode.disabled = item.motor.switched_off or item.motor.continuous
@@ -1621,6 +1637,9 @@ func _motor_readout() -> void:
 			if motor_mode.selected != mode: motor_mode.select(mode)
 		motor_label.text = item.motor.readout()
 		motor_label.tooltip_text = tr("电量 %d / %d") % [ceili(item.motor.charge), int(item.motor.capacity)]
+		if hud_charge.visible:
+			hud_charge.text = "%d%%" % ratings.percent
+			hud_charge.tooltip_text = motor_label.tooltip_text
 
 func _part_row(page: VBoxContainer, title: String, parts: Array, index: int) -> void:
 	var available := parts.filter(func(part: Array) -> bool: return part[0] == Binding.SUIT_BACK or body.standard_slot(part[0]))

@@ -28,6 +28,67 @@ func check_plug(p, sheet, seat: Vector2) -> void:
 	check(strip._contact_detail(strip.Id.SCREW) == sheet.names_by_point[&"mouth"], "plug: status only credits exterior")
 	p.body.remove_binding(&"mouth")
 
+func check_home() -> void:
+	const Art := preload("res://pixel_top/residence/interior.gd")
+	change_scene_to_file(preload("res://factory/scene_passage.gd").HOME)
+	await scene_changed
+	await physics_frame
+	await physics_frame
+	var p = current_scene.player
+	var sheet = current_scene.release
+	var strip = sheet.effects
+	var trial = current_scene.hud.get_node("StruggleTrial")
+	p.build.points = Vector3i(4,0,0)
+	p.build.skills = {}
+	p.body.primary_family = B.Family.LEATHER
+	for slot in Points: p.body.equip_binding(slot,B.Kind.BELT,false,false,false,false,.55)
+	var wrist := &"wrist"
+	p.marker.global_rotation = 0
+	var desk := Art.KNIFE + Vector2.UP*14
+	for pose in [p.Posture.STANDING,p.Posture.CROUCHING,p.Posture.SITTING,p.Posture.SUPINE]:
+		p.apply_fitted_posture(pose,desk)
+		var hits := 0
+		for i in Points.size():
+			if p.surface_bonus_at(Points[i]).x==2: hits |= 1<<i
+		strip._refresh()
+		check(hits==[3,4,12,0][pose],"home desk posture and part mask "+str([pose,hits]))
+		check(strip.buttons[strip.Id.CORNER].visible==(hits!=0),"home desk icon follows posture")
+	p.apply_fitted_posture(p.Posture.STANDING,desk)
+	check(current_scene.target()==current_scene.desk,"home desk tool remains reachable")
+	check(p.escape.start(wrist,Method.STRUGGLE) and p.escape.balance.strength==p.personal_strength_at(wrist,true)+2,"home desk strength reaches struggle")
+	p.escape.cancel()
+	trial._close()
+	p.marker.global_rotation = PI
+	check(p.surface_bonus_at(wrist)==Vector2i.ZERO,"home turn away from desk")
+	p.apply_fitted_posture(p.Posture.STANDING,Vector2(63,-40))
+	strip._refresh()
+	check(strip.contact_marks.get(wrist)==Vector2i(0,2) and strip.buttons[strip.Id.FRICTION].visible,"home wall marks matching part")
+	check(p.escape.start(wrist,Method.SLIP) and p.escape.slip_round.dexterity==2,"home wall reduces slip threshold")
+	p.marker.global_rotation = 0
+	p.escape.advance(.02)
+	check(not p.escape.target and p.surface_bonus_at(wrist)==Vector2i.ZERO,"home turn cancels unaided slip")
+	trial._close()
+	p.apply_fitted_posture(p.Posture.STANDING,Vector2(210,101))
+	check(p.surface_bonus_at(wrist)==Vector2i(0,2),"home sofa friction")
+	p.body.binding_at(wrist).assist_hook = current_scene
+	check(p.surface_bonus_at(wrist)==Vector2i.ZERO,"home hook supersedes friction")
+	p.body.binding_at(wrist).assist_hook = null
+	var tea := Art.LOW_TABLE.get_center() + Vector2.UP*20
+	p.apply_fitted_posture(p.Posture.STANDING,tea)
+	check(p.surface_bonus_at(wrist).x==0,"home coffee table below standing wrist")
+	p.apply_fitted_posture(p.Posture.CROUCHING,tea)
+	check(p.surface_bonus_at(wrist).x==2,"home coffee table reaches crouched wrist")
+	p.marker.global_rotation = -PI/2
+	p.apply_fitted_posture(p.Posture.STANDING,Art.WARDROBE.position+Vector2.LEFT*9)
+	check(p.surface_bonus_at(wrist).x==2,"home exposed cabinet corner")
+	p.global_position = Vector2(94,127)
+	check(p.surface_bonus_at(wrist).x==0,"home flat cabinet face has no hard edge")
+	p.global_position = Art.SHOE_CABINET.position+Vector2.LEFT*16
+	check(p.environment_contact(&"mid_thigh",Art.SHOE_CABINET.position,Prop.LOW_MID) and p.surface_bonus_at(&"mid_thigh").x==0,"home wall blocks nearby shoe cabinet corner")
+	p.global_position = Art.RUG
+	strip._refresh()
+	check(strip.contact_marks.is_empty(),"home icons clear in open space")
+
 func run() -> void:
 	set_meta(Terms.DRAFT_SEED,1493757781)
 	seed(9876)
@@ -154,5 +215,6 @@ func run() -> void:
 	b.update_wet_ropes(58,Callable())
 	strip._refresh()
 	check(not strip.buttons[id.WET].visible and strip.selected == -1, "dry clears pinned timer")
+	await check_home()
 	print("ENVIRONMENT ",checks," checks ",errors," errors")
 	quit(int(errors > 0))

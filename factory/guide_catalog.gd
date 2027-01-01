@@ -371,7 +371,7 @@ const EFFECTS := {
 	Id.BRACED:["环境","身体靠墙",[Status.IMPACT[Id.BRACED], "。"],"贴墙可清空摔倒值。"],
 	Id.SCREW:["环境","部位接触凸出的螺丝",["接触部位挣扎时力量 +%d。", Actor.SCREW_STRENGTH],"调整姿势，让目标部位接触低处的检修盖。"],
 	Id.ROUGH:["环境","装备贴住固定粗面",Status.IMPACT[Id.ROUGH],"贴住装配台的花纹钢板或封箱台的齿边，再选择挣扎。"],
-	Id.FRICTION:["环境","装备压住防滑边或地垫",Status.IMPACT[Id.FRICTION],"换姿势让装备贴住胶面。地垫需要贴地，侧面护边按实际高度判定。"],
+	Id.FRICTION:["环境","装备压住防滑面",Status.IMPACT[Id.FRICTION],"地垫需要贴地，侧面护边按实际高度判定。在自宅也能贴墙或借助沙发。"],
 	Id.LIP:["环境","装备的扣头、卷边或绳结抵住挡边",Status.IMPACT[Id.LIP],"货架和档案架有不同高度的挡边。滑脱只取最高加成，挂钩借力时不叠加。"],
 	Id.WET:["环境","外层绳段沾水",Status.IMPACT[Id.WET],"离水 60 秒后恢复。重新沾水会刷新这段绳索的时间。"],
 	Id.TINGLE:["装备","佩戴普通乳环、铃铛乳环或震动乳环","乳头敏感度每点使快感自然消退速度降低 10%。","取下乳环后消失。"],
