@@ -1,0 +1,11 @@
+{
+  "id": "sensory_training",
+  "name": "感官训练",
+  "version": "1.0.0",
+  "author": "月光工坊",
+  "description": "堵嘴与黑暗训练：锁定口球/眼罩、最高耐久，持续记录训练时间；可单独开关。",
+  "game": "0.3.18",
+  "api": 1,
+  "entry": "main.gd",
+  "tags": ["训练", "堵嘴", "眼罩", "挑战"]
+}

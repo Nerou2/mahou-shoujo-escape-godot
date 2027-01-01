@@ -1,0 +1,11 @@
+{
+  "id": "parole_mode",
+  "name": "假释模式",
+  "version": "1.0.0",
+  "author": "月光工坊",
+  "description": "敌人不会抓你；一旦发现你，就把最严格拘束补齐并全部上锁。",
+  "game": "0.3.18",
+  "api": 1,
+  "entry": "main.gd",
+  "tags": ["假释", "拘束", "挑战"]
+}
