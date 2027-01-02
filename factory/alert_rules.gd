@@ -198,6 +198,7 @@ func finish_order(body: Body, roll: RandomNumberGenerator, shoes_pending:= false
 		if not order.has(pair[0]) or (k9_start and pair[0] == "harness"): continue
 		var slot: StringName=pair[1]
 		var current:=body.binding_at(slot)
+		if slot == &"eyes": kinds[slot] = current.kind if current else _roll_mask(roll)
 		if current and slot==&"armbinder" and current.trait_of("sleeve") >= 2:
 			kinds[slot]=current.kind
 		elif slot == &"armbinder" and body.primary_family == Binding.Family.ROPE:
@@ -349,6 +350,7 @@ func _fit_limb(body: Body, point: StringName, rng: RandomNumberGenerator, locked
 	var current := body.binding_at(point)
 	if current and current.family == Binding.Family.CUFF: return
 	var kind := body.default_kind(point)
+	if point == &"eyes": kind = current.kind if current else _roll_mask(rng)
 	if point == &"wrist" and (with_upper or body.is_worn(Upper.WRIST_SLOT)):
 		# A standalone wrist binding must give way to the incoming set.
 		if not current and not _roll_cuff(rng): return
@@ -479,6 +481,9 @@ func choose_sleeve(body: Body, kind: int, rng: RandomNumberGenerator, grade: int
 			if not body.is_worn(hand): _fit_limb(body,hand,rng,tier == 3,false,false,grade)
 	return result
 
+func _roll_mask(rng: RandomNumberGenerator) -> Binding.Kind:
+	return Binding.Kind.HYPNO_VISOR if rng.randi_range(0, 3) == 0 else Binding.Kind.BLINDFOLD
+
 func _roll_collar(rng: RandomNumberGenerator) -> Binding.Kind:
 	if not Options.shock_collar_enabled:
 		if tier >= 2 and rng.randi_range(0,1) == 1: return Binding.Kind.BELL_COLLAR
@@ -549,6 +554,7 @@ func fit_uniform_piece(body: Body, point: StringName, rng := RandomNumberGenerat
 		if tier == 3: body.add_lock(point, keep_collar and value >= 90)
 		return
 	var kind := body.default_kind(point)
+	if point == &"eyes": kind = current.kind if current else _roll_mask(rng)
 	var variant := false
 	match point:
 		&"neck":
@@ -921,6 +927,7 @@ func _fit_choice(body: Body, rng: RandomNumberGenerator, choice: Array, drone: b
 	if choice[0] == K9.ENTRY: return K9.fit(body,self,rng)
 	var point: StringName = choice[0]
 	var kind: int = choice[1]
+	if point == &"eyes": kind = _roll_mask(rng)
 	if point == &"neck": kind = _roll_collar(rng)
 	elif point == &"armbinder": kind = choose_sleeve(body,kind,rng,grade)
 	if kind == Binding.Kind.UPPER_ROPE:

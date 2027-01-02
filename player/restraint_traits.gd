@@ -6,7 +6,7 @@ const TableData := preload("res://factory/table_data.gd")
 const PATH := "res://player/restraints.json"
 # 已登记的谓词。表里和代码里只能用这些名字。
 const NAMES: Array[String] = [
-	"abrades", "accessory", "any_material", "ball", "catch_edge", "crotch", "deep_gag", "egg_slot",
+	"hypnotic", "abrades", "accessory", "any_material", "ball", "catch_edge", "crotch", "deep_gag", "egg_slot",
 	"escape_worth", "fixed_grade", "full_suit", "graded_name", "hand_fastening", "hobbles", "inserted",
 	"insert_pulse", "pulse_sensitivity", "insert_pull", "pull_sensitivity",
 	"jacket", "k9", "k9_paw", "keeps_mouth", "key_only", "lockable", "metal", "motor", "mouth_bound",

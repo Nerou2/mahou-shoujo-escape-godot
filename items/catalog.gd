@@ -18,7 +18,9 @@ const LEGACY_RECORDINGS := {&"punch":"近身打", &"kick":"飞踢"}
 # Behaviour stays in code; the table only describes these.
 const RELICS := {&"orb":Item.Relic.ORB, &"dagger":Item.Relic.DAGGER,
 	&"silence":Item.Relic.SILENCE, &"watch":Item.Relic.WATCH, &"stone":Item.Relic.STONE}
-const FIELD_ITEMS := [&"energy_pouch", &"screwdriver", &"door_wedge", &"grip_mat", &"magnet_hook"]
+const CLEANSERS := [&"clarity_white", &"clarity_blue", &"clarity_gold"]
+const MIRROR := &"clarity_mirror"
+const FIELD_ITEMS := CLEANSERS + [MIRROR, &"energy_pouch", &"screwdriver", &"door_wedge", &"grip_mat", &"magnet_hook"]
 const SHARDS := [&"pointed_shard", &"sharp_shard"]
 # The table counts in hundredths of a percent; every draw still rolls whole percents.
 const PERCENT := 100
@@ -140,7 +142,7 @@ static func make(id: StringName) -> Item:
 	if id in FIELD_ITEMS:
 		item.supply_id = id
 		item.installable = false
-		item.reusable = id != &"energy_pouch"
+		item.reusable = id not in [MIRROR, &"energy_pouch"] and id not in CLEANSERS
 		item.pixel_inspection = true
 	if RELICS.has(id):
 		item.pixel_inspection = id in [&"silence", &"watch", &"stone"]

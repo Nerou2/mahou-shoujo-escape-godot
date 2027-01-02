@@ -57,6 +57,8 @@ vec2 iris_offset(vec2 p) {
 	return mask * vec2((back_look.x < 0.0 ? 5.6 : 3.0) * back_look.x + 0.30 * dy, dy);
 }
 
+#include "res://mods/hypnosis/rear.gdshaderinc"
+
 void fragment() {
 #include "res://factory/portrait_guard.gdshaderinc"
 	if (back_look != vec2(0.0)) {
@@ -91,5 +93,12 @@ void fragment() {
 		float flush = cheeks * skin * (.28+.37*cheek_heat.z);
 		COLOR.rgb = mix(COLOR.rgb, vec3(1.0,.32,.46), flush);
 		COLOR.rgb += vec3(.062,.015,.012) * cheek_heat.z * COLOR.r * COLOR.a;
+	}
+	if ((rear_tier > 0 || rear_opacity > 0.)) {
+		vec2 portrait_point = rest_point;
+		vec2 offset_uv = rear_shift(portrait_point, UV);
+		vec2 gx = dFdx(UV), gy = dFdy(UV);
+		if (offset_uv != vec2(0.)) COLOR.rgb = textureGrad(TEXTURE, UV - offset_uv, gx, gy).rgb;
+		COLOR = rear_face(COLOR, portrait_point);
 	}
 }

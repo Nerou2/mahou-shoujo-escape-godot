@@ -4,7 +4,7 @@ const Binding := preload("res://player/restraint.gd")
 const Style := preload("res://factory/interface_finish.gd")
 const Kind := Binding.Kind
 const Atlas := preload("res://factory/art/commands/gear_marks.svg")
-enum Mark { BELT, ROPE, CUFFS, COLLAR, GAG, MASK, ZIP, SLEEVE, SHOE, TAPE, RING, EGG, HARNESS, STRAP, SHOULDER, CLOTH, TURN, BODY, HEAD, TORSO, LEGS, HEART, SHOCK }
+enum Mark { BELT, ROPE, CUFFS, COLLAR, GAG, MASK, ZIP, SLEEVE, SHOE, TAPE, RING, EGG, HARNESS, STRAP, SHOULDER, CLOTH, TURN, BODY, HEAD, TORSO, LEGS, HEART, SHOCK, HYPNO }
 const ByKind := {
 	Kind.K9_FRONT: Mark.SLEEVE, Kind.K9_HIND: Mark.LEGS, Kind.K9_TAIL: Mark.EGG,
 	Kind.BELT:Mark.BELT, Kind.FINE_BELT:Mark.STRAP, Kind.REINFORCEMENT_BELT:Mark.BELT,
@@ -14,7 +14,7 @@ const ByKind := {
 	Kind.COLLAR:Mark.COLLAR, Kind.BELL_COLLAR:Mark.COLLAR, Kind.BALL_GAG:Mark.GAG, Kind.HARNESS_GAG:Mark.GAG, Kind.BIT_GAG:Mark.GAG,
 	Kind.HARNESS_BIT:Mark.GAG, Kind.HARNESS_PLUG:Mark.GAG, Kind.HARNESS_OPENER:Mark.GAG,
 	Kind.SHOCK_COLLAR:Mark.SHOCK,
-	Kind.MOUTH_PLUG:Mark.GAG, Kind.PLUG_CORE:Mark.GAG, Kind.CLOTH_WAD:Mark.CLOTH, Kind.MUZZLE:Mark.GAG, Kind.X_GAG:Mark.CLOTH, Kind.OPENER:Mark.GAG, Kind.CLOTH_GAG:Mark.CLOTH, Kind.BLINDFOLD:Mark.MASK, Kind.LATEX_SUIT_II:Mark.HARNESS, Kind.LATEX_SUIT:Mark.ZIP,
+	Kind.MOUTH_PLUG:Mark.GAG, Kind.PLUG_CORE:Mark.GAG, Kind.CLOTH_WAD:Mark.CLOTH, Kind.MUZZLE:Mark.GAG, Kind.X_GAG:Mark.CLOTH, Kind.OPENER:Mark.GAG, Kind.CLOTH_GAG:Mark.CLOTH, Kind.HYPNO_VISOR:Mark.HYPNO, Kind.BLINDFOLD:Mark.MASK, Kind.LATEX_SUIT_II:Mark.HARNESS, Kind.LATEX_SUIT:Mark.ZIP,
 	Kind.JACKET:Mark.SLEEVE, Kind.JACKET_BAND:Mark.SHOULDER, Kind.ARMBINDER:Mark.SLEEVE, Kind.REINFORCED_ARMBINDER:Mark.SLEEVE, Kind.PRAYER_ARMBINDER:Mark.SLEEVE, Kind.PRAYER_BAG:Mark.SLEEVE, Kind.SHOULDER_STRAP:Mark.SHOULDER,
 	Kind.HIGH_HEELS:Mark.SHOE, Kind.TAPE_SEPARATE:Mark.TAPE, Kind.TAPE_TOGETHER:Mark.TAPE,
 	Kind.BELL_RING:Mark.RING, Kind.VIBRATION_RING:Mark.RING, Kind.TENSION_RING:Mark.RING, Kind.ANAL_HOOK:Mark.EGG, Kind.BEADS:Mark.EGG, Kind.INSERT_WAND:Mark.EGG, Kind.CLASSIC_INSERT:Mark.EGG, Kind.WAND:Mark.EGG, Kind.VIBRATION_EGG:Mark.EGG,
@@ -28,6 +28,9 @@ static func texture(mark: Mark) -> AtlasTexture:
 		var icon := AtlasTexture.new()
 		icon.atlas = Atlas
 		icon.region = Rect2(mark % 6 * edge, floorf(mark / 6.0) * edge, edge, edge)
+		if mark == Mark.HYPNO:
+			icon.atlas = preload("res://mods/hypnosis/icons/seal.svg")
+			icon.region = Rect2(Vector2.ZERO, icon.atlas.get_size())
 		if mark == Mark.SHOCK:
 			icon.atlas = preload("res://factory/art/commands/shock_collar.svg")
 			icon.region = Rect2(Vector2.ZERO, icon.atlas.get_size())

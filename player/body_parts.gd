@@ -873,6 +873,7 @@ func sample_kinds(slot: StringName, full_catalog := false) -> Array:
 	if filtered and slot == &"armbinder" and not can_wear_armbinder():
 		return [Binding.Kind.PRAYER_BAG] if allows_kind(Binding.Kind.PRAYER_BAG) and can_wear_armbinder(Binding.Kind.PRAYER_BAG) else []
 	var options := [kind]
+	if slot == &"eyes": options.append(Binding.Kind.HYPNO_VISOR)
 	if slot == &"neck":
 		options.append(Binding.Kind.BELL_COLLAR)
 		if preload("res://factory/display_options.gd").shock_collar_enabled: options.append(Binding.Kind.SHOCK_COLLAR)
@@ -1970,7 +1971,7 @@ func _recompute_equipment() -> void:
 	if chest and chest.is_chest_rope and not Binding.chest_rope_supported(_worn):
 		erase_equipment(chest_slot, &"detached")
 	var blindfold := binding_at(&"eyes")
-	blindfold_level = blindfold.level if blindfold else 0
+	blindfold_level = blindfold.level if blindfold and not blindfold.trait_of("hypnotic") else 0
 	var suited := is_worn(Binding.SUIT_FRONT)
 	var thigh := suited
 	var calf := suited

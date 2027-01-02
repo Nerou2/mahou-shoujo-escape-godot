@@ -193,9 +193,11 @@ func _enemy_actions() -> void:
 	body.remove_binding(&"nipples")
 	var stock: int = drone.stock
 	p.stamina = p.stamina_limit * 0.5
+	normal_drone_hit(p)
 	drone._drone_action()
 	check(drone.stock == stock and not body.nipple_rings,"no equipment at half stamina")
 	p.stamina = p.stamina_limit * 0.4
+	normal_drone_hit(p)
 	drone._drone_action()
 	check(drone.stock == stock-1 and body.nipple_rings and not body.motor,"last available ring uses one stock")
 	check(body.binding_at(&"nipples_outer") == wrap,"enemy fitting preserves outer layer")

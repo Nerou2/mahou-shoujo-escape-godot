@@ -78,6 +78,7 @@ var endurance := Vital.new("体力", 0, Color("#70e2c1"))
 var mana := preload("res://factory/mana_meter.gd").new("魔力", 1, Color("#b7a2ff"))
 var pleasure := Vital.new("快感", 2, Color("#f8a5bb"), 0.5)
 var fall := Vital.new("摔倒积蓄", 3, Color("#ffbd77"))
+var hypnosis := Vital.new("催眠", Vital.HYPNOSIS, Color("#ff8bcc"))
 var eq_heading := HBoxContainer.new()
 var studio_home: Control
 var studio_index: int
@@ -270,7 +271,7 @@ func _ready() -> void:
 	meters.item_rect_changed.connect(top_bar.queue_redraw)
 	meters.add_theme_constant_override("separation", 16)
 	fall.base_color = pleasure.color
-	for meter in [endurance, mana, pleasure, fall]:
+	for meter in [endurance, mana, pleasure, fall, hypnosis]:
 		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meters.add_child(meter)
 	gear_surface.draw.connect(_draw_equipment_header)
@@ -426,6 +427,7 @@ func _ready() -> void:
 	mana.bind(actor)
 	actor.pleasure.value_changed.connect(portrait.refresh_expression.bind(actor.body).unbind(1))
 	actor.pleasure.changed.connect(portrait.refresh_expression.bind(actor.body))
+	actor.hypnosis.tier_changed.connect(portrait.refresh_expression.bind(actor.body))
 	_sync_endurance()
 	pleasure.display_pleasure(actor.pleasure)
 	_sync_fall()
@@ -500,14 +502,50 @@ func _peek(show_panel: bool) -> void:
 		if not _open: _layout()
 	)
 
+func _hypnosis_debug(event: InputEventKey) -> bool:
+	if not preload("res://factory/build_mode.gd").allows_tools(): return false
+	const Catalog := preload("res://items/catalog.gd")
+	const Slot := preload("res://player/inventory.gd").Slot
+	match event.keycode:
+		KEY_H:
+			if event.shift_pressed:
+				actor.hypnosis.reset()
+			else:
+				var result = actor.hypnosis.expose(actor, actor.hypnosis.Config.DEFAULT_GAIN, &"debug")
+				print("Hypnosis ", actor.hypnosis.Result.keys()[result], " H=", actor.hypnosis.value)
+		KEY_V:
+			if actor.hypnosis.visor:
+				actor.body.set_sample_worn(&"eyes", false, Binding.Kind.HYPNO_VISOR)
+			elif not actor.body.is_worn(&"eyes"):
+				actor.body.set_sample_worn(&"eyes", true, Binding.Kind.HYPNO_VISOR)
+			else:
+				actor.report_action("请先取下原眼罩", &"info", null)
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			var item := Catalog.make(Catalog.MIRROR if event.keycode == KEY_4 else Catalog.CLEANSERS[event.keycode - KEY_1])
+			for slot in [Slot.LEFT_HAND, Slot.RIGHT_HAND]:
+				if not actor.inventory.has_room(slot): continue
+				var height: int = actor.held_height(slot)
+				if actor.inventory.receive(item, slot, height, height):
+					actor.inventory.select(slot)
+					return true
+			actor.report_action("请先空出一只手", &"info", null)
+		KEY_J:
+			actor.hypnosis.value = (actor.hypnosis.Config.FACE_LEVELS + [0])[actor.hypnosis.tier()]
+		_: return false
+	return true
+
 func _input(event: InputEvent) -> void:
 	if get_tree().paused or practice.shade.visible or not is_visible_in_tree(): return
+	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.alt_pressed and _hypnosis_debug(event):
+		get_viewport().set_input_as_handled()
+		return
 	if status_rail.visible and sheet.effects.selected >= 0:
 		if event.is_action_pressed("ui_cancel"):
 			sheet.effects.clear_selection()
 			get_viewport().set_input_as_handled()
 			return
 		if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed and not status_rail.get_global_rect().has_point(event.position):
+			if sheet.effects.mirror_hit(event.position): return
 			sheet.effects.clear_selection()
 	if not auto_fold.button_pressed: return
 	if event is InputEventMouse and bag.item_row.visible and bag.item_row.get_global_rect().has_point(event.position): return
@@ -875,7 +913,7 @@ func _layout() -> void:
 	_place(run_clock, clock_right - 94.0, 0, 94.0, stats_height)
 	var room_end := room_plate.get_combined_minimum_size().x + 24
 	var meter_end := (run_clock.position.x if hud.factory else clock_right) - 18.0
-	var meter_width := minf(760, meter_end - room_end)
+	var meter_width := minf(954, meter_end - room_end)
 	var meter_x := roundf((room_end + meter_end - meter_width) * .5)
 	_place(meters, meter_x, 7, meter_width, stats_height-14)
 	var column_w := Playfield.INSPECTOR
@@ -1017,6 +1055,7 @@ func _sync_endurance() -> void:
 	endurance.display_stamina(actor)
 
 func _sync_fall() -> void:
+	hypnosis.display(actor.hypnosis.value, actor.hypnosis.Config.LIMIT)
 	var base: float = actor.fall_baseline()
 	var maximum: float = actor.fall_limit()
 	fall.display(minf(base + actor.balance.added, maximum), maximum, actor.balance.checking(), base)

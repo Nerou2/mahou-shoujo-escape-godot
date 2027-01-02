@@ -38,6 +38,8 @@ float iris(vec2 offset, float tilt, vec2 radius) {
 	return 1.0 - smoothstep(0.38, 1.0, length(offset / radius));
 }
 
+#include "res://mods/hypnosis/rear.gdshaderinc"
+
 void fragment() {
 #include "res://factory/portrait_guard.gdshaderinc"
 	vec2 p = UV * canvas;
@@ -63,4 +65,11 @@ void fragment() {
 		}
 	}
 	COLOR = tint * art;
+	if ((rear_tier > 0 || rear_opacity > 0.)) {
+		vec2 portrait_point = UV * canvas;
+		vec2 offset_uv = rear_shift(portrait_point, UV);
+		vec2 gx = dFdx(UV), gy = dFdy(UV);
+		if (offset_uv != vec2(0.)) COLOR.rgb = textureGrad(TEXTURE, UV - offset_uv, gx, gy).rgb;
+		COLOR = rear_face(COLOR, portrait_point);
+	}
 }

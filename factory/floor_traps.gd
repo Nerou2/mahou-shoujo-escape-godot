@@ -6,14 +6,15 @@ const Terms := preload("res://factory/terms.gd")
 const Actor := preload("res://player/player.gd")
 const Encounter := preload("res://factory/patrol_encounter.gd")
 const FloorAccess := preload("res://factory/floor_access.gd")
-# Keep the conditional effect last. Saves contain positions, not rolled effects.
-enum Kind { BIND, STIMULUS, MARK, ALARM, HEELS, HEAD, VIBRATION }
+const Hypno := preload("res://mods/hypnosis/config.gd")
+# Only ordinary plates roll through VIBRATION on contact.
+enum Kind { BIND, STIMULUS, MARK, ALARM, HEELS, HEAD, VIBRATION, HYPNOSIS }
 const COUNT := [20, 30, 40, 50]
-const NAMES := ["拘束陷阱", "快感陷阱", "淫纹陷阱", "警报陷阱", "高跟鞋陷阱", "头部拘束陷阱", "震动陷阱"]
+const NAMES := ["拘束陷阱", "快感陷阱", "淫纹陷阱", "警报陷阱", "高跟鞋陷阱", "头部拘束陷阱", "震动陷阱", "催眠地板"]
 const GRID := 32.0
 const HALF := 9.0
 const UNROLLED := -1
-const FLASH := [Color("#ffbb64"), Color("#f980ac"), Color("#d693ff"), Color("#ff5749"), Color("#ff8568"), Color("#7ad9ff"), Color("#ba98ff")]
+const FLASH := [Color("#ffbb64"), Color("#f980ac"), Color("#d693ff"), Color("#ff5749"), Color("#ff8568"), Color("#7ad9ff"), Color("#ba98ff"), Color("#ff69ba")]
 
 var rng := RandomNumberGenerator.new()
 # Save the layout sequence, but draw each effect at contact, including after a reload.
@@ -22,6 +23,7 @@ var revealed: Dictionary[Vector2i, bool] = {}
 var actor: Actor
 var encounter: Encounter
 var sites: Array[Vector2] = []
+var hypnosis_cells: Dictionary[Vector2i, bool] = {}
 var plates: Dictionary[Vector2i, int] = {}
 var spent: Dictionary[Vector2i, bool] = {}
 var rearm: Dictionary[Vector2i, float] = {}
@@ -82,6 +84,7 @@ func _corner(point: Vector2, access: FloorAccess) -> bool:
 func reset_layout() -> void:
 	_previous = plates
 	plates = {}
+	hypnosis_cells.clear()
 	spent.clear()
 	rearm.clear()
 	revealed.clear()
@@ -91,6 +94,7 @@ func reset_layout() -> void:
 	_top_up()
 
 func _top_up() -> void:
+	var start := plates.size()
 	var remaining: int = roundi(COUNT[encounter.alert.tier]*(1.0+Terms.factor("traps"))) - plates.size()
 	if remaining <= 0: return
 	# Alert changes never rearm a spent plate or put a new one under the player.
@@ -102,7 +106,23 @@ func _top_up() -> void:
 		if not _place(candidates):
 			push_error("No free pressure plate site")
 			break
+	_select_hypnosis(start)
 	queue_redraw()
+
+func _select_hypnosis(start: int) -> void:
+	# Sample new placements without consuming the original layout or contact RNG.
+	var cells := plates.keys().slice(start)
+	var picker := RandomNumberGenerator.new()
+	picker.seed = hash(cells)
+	var needed := roundi(plates.size() * Hypno.FLOOR_SHARE) - hypnosis_cells.size()
+	for i in mini(needed, cells.size()):
+		var j := picker.randi_range(i, cells.size() - 1)
+		hypnosis_cells[cells[j]] = true
+		cells[j] = cells[i]
+
+func restore_hypnosis(world: Dictionary) -> void:
+	hypnosis_cells.assign(world.get("hypnosis_cells", {}))
+	if not world.has("hypnosis_cells"): _select_hypnosis(0)
 
 func _place(candidates: Array[Vector2]) -> bool:
 	while not candidates.is_empty():
@@ -168,7 +188,7 @@ func _trigger_at(at: Vector2, projection: bool) -> bool:
 		spent[key] = true
 		if Terms.rank("rearm"): rearm[key]=Terms.factor("rearm")
 		revealed.erase(key)
-	var kind := _roll_kind()
+	var kind := Kind.HYPNOSIS if hypnosis_cells.has(key) else _roll_kind()
 	_flash.position = center
 	_flash.show()
 	_flash.queue_redraw()
@@ -228,6 +248,7 @@ func _apply_effect(kind: int, center: Vector2, projection: bool) -> void:
 		Kind.HEELS: encounter.alert.fit_trap_gear(actor.body, &"footwear")
 		Kind.STIMULUS: encounter.alert.stimulus_trap(actor.body, encounter.rng)
 		Kind.VIBRATION: actor.start_overdrive(encounter.alert.trap.overdrive)
+		Kind.HYPNOSIS: actor.hypnosis.expose(actor, Hypno.FLOOR_GAIN, &"floor")
 		Kind.BIND: encounter.alert.bind_trap(actor.body, encounter.rng)
 
 func _process(delta: float) -> void:
@@ -245,6 +266,11 @@ func _draw() -> void:
 		var used := spent.has(key)
 		var panel := Rect2(at-Vector2.ONE*HALF,Vector2.ONE*(HALF*2))
 		if revealed.has(key):
+			if hypnosis_cells.has(key):
+				draw_rect(panel, Color("#301329da"))
+				draw_rect(panel, FLASH[Kind.HYPNOSIS], false, 1.0)
+				draw_texture_rect(preload("res://mods/hypnosis/spiral.svg"), panel, false)
+				continue
 			var accent := Color("#ffcb60")
 			draw_rect(panel, Color("#321d11da"))
 			draw_rect(panel, accent, false, 1.0)

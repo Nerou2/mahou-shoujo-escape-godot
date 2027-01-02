@@ -4,6 +4,7 @@ const Style := preload("res://factory/interface_finish.gd")
 const Pleasure := preload("res://player/pleasure.gd")
 
 const GAUGE_LEFT := 34.0
+const HYPNOSIS := 4
 const GAUGE_TOP := 17.0
 const GAUGE_HEIGHT := 11.0
 var caption: String
@@ -182,7 +183,7 @@ func _draw() -> void:
 		symbol(self, glyph, Vector2(13, 19), 26, tint)
 	if recovery_lock > 0.0:
 		draw_arc(Vector2(13,19),15,-PI/2,TAU*recovery_lock-PI/2,48,Style.Gold,2,true)
-	if selected or (warning and glyph != 0):
+	if selected or glyph == HYPNOSIS or (warning and glyph != 0):
 		var value := reading
 		var points := 16
 		# Reserve the full stamina range so the title and font size stay fixed while recovering.
@@ -194,6 +195,7 @@ func _draw() -> void:
 			width = font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
 		if width > rail.size.x:
 			points = 14
+			if glyph == HYPNOSIS: value = str(int(_last_value))
 			width = font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
 		var label_width := rail.size.x - width - 6
 		draw_string(font, Vector2(GAUGE_LEFT, 13), value, HORIZONTAL_ALIGNMENT_RIGHT, rail.size.x, points, Style.Print)
@@ -253,6 +255,13 @@ static func symbol(canvas: CanvasItem, kind: int, at: Vector2, height: float, ti
 		return
 	canvas.draw_set_transform(at, 0, Vector2.ONE * height / 26.0)
 	match kind:
+		HYPNOSIS:
+			var spiral := PackedVector2Array()
+			for i in 97:
+				var t := i / 96.0
+				spiral.append(Vector2.from_angle(2.25 * TAU * t - PI) * (1.0 + 11.0 * t))
+			canvas.draw_polyline(spiral, tint, 2.6, true)
+			canvas.draw_circle(spiral[-1], 1.3, tint, true, -1, true)
 		0:
 			canvas.draw_colored_polygon(PackedVector2Array([Vector2(-2,-13),Vector2(9,-13),Vector2(2,-2),Vector2(10,-2),Vector2(-7,14),Vector2(-3,3),Vector2(-10,3)]), tint)
 			canvas.draw_colored_polygon(PackedVector2Array([Vector2(-3,3),Vector2(10,-2),Vector2(-7,14)]), tint.darkened(.23))

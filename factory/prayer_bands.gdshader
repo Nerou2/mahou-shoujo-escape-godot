@@ -23,6 +23,8 @@ float loop_distance(vec2 p, vec2 a, vec2 control, vec2 b) {
 	return length(p - mix(mix(a, control, t), mix(control, b, t), t));
 }
 
+#include "res://mods/hypnosis/rear.gdshaderinc"
+
 void fragment() {
 #include "res://factory/portrait_guard.gdshaderinc"
 	vec2 px = TEXTURE_PIXEL_SIZE;
@@ -83,5 +85,12 @@ void fragment() {
 		float blend = smoothstep(149.0, 158.0, p.y) * smoothstep(398.0,404.0,p.x) * (1.0-smoothstep(720.0,724.0,p.x))
 				* (1.0 - smoothstep(rim + 19.0, rim + 25.0, p.y));
 		COLOR = mix(COLOR, backing * tint, blend);
+	}
+	if ((rear_tier > 0 || rear_opacity > 0.)) {
+		vec2 portrait_point = UV * vec2(1680.,3224.);
+		vec2 offset_uv = rear_shift(portrait_point, UV);
+		vec2 gx = dFdx(UV), gy = dFdy(UV);
+		if (offset_uv != vec2(0.)) COLOR.rgb = textureGrad(TEXTURE, UV - offset_uv, gx, gy).rgb;
+		COLOR = rear_face(COLOR, portrait_point);
 	}
 }

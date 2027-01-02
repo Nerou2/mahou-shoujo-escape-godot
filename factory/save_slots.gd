@@ -215,6 +215,7 @@ static func _valid_bindings(section: Dictionary, rows: Variant, detached := fals
 		if row.has("wet_left"):
 			if Binding.Traits.row(row.kind).get("family") != Binding.Family.ROPE: return false
 			if not row.wet_left is float or not (row.wet_left > 0.0 and row.wet_left <= Binding.WET_SECONDS): return false
+		if row.kind == Binding.Kind.HYPNO_VISOR and point != &"eyes": return false
 		if row.kind == Binding.Kind.ANKLE_STOCKS and (point != &"ankle" or rows.has(Binding.SUIT_FRONT)): return false
 		if point == &"armbinder" and section.has("upper_rope") and methods.y != Binding.sleeve_back(row.kind): return false
 		if row.has("liner"):
@@ -461,6 +462,12 @@ static func _can_restore(data: Dictionary) -> bool:
 	if not a.cooldowns is Dictionary: return false
 	const Miracle := preload("res://factory/miracle.gd")
 	if not a.values is Dictionary: return false
+	if a.has("hypnosis"):
+		if not preload("res://mods/hypnosis/hypnosis.gd").valid(a.hypnosis): return false
+		const HypnoConfig := preload("res://mods/hypnosis/config.gd")
+		if a.hypnosis.elapsed > 0 or a.hypnosis.effects.any(HypnoConfig.requires_visor):
+			var eye_item: Variant = a.wear.get(&"eyes")
+			if not eye_item is Dictionary or eye_item.get("kind") != Binding.Kind.HYPNO_VISOR: return false
 	var energy = a.get("energy_left", 0.0)
 	if not energy is float or not is_finite(energy) or energy < 0.0 or energy > 40.0: return false
 	var light = a.values.get("starlight",0)
@@ -512,6 +519,10 @@ static func _can_restore(data: Dictionary) -> bool:
 		return false
 	var rearm_timers = w.get("rearm",{})
 	if not rearm_timers is Dictionary or not w.spent is Dictionary or not w.traps is Dictionary: return false
+	var hypnosis_cells = w.get("hypnosis_cells", {})
+	if not hypnosis_cells is Dictionary: return false
+	for cell in hypnosis_cells:
+		if not cell is Vector2i or not w.traps.has(cell) or not is_same(hypnosis_cells[cell], true): return false
 	for cell in rearm_timers:
 		if not cell is Vector2i or not w.spent.has(cell) or not w.traps.has(cell): return false
 		if not rearm_timers[cell] is float or not (rearm_timers[cell]>=0 and rearm_timers[cell]<=120): return false
@@ -719,6 +730,7 @@ static func _can_restore(data: Dictionary) -> bool:
 		var action = data.action
 		if not action is Dictionary or not action.get("slot") is StringName or not _has_target(a.wear,action.slot):
 			return false
+		if not action.get("hesitation_checked", false) is bool: return false
 		if action.has("bead_pull"):
 			var pull = action.bead_pull
 			if action.slot != Binding.BEADS or action.get("method") != Binding.Method.UNTIE or action.has("tool"): return false

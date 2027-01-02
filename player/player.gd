@@ -271,6 +271,7 @@ var bounce_left := 0.0
 signal fall_item_dropped(item: Item)
 const Pleasure := preload("res://player/pleasure.gd")
 var pleasure := Pleasure.new()
+var hypnosis := preload("res://mods/hypnosis/hypnosis.gd").new()
 var bead_audio := AudioStreamPlayer.new()
 var bead_pending := 0
 var bead_interval := Timer.new()
@@ -529,6 +530,9 @@ func _enter_tree() -> void:
 	mana = mana_limit
 
 func _ready() -> void:
+	var ripple := preload("res://mods/hypnosis/ripple.gd").new()
+	add_child(ripple)
+	hypnosis.succeeded.connect(ripple.pulse)
 	add_child(bells)
 	bells.setup(self)
 	for slot in MOTOR_SLOTS:
@@ -548,7 +552,7 @@ func _ready() -> void:
 	pleasure.voice_resolved.connect(func():
 		if not pleasure.voice_masked: emit_noise(NoiseCue.CLIMAX, global_position))
 	inventory.can_access_pocket = can_access_pocket
-	inventory.pocket_used.connect(func(): mana -= POCKET_COST)
+	inventory.pocket_used.connect(func(): spend_mana(POCKET_COST))
 	inventory.changed.connect(_validate_transfer)
 	inventory.changed.connect(_sync_relics)
 	impacted.connect(_on_hit_or_binding)
@@ -658,6 +662,7 @@ func _initial_slip() -> float:
 	return current_dexterity * Talents.Skills.SLIP_PER_DEX[build.skill(&"contortion")]
 
 func _equipment_changed() -> void:
+	hypnosis.sync_visor(body.binding_at(&"eyes"))
 	Body.K9.sync_posture(self)
 	# Equipment changes are announced after replacement, so a displaced garter
 	# can release its contents even if the new binding provides the same slots.
@@ -752,7 +757,7 @@ func casting_location() -> Vector2:
 func casting_fixture() -> Node2D:
 	return _cast_target as Node2D if casting_scene_unlock() and is_instance_valid(_cast_target) else null
 
-enum LockBlock { MISSING = -1, FINGERS = -2, CONTACT = -3, BLINDFOLD = -4, SIGHT = -5 }
+enum LockBlock { MISSING = -1, FINGERS = -2, CONTACT = -3, BLINDFOLD = -4, SIGHT = -5, SUGGESTION = -6 }
 
 func can_touch_lock() -> bool:
 	return body.miracle_rank > 0 or (body.hand_capacity > 0 and not Body.K9.no_hands(body)
@@ -760,6 +765,7 @@ func can_touch_lock() -> bool:
 
 func unlock_reason(cost: int) -> String:
 	match cost:
+		LockBlock.SUGGESTION: return "暗示生效中"
 		LockBlock.MISSING: return "没有可开的锁"
 		LockBlock.FINGERS: return "手指受限"
 		LockBlock.CONTACT: return "手够不到锁"
@@ -772,6 +778,7 @@ func unlock_cost(spell: Spell, point: StringName = &"", target: Variant = null, 
 	var worn := point != &""
 	if worn:
 		var item := body.effective_binding_at(point)
+		if hypnosis.blocked(item, point): return LockBlock.SUGGESTION
 		if not item or (target != null and target != item) or body.covered_for_tools(point) or not item.locked_at(point):
 			return LockBlock.MISSING
 	elif not is_instance_valid(target) or not target is Node2D or target.is_queued_for_deletion():
@@ -835,6 +842,7 @@ func _blink_recovery() -> float:
 	return maxf(0.0, base - (_spell_cooldown(Talents.BLINK.id, Talents.BLINK.cooldown) - spell_duration(Talents.BLINK)))
 
 func _on_hit_or_binding(_binding = null) -> void:
+	hypnosis.stop_approach()
 	if focus_active and not build.skill(&"focus"):
 		spell_cooldowns[STAMINA_LOCK] = HIT_LOCK_SECONDS
 	if not carries_dagger or Talents.BLINK not in build.loadout or _blink_recovery() > 0.0: return
@@ -994,7 +1002,7 @@ func cast_spell(spell: Spell, point: StringName = &"", fixture: Node2D = null, h
 		voluntary_action.emit()
 		_cast_remote_unlock = unlocking and price > spell_cost(spell)
 		_paid_mana = price
-		mana -= _paid_mana
+		spend_mana(_paid_mana)
 		cancel_transfer()
 		casting = spell
 		_cast_location = location
@@ -1052,6 +1060,7 @@ func _finish_cast(result: Spell.Result, method: Spell.Method, manual_cancel := f
 			Spell.Effect.MUSCLE: muscle_uses = spell.uses
 			Spell.Effect.CALM:
 				pleasure.calm(spell.duration, spell.retain)
+				hypnosis.value -= magic_proficiency * spell.cleanse_per_point
 				clear_pleasure_interrupts()
 			Spell.Effect.DECOY:
 				var at := _cast_location if build.skill(&"projection") >= 2 else Vector2.INF
@@ -2382,7 +2391,7 @@ func switch_decoy_control(enabled: bool) -> void:
 func decoy_motion(origin: Vector2, delta: float) -> Vector2:
 	var keys := movement_keys()
 	var axis := keys if not keys.is_zero_approx() else _straighten(_touch_axis if not _touch_axis.is_zero_approx() else _pad_axis())
-	var sprint := Input.is_action_pressed("sprint") or (_touch_sprint and keys.is_zero_approx())
+	var sprint := not hypnosis.has_effect(&"etiquette") and (Input.is_action_pressed("sprint") or (_touch_sprint and keys.is_zero_approx()))
 	var distance := base_move_speed() * delta * (SPRINT_MULTIPLIER if sprint else 1.0)
 	if _pointer_moves_player():
 		return (get_global_mouse_position()-origin).limit_length(distance)
@@ -2450,6 +2459,7 @@ func _physics_process(delta: float) -> void:
 func advance_condition(delta: float, with_controls := false) -> bool:
 	# The inspector can tick recovery while it owns a pause. The collar uses game time.
 	var run_collar := not menu_paused and not get_tree().paused
+	if run_collar: hypnosis.advance(self, delta)
 	_advance_cooldowns(delta)
 	var near_water: bool = surface_source != null and surface_source.has_water_nearby() and not in_jump()
 	body.update_wet_ropes(delta, surface_source.water_contact if near_water else Callable())
@@ -2482,6 +2492,8 @@ func advance_condition(delta: float, with_controls := false) -> bool:
 	if protected_time > 0.0:
 		_advance_vibration(protected_time)
 	pleasure.advance(delta, body.restraint_count, body.decay_factor())
+	if hypnosis.pending_pleasure > 0.0:
+		hypnosis.flush_pleasure(pleasure)
 	if calm_before > 0.0 and pleasure.calm_left <= 0.0:
 		# Only the unused part of this tick counts toward the cooldown.
 		_start_cooldown(Talents.CALM.id, Talents.CALM.cooldown, delta - calm_before)
@@ -2522,6 +2534,13 @@ func advance_condition(delta: float, with_controls := false) -> bool:
 	elif bolt_pending:
 		_advance_bolt_press(with_controls)
 	return not was_locked and not locked
+
+# Charge actions only. Restoring a save or shrinking the mana pool is not a payment.
+func spend_mana(amount: float) -> void:
+	var cost := clampf(amount, 0.0, mana)
+	mana -= cost
+	if hypnosis.has_effect(&"mana_strong"): pleasure.gain(cost)
+	elif hypnosis.has_effect(&"mana"): pleasure.gain(cost * 0.5)
 
 func set_mana_refill_limit(value: float) -> void:
 	var next := clampf(roundf(value), 0.0, mana_limit)
@@ -3104,6 +3123,7 @@ func _recover_scooting(delta: float) -> void:
 	if _can_rest(): recover_stamina(delta * SCOOT_RECOVERY)
 
 func can_travel() -> bool:
+	if hypnosis.still_left > 0.0: return false
 	if posture in [Posture.SITTING, Posture.SUPINE]:
 		return recovery_stage() >= (Recovery.ACTION if _gripped_move.is_valid() else Recovery.CRAWL)
 	return recovery_stage() >= Recovery.ACTIVE
@@ -3182,6 +3202,9 @@ func _update_motion(delta: float) -> void:
 		if not capture_arm.controls.game: _rest(delta)
 		return
 	velocity = Vector2.ZERO
+	if hypnosis.still_left > 0.0:
+		_cancel_windup()
+		return
 	if k9_prone:
 		_rest(delta)
 		return
@@ -3207,7 +3230,7 @@ func _update_motion(delta: float) -> void:
 		step.advance(self, delta)
 	var movement: Dictionary = POSTURE_MOVEMENT[posture]
 	var keys := movement_keys()
-	var sprinting := not exhausted and (Input.is_action_pressed("sprint") or (_touch_sprint and keys.is_zero_approx()))
+	var sprinting := not exhausted and not hypnosis.has_effect(&"etiquette") and (Input.is_action_pressed("sprint") or (_touch_sprint and keys.is_zero_approx()))
 	var travel_allowed := can_travel()
 	var hopping := uses_standing_hop()
 	var walking := not hopping and not uses_scoot()
@@ -3241,6 +3264,11 @@ func _update_motion(delta: float) -> void:
 	if backing and keys.is_zero_approx():
 		input_speed *= stick.length()
 	var requested := backward * input_speed if backing else _requested_velocity(input_speed, delta, keys, steering)
+	if walking and free_steering and travel_allowed:
+		var direction := hypnosis.direction(global_position)
+		if not direction.is_zero_approx():
+			backing = false
+			requested = direction * move_speed
 	var aiming := not requested.is_zero_approx()
 	var alignment := 1.0
 	var free_walk := walking and free_steering

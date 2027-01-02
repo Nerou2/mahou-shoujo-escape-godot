@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat0"]
+albedo_color = Color(0.08,0.52,1,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Shard"]
+material = SubResource("Mat0")
+top_radius = 0.33
+bottom_radius = 0.34
+height = 0.48
+radial_segments = 5
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat1"]
+albedo_color = Color(0.42,0.92,1,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Tip"]
+material = SubResource("Mat1")
+top_radius = 0
+bottom_radius = 0.33
+height = 0.36
+radial_segments = 5
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat2"]
+albedo_color = Color(0.12,0.33,0.84,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Chip"]
+material = SubResource("Mat2")
+top_radius = 0.18
+bottom_radius = 0
+height = 0.41
+radial_segments = 5
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat3"]
+albedo_color = Color(0.25,0.8,1,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Flake"]
+material = SubResource("Mat3")
+top_radius = 0.11
+bottom_radius = 0
+height = 0.28
+radial_segments = 5
+rings = 0
+
+[node name="Clarity" type="Node3D"]
+
+[node name="Shard" type="MeshInstance3D" parent="."]
+position = Vector3(0,0.18,0)
+rotation = Vector3(0,0,0)
+mesh = SubResource("Shard")
+
+[node name="Tip" type="MeshInstance3D" parent="."]
+position = Vector3(0,0.6,0)
+rotation = Vector3(0,0,0)
+mesh = SubResource("Tip")
+
+[node name="Chip" type="MeshInstance3D" parent="."]
+position = Vector3(-0.16,-0.39,0)
+rotation = Vector3(0,0,-0.25)
+mesh = SubResource("Chip")
+
+[node name="Flake" type="MeshInstance3D" parent="."]
+position = Vector3(0.2,-0.29,0)
+rotation = Vector3(0,0,0.24)
+mesh = SubResource("Flake")

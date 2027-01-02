@@ -1,6 +1,7 @@
 shader_type canvas_item;
 #define LEG_MOTION_ATLAS
 #include "res://factory/standing_motion.gdshaderinc"
+#include "res://mods/hypnosis/iris.gdshaderinc"
 uniform sampler2D ankle_cuffs : source_color, PLATE_FILTER, repeat_disable;
 uniform sampler2D metal_plates : source_color, PLATE_FILTER, repeat_disable;
 uniform sampler2D heel_plates : source_color, PLATE_FILTER, repeat_disable;
@@ -30,8 +31,22 @@ bool spread_legs() {
 }
 
 void vertex() {
+	face_point = VERTEX;
 	vec2 p = VERTEX;
 	VERTEX = standing_position(p);
+	if (hypnosis_tier == 3 && p.y < 360.) {
+		vec2 offset = p - (p.x < 332. ? iris_centres.xy : iris_centres.zw);
+		float tilt = bound_figure ? .19 : -.19;
+		float height_from_eye = offset.y - tilt * offset.x;
+		float lid = 1. - smoothstep(10., 47., abs(offset.x));
+		// Soften the arch toward the temples, without drawing an extra brow.
+		float face_x = bound_figure ? p.x : 668. - p.x;
+		float brow = smoothstep(258., 312., face_x) * (1. - smoothstep(420., 464., face_x));
+		float brow_y = 223. + .19 * (face_x - 268.);
+		VERTEX.y += 13.0 * brow * (1. - smoothstep(11., 44., abs(p.y - brow_y)));
+		// Lower the upper lids, leaving the lashes attached to the eye plate.
+		VERTEX.y += 5.0 * lid * (1. - smoothstep(3., 26., abs(height_from_eye + 14.)));
+	}
 	// Tuck only the base silhouette under the source plate. Its layer keeps the original UVs.
 	if (fitted_waist && abs(p.y - 984.0) < 48.0) {
 		float dy = abs(p.y - 984.0);
@@ -101,6 +116,20 @@ vec4 rope_pixel(float x, float row, int band, vec2 dx, vec2 dy, vec4 under) {
 
 void fragment() {
 #include "res://factory/portrait_guard.gdshaderinc"
+	COLOR.rgb = iris_colour(COLOR.rgb);
+	if (hypnosis_tier == 3 && face_point.y > 353. && face_point.y < 408.) {
+		// A relaxed, slightly open mouth, below the equipment layers.
+		vec2 lip = face_point - (bound_figure ? vec2(336.,383.) : vec2(321.,374.));
+		lip.y -= lip.x * (bound_figure ? .13 : -.12);
+		lip.y -= .014 * lip.x * lip.x;
+		float r = length(lip / vec2(10., 4.4));
+		float edge = 1. - smoothstep(.82,1.12,r);
+		vec3 mouth = mix(vec3(.51,.23,.30),vec3(.93,.61,.63),smoothstep(-3.,1.5,lip.y));
+		mouth = mix(mouth, vec3(.44,.22,.27), smoothstep(.64,1.,r) * (1. - smoothstep(-1.,2.,lip.y)));
+		COLOR.rgb = mix(COLOR.rgb,mouth,edge);
+		float lower = (1. - smoothstep(.1,1.3,abs(lip.y-6.))) * (1. - smoothstep(1.,5.,abs(lip.x+1.)));
+		COLOR.rgb = mix(COLOR.rgb, vec3(1.,.98,.94), lower*.82);
+	}
 	float height = float(textureSize(TEXTURE, 0).y);
 	// A missing belt texture must not move the cutoff for other equipment.
 	const float leg_height = 1226.0;

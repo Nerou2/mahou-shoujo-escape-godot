@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat0"]
+albedo_color = Color(0.08,0.52,1,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Core"]
+material = SubResource("Mat0")
+top_radius = 0.38
+bottom_radius = 0.39
+height = 0.71
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat1"]
+albedo_color = Color(0.42,0.92,1,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Tip"]
+material = SubResource("Mat1")
+top_radius = 0
+bottom_radius = 0.38
+height = 0.39
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat2"]
+albedo_color = Color(0.12,0.33,0.84,1)
+roughness = 0.18
+
+[sub_resource type="CylinderMesh" id="Base"]
+material = SubResource("Mat2")
+top_radius = 0.39
+bottom_radius = 0
+height = 0.41
+radial_segments = 6
+rings = 0
+
+[node name="Clarity" type="Node3D"]
+
+[node name="Core" type="MeshInstance3D" parent="."]
+position = Vector3(0,0,0)
+rotation = Vector3(0,0,0)
+mesh = SubResource("Core")
+
+[node name="Tip" type="MeshInstance3D" parent="."]
+position = Vector3(0,0.55,0)
+rotation = Vector3(0,0,0)
+mesh = SubResource("Tip")
+
+[node name="Base" type="MeshInstance3D" parent="."]
+position = Vector3(0,-0.56,0)
+rotation = Vector3(0,0,0)
+mesh = SubResource("Base")

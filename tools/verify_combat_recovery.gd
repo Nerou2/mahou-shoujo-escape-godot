@@ -46,6 +46,7 @@ func play(rank: int) -> void:
 	p.spend_stamina(2)
 	check(is_equal_approx(recovered(p),normal*rate), "voluntary spend at rank %d" % rank)
 	var before: float = p.stamina
+	preload("res://tools/verify_touch.gd").normal_drone_hit(p)
 	drone._drone_action()
 	if rank == 3:
 		check(p.stamina == before and not p.dodge_ready, "first hit avoided")

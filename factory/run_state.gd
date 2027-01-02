@@ -149,6 +149,7 @@ static func _capture(stage, automatic := false) -> Dictionary:
 	if p.escape.target:
 		data.action = _take(p.escape,FIELD_ACTION)
 		data.action.muscle = p.muscle_active
+		data.action.hesitation_checked = p.escape._hesitation_checked
 		if p.escape.bead_steps:
 			data.action.bead_pull = _take(p.escape,Slots.BEAD_PULL)
 		if pick and trial.inspector.backdrop.visible:
@@ -313,6 +314,7 @@ static func _restore_actions(stage, data: Dictionary, book: Items) -> void:
 		p.escape.suit_hand_site = action.get("suit_hand_site",&"")
 		sheet._select(action.get("suit_hand_site",action.slot))
 		_put(p.escape,FIELD_ACTION,action)
+		p.escape._hesitation_checked = action.get("hesitation_checked", false)
 		p.escape.target = p.body.binding_at(action.slot)
 		p.muscle_active = action.muscle
 		if action.slot == Binding.BEADS and action.get("method") == Binding.Method.UNTIE:
@@ -578,7 +580,7 @@ static func _capture_wear(body: Body, data: Dictionary) -> void:
 
 static func _actor(p) -> Dictionary:
 	var data := {"position":p.global_position,"heading":p.marker.global_rotation,"posture":p.posture,
-		"bed":p.bed.on_surface,"overdrive_left":p.overdrive_left,"energy_left":p.energy_left,"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
+		"bed":p.bed.on_surface,"overdrive_left":p.overdrive_left,"energy_left":p.energy_left,"hypnosis":p.hypnosis.snapshot(),"values":_take(p,VITALS),"effects":_take(p.pleasure,EFFECTS),
 		"balance":_take(p.balance,BALANCE),
 		"cooldowns":_take(p.techniques,TECHNIQUES),"step":_take(p.step,STEP),"motion":_take(p,MOTION),
 		"rng":[p.spell_rng.state,p.pleasure.rng.state,p.balance.rng.state]}
@@ -660,6 +662,7 @@ static func _restore_actor(p, data: Dictionary) -> void:
 	body.miracle_rank = maxi(1,p.build.skill(&"miracle")) if p.miracle_time > 0 else 0
 	p.overdrive_left = data.get("overdrive_left", 0.0)
 	p.energy_left = data.get("energy_left", 0.0)
+	p.hypnosis.restore(data.get("hypnosis", {}), body.binding_at(&"eyes"))
 	body.settle_equipment()
 	p.marker.global_rotation = data.heading
 	p.bed.on_surface = data.bed
@@ -735,6 +738,7 @@ static func _door_offset(door) -> float:
 static func _world(stage,book: Items) -> Dictionary:
 	var w := {"boxes":[],"doors":[],"springs":[],"vents":[],"total":stage.total,
 		"trap_rng":stage.traps.rng.state,"drop_rng":stage.drop_rng.state,
+		"hypnosis_cells":stage.traps.hypnosis_cells,
 		"traps":stage.traps.plates,"spent":stage.traps.spent,"rearm":stage.traps.rearm,"revealed":stage.traps.revealed,"previous":stage.traps._previous,"closing":[],"gates":{}}
 	if stage.exit_circle.active:
 		w.exit_circle = {"at":stage.exit_circle.position,"seconds":stage.exit_circle.elapsed}
@@ -840,6 +844,7 @@ static func _restore_world(stage,book: Items,w: Dictionary) -> void:
 		stage.ducts[i].queue_redraw()
 	if w.has("exit_circle"): stage.exit_circle.restore(w.exit_circle.at,w.exit_circle.seconds)
 	stage.traps.plates.assign(w.traps)
+	stage.traps.restore_hypnosis(w)
 	stage.traps.spent.assign(w.spent)
 	stage.traps.rearm.assign(w.get("rearm",{}))
 	stage.traps.revealed.assign(w.get("revealed",{}))

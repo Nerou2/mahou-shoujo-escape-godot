@@ -64,6 +64,7 @@ const ModelPaths := {
 	Binding.Kind.SHORT_ANKLE_SHACKLES:"res://items/models/short_ankle_shackles.glb",
 	Binding.Kind.ANKLE_STOCKS:"res://items/models/ankle_stocks.glb",
 	Binding.Kind.ANKLE_SHACKLES:"res://items/models/ankle_shackles.glb",
+	Binding.Kind.HYPNO_VISOR:"res://items/models/gear/hypno_visor.tscn",
 	Binding.Kind.BLINDFOLD:"res://items/models/blindfold.glb",
 	Binding.Kind.BALL_GAG:"res://items/models/ball_gag.glb",
 	Binding.Kind.MOUTH_PLUG:"res://items/models/gear/mouth_plug.glb",
@@ -1269,6 +1270,9 @@ func _refresh_selected(stats: Vector4i = actor.equipment_stats_at(selected)) -> 
 		slip.tooltip_text = "需先松开加固带"
 	if item and item.kind == Binding.Kind.HIGH_HEELS and item.locked_at(selected):
 		slip.tooltip_text = "开锁后可滑脱"
+	if actor.hypnosis.blocked(item, selected):
+		var suggestion := &"seal" if selected == &"eyes" else &"toys"
+		slip.tooltip_text = "使用清醒之镜解除暗示，或将催眠值降至 %d 以下" % actor.hypnosis.Config.EFFECTS[suggestion].level
 	if Binding.K9Plus.ready(item):
 		struggle.tooltip_text = notes.text
 		slip.tooltip_text = notes.text

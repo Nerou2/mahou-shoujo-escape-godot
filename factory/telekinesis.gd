@@ -63,6 +63,7 @@ func _tool_error(item: Actor.Item, point: StringName, source: Variant) -> String
 		return "请选择手部" if actor.body.sealed_suit else "仅可刺破Ⅱ型拘束衣"
 	var binding := actor.body.binding_at(point)
 	if not binding: return "该部位没有装备"
+	if actor.hypnosis.blocked(binding, point): return "暗示生效中"
 	if actor.body.covered_by_suit(point): return "先脱下拘束衣"
 	if actor.body.covered_by_armbinder(point): return tr("被%s覆盖") % tr(actor.body.arm_cover_name())
 	if actor.body.covered_by_tape(point): return "先去掉外层胶带"
@@ -156,7 +157,7 @@ func use(source: Variant, item: Actor.Item, destination: Variant) -> bool:
 		var brief := tr(action_name) + " " + item.inventory_label()
 		actor.report_action(tr("控物 · %s · 消耗 %d 魔力") % [brief, action.total], &"info", item, brief)
 	actor.start_control_cooldown()
-	actor.mana -= action.cost
+	actor.spend_mana(action.cost)
 	actor.voluntary_action.emit()
 	if survey: survey.close_detail()
 	return true
@@ -173,7 +174,7 @@ func available(item: Actor.Item, point: StringName) -> bool:
 
 func spend(item: Actor.Item) -> void:
 	actor.start_control_cooldown()
-	actor.mana -= _cost(origin)
+	actor.spend_mana(_cost(origin))
 	if origin is int:
 		actor.inventory.use_held(origin)
 	else:

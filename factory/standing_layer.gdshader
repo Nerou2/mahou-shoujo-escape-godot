@@ -1,5 +1,6 @@
 shader_type canvas_item;
 #include "res://factory/standing_motion.gdshaderinc"
+#include "res://mods/hypnosis/iris.gdshaderinc"
 
 // Gaze profiles start with the unbound and neutral faces.
 const int SECOND_TIER_EYES = 2;
@@ -50,6 +51,7 @@ void vertex() {
 	wand_pos = VERTEX - vec2(120.,1080.);
 #endif
 	vec2 p = VERTEX;
+	face_point = p;
 #ifdef TRIM_HARNESS
 	harness_pos = p;
 #endif
@@ -95,8 +97,11 @@ uniform bool upper_band = false;
 uniform bool garter = false;
 #endif
 
+#include "res://mods/hypnosis/rear.gdshaderinc"
+
 void fragment() {
 #include "res://factory/portrait_guard.gdshaderinc"
+	COLOR.rgb = iris_colour(COLOR.rgb);
 #ifdef SUIT_SHELL
 	// Only the neck-to-ankle garment fades. The face and shoes are separate layers.
 	float row = UV.y / TEXTURE_PIXEL_SIZE.y;
@@ -216,5 +221,12 @@ void fragment() {
 		float tint = smoothstep(0.035, 0.18, COLOR.b - COLOR.g);
 		vec3 metal = vec3(0.41, 0.37, 0.48) * (0.5 + COLOR.g);
 		COLOR.rgb = mix(COLOR.rgb, mix(metal, COLOR.rgb + vec3(0.12,0.035,0.12),ring_light), tint);
+	}
+	if (suit_rear && (rear_tier > 0 || rear_opacity > 0.)) {
+		vec2 portrait_point = face_point;
+		vec2 offset_uv = rear_shift(portrait_point, UV);
+		vec2 gx = dFdx(UV), gy = dFdy(UV);
+		if (offset_uv != vec2(0.)) COLOR.rgb = textureGrad(TEXTURE, UV - offset_uv, gx, gy).rgb;
+		COLOR = rear_face(COLOR, portrait_point);
 	}
 }

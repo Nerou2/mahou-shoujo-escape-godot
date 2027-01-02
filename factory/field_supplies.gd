@@ -9,7 +9,8 @@ const Ground := preload("res://factory/ground_pickup.gd")
 const Vent := preload("res://factory/wall_vent.gd")
 const POUCH := &"energy_pouch"
 const DRIVER := &"screwdriver"
-enum Action { OPEN, DRINK, UNSCREW }
+const Catalog := preload("res://items/catalog.gd")
+enum Action { OPEN, DRINK, UNSCREW, CLEANSE }
 var action := Action.OPEN
 var item: Actor.Item
 var slot := -1
@@ -19,13 +20,14 @@ var vent: Vent
 @onready var actor: Actor = stage.player
 
 func seconds() -> float:
-	return [1.0, 2.0, 3.0][action]
+	return [1.0, 2.0, 3.0, 1.0][action]
 
 func label() -> String:
-	return ["撕开", "饮用", "拆卸"][action]
+	return ["撕开", "饮用", "拆卸", "使用"][action]
 
 func notice(done: bool) -> String:
 	match action:
+		Action.CLEANSE: return ("已使用" if done else "正在使用") + item.display_name
 		Action.OPEN: return "撕开了能量饮料袋" if done else "正在撕开能量饮料袋"
 		Action.DRINK: return "喝下了能量饮料" if done else "正在喝能量饮料"
 	return "拆下了通风口格栅" if done else "正在拆卸通风口格栅"
@@ -52,6 +54,7 @@ func _reason() -> String:
 			if not Inventory.is_hand(slot) or not (actor.transfer_targets(slot) & (1 << Mouth)): return "手够不到嘴"
 		return ""
 	if not Inventory.is_hand(slot): return "先拿到手里"
+	if action == Action.CLEANSE: return "" if actor.hypnosis.value > 0 else "催眠值已为零"
 	if actor.body.palm_finger_count or Actor.Body.K9.no_hands(actor.body): return "手掌或手指受限"
 	if action == Action.OPEN:
 		if item.opened: return "饮料袋已开封"
@@ -72,12 +75,12 @@ func _bind(source: int, supply: Actor.Item, drop: Ground = null) -> void:
 	item = supply
 	ground = drop
 	vent = null
-	action = Action.UNSCREW if supply.supply_id == DRIVER else (Action.DRINK if supply.opened else Action.OPEN)
+	action = Action.CLEANSE if supply.supply_id in Catalog.CLEANSERS else Action.UNSCREW if supply.supply_id == DRIVER else (Action.DRINK if supply.opened else Action.OPEN)
 
 func offer() -> Actor.Item:
 	var bag := actor.inventory
 	var selected := bag.item_at(bag.selected)
-	if selected and selected.supply_id in [POUCH, DRIVER]:
+	if selected and (selected.supply_id in [POUCH, DRIVER] or selected.supply_id in Catalog.CLEANSERS):
 		_bind(bag.selected, selected)
 		if action == Action.UNSCREW and Inventory.is_hand(slot):
 			for candidate in stage._nearby().ducts:
@@ -117,6 +120,9 @@ func finish(source: int) -> bool:
 			if ground: ground.finish_remote_pickup()
 			else: actor.inventory.remove_at(slot)
 			actor.energy_left = actor.ENERGY_SECONDS
+		Action.CLEANSE:
+			actor.hypnosis.value -= 30 * item.rarity
+			actor.inventory.remove_at(slot)
 		Action.UNSCREW:
 			vent.remove_grille()
 			actor.emit_noise(Actor.NoiseCue.CONTAINER_SMALL, vent.global_position)
@@ -133,7 +139,7 @@ func restore_contact(saved: Dictionary, book, source: int) -> bool:
 	var id: int = saved.get("item", 0)
 	if id < 1 or id >= book.pool.size() or source < 0 or source >= Inventory.Slot.size(): return false
 	var supply: Actor.Item = book.pool[id]
-	if not supply or supply.supply_id not in [POUCH, DRIVER]: return false
+	if not supply or (supply.supply_id not in [POUCH, DRIVER] and supply.supply_id not in Catalog.CLEANSERS): return false
 	if saved.get("ground", false):
 		if source != Mouth or not supply.opened or supply.supply_id != POUCH: return false
 		for drop in stage.pickups:

@@ -32,6 +32,8 @@ var rail_edge := RailIconSize
 var effect_count := 0
 var buttons: Array[Button] = []
 var icons := FlowContainer.new()
+const Mirror := preload("res://items/catalog.gd").MIRROR
+var mirror := Button.new()
 var caption := Label.new()
 var selected := -1
 var hovered := -1
@@ -86,6 +88,16 @@ static func status_icon(index: int) -> AtlasTexture:
 	if index >= first_spell:
 		return CommandFace.spell_texture(SpellBuffs[index - first_spell])
 	var atlas := AtlasTexture.new()
+	if index >= Catalog.FIRST_EFFECT and index < first_trait:
+		var id: StringName = Catalog.effect_ids[index - Catalog.FIRST_EFFECT]
+		if id == &"mana_strong": id = &"mana"
+		atlas.atlas = load("res://mods/hypnosis/icons/%s.svg" % id)
+		atlas.region = Rect2(Vector2.ZERO, atlas.atlas.get_size())
+		return atlas
+	if index == Id.HYPNOSIS:
+		atlas.atlas = preload("res://mods/hypnosis/spiral.svg")
+		atlas.region = Rect2(Vector2.ZERO, atlas.atlas.get_size())
+		return atlas
 	if index == Id.ENERGY:
 		atlas.atlas = preload("res://items/catalog.gd").make(&"energy_pouch").icon
 		atlas.region = Rect2(Vector2.ZERO, atlas.atlas.get_size())
@@ -146,6 +158,15 @@ func setup(inspector: Control) -> void:
 	caption.add_theme_stylebox_override("normal",Style.box(Style.Inset,Style.Edge,8,5,4))
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(caption)
+	overlay.add_child(mirror)
+	mirror.hide()
+	mirror.custom_minimum_size.y = 40
+	mirror.add_theme_font_size_override("font_size", 15)
+	mirror.add_theme_stylebox_override("normal", Style.box(Color("#214467"), Color("#73cbff"), 6, 4, 5))
+	mirror.add_theme_stylebox_override("hover", Style.box(Color("#30628c"), Color("#9be6ff"), 6, 4, 5))
+	mirror.add_theme_stylebox_override("disabled", Style.box(Style.Inset, Style.Edge, 6, 4, 5))
+	mirror.pressed.connect(_use_mirror)
+	actor.inventory.changed.connect(_sync_mirror)
 	caption.hide()
 	icons.add_theme_constant_override("h_separation",IconGap)
 	icons.add_theme_constant_override("v_separation",IconGap)
@@ -374,6 +395,9 @@ func _refresh(sample := true) -> void:
 	mask |= _contact_mask
 	if actor.pleasure.marked: mask |= 1 << Id.MARK
 	if actor.overdrive_left > 0.0: mask |= 1 << Id.OVERDRIVE
+	if actor.hypnosis.value > 0: mask |= 1 << Id.HYPNOSIS
+	for i in Catalog.effect_ids.size():
+		if actor.hypnosis.has_effect(Catalog.effect_ids[i]): mask |= 1 << (Catalog.FIRST_EFFECT + i)
 	if actor.energy_left > 0.0: mask |= 1 << Id.ENERGY
 	var hook = _active_hook()
 	if hook:
@@ -387,7 +411,7 @@ func _refresh(sample := true) -> void:
 		if _spell_count(spell) > 0 or (spell == Build.MUSCLE and actor.muscle_active):
 			mask |= 1 << (first_spell + i)
 	if mask == active_mask and skills == active_skills:
-		if named >= first_spell or named in [Id.NECK_PRESSURE, Id.INTERFERENCE, Id.EXHAUSTED, Id.AROUSAL, Id.CLIMAX, Id.OIL, Id.THIN_HOOK, Id.MARK, Id.AFTERGLOW, Id.TINGLE, Id.OVERDRIVE, Id.ENERGY, Id.CORNER, Id.SCREW, Id.ROUGH, Id.FRICTION, Id.LIP, Id.WET]:
+		if named == Id.HYPNOSIS or named >= first_spell or named in [Id.NECK_PRESSURE, Id.INTERFERENCE, Id.EXHAUSTED, Id.AROUSAL, Id.CLIMAX, Id.OIL, Id.THIN_HOOK, Id.MARK, Id.AFTERGLOW, Id.TINGLE, Id.OVERDRIVE, Id.ENERGY, Id.CORNER, Id.SCREW, Id.ROUGH, Id.FRICTION, Id.LIP, Id.WET]:
 			_update_caption()
 		return
 	if mask != active_mask:
@@ -440,12 +464,30 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and named >= 0:
 		_show_name()
 
+func mirror_hit(point: Vector2) -> bool:
+	return mirror.is_visible_in_tree() and mirror.get_global_rect().has_point(point)
+
+func _sync_mirror() -> void:
+	mirror.visible = named == selected and named >= Catalog.FIRST_EFFECT and named < first_trait
+	if not mirror.visible: return
+	mirror.disabled = actor.inventory.find_supply(Mirror) < 0
+	mirror.text = tr("未携带清醒之镜" if mirror.disabled else "使用清醒之镜")
+
+func _use_mirror() -> void:
+	if not mirror.is_visible_in_tree() or selected != named or named < Catalog.FIRST_EFFECT or named >= first_trait: return
+	var id: StringName = Catalog.effect_ids[named - Catalog.FIRST_EFFECT]
+	if not actor.hypnosis.has_effect(id) or not actor.inventory.consume_supply(Mirror): return
+	actor.hypnosis.remove_effect(id)
+	clear_selection()
+	_refresh(false)
+
 func _show_name() -> void:
 	named = hovered
 	if named < 0:
 		named = buttons.find(get_viewport().gui_get_focus_owner() as Button)
 	if named < 0 or not buttons[named].visible:
 		named = selected
+	_sync_mirror()
 	caption.visible = named >= 0
 	if caption.visible:
 		shown_count = -1
@@ -522,6 +564,8 @@ func _update_caption() -> void:
 		if skill == &"blade": count = actor.blade_uses_left()
 	elif named >= first_spell:
 		count = _spell_count(SpellBuffs[named - first_spell])
+	elif named == Id.HYPNOSIS:
+		count = actor.hypnosis.value
 	elif named == Id.INTERFERENCE:
 		var gag = actor.body.effective_gag()
 		if not gag: return
@@ -553,7 +597,7 @@ func _update_caption() -> void:
 	if named not in [Id.THIN_HOOK,Id.CORNER,Id.SCREW] and count == shown_count:
 		return
 	shown_count = count
-	var detail := tr(Catalog.IMPACT.get(named, ""))
+	var detail := tr(Catalog.detail(named))
 	if named == Id.NECK_PRESSURE: detail = tr("行动体力消耗 +%d%%") % count
 	if named == Id.EXHAUSTED: detail = tr(Catalog.NEXT_RECOVERY[count])
 	if skill:
@@ -640,6 +684,7 @@ func _update_caption() -> void:
 		if parts: detail += "\n" + parts
 	var button := buttons[named]
 	var message: String = detail if named == Id.BRACED else tr(button.accessibility_name) + (" · " + detail if detail else "")
+	if named == Id.HYPNOSIS: message = tr("催眠（%d）") % count + " · " + detail
 	if caption.text != message:
 		button.accessibility_description = detail
 		caption.text = message
@@ -660,15 +705,28 @@ func _place_name() -> void:
 			caption.reset_size()
 			# Measure after applying the wrap width, before placing the first frame.
 			caption.size.y = caption.get_minimum_size().y
+	var height := caption.size.y
+	if mirror.visible:
+		mirror.size = Vector2(caption.size.x, 40)
+		height += mirror.size.y + 2
 	if icons.vertical:
 		var left := bounds.position.x - caption.size.x - 10
-		var y_center := icon.get_center().y - caption.size.y * 0.5
-		caption.global_position = Vector2(left,maxf(bounds.position.y,y_center)).round()
+		var y_center := icon.get_center().y - height * 0.5
+		caption.global_position = Vector2(left, clampf(y_center, bounds.position.y, maxf(bounds.position.y, get_viewport_rect().end.y - height - 4))).round()
+		_place_mirror()
 		return
 	var x := clampf(icon.get_center().x - caption.size.x * 0.5, bounds.position.x, maxf(bounds.position.x, bounds.end.x - caption.size.x))
 	# Anchor outside the entire grid so the readout never hides adjacent effects.
-	var y := bounds.position.y - caption.size.y - 4
+	var y := bounds.position.y - height - 4
 	var below := icons.get_global_rect().end.y + IconGap
-	if below + caption.size.y <= bounds.end.y or y < 0:
+	if below + height <= bounds.end.y or y < 0:
 		y = below
 	caption.global_position = Vector2(x, y).round()
+	_place_mirror()
+
+func _place_mirror() -> void:
+	if mirror.visible:
+		var screen := get_viewport_rect()
+		var room := screen.end - Vector2(caption.size.x, caption.size.y + 2 + mirror.size.y)
+		caption.global_position = caption.global_position.clamp(screen.position, room.max(screen.position))
+		mirror.global_position = caption.global_position + Vector2(0, caption.size.y + 2)

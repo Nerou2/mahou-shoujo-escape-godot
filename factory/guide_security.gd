@@ -83,6 +83,7 @@ static func _patrol(kind: int, elite: bool) -> Dictionary:
 			"首次维修":String(TranslationServer.translate("%d 秒")) % Security.repair_seconds(kind,i,0)}
 	if drone:
 		entry.sections["攻击"] = String(TranslationServer.translate("每 %s 秒出手一次。体力至少剩一半时，撞击消耗 %d 点体力。低于一半时优先追加拘束具。")) % [str(Patrol.DRONE_INTERVAL*(0.75 if elite else 1.0)), Patrol.DRONE_HIT_DAMAGE]
+		entry.sections["催眠脉冲"] = "近战未被闪避时，有 15% 的概率改用催眠脉冲。普通无人机的加值为 10，精英为 20。每点智力提供 8% 抵抗概率。"
 		entry.sections["俯冲突袭"] = "俯冲命中消耗 12 点体力。向红线两侧躲开，撞墙后无人机会停机 0.75 秒，趁机反击。"
 		entry.sections["圆凳堵路"] = "无人机会瞄准 0.6 秒，再发射牵引索，射程 2 米。与俯冲共用冷却。警戒不足 20 时也能牵引，冷却 12 秒。"
 		entry.sections["桌底"] = "仰躺藏进桌底，能避开中空和高空无人机的视线。"
@@ -98,9 +99,9 @@ static func _patrol(kind: int, elite: bool) -> Dictionary:
 
 static func traps() -> Array:
 	var floor_plate := {"title":"地板压板","group":"地板陷阱","keywords":"感知术 跳跃 排雷","icon":_icon(0),
-		"facts":{"判定":"踩中时抽取效果"},"bands":{},
-		"sections":{"识别":"感知术会用金色叹号标出视野内的压板。站立跳跃时可以越过，落地仍会触发。",
-			"触发概率":"通常有 6 种效果，各占 1/6。佩戴震动装备时加入震动陷阱，7 种效果各占 1/7。",
+		"facts":{"判定":"布置时选定催眠地板，其余踩中时抽取效果"},"bands":{},
+		"sections":{"识别":"感知术用粉色螺旋标出催眠地板，用金色叹号标出其他压板。站立跳跃时可以越过，落地仍会触发。",
+			"触发概率":"30% 的压板是催眠地板。其余压板通常有 6 种效果，各占 1/6。佩戴震动装备时加入震动陷阱，7 种效果各占 1/7。",
 			"重置":"警戒升档会补放压板，降档时保留原布局。带叉号的压板已失效。收押后重新布置。",
 			"替身探路":"「替身术增强」达到 3 级后，可以控制替身触发压板、绊线和红外线。替身随即消失，警报和封门照常生效。"}}
 	var entries := [floor_plate]
@@ -113,11 +114,12 @@ static func traps() -> Array:
 		Kind.ALARM:[preload("res://factory/art/alert_dial.svg"),"增援 无人机","发出大声警报，先增加警戒再呼叫无人机。增援满员时，附近空闲无人机会赶来调查。"],
 		Kind.HEELS:[Gear.texture(Gear.Mark.SHOE),"鞋履 脚掌 脚趾","换上带锁高跟鞋，保留脚踝装备。跳跃距离减半，换姿势更慢。"],
 		Kind.HEAD:[Gear.texture(Gear.Mark.MASK),"口球 眼罩","口球和眼罩分别上锁。已有同级或更强的装备只补锁，保留耐久。"],
+		Kind.HYPNOSIS:[preload("res://mods/hypnosis/spiral.svg"),"催眠 暗示 智力","每点智力提供 8% 抵抗概率。未抵抗时，可能增加 30 点催眠值、施加暗示或增加快感。催眠成功时角色周围会出现粉色波纹。"],
 		Kind.VIBRATION:[Strip.status_icon(Strip.Id.OVERDRIVE),"震动装备 强制高档 充电","充满所有震动装备的电量并强制高档运行。期间不耗电，无法遥控。重复触发只保留较长的剩余时间。"]}
 	for kind in Kind.values():
 		var data: Array = descriptions[kind]
 		var entry := {"title":FloorTraps.NAMES[kind],"group":"地板压板","icon":data[0],"keywords":data[1],
-			"facts":{"触发概率":"佩戴震动装备时 1/7" if kind==Kind.VIBRATION else "通常 1/6 · 佩戴震动装备时 1/7"},
+			"facts":{"触发概率":"占全部压板的 30%" if kind==Kind.HYPNOSIS else ("普通压板 · 佩戴震动装备时 1/7" if kind==Kind.VIBRATION else "普通压板 · 通常 1/6 · 佩戴震动装备时 1/7")},
 			"bands":{},"sections":{"效果":data[2],"避开压板":"施放感知术找出压板，绕行或跳过。落点也要避开压板。"}}
 		for tier in Alert.TRAPS.size():
 			var rules: Dictionary = Alert.TRAPS[tier]

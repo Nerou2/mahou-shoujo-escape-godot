@@ -55,7 +55,14 @@ static func entries(page: Page, touch := OS.has_feature("mobile")) -> Array:
 		_:
 			var effects := []
 			for i in Status.NAMES.size():
-				var data: Array = EFFECTS[i]
+				var data: Array
+				if i >= Status.FIRST_EFFECT:
+					var rule: Dictionary = Status.Hypno.EFFECTS[Status.effect_ids[i - Status.FIRST_EFFECT]]
+					var condition := "催眠值至少 %d 时抽中" % rule.level
+					if rule.get("requires_visor", false): condition += "，需佩戴催眠眼罩"
+					data = ["催眠", condition, rule.mechanic, "使用清醒之镜单独解除，或用清醒水晶、净心咒降低催眠值。"]
+				else:
+					data = EFFECTS[i]
 				var sections := {"影响":_description(data[2])}
 				if i == Status.Id.AFTERGLOW:
 					sections["临时耐受"] = _tolerance_notes()
@@ -99,6 +106,7 @@ static var BINDINGS := {
 	Kind.BELL_COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。行动会响铃，4 级铃声提高一档。"], "警戒达到 40 后可能配发。启用电击项圈时仅限 40～89。双臂自由时可用空手按住铃铛。与铃铛乳环同戴时取较响的一件。无锁可徒手取下，也可切断。"],
 	Kind.SHOCK_COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。每隔 12～20 秒随机放电。奔跑和加速跳跃累计移动 3 秒也会放电，停下保留进度。开启「挣扎检测」后，挣扎和滑脱用力共用这段时间。"], "在「社区模组」中启用。两种电击可连续触发。一档每次耗电 15，扣 5 点体力，增加摔倒阈值的 10% 和 1 点基础快感。二、三档按 2、3 倍结算。遥控器可关机或升档。关机和断电保留压迫与附魔。无锁可徒手取下，也可切断。"],
 	Kind.COLLAR:["颈部", [Status.IMPACT[Id.NECK_PRESSURE], "。可与呼吸不畅同时生效。"], "项圈不能挣扎或滑脱。无锁时可以徒手解开，也可以用切割降低耐久上限。"],
+	Kind.HYPNO_VISOR:["眼部", "每 10 秒施加一次催眠。每点法力有 8% 概率抵抗，不影响视野或魔力控物。", "用清醒水晶或净心咒降低催眠值，解除暗示。"],
 	Kind.BLINDFOLD:["眼部", "视野受限，无法使用魔力控物。马具款口部拘束会固定眼罩。", "眼罩不能靠挣扎取下。戴着马具款口部拘束时，主动滑脱眼罩的效果减半。"],
 	Kind.CLOTH_GAG:["口部", ["无法用嘴携带道具。口部施法成功率 −%d%%。", Binding.Traits.of(Kind.CLOTH_GAG, "mouth_bound")], "取下白布口塞后，施法成功率恢复。"],
 	Kind.MOUTH_PLUG:["口部", "内件装在口栓上时，效果与假阳具口球相同。", "锁只固定口栓本体。内件脱落后，口栓本体保留，效果与普通口球相同。"],
@@ -137,7 +145,7 @@ static var BINDINGS := {
 }
 
 # 图鉴里固定列出这几个品级的种类；0 表示默认品级。
-const GUIDE_LEVELS := {Kind.ARMBINDER: [2,3,4], Kind.REINFORCED_ARMBINDER: [2,3,4], Kind.PRAYER_ARMBINDER: [2,3,4], Kind.PRAYER_BAG: [2,3,4], Kind.REINFORCEMENT_BELT: [2,3,4], Kind.SHOULDER_STRAP: [2,3,4], Kind.UPPER_ROPE: [2,3,4], Kind.VIBRATION_RING: [2,3,4], Kind.VIBRATION_EGG: [2,3,4], Kind.BLINDFOLD: [2,3,4], Kind.HIGH_HEELS: [2,3,4], Kind.K9_TAIL: [2,3,4], Kind.BELL_RING: [0,4], Kind.WAND: [0,4]}
+const GUIDE_LEVELS := {Kind.ARMBINDER: [2,3,4], Kind.REINFORCED_ARMBINDER: [2,3,4], Kind.PRAYER_ARMBINDER: [2,3,4], Kind.PRAYER_BAG: [2,3,4], Kind.REINFORCEMENT_BELT: [2,3,4], Kind.SHOULDER_STRAP: [2,3,4], Kind.UPPER_ROPE: [2,3,4], Kind.VIBRATION_RING: [2,3,4], Kind.VIBRATION_EGG: [2,3,4], Kind.HYPNO_VISOR: [2,3,4], Kind.BLINDFOLD: [2,3,4], Kind.HIGH_HEELS: [2,3,4], Kind.K9_TAIL: [2,3,4], Kind.BELL_RING: [0,4], Kind.WAND: [0,4]}
 
 static func _bindings() -> Array:
 	var result := []
@@ -343,6 +351,7 @@ static func _spells(touch: bool) -> Array:
 
 const Id := Status.Id
 const EFFECTS := {
+	Id.HYPNOSIS:["催眠","被施加催眠后积累",Status.IMPACT[Id.HYPNOSIS],"达到 20、60、100 时逐级开放暗示。再次受到催眠才有机会获得暗示。"],
 	Id.NECK_PRESSURE:["体力","皮革项圈、铃铛项圈或电击项圈处于紧勒、贴身状态",[Status.IMPACT[Id.NECK_PRESSURE], "。可与假阳具口球的呼吸不畅同时生效。"],"切割至松脱，或取下项圈。"],
 	Id.BREATHLESS:["体力","戴着假阳具口球、布团、口栓内件、Ⅱ型全身拘束衣或尚未松脱的口套",[Status.IMPACT[Id.BREATHLESS], "，多件不叠加。"],"口套松脱后不再影响呼吸，其他装备需取下。"],
 	Id.GAG:["口部","口部被拘束",[Status.IMPACT[Id.GAG], "。"],"改用手部或足部栏。"],
