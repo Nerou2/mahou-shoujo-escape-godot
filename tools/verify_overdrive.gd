@@ -164,6 +164,7 @@ func _combat(stage) -> void:
 	var before: float = p.stamina
 	var stock: int = drone.stock
 	e.rng.seed = _attack_seed(true)
+	normal_drone_hit(p)
 	drone._drone_action()
 	check(p.stamina == before and drone.stock == stock and ring.drive_tier == 1 and egg.drive_tier == 2, "drone replaces attack")
 	p._advance_vibration(0.2)
@@ -189,6 +190,7 @@ func _combat(stage) -> void:
 	e.rng.seed = _attack_seed(false)
 	drone.begin_chase()
 	before = p.stamina
+	normal_drone_hit(p)
 	drone._drone_action()
 	check(p.stamina < before and not ring.continuous, "failed roll uses normal attack")
 	e.change_alert(47 - e.alert.value, true)

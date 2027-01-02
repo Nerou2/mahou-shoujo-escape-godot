@@ -51,6 +51,7 @@ enum Result { SUCCESS, FAILED, NO_METHOD, NO_MANA, INTERRUPTED, STARTED, NO_TARG
 # Added to strength and dexterity.
 @export var bonus := 0
 # Fraction of pleasure left when the effect ends.
+@export var cleanse_per_point := 0
 @export var retain := 0.0
 # One entry per consecutive hit. The last one is zero, which means immune.
 @export var stun_seconds: Array[float] = []
@@ -73,7 +74,7 @@ static func number_text(number: float) -> String:
 # Values replace or extend the spell's own numbers, for example when a skill changes them.
 func text(template: String, values := {}) -> String:
 	var stuns := stun_seconds.filter(func(seconds): return seconds > 0.0).map(func(seconds): return String(TranslationServer.translate("%s 秒")) % number_text(seconds))
-	var filled := {"duration": number_text(duration), "reach": number_text(reach), "uses": uses, "bonus": bonus, "retain": roundi(retain * 100),
+	var filled := {"cleanse_per_point":cleanse_per_point, "duration": number_text(duration), "reach": number_text(reach), "uses": uses, "bonus": bonus, "retain": roundi(retain * 100),
 		"mana_cost": number_text(mana_cost), "remote_factor": number_text(remote_factor), "remote_per_metre": number_text(remote_per_metre),
 		"resist_seconds": number_text(resist_seconds), "stuns": String(TranslationServer.translate("、")).join(stuns)}
 	filled.merge(values, true)

@@ -730,6 +730,7 @@ func _update_behavior(delta: float) -> void:
 		reported_sighting = false
 	elif mode == Mode.CHASE and not reported_sighting:
 		reported_sighting = true
+		actor.hypnosis.spotted(actor)
 		if sight_cooldown <= 0.0:
 			sight_cooldown = 30.0
 			var change: String = encounter.change_alert(1)
@@ -860,7 +861,13 @@ func _box_action(delta: float) -> void:
 		show_contact(false)
 
 func _drone_action() -> void:
-	if stock == 0 or actor.dodge_attack() or _remote_attack():
+	if stock == 0 or actor.dodge_attack():
+		return
+	if actor.hypnosis.drone_attack(actor, elite):
+		show_contact(false)
+		actor.action_reported.emit(tr("%s发出催眠脉冲") % tr(title), &"enemy")
+		return
+	if _remote_attack():
 		return
 	# Decide once per action. A hit that crosses the threshold cannot also bind.
 	if encounter.support.grace<=0 and actor.stamina < actor.stamina_limit * DRONE_BIND_BELOW:

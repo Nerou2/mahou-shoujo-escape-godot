@@ -38,6 +38,26 @@ static func pocket_capacity(magic: int) -> int:
 static func is_thigh(slot: int) -> bool:
 	return slot == THIGH_START or slot == THIGH_START + 1
 
+func find_supply(id: StringName) -> int:
+	for slot in THIGH_START + thighs.size():
+		var held := drag_item(slot)
+		if held and held.supply_id == id: return slot
+	return -1
+
+func consume_supply(id: StringName) -> bool:
+	var slot := find_supply(id)
+	if slot < 0: return false
+	if slot < Slot.size():
+		remove_at(slot)
+		return true
+	if is_thigh(slot):
+		thighs[slot - THIGH_START] = null
+		thigh_load_changed.emit(thigh_count())
+	else:
+		pockets[slot - Slot.size()] = null
+	changed.emit()
+	return true
+
 func carries_relic(kind: Item.Relic) -> bool:
 	return carried_relic(kind) != null
 

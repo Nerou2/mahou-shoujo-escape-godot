@@ -113,6 +113,7 @@ func _start(guard: Patrol) -> void:
 		unit.sight_cooldown = 30.0
 		var change: String = e.change_alert(1)
 		actor.report_action(tr("%s发现了你 · ") % tr(unit.title) + change, &"enemy", unit.unit_portrait())
+	actor.hypnosis.spotted(actor)
 	e._radio.say(unit, tr("扫描目标。") if unit.kind == Patrol.Kind.DRONE else tr("核对随身物品。"), 1.0)
 
 func _current_action() -> String:

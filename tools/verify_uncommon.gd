@@ -94,6 +94,7 @@ func verify_combat(stage) -> void:
 	box._box_action(0.01)
 	check(p.stamina==stamina and not p.dodge_ready,"dodge whole contact")
 	drone.begin_chase()
+	normal_drone_hit(p)
 	drone._drone_action()
 	check(p.stamina<stamina and not p.dodge_ready,"shared dodge")
 	drone.disengage()

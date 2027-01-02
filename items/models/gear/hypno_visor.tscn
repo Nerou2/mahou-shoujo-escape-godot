@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://mods/hypnosis/visor_mesh.gd" id="1"]
+
+[node name="Visor" type="Node3D"]
+
+[node name="Wrap" type="MeshInstance3D" parent="."]
+script = ExtResource("1")

@@ -21,3 +21,5 @@
 - `factory/audio/girl-sound/` 中的 186 段 OGG 来自 GirlSound / Profile A。`factory/audio/rope-leather-tension.mp3` 的原文件名为 `oxidvideos-rope-amp-leather-tension-449628.mp3`。这两项及 `factory/audio/albion*` 目录下的语音不在上述 CC0 清单内。
 
 - 自带音响（`factory/audio/speaker/`）使用用户提供的《关羽之歌》（爱给网）、四段肘击音效（Mamba Out、Man、Beautiful、Laugh）及《紧缚尖塔》项目中的 `rain-love.ogg`（DJ 版《雨爱》）。这些素材不在 CC0 清单内。
+
+- 催眠波纹音效（`mods/hypnosis/pulse.wav`）取自 ObsydianX 的 [Interface SFX Pack 1](https://obsydianx.itch.io/interface-sfx-pack-1)（CC0），由 `back_style_3_001` 降调、低通滤波并淡出。

@@ -7,13 +7,22 @@ var checks := 0
 var errors := 0
 
 # Rewind one draw so the real contact path consumes the requested outcome.
+# Select a normal contact when testing the original attack branches.
+static func normal_drone_hit(player) -> void:
+	var rng = player.hypnosis._rng
+	while true:
+		var state: int = rng.state
+		if rng.randi_range(0, 99) >= 15:
+			rng.state = state
+			return
+
 func next_plate(traps, kind: int) -> Variant:
 	for i in 256:
 		var state: int = traps.contact_rng.state
 		if traps._roll_kind() == kind:
 			traps.contact_rng.state = state
 			for key in traps.plates:
-				if not traps.spent.has(key): return key
+				if not traps.spent.has(key) and not traps.hypnosis_cells.has(key): return key
 			break
 	return null
 

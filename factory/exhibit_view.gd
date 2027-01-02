@@ -261,7 +261,7 @@ func _show_gag_core(extended: bool) -> void:
 	_render()
 
 # 模型默认正对镜头展示的种类。
-const FRONT_VIEW := {Binding.Kind.BLINDFOLD: true, Binding.Kind.HIGH_HEELS: true}
+const FRONT_VIEW := {Binding.Kind.HYPNO_VISOR: true, Binding.Kind.BLINDFOLD: true, Binding.Kind.HIGH_HEELS: true}
 
 func show_equipment(asset: PackedScene, kind: Binding.Kind, level: int, dildo_gag := false, rear := false) -> void:
 	var same := source == asset

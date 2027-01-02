@@ -102,6 +102,74 @@ var collar := StandingLayer.new()
 var eye_expression := StandingLayer.new()
 var mouth_expression := StandingLayer.new()
 var expression_tier := 0
+var hypnosis_tier := 0
+var _visor_worn := false
+var _visor_complete := false
+# Left/right iris centres, visible ear, horizontal and vertical foreshortening.
+const BACK_FACES := {
+	&"suit": [Vector4(317,554,436,443), Vector4(678,416,1.31,1.39)],
+	&"unbound": [Vector4(593,515,743,555), Vector4(908,560,1.26,1.29)],
+	&"armbinder": [Vector4(880,364,958,423), Vector4(722,343,.98,1.17)],
+	&"prayer": [Vector4(445,687,596,554), Vector4(814,493,1.52,1.58)],
+}
+const ROPE_FITS := [Vector4(613,301,1.01,1.04),Vector4(663,348,1.04,1.04),Vector4(632,408,1.09,1.07)]
+
+const REAR_BROWS := {
+	Vector4(388,332,504,321): [Vector4(337,279,374,262), Vector4(444,259,513,279)],
+	Vector4(427,305,546,323): [Vector4(388,225,419,253), Vector4(481,264,563,265)],
+	Vector4(374,294,483,356): [Vector4.ZERO, Vector4(439,268,515,329)],
+	Vector4(593,515,743,555): [Vector4(548,404,586,429), Vector4(659,472,743,453)],
+	Vector4(445,687,596,554): [Vector4.ZERO, Vector4(436,501,543,469)],
+}
+
+func _rear_face(mat: ShaderMaterial, eyes: Vector4, fit: Vector4) -> void:
+	if REAR_BROWS.has(eyes):
+		mat.set_shader_parameter(&"rear_brow_l", REAR_BROWS[eyes][0])
+		mat.set_shader_parameter(&"rear_brow_r", REAR_BROWS[eyes][1])
+	mat.set_shader_parameter(&"rear_eyes", eyes)
+	mat.set_shader_parameter(&"rear_fit", fit)
+	mat.set_shader_parameter(&"rear_tier", hypnosis_tier)
+	mat.set_shader_parameter(&"rear_opacity", blindfold_opacity if _visor_worn else 0.0)
+	if _visor_worn:
+		mat.set_shader_parameter(&"rear_screen", preload("res://mods/hypnosis/visor_complete.svg") if _visor_complete else preload("res://mods/hypnosis/visor.svg"))
+
+func _sync_rear_face() -> void:
+	if figure.visible: return
+	if rope_back and rope_back.visible and upper_rope:
+		_rear_face(rope_back.surface.material, UpperRope.BACKS[upper_rope.back].eyes, ROPE_FITS[upper_rope.back])
+		return
+	var mat: ShaderMaterial
+	var key: StringName
+	if suit_back and suit_back.visible:
+		mat = suit_back.surface.material
+		key = &"suit"
+	elif unbound_back and unbound_back.visible:
+		mat = unbound_back.shader_material
+		key = &"unbound"
+	elif armbinder_motion and armbinder_motion.visible:
+		mat = armbinder_motion.shader_material
+		key = &"armbinder"
+	elif prayer_back and prayer_back.visible:
+		mat = prayer_back.material
+		key = &"prayer"
+	if mat: _rear_face(mat, BACK_FACES[key][0], BACK_FACES[key][1])
+
+var _visor_sealed := false
+
+func _sync_visor(complete: bool) -> void:
+	_visor_complete = complete
+	if not _visor_worn: return
+	if _visor_sealed:
+		blindfold.texture = preload("res://mods/hypnosis/visor_ii_complete.svg") if complete else preload("res://mods/hypnosis/visor_ii.svg")
+	else:
+		blindfold.texture = preload("res://mods/hypnosis/visor_complete.svg") if complete else preload("res://mods/hypnosis/visor.svg")
+	blindfold.sync_art()
+
+const IRIS_CENTRES := [
+	Vector4(260,312,378,287), Vector4(278,286,398,312),
+	Vector4(272,295,400,317), Vector4(280,283,402,309),
+	Vector4(276,287,400,311), Vector4(278,285,402,311), Vector4(278,285,400,309)
+]
 var framed := true
 const EggAtlas := preload("res://factory/art/portrait_eggs.png")
 static var egg_frames := {}
@@ -357,6 +425,7 @@ func show_facing(body: Body, point: StringName, facing := Facing.AUTO, back_targ
 		mat.set_shader_parameter(&"hide_upper_band", not body.is_worn(&"armbinder_upper_band"))
 		mat.set_shader_parameter(&"hide_wrist_band", not body.is_worn(&"armbinder_wrist_band"))
 	_sync_rear_cloth()
+	_sync_rear_face()
 
 func _sync_rear_cloth() -> void:
 	var source: MeshInstance2D
@@ -437,6 +506,7 @@ func set_blindfold_opacity(amount: float) -> void:
 	if fixed_outfit: return
 	blindfold_opacity = clampf(amount, 0.0, 1.0)
 	blindfold.modulate.a = blindfold_opacity
+	_sync_rear_face()
 	eye_expression.visible = _uses_shared_plates() and not _eyes_hidden()
 	_sync_eyes()
 
@@ -530,16 +600,19 @@ func show_equipment(body: Body, rope: UpperRope = null) -> void:
 		gag.texture = BitGag.get_frame_texture(&"bit", 0)
 	else:
 		gag.texture = Face.get_frame_texture(&"gag", int(harness))
-	if body.sealed_suit:
-		blindfold.texture = preload("res://factory/art/suit_ii_blindfold.png")
-	elif fitted_harness:
-		blindfold.texture = HarnessMouth.get_frame_texture(&"blindfold", 0)
-	else:
-		blindfold.texture = Face.get_frame_texture(&"blindfold", int(harness))
+	_visor_worn = eyes != null and eyes.trait_of("hypnotic") > 0
+	_visor_sealed = body.sealed_suit
+	if not _visor_worn:
+		if body.sealed_suit:
+			blindfold.texture = preload("res://factory/art/suit_ii_blindfold.png")
+		elif fitted_harness:
+			blindfold.texture = HarnessMouth.get_frame_texture(&"blindfold", 0)
+		else:
+			blindfold.texture = Face.get_frame_texture(&"blindfold", int(harness))
 	# Type II uses its own canvas and has no pose deformation.
 	blindfold.surface.material = null if body.sealed_suit else cloth_material
 	gag.visible = shared_plates and mouth != null and mouth.trait_of("mouth_piece") > 0
-	blindfold.visible = (shared_plates or figure.texture == SuitIIArt) and eyes != null and eyes.kind == Body.Binding.Kind.BLINDFOLD
+	blindfold.visible = (shared_plates or figure.texture == SuitIIArt) and eyes != null
 	collar.visible = standard_front and (body.shows_collar() or (reveal and neck != null and not body.wearing_jacket()))
 	eye_expression.visible = shared_plates and not _eyes_hidden()
 	mouth_expression.visible = shared_plates and not gag.visible
@@ -708,6 +781,7 @@ func show_equipment(body: Body, rope: UpperRope = null) -> void:
 		covered_waves.queue_redraw()
 	gag.sync_art(WhiteCloth.band(WhiteCloth.FRONT) if gag.texture == ClothGag else null)
 	_sync_rear_cloth()
+	_sync_rear_face()
 	_sync_eyes()
 
 static func _egg_frame(column: int, row: int) -> AtlasTexture:
@@ -845,8 +919,18 @@ func refresh_expression(body: Body) -> void:
 	var next := 0
 	if _uses_shared_plates():
 		next = maxi(0, actor.portrait_expression_tier()) if actor else clampi(body.restraint_count / 3,0,4)
-	if next == expression_tier:
+	var stage: int = actor.hypnosis.tier() if actor and "hypnosis" in actor else 0
+	_sync_visor(stage == 3)
+	# The original peak expression takes precedence over the resting face.
+	if actor and actor.pleasure.lock_left > 0.0:
+		stage = 0
+	elif stage == 3:
+		next = 0
+	if next == expression_tier and stage == hypnosis_tier:
+		_sync_rear_face()
 		return
+	hypnosis_tier = stage
+	_sync_rear_face()
 	expression_tier = next
 	eye_expression.texture = Expressions.get_frame_texture(&"eyes", next - 1) if next > 0 else null
 	mouth_expression.texture = Expressions.get_frame_texture(&"mouth", next - 1) if next > 0 else null
@@ -879,6 +963,10 @@ func message_face() -> Array[Texture2D]:
 
 func _sync_eyes() -> void:
 	var base_profile := 0 if figure.texture == UnboundArt else 1
+	leg_material.set_shader_parameter(&"iris_centres", IRIS_CENTRES[base_profile])
+	eyes_material.set_shader_parameter(&"iris_centres", IRIS_CENTRES[expression_tier + 1])
+	for mat in [leg_material, eyes_material]:
+		mat.set_shader_parameter(&"hypnosis_tier", hypnosis_tier)
 	leg_material.set_shader_parameter(&"eye_profile", base_profile if not _eyes_hidden() and expression_tier == 0 else -1)
 	eyes_material.set_shader_parameter(&"eye_profile", expression_tier + 1 if not _eyes_hidden() and expression_tier > 0 else -1)
 
@@ -955,7 +1043,7 @@ func _advance_suit(delta: float) -> void:
 	else:
 		_update_gaze(delta, figure.surface, Vector2(332, 302))
 	var covered := blindfold.visible if rear else _eyes_hidden()
-	var gaze := Vector2.ZERO if covered else look.limit_length()
+	var gaze := Vector2.ZERO if covered or hypnosis_tier == 3 else look.limit_length()
 	if rear:
 		var mat := suit_back.surface.material as ShaderMaterial
 		mat.set_shader_parameter(&"suit_pose", pose)
@@ -1019,7 +1107,7 @@ func _process(delta: float) -> void:
 		if rear_cloth and rear_cloth.visible: rear_cloth.follow_head(eyes, head, pose)
 		mat.set_shader_parameter(&"head_shift", head)
 		mat.set_shader_parameter(&"suit_pose", pose)
-		mat.set_shader_parameter(&"look", Vector2.ZERO if blindfold.visible else look.limit_length())
+		mat.set_shader_parameter(&"look", Vector2.ZERO if blindfold.visible or hypnosis_tier == 3 else look.limit_length())
 		return
 	if armbinder_motion and armbinder_motion.visible:
 		armbinder_motion.advance_loop(delta)
@@ -1029,7 +1117,7 @@ func _process(delta: float) -> void:
 	if unbound_back and unbound_back.visible:
 		unbound_back.advance_loop(delta)
 		_update_gaze(delta, unbound_back, Vector2(671, 530))
-		unbound_back.shader_material.set_shader_parameter(&"back_look", look.limit_length())
+		unbound_back.shader_material.set_shader_parameter(&"back_look", Vector2.ZERO if _visor_worn or hypnosis_tier == 3 else look.limit_length())
 		return
 	_update_gaze(delta, figure.surface, Vector2(332, 302))
 	var phase := idle_time * TAU / 14.0
@@ -1042,7 +1130,7 @@ func _process(delta: float) -> void:
 		mat.set_shader_parameter(&"torso_turn", turn)
 		mat.set_shader_parameter(&"chest_offset", follow)
 	for mat: ShaderMaterial in [eyes_material, leg_material]:
-		mat.set_shader_parameter(&"look", look)
+		mat.set_shader_parameter(&"look", Vector2.ZERO if hypnosis_tier == 3 else look)
 
 func _chest_follow(target: Vector2, delta: float) -> Vector2:
 	# Closed-form damped spring around the moving rib cage, in portrait pixels.

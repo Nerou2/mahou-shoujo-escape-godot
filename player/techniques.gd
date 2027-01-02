@@ -212,7 +212,7 @@ func _fire_or_reload() -> void:
 	if rounds == 0:
 		var price: int = Firearm.MANA[rank]
 		rounds = mini(actor.build.magazine_capacity(),floori(actor.mana / price))
-		actor.mana -= rounds * price
+		actor.spend_mana(rounds * price)
 		reloading = true
 		punch_left = Firearm.RELOAD[rank]
 		_wait_release = punch_held
@@ -252,7 +252,7 @@ func _strike(move: Move) -> void:
 	swing_ranged = move == Move.PUNCH and ranged_wave
 	swing_strong = move == Move.PUNCH and strong_wave
 	if swing_ranged: wave_left = actor.skill_cooldown(WAVE_COOLDOWN)
-	if swing_strong: actor.mana -= WAVE_MANA
+	if swing_strong: actor.spend_mana(WAVE_MANA)
 	swing_left = swing_seconds()
 	swing_angle = actor.marker.global_rotation
 	swing_reach = attack_reach(move)

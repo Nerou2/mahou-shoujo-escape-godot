@@ -169,6 +169,7 @@ func _controls(p,b,a) -> void:
 	check(not a.plan_attack(offset,0),"grace blocks dive")
 	p.stamina = 40
 	var stock: int = a.stock
+	preload("res://tools/verify_touch.gd").normal_drone_hit(p)
 	a._drone_action()
 	check(a.stock==stock and p.stamina<40,"ordinary damage remains during protection")
 	e.support.advance(.01)

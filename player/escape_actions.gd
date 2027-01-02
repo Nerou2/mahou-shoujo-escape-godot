@@ -17,6 +17,7 @@ const WALL_SOURCE := Inventory.Slot.FEET + 1
 const MAGIC_SOURCE := WALL_SOURCE + 1
 const BLADE_SOURCE := MAGIC_SOURCE + 1
 const TOOL_SOURCES := [Inventory.Slot.LEFT_HAND, Inventory.Slot.RIGHT_HAND, Inventory.Slot.FEET, WALL_SOURCE, BLADE_SOURCE]
+var _hesitation_checked := false
 var telekinesis
 const TOOL_METHODS := [Binding.Method.CUT, Binding.Method.OIL, Binding.Method.KEY, Binding.Method.PICK]
 enum Action { UNAVAILABLE, CHANNEL, TIMER, BALANCE, SLIP, TOOL }
@@ -85,6 +86,7 @@ func can_untie(point: StringName) -> bool:
 
 func reachable_fastening(point: StringName) -> Binding:
 	var item := body.effective_binding_at(point)
+	if actor.hypnosis.blocked(item, point): return null
 	if item and item.kind == Binding.Kind.K9_TAIL and body.hand_capacity == 0: return null
 	if body.arm_grade > 1 or not item or not item.trait_of("hand_fastening") or not hand_reaches(point):
 		return null
@@ -135,6 +137,7 @@ func tool_at(point: StringName, source: int) -> Item:
 	return _reachable_tool(point, source, binding) if binding else null
 
 func _reachable_tool(point: StringName, source: int, binding: Binding) -> Item:
+	if actor.hypnosis.blocked(binding, point): return null
 	if body.covered_for_tools(point) and not body.suit_hand(point):
 		return null
 	if source == BLADE_SOURCE:
@@ -171,7 +174,7 @@ func _resolution_dexterity(point: StringName) -> int:
 
 func _body_action(point: StringName, item: Binding, way: Binding.Method, allow_current := false) -> Action:
 	var busy := target != null and not (allow_current and target == item and point == slot)
-	if actor.locked or busy or not item:
+	if actor.locked or busy or not item or actor.hypnosis.blocked(item, point):
 		return Action.UNAVAILABLE
 	# Only gate the start. A funded attempt can spend its remaining stamina.
 	if not allow_current and actor.recovery_stage() < actor.Recovery.ACTION:
@@ -247,6 +250,7 @@ func start(point: StringName, way: Binding.Method, source := -1) -> bool:
 	slot = point
 	method = way
 	target = item
+	_hesitation_checked = false
 	if action not in [Action.BALANCE, Action.SLIP]:
 		manual_effort.emit()
 	match action:
@@ -355,9 +359,15 @@ func effort_factor() -> float:
 func advance(delta: float) -> void:
 	if not target or delta <= 0.0:
 		return
-	if actor.locked or body.covered_by_suit(slot) or body.binding_at(slot) != target or ((target.gear or balance) and not body.allows_active(target, method, _action_dexterity(slot, method))):
+	if actor.hypnosis.blocked(target, slot) or actor.locked or body.covered_by_suit(slot) or body.binding_at(slot) != target or ((target.gear or balance) and not body.allows_active(target, method, _action_dexterity(slot, method))):
 		cancel()
 		return
+	if not _hesitation_checked and method in [Binding.Method.STRUGGLE, Binding.Method.SLIP]:
+		_hesitation_checked = true
+		if actor.hypnosis.triggers(&"hesitate"):
+			qte_interrupted.emit()
+			cancel()
+			return
 	var speed := 1.0
 	if method == Binding.Method.STRUGGLE and actor.spell_cooldowns.has("terms_fatigue"):
 		speed -= Terms.factor("arms")
